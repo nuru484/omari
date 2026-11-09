@@ -14,6 +14,7 @@ export default tseslint.config(
       "**/dist/**",
       "**/build/**",
       "**/coverage/**",
+      "**/generated/**",
       "**/.next/**",
       "**/.expo/**",
       ".claude/**",
@@ -42,8 +43,14 @@ export default tseslint.config(
     },
   },
   {
+    // supertest bodies are untyped, and fakes need not await.
     files: ["**/*.test.ts"],
-    rules: { "@typescript-eslint/no-non-null-assertion": "off" },
+    rules: {
+      "@typescript-eslint/no-non-null-assertion": "off",
+      "@typescript-eslint/no-unsafe-assignment": "off",
+      "@typescript-eslint/no-unsafe-member-access": "off",
+      "@typescript-eslint/require-await": "off",
+    },
   },
   prettier,
 );

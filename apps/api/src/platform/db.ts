@@ -1,0 +1,35 @@
+import { PrismaPg } from "@prisma/adapter-pg";
+
+import { type Prisma, PrismaClient } from "../../generated/prisma/client";
+import { env } from "./config";
+
+export type Db = PrismaClient;
+export type Tx = Prisma.TransactionClient;
+
+const connect = (connectionString: string): Db =>
+  new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+
+/** omari_app: row-level security always applies. Tenant work goes through withTenant. */
+export const appDb = connect(env.DATABASE_URL);
+/** omari_ops: bypasses row-level security. Operator paths and the outbox relay only. */
+export const opsDb = connect(env.OPS_DATABASE_URL);
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Runs a use case in one transaction scoped to a business: row-level security
+ * shows and accepts only that business's rows. The setting is local to the
+ * transaction, so it is safe through a transaction-mode pooler.
+ */
+export function withTenant<T>(
+  businessId: string,
+  work: (tx: Tx) => Promise<T>,
+  db: Db = appDb,
+): Promise<T> {
+  if (!UUID.test(businessId))
+    throw new Error(`Not a business id: ${businessId}`);
+  return db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.business_id', ${businessId}, true)`;
+    return work(tx);
+  });
+}

@@ -11,6 +11,8 @@
     "npm": ">=11"
   },
   "scripts": {
+    "api": "npm run dev -w @omari/api",
+    "worker": "npm run dev:worker -w @omari/api",
     "gate": "bash scripts/gate.sh",
     "gate:all": "bash scripts/gate-all.sh",
     "lint": "eslint --cache --cache-location node_modules/.cache/eslint/ .",
@@ -18,7 +20,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "depcruise": "depcruise --config .dependency-cruiser.cjs packages $(test -d apps && echo apps)",
     "test": "vitest run",
-    "prepare": "husky"
+    "prepare": "husky || true"
   },
   "lint-staged": {
     "*.{ts,tsx,mts,cts}": [
@@ -42,5 +44,11 @@
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.72.1",
     "vitest": "^5.1.0"
+  },
+  "allowScripts": {
+    "@prisma/engines@7.10.1": true,
+    "prisma@7.10.1": true,
+    "esbuild@0.28.2": true,
+    "msgpackr-extract": false
   }
 }

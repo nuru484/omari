@@ -225,7 +225,7 @@ Isolation comes from two layers working together (3.6): every tenant table carri
 | Web application | Next.js App Router, TypeScript, RTK Query, Tailwind, the Docavra component kit | Owner dashboard, operator console, payment page, legal pages, and later the bank portal, as route groups with separate auth realms |
 | API service | Node 24, TypeScript, Express 5, Zod, Prisma with `@prisma/adapter-pg` | Owns all business logic, writes and authorisation |
 | Worker | Same codebase, different entrypoint, BullMQ | Provider events, status queries, expiry, reconciliation, SMS, rollups. Single-instance schedules written at start, as Docavra does |
-| Database | PostgreSQL 16+ on Neon | One primary. The API connects through the pooler in transaction mode; migrations use the direct URL (3.8) |
+| Database | PostgreSQL 17+ on Neon (`transaction_timeout`) | One primary. The API connects through the pooler in transaction mode; migrations use the direct URL (3.8) |
 | Queue and cache | Redis | Queues, rate limits and short caches only. Sessions live in the database. A Redis flush must not log anyone out or lose a payment |
 | Object storage | Cloudflare R2 behind a `FileStorage` adapter | Private verification documents with short presigned URLs. Product images on a separate public prefix, resized by `sharp` |
 | SMS | Frog primary, Arkesel failover (Docavra's `sms.ts`) | OTP, receipts, reminders, campaigns |

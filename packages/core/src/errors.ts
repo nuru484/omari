@@ -80,6 +80,10 @@ export const ERRORS = {
     message: "Too many tries. Wait a few minutes and try again.",
     status: 429,
   },
+  REQUEST_IN_PROGRESS: {
+    message: "This is still being processed. Try again in a moment.",
+    status: 409,
+  },
   SALE_EXPIRED: {
     message: "This sale has expired. Ask the shop for a new one.",
     status: 410,

@@ -1,0 +1,73 @@
+import * as Sentry from "@sentry/node";
+import { setTimeout as sleep } from "node:timers/promises";
+
+import { appDb, opsDb } from "./platform/db";
+import { sweepIdempotency } from "./platform/idempotency";
+import {
+  closeQueues,
+  queue,
+  startWorker,
+  writeSchedules,
+} from "./platform/jobs";
+import { logger, reportError } from "./platform/logging";
+import { checkOutboxLag, relayOutbox } from "./platform/outbox";
+
+let stopping = false;
+
+const workers = [
+  startWorker("maintenance", {
+    "idempotency-sweep": async () => ({
+      deleted: await sweepIdempotency(appDb),
+    }),
+    "outbox-lag": async () => ({ lagMs: await checkOutboxLag(opsDb) }),
+  }),
+];
+
+await writeSchedules([
+  { every: 60_000, id: "outbox-lag", job: "outbox-lag", queue: "maintenance" },
+  {
+    every: 3_600_000,
+    id: "idempotency-sweep",
+    job: "idempotency-sweep",
+    queue: "maintenance",
+  },
+]);
+
+/** Moves committed events to their queues; sleeps a second when there is nothing to move. */
+async function relay() {
+  while (!stopping) {
+    const moved = await relayOutbox(opsDb, (name, jobName, payload, jobId) =>
+      queue(name).add(jobName, payload, { jobId }),
+    ).catch((error: unknown) => {
+      reportError(error, {}, "outbox relay failed");
+      return undefined;
+    });
+    if (!moved || moved.published + moved.skipped + moved.failed === 0)
+      await sleep(1_000);
+  }
+}
+
+const relaying = relay();
+logger.info("worker started");
+
+async function stop(signal: string) {
+  if (stopping) return;
+  stopping = true;
+  logger.info({ signal }, "worker stopping");
+  setTimeout(() => {
+    logger.error("worker did not stop in time");
+    process.exit(1);
+  }, 25_000).unref();
+  await relaying;
+  await Promise.allSettled(workers.map((worker) => worker.close()));
+  await Promise.allSettled([
+    closeQueues(),
+    appDb.$disconnect(),
+    opsDb.$disconnect(),
+    Sentry.close(2_000),
+  ]);
+  process.exit(0);
+}
+
+process.on("SIGTERM", () => void stop("SIGTERM"));
+process.on("SIGINT", () => void stop("SIGINT"));

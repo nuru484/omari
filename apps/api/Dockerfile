@@ -1,0 +1,27 @@
+# The API and the worker, one image. Build from the repository root:
+#   docker build -f apps/api/Dockerfile -t omari-api .
+# Run the API with the default command, the worker with
+#   node --import tsx src/worker.ts
+# and migrations, before a new API starts, with
+#   npx prisma migrate deploy        (MIGRATE_DATABASE_URL on the direct address)
+FROM node:24-slim
+RUN apt-get update && apt-get install -y --no-install-recommends openssl \
+  && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+ENV NODE_ENV=production
+
+COPY package.json package-lock.json ./
+COPY packages/core/package.json packages/core/
+COPY apps/api/package.json apps/api/prisma.config.ts apps/api/
+COPY apps/api/prisma apps/api/prisma
+RUN npm ci --workspace @omari/api --omit=dev && npm cache clean --force
+
+COPY packages/core/src packages/core/src
+COPY apps/api/src apps/api/src
+COPY apps/api/tsconfig.json apps/api/
+COPY tsconfig.base.json ./
+
+USER node
+WORKDIR /app/apps/api
+EXPOSE 4000
+CMD ["node", "--import", "tsx", "src/server.ts"]

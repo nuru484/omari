@@ -1,0 +1,88 @@
+// Row-level security policies and per-role grants live in the migrations'
+// SQL; Prisma does not model them. Every table with business_id is checked by
+// the tenant guard test (src/platform/tenant-guard.test.ts).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ActorType {
+  PERSON
+  OPERATOR
+  SYSTEM
+}
+
+enum Realm {
+  APP
+  WEB
+  CONSOLE
+  SYSTEM
+}
+
+/// Domain events, appended in the transaction of the change they describe.
+/// omari_app may only insert, and only for the business it is serving; the
+/// relay reads and marks them as omari_ops.
+model OutboxEvent {
+  id            String    @id @db.Uuid
+  /// The business the writing transaction serves; null for a platform event.
+  businessId    String?   @default(dbgenerated("app_business_id()")) @map("business_id") @db.Uuid
+  type          String    @db.VarChar(120)
+  version       Int       @default(1)
+  aggregateType String    @map("aggregate_type") @db.VarChar(80)
+  aggregateId   String    @map("aggregate_id") @db.VarChar(80)
+  payload       Json
+  occurredAt    DateTime  @map("occurred_at") @db.Timestamptz(6)
+  dispatchedAt  DateTime? @map("dispatched_at") @db.Timestamptz(6)
+  attempts      Int       @default(0)
+  lastError     String?   @map("last_error")
+  /// When a failed publish is tried again; null for an event never tried.
+  nextAttemptAt DateTime? @map("next_attempt_at") @db.Timestamptz(6)
+
+  @@index([dispatchedAt, occurredAt])
+  @@map("outbox_event")
+}
+
+/// Append-only (INV-17): no role but the owner may update or delete a row.
+model AuditEvent {
+  id           String    @id @db.Uuid
+  /// The business the writing transaction serves unless given; null for a
+  /// platform action that touches no business.
+  businessId   String?   @default(dbgenerated("app_business_id()")) @map("business_id") @db.Uuid
+  actorType    ActorType @map("actor_type")
+  actorId      String?   @map("actor_id") @db.Uuid
+  realm        Realm
+  action       String    @db.VarChar(120)
+  resourceType String    @map("resource_type") @db.VarChar(80)
+  resourceId   String?   @map("resource_id") @db.VarChar(80)
+  before       Json?
+  after        Json?
+  reason       String?
+  requestId    String?   @map("request_id") @db.VarChar(80)
+  deviceId     String?   @map("device_id") @db.Uuid
+  ip           String?   @db.Inet
+  occurredAt   DateTime  @default(now()) @map("occurred_at") @db.Timestamptz(6)
+
+  @@index([businessId, occurredAt])
+  @@map("audit_event")
+}
+
+/// A mutating request's Idempotency-Key, held while it runs and then with its
+/// answer for 24 hours. Scoped to the verified actor, never to a client value.
+model IdempotencyRecord {
+  scope        String   @db.VarChar(80)
+  key          String   @db.VarChar(120)
+  fingerprint  String   @db.Char(64)
+  /// Null while the first request is still running.
+  statusCode   Int?     @map("status_code")
+  responseBody Json?    @map("response_body")
+  expiresAt    DateTime @map("expires_at") @db.Timestamptz(6)
+
+  @@id([scope, key])
+  @@index([expiresAt])
+  @@map("idempotency_record")
+}

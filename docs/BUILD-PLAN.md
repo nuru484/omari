@@ -77,15 +77,15 @@ This applies to **every** item in this plan. An item is not done until all of it
 - [x] Merchant code (Luhn), sale code and token generators
 
 ### 0.5 API foundation
-- [ ] Express 5, `pino`, request ids, error envelope, health and readiness, graceful shutdown, Sentry
-- [ ] Prisma with `@prisma/adapter-pg`. Roles `omari_owner` (migrations), `omari_app`, `omari_ops`
-- [ ] `withTenant` helper: transaction plus `set_config('app.business_id', ..., true)`
-- [ ] 30-second statement and transaction timeouts on `omari_app`
-- [ ] Guard test: every table with `business_id` has forced RLS and composite foreign keys
-- [ ] Outbox, relay, BullMQ, schedule writer, dead-letter alerting
-- [ ] Audit module. `omari_app` has no `UPDATE` or `DELETE` on `audit_event`
-- [ ] Idempotency middleware
-- [ ] Docker image, staging deploy, migration on deploy
+- [x] Express 5, `pino`, request ids, error envelope, health and readiness, graceful shutdown, Sentry
+- [x] Prisma with `@prisma/adapter-pg`. Roles `omari_owner` (migrations), `omari_app`, `omari_ops`
+- [x] `withTenant` helper: transaction plus `set_config('app.business_id', ..., true)`
+- [x] 30-second statement and transaction timeouts on `omari_app`. `transaction_timeout` needs PostgreSQL 17 or newer
+- [x] Guard test: every table with `business_id` has forced RLS and composite foreign keys. The check that no Prisma call runs outside a scoped transaction in tenant modules comes with the first tenant module (Phase 1)
+- [x] Outbox, relay, BullMQ, schedule writer, dead-letter alerting. `omari_app` may only insert outbox rows; the relay runs as `omari_ops`
+- [x] Audit module. `omari_app` has no `UPDATE` or `DELETE` on `audit_event`
+- [x] Idempotency middleware
+- [~] Docker image, staging deploy, migration on deploy. Image built and run locally, migrations run from it. Staging waits for the hosting accounts in 0.1 **(client)**, and the deploy script is written against that server
 
 ### 0.6 Web foundation
 - [ ] Next.js, RTK Query, Tailwind, the kit copied and cleaned of Docavra identifiers
