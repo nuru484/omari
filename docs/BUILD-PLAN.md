@@ -1,0 +1,629 @@
+# Build Plan: Omari
+
+Companion to `SYSTEM-DESIGN.md` v0.1. That document says what the system is. This one says what to build, in what order, and what "finished" means for each item.
+
+| Field | Value |
+|---|---|
+| Version | 0.1 |
+| Phases | 0 to 9 reach the first pilot. 10 to 12 follow the source plan's bank stages. Tracks are after the pilot |
+| Ordering rule | A phase may not start until the previous phase's exit criteria pass. Within a phase, work packages are ordered by dependency |
+| Sessions | Each numbered work package, or a small group of them, is one working session. Push at the end of a milestone, update the handoff memory, and start fresh |
+| Status marker | `[ ]` not started, `[~]` in progress, `[x]` done and exit criteria met |
+| Owner labels | **(client)** the client acts, **(owner)** the technical owner acts. Unlabelled items are build work |
+
+---
+
+## Definition of done
+
+This applies to **every** item in this plan. An item is not done until all of it is true.
+
+1. **Validated.** Zod schema at the HTTP boundary rejecting unknown keys, and a domain-level check for meaning, not just shape.
+2. **Authorised.** An explicit `authorize(actor, permission, resource)` call in the use case. Permission constant declared and seeded. Branch scope and business status evaluated.
+3. **Tenant safe.** Table has `business_id`, composite keys and a forced RLS policy. Use case runs in a scoped transaction. The schema-scanning guard passes.
+4. **Audited.** Writes produce an audit entry in the same transaction, with before and after. Sensitive reads are audited.
+5. **Transactional.** One transaction per use case. Domain events go to the outbox in it. No external call inside it.
+6. **Idempotent** where it touches money, stock or a sync operation.
+7. **Concurrency safe.** Version check on the aggregate root, or the row lock the design names, in the design's lock order.
+8. **Errored properly.** Stable code from the catalogue in `packages/core`, mapped to a plain message on web and phone.
+9. **Tested.** Failing test first. Domain unit tests, an endpoint test including unauthorised and forbidden cases, and whatever the phase names. Money, permissions, tenant isolation, state transitions and idempotency need negative-path tests.
+10. **Indexed.** Every query behind a list has a covering index, led by `business_id`.
+11. **Paginated.** No unbounded list. Maximum page size 100, or 500 on sync pull.
+12. **Documented.** OpenAPI generated. `packages/core` contracts updated. `RUNNING.md` updated if running or testing changed.
+13. **Usable.** Loading, empty, error and forbidden states. On phone, also an offline state that says what still works. Works at 344 px on web, and at the smallest supported phone. Longest realistic names and largest amounts do not break layout.
+14. **Walked.** On web, in the browser at 1440, 1024, 768, 390 and 344. On mobile, on the real phone set (design 14.2), including airplane mode where the feature works offline.
+
+**Non-negotiables that apply everywhere:** money is `BIGINT` pesewas, quantity is `BIGINT` thousandths, strings on the wire, never floats. Timestamps are `timestamptz`, business dates come through `Africa/Accra`. No Prisma import in the domain layer. No business logic in a route handler. Sale, tax and quantity rules live in `packages/core`, once. No emoji or em dashes in code, UI or docs. No comment that explains provenance.
+
+---
+
+# Phase 0: Partner validation and walking skeleton
+
+**Goal:** prove the money route before anything depends on it, and prove one thin path from the phone through the server to the customer's page and back.
+
+**Source gate:** "Obtain sandbox access and document supported end-to-end payment flows before committing to integrations."
+
+### 0.1 Commercial and legal **(client, owner)**
+- [x] Reuse of Docavra modules: owner has it in hand (9 Nov 2026)
+- [x] Bank of Ghana: no licence needed for this model (9 Nov 2026)
+- [ ] Lawyer answers the rest of design 1.8 enough to proceed: data protection registration, controller split, hosting location, consent wording **(client)**
+- [x] Provider: Paystack (9 Nov 2026). Whether it passes 8.2 is OPEN-2, proved in 0.2
+- [ ] Domain purchased (OPEN-6) **(client)**
+- [ ] Hosting accounts created in the client's name, owner invited: Neon, server, Vercel, R2, Redis, Sentry, Expo, PostHog **(client)**
+- [ ] Apple Developer and Google Play access granted to the owner **(client)**
+- [ ] OMARI sender ID application submitted to the SMS providers **(client)**
+
+### 0.2 Provider proof **(owner, with the client's sandbox keys)**
+- [ ] Read the provider's live documentation first (design 8.3 notes it could not be opened during planning)
+- [ ] Throwaway script outside the app: create subaccounts for two test wallets, charge with a split and platform fee, capture each webhook payload and status response
+- [ ] Prove `percentage_charge`, `transaction_charge` and `bearer` semantics, and record the net amounts
+- [ ] Prove refund behaviour on a split, if the sandbox allows
+- [ ] Inspect settlement reporting and how it maps to transactions
+- [ ] USSD gateway chosen. Prove the shared-code flow, and whether the session must close before a MoMo prompt appears, on all three networks
+- [ ] Answers to design 8.2 items 1 to 23 written into the design, with sanitised payloads saved as test fixtures
+- [ ] **Decision point:** if items 1, 8 or 12 fail, stop and take it to the owner. D3 is decided on these answers
+
+### 0.3 Repository foundation
+- [~] `omari/` npm workspaces on Node 24: `apps/api`, `apps/web`, `apps/mobile`, `packages/core`. Root and `packages/core` done; each app is created by its own package (0.5 to 0.7)
+- [~] Current stable versions checked for Expo, React Native, Next.js and Prisma, and their docs read, rather than assuming what Docavra and Laafia pinned. Checked 9 Nov 2026: Expo 58.0, React Native 0.88, Next.js 16.4, Prisma 7.10 (npm's `latest` tag points at 8.0 RC; stay on 7 until 8 is stable). TypeScript 6.0, because typescript-eslint supports below 6.1 and not TypeScript 7. Docs are read at the package that uses each
+- [x] TypeScript, ESLint, Prettier, commitlint, husky, dependency-cruiser rule for layers. The rule keeps `packages/core` free of Node built-ins, app code and every npm package but Zod; the API's layer rules arrive with 0.5
+- [x] `npm run gate`: affected lint, typecheck, tests. `npm run gate:all`: everything, with a recorded pass
+- [x] `RUNNING.md` started, in Laafia's format
+
+### 0.4 `packages/core`
+- [x] `Money` and `Quantity` with property tests. No float paths. Price times quantity rounds half away from zero, so a negated line gives the negated amount
+- [x] Error code catalogue
+- [x] Zod base schemas: ids, phone, money string, quantity string
+- [ ] Verified to run under Hermes on a real phone, not only Node (with 0.7)
+- [x] Merchant code (Luhn), sale code and token generators
+
+### 0.5 API foundation
+- [ ] Express 5, `pino`, request ids, error envelope, health and readiness, graceful shutdown, Sentry
+- [ ] Prisma with `@prisma/adapter-pg`. Roles `omari_owner` (migrations), `omari_app`, `omari_ops`
+- [ ] `withTenant` helper: transaction plus `set_config('app.business_id', ..., true)`
+- [ ] 30-second statement and transaction timeouts on `omari_app`
+- [ ] Guard test: every table with `business_id` has forced RLS and composite foreign keys
+- [ ] Outbox, relay, BullMQ, schedule writer, dead-letter alerting
+- [ ] Audit module. `omari_app` has no `UPDATE` or `DELETE` on `audit_event`
+- [ ] Idempotency middleware
+- [ ] Docker image, staging deploy, migration on deploy
+
+### 0.6 Web foundation
+- [ ] Next.js, RTK Query, Tailwind, the kit copied and cleaned of Docavra identifiers
+- [ ] Route groups `(owner)`, `(console)`, `(pay)`, `(legal)` with separate layouts
+- [ ] Vercel project for `apps/web`, staging environment
+
+### 0.7 Mobile foundation
+- [ ] Expo app with Expo Router, SQLCipher through `expo-sqlite`, migrations, SecureStore key, `allowBackup: false`
+- [ ] EAS profiles `development`, `preview`, `production`
+- [ ] Development build installed on low-end Android, mid-range Samsung and iPhone. iPhone registered through `eas device:create`
+- [ ] Vitest on `src/lib` with the Node SQLite shim
+- [ ] Sentry, app version gate from the API
+
+### 0.8 Walking skeleton
+- [ ] A seeded business and product. The phone records a cash sale in SQLite, queues it, pushes it. The server applies it in a tenant-scoped transaction and writes a movement
+- [ ] The same in airplane mode: queues, then pushes on reconnect
+- [ ] The phone creates a digital sale. Its QR opens the staging payment page, the memory provider confirms by a signed event, and the phone shows Paid
+
+**Exit criteria:** provider answers are written and the decision point passed. Legal go-ahead for the model is recorded. The walking skeleton works on all three phones against staging. Environments are separate and secrets are managed.
+
+---
+
+# Phase 1: Identity, onboarding, staff, devices, console
+
+**Goal:** a real business can sign up, be reviewed and approved, add staff and activate phones. Nobody can do anything before approval.
+
+**Source gate:** "Separate development, staging and production; use managed secrets and automated deployments; verify business-data isolation."
+
+### 1.1 Person and sessions
+- [ ] `person`, credentials, OTP challenges, rate limits per number, device and IP
+- [ ] Phone sign-up with OTP and password (argon2)
+- [ ] Device activation, access and rotating refresh tokens, reuse detection
+- [ ] Web sessions, cookie, CSRF, new-browser OTP
+- [ ] Step-up OTP helper
+- [ ] **INVARIANT:** realms cannot cross, by token audience. Test each direction
+
+### 1.2 Business and verification
+- [ ] `business`, `verification_case`, documents, checks, settings
+- [ ] Onboarding flow on phone: details, branch, Ghana Card, business documents, wallet, submit
+- [ ] Private upload to R2, sniffing, size limits, scanner adapter
+- [ ] Field-level encryption for the Ghana Card number
+- [ ] State machine per design 4.6, one test per legal and illegal transition
+- [ ] App locked to onboarding, status, help and deletion until approved
+- [ ] **INVARIANT (INV-15):** an unapproved business cannot create a sale or payment, through the API or sync
+
+### 1.3 Staff, branches and devices
+- [ ] Branch management, with close rules
+- [ ] Memberships with fixed roles and branch scope. Invitation by SMS
+- [ ] Device registration, approval, revocation, device code
+- [ ] PIN set, switch staff, biometrics, offline verifier, lockout
+- [ ] Ownership transfer. Exactly one owner, always
+- [ ] Permission catalogue seeded from Appendix A. A route with no declared permission fails at startup
+
+### 1.4 Operator console
+- [ ] Console realm: email, password, mandatory TOTP
+- [ ] Operators and data-driven operator roles
+- [ ] Verification queue: checklist, document viewer with audited views, approve, request more, reject
+- [ ] Business list and detail, suspend and reinstate, with reasons
+- [ ] Platform settings screen. Audit browser
+- [ ] `withOperatorScope` with reasons on sensitive reads
+
+### 1.5 Account closure and legal pages
+- [ ] Close a business and delete an account from the app, retaining records under Appendix B
+- [ ] Terms and privacy pages from lawyer-supplied text, versioned, with acceptance recorded
+
+### 1.6 Merchant's own audit
+- [ ] Owner sees their business's audit trail, including operator reads
+
+**Exit criteria:** a new owner signs up on a phone, is approved in the console, adds a cashier who activates a second phone, and switches staff by PIN. Business A cannot reach Business B by any route, proven by the guard and API tests. A revoked device stops working. Every illegal verification transition is refused.
+
+---
+
+# Phase 2: Catalogue and stock core
+
+**Goal:** a merchant's products and stock are in Omari and on the phone, and every stock change can explain itself.
+
+### 2.1 Catalogue
+- [ ] `product`, `variant`, `selling_unit`, prices with history, branch override, categories
+- [ ] Kinds `STOCKED`, `UNTRACKED` now, `RECIPE` arrives in 5.4. Do not build recipe logic here
+- [ ] Barcodes per selling unit, unique per business
+- [ ] Product images: upload, resize with `sharp`, public prefix, off on mobile data by default
+- [ ] Archive, never delete, once referenced
+- [ ] Add and edit on phone and web
+
+### 2.2 Import
+- [ ] CSV template, preview with row-level errors, then commit, on web
+- [ ] Opening stock through import, writing `OPENING` movements
+- [ ] Guided first-products flow in the app, with barcode scan through `expo-camera`
+
+### 2.3 Stock ledger
+- [ ] `stock_position`, `stock_movement`, `stock_receipt`, `stock_adjustment`, `stock_exception`
+- [ ] Movements append-only, with no `UPDATE` or `DELETE` grant, and the unique source key
+- [ ] Moving weighted average, including from zero and negative positions. Unknown cost
+- [ ] Receipts on phone and web. Adjustments with reasons, Manager only
+- [ ] Low-stock thresholds and notification
+- [ ] Stock detail: position and full movement history, each linking to its source
+- [ ] **INVARIANT (INV-4):** `on_hand` equals the sum of movements. Property test over random sequences. Nightly check job
+
+### 2.4 Sync pull
+- [ ] `GET /v1/sync/pull`: cursor, 5-minute overlap, pages, tombstones, resumable first sync
+- [ ] Role filtering: no cost fields in a Cashier's payload. Test it by inspecting the response body
+- [ ] Phone repositories, upserts, background-free triggers (foreground, reconnect, interval)
+- [ ] Search on phone, barcode lookup under 1 second on the low-end device
+- [ ] Device heartbeat
+
+**Exit criteria:** an owner imports 2,000 products and first sync completes under the design's size and time limits on the low-end phone. Stock receipts change position and average cost correctly. A property test passes over 1,000 random sequences. A Cashier's phone holds no cost data, proven by reading its SQLite file in a test.
+
+---
+
+# Phase 3: Sales and offline
+
+**Goal:** a cashier sells all day with or without a network, and nothing is lost or counted twice.
+
+**Source gate, in part:** "Test simultaneous sales, reservation expiry, stock adjustments and refund handling."
+
+### 3.1 Sale rules in `packages/core`
+- [ ] Line, discount, tax and total calculation, half-up per line. No tax rules yet beyond a zero default
+- [ ] Unit conversion to base quantity
+- [ ] Sale and tender state machines
+- [ ] Property test: same inputs, same totals, under Node and on a device build
+
+### 3.2 Basic customers
+- [ ] `customer` per `(business_id, phone)`, add and search on phone, works offline
+- [ ] Just enough for credit tenders. Depth arrives in Phase 6
+
+### 3.3 Sale screen
+- [ ] Basket: search, barcode, recent items, quantity, selling unit, discount within limit. Draft survives an app kill
+- [ ] Amount-only sale
+- [ ] Tenders: `CASH`, `CREDIT` (customer required), `EXTERNAL`, and mixing them. Digital tenders are present behind a flag and arrive in Phase 4
+- [ ] Manager PIN override online, flagged override offline
+- [ ] Sale complete screen, share a receipt link (SMS comes in Phase 6)
+
+### 3.4 Completion on the server
+- [ ] `sale`, `sale_line`, `sale_tender`, `credit_entry`, `receipt`
+- [ ] Completion use case: locks in the design's order, movements, cost snapshot, credit charge, outbox, audit
+- [ ] **INVARIANT (INV-3):** a completed sale's money cannot change. Test by attempting it through SQL as `omari_app`
+- [ ] **INVARIANT (INV-9):** cash, credit and external can never be `PROVIDER_VERIFIED`. Check constraint test
+- [ ] Sales list and detail on phone and web. Daily summary
+
+### 3.5 Sync push
+- [ ] Local queue: `op_id`, `seq`, schema version, staff id, `occurred_at`
+- [ ] `POST /v1/sync/push`: per-operation transaction and status, in `seq` order
+- [ ] `sync_op` records, `DUPLICATE` on replay returning the original result
+- [ ] `HELD` for revoked devices and suspended staff or businesses, with a review screen
+- [ ] Needs attention list on phone and web for `REJECTED` and `HELD`
+- [ ] Clock drift rules per design 6.7
+- [ ] Negative stock accepted on sync, flagged `NEGATIVE_ON_SYNC`
+- [ ] Customer de-duplication with `customer_alias`
+- [ ] Operation upgrade function per schema version, with a test using a frozen v1 payload
+- [ ] Sign-out refused with a non-empty queue. Daily reminder after 24 hours unsynced
+- [ ] Offline window enforcement
+
+### 3.6 Returns
+- [ ] `sale_return`, lines, restock or damaged, `refund` record with method
+- [ ] Cannot exceed sold less returned. Window and limit per role
+- [ ] Mistake correction as a full return with a reason
+- [ ] Credit balance reduction when returning a credit sale
+
+### 3.7 Attach details
+- [ ] `sale_detail_attachment`: lines must total the sale, movements at the original date, original money untouched
+
+**Exit criteria:** scenarios S1, S9, S10, S12 (with a cash original) pass as tests. Two phones at one branch sell through a 4-hour airplane-mode session with overlapping stock: nothing is lost, duplicated or silently wrong. Push is replay-safe under a test that drops each response. A frozen old-version operation is still accepted. The sync suite in design 14.3 is green.
+
+---
+
+# Phase 4: Layer One payments
+
+**Goal:** a customer pays by QR or USSD, the cashier knows only when it is true, the money reaches the merchant's wallet, and every payment reconciles.
+
+**Source gate:** "Test duplicate notifications, timeouts, late success, incorrect amounts and reversals. Reconcile a controlled live pilot."
+
+### 4.1 Settlement accounts
+- [ ] `settlement_account`, checks, states. One `ACTIVE` by partial unique index
+- [ ] Wallet name check where the provider offers it, OTP to the wallet's number
+- [ ] Operator wallet review queue
+- [ ] Provider payee created on activation
+- [ ] Change flow: step-up, review, cooling period, new payee, notices to old and new numbers, automatic retirement after last settlement
+- [ ] **INVARIANT (INV-8):** no code path updates a payee at the provider. Attempt destinations are immutable, enforced by a trigger
+
+### 4.2 Provider adapter
+- [ ] `CollectionProvider` per design 8.1, from the Docavra adapter
+- [ ] Memory provider scripted for every section 9 payment scenario
+- [ ] Real adapter tested against the Phase 0 fixtures, then against the sandbox
+- [ ] Platform fee from plan with a placeholder rate until OPEN-1, snapshot on the attempt
+
+### 4.3 Attempts and events
+- [ ] `payment_attempt` with all states, `provider_event`
+- [ ] Initiate use case: commit first, call outside the transaction, record the outcome
+- [ ] Webhook route: raw body, signature, store, `200`, queue
+- [ ] Event processing: find by reference, amount and currency check, transitions per design 4.6
+- [ ] Status query and backoff sweep. `CREATED` older than a minute becomes `UNKNOWN`
+- [ ] **INVARIANT (INV-5):** one sale, one completion, one set of movements under any order and duplication. Property test
+- [ ] **INVARIANT (INV-6):** one live attempt per tender, by partial unique index
+- [ ] **INVARIANT (INV-7):** only the payments module sets `SUCCEEDED`. Dependency rule plus test
+- [ ] **INVARIANT (INV-12, INV-13):** amount mismatch and late success raise exceptions and do not complete
+
+### 4.4 Digital sale on the phone
+- [ ] Create digital sale online, reserve stock, get token and sale code
+- [ ] `stock_reservation`, expiry sweep, status query before expiring, hard cap
+- [ ] Waiting screen: QR, USSD instructions, amount, expiry, Not paid yet state, Checking state, Paid state
+- [ ] Polling 2 seconds for 2 minutes then slower, plus push. Push tokens and notifications
+- [ ] Cancel a sale with a live attempt: blocked until the attempt resolves
+- [ ] Mixed tender: cash part abandoned on expiry, with a clear message
+
+### 4.5 Payment page
+- [ ] `(pay)` route, under 100 KB of JavaScript, plain form posts, meta refresh fallback
+- [ ] Sale view: verified business name, amount, items. Number and network entry, unticked opt-in, submit
+- [ ] Waiting, success with receipt, failure with retry. A paid token opens the receipt
+- [ ] Per-network instructions for a missed prompt, from Phase 0 facts
+- [ ] Rate limits per number, IP and token. Challenge on threshold
+
+### 4.6 Static QR
+- [ ] `static_pay_code` per branch, printable sticker from web, rotate
+- [ ] Amount entry page, hidden `CUSTOMER_INITIATED` sale, shown after completion in Needs details
+
+### 4.7 USSD
+- [ ] Gateway adapter from Phase 0
+- [ ] `ussd_session`, menu flow per design 7.14, message and time limits respected
+- [ ] Merchant code check digit, wrong-code limits
+- [ ] Charge dispatched after session close, with the proven delay
+- [ ] Optional opt-in step for new customers
+
+### 4.8 Reconciliation
+- [ ] Rolling-window import of provider transactions and settlements
+- [ ] Three-way match and actions per design 7.15
+- [ ] `settlement_batch`, `settlement_item`, `settlement_status`
+- [ ] Run screen in the console, and on-demand run
+
+### 4.9 Exceptions
+- [ ] `payment_exception` with kinds, owner, age, resolution codes
+- [ ] Merchant view in plain language, and late-success choice: complete or refund
+- [ ] Operator queue, provider refund action
+- [ ] Paid and Paid out shown per sale, and in a Payouts list
+
+### 4.10 Credit repayment by link
+- [ ] Payment link for a customer's balance. Attempt with `purpose = CREDIT_REPAYMENT`. Verified entry on success
+
+### 4.11 Live controlled test **(owner, client)**
+- [ ] Small real payments on MTN, Telecel and AT, between client-owned wallets: success, decline, timeout, late approval, duplicate delivery from a replay, a wallet change
+- [ ] Reconciled to the settlement statement to the pesewa, with evidence saved
+
+**Exit criteria:** S2 to S8, S11, S13, S14 and S15 pass as tests on the memory provider, and the applicable ones on the sandbox. The payment property test passes over 10,000 random event orders. The live controlled test reconciles exactly. A cashier sees Paid only for a provider-confirmed payment, including with the phone's network dropping mid-wait. The provider-outage flag stops new digital sales and leaves cash and credit working.
+
+---
+
+# Phase 5: Stock depth
+
+**Goal:** the stock features each pilot merchant type needs. Sequenced after payments because their logic extends completion, which must already be correct.
+
+**Source gate, remainder:** "Test simultaneous sales, reservation expiry, stock adjustments and refund handling."
+
+### 5.1 Batches and expiry
+- [ ] `batch`, `stock_batch_position`, `tracks_batches` per product, hidden unless on
+- [ ] Receipt captures batch and expiry when tracked
+- [ ] FEFO allocation at completion, `sale_line_allocation`, multiple movements, unallocated remainder flagged
+- [ ] Expired stock rule: warning, block for Cashier online, Manager override, flagged offline
+- [ ] Expiry alerts and write-off
+- [ ] Return to original batch. "Who bought batch X"
+- [ ] S16 passes
+
+### 5.2 Stock transfers
+- [ ] `stock_transfer`, lines, states. In-transit holding
+- [ ] Source cost and batches carried. Variance on receipt with a reason
+- [ ] Manager cancel of a sent transfer
+
+### 5.3 Stocktakes
+- [ ] `stocktake`, lines, blind count, whole or by category, barcode counting
+- [ ] Counts stored locally, posted online
+- [ ] Book captured at moment of count, trading continues
+- [ ] Review of variances and posting by Manager
+- [ ] `LATE_AFTER_STOCKTAKE` flag. S19 passes
+- [ ] Variance report, linked to recipes when an ingredient is affected
+
+### 5.4 Recipes
+- [ ] `RECIPE` kind, `recipe`, `recipe_version`, `recipe_component`
+- [ ] Consumption at completion, cost roll-up, version on the line
+- [ ] Shortfalls flag, never block (A11). No reservation
+- [ ] Return without automatic restock, Manager option
+- [ ] S17 passes
+
+**Exit criteria:** the stock property test now includes batches, transfers, stocktakes and recipes and passes over 10,000 sequences. Concurrent sales through FEFO allocate correctly. A pharmacy, a boutique, a market trader and a food vendor each complete a scripted day in a walk, with features off that they do not need.
+
+---
+
+# Phase 6: Customers, credit, consent and SMS
+
+**Goal:** the merchant knows their customers, collects what is owed and reaches people lawfully.
+
+**Source gate:** "Verify opt-outs, retries, recipient isolation, delivery tracking and report totals."
+
+### 6.1 Customers
+- [ ] Profile with purchase history, notes, balance
+- [ ] Creation from a paying number
+- [ ] Export: Owner, step-up, confirmation, audited. Import with attestation
+- [ ] Anonymise on request, keeping financial facts
+
+### 6.2 Credit book
+- [ ] Entries, balance, nightly proof (INV-11)
+- [ ] Offline cash repayment, flag on a negative balance
+- [ ] Limits, due dates, ageing, write-off with reason
+- [ ] Reminders, single and bulk
+- [ ] Opening balances import
+
+### 6.3 Consent
+- [ ] `consent_event` append-only, current state cached
+- [ ] Sources: payment page, USSD, staff, import attestation, and the wording version
+- [ ] Stop link page, inbound keyword if Phase 0 proved it
+- [ ] **INVARIANT (INV-10):** withdrawal stops marketing at once, including mid-send
+
+### 6.4 SMS foundation
+- [ ] `SmsGateway` with Frog, Arkesel and failover, from Docavra
+- [ ] Delivery reports, `sms_message`, segment counting
+- [ ] OTP moved onto this if a stopgap was used earlier
+- [ ] Sender IDs: shared default, request, operator approval, per-message
+
+### 6.5 SMS credits
+- [ ] Ledger with holds under a lock, packs, purchase on web through Omari's account
+- [ ] Plan allowance grants
+- [ ] **INVARIANT (INV-14):** never negative. Concurrency test
+
+### 6.6 Receipts by SMS
+- [ ] Automatic receipt when a number exists and setting is on, consuming a credit
+- [ ] Skipped with a notice when out of credits
+- [ ] Receipt page content complete, with provider-verified label
+
+### 6.7 Campaigns
+- [ ] Compose, audience, count and cost preview, schedule, daytime rule
+- [ ] Recipient build with consent, unique rows, resume after crash
+- [ ] Throttled send, re-check consent, failover, pause on no credits
+- [ ] Delivery results, opt-out counts
+- [ ] Operator pause, complaint recording, per-business volume limits
+- [ ] S18 passes
+
+**Exit criteria:** a withdrawn customer gets nothing, including in a campaign already running. Killing the worker mid-campaign causes no duplicates. A campaign in business A cannot include a customer of business B, by constraint. Credit ledgers balance under concurrency. A real SMS reaches all three networks, with its delivery report recorded.
+
+---
+
+# Phase 7: Expenses, tax and reports
+
+**Goal:** the merchant can see how the business is doing, and every figure can be defended.
+
+**Source gate:** "Verify ... report totals."
+
+### 7.1 Expenses
+- [ ] `expense`, categories, photo, edit and delete rules
+
+### 7.2 Tax settings
+- [ ] `tax_rule`, categories, effective dates, inclusive and exclusive, in `packages/core`
+- [ ] Off by default. Defaults editable, with a cited source (OPEN-9)
+- [ ] Line snapshots, receipt display, TIN on receipt
+- [ ] Parity test: phone and server tax agree on random baskets
+
+### 7.3 Rollups
+- [ ] Dirty-day marking from outbox, recompute job, four rollup tables
+- [ ] Nightly comparison with source, alert on difference
+- [ ] Last-updated and device-not-synced notices
+
+### 7.4 Reports
+- [ ] Every report in design 7.24, on web, with app views for daily summary, sales, stock, and credit
+- [ ] Verified and merchant-reported split on sales and payments. Product-detail coverage. Cost coverage
+- [ ] Profit report stating what it cannot see
+- [ ] PDF and CSV export, with a confirmation first. App print and share through `expo-print`
+- [ ] Permission checks per report
+
+### 7.5 Owner dashboard
+- [ ] Web home: today, this month, low stock, expiring, exceptions, unsettled, devices needing attention
+- [ ] All web management screens reviewed together for consistency
+
+**Exit criteria:** every report equals a direct source calculation on the seeded scenario set, tested. A late offline sale changes the correct past day within a job cycle. A month's report for a busy merchant opens in under 2 seconds.
+
+---
+
+# Phase 8: Plans, subscriptions and platform fees
+
+**Goal:** Omari can charge for itself, and missing a payment never endangers a merchant's records. Needs OPEN-1 from the client.
+
+### 8.1 Plans
+- [ ] `plan` as data, console screens, limits enforced on branches, staff and devices
+- [ ] Platform fee rate per plan, feeding the attempt snapshot, replacing the Phase 4 placeholder
+- [ ] Monthly SMS allowance
+
+### 8.2 Subscriptions
+- [ ] States per design 4.6. Trial. Monthly invoice, payment link by SMS, web payment
+- [ ] Grace, `PAST_DUE`, `SUSPENDED`. Suspended turns off digital payments and campaigns, and keeps cash, credit, reading and export
+- [ ] Operator manual payment and grants, with reasons
+- [ ] Nothing in the iOS app links to purchase (design 11.5)
+
+### 8.3 Revenue reporting
+- [ ] Console figures: subscriptions, platform fees from settlements, SMS margin, by month
+- [ ] Reconcile platform fees against provider settlements to Omari's account
+
+**Exit criteria:** a suspended merchant can still sell for cash and export everything. Fees on the attempt, in the settlement and in the console agree in a live test. A plan change affects only new attempts.
+
+---
+
+# Phase 9: Pilot hardening, store release, live rehearsal
+
+**Goal:** ready for real merchants and real money.
+
+**Source gate:** "First pilot release: Stages 1 to 4, following partner validation in Stage 0."
+
+### 9.1 Hardening
+- [ ] Load test at design 1.4's burst numbers on staging
+- [ ] Security review of auth, tenancy, payment and upload paths. Fix findings
+- [ ] Dependency audit, secret scan, least-privilege review of database roles
+- [ ] Rate limits reviewed against real flows
+- [ ] All monitors and alerts in design 13.2 firing in a staged test
+- [ ] Sentry and logs verified free of phone numbers, tokens and Ghana Card data
+
+### 9.2 Recovery
+- [ ] Backup restored to a clean environment, timed and recorded
+- [ ] All runbooks in design 13.3 written. Provider outage, wrong wallet and restore rehearsed
+- [ ] Rollback plan for API, web and mobile, with EAS Update and a forced-update test
+
+### 9.3 Store release **(owner, client)**
+- [ ] Store listings, privacy policy URL, data safety and financial declarations
+- [ ] Demo account pre-approved in production for review
+- [ ] Android production release, then iOS. Android may lead if iOS review delays (risk in design 16.1)
+
+### 9.4 Pilot operations **(client, owner)**
+- [ ] Pilot targets confirmed, city and first merchants (OPEN-3)
+- [ ] Merchant agreement version published, privacy notices live, DPC registration done
+- [ ] Operators trained on console, verification, exceptions
+- [ ] Merchant training material: how to check the name on a QR page, why Paid and Paid out differ, what Omari never asks
+- [ ] Help screens in the app
+
+### 9.5 Live rehearsal
+- [ ] Design 14.4 run end to end with real money
+- [ ] Full S1 to S21 pass recorded as the exit report
+
+### 9.6 Pilot run
+- [ ] First 3 to 5 merchants, flags on one at a time. Daily reconciliation by hand alongside the job
+- [ ] Widen to 10 to 20 when a clean week passes
+- [ ] Weekly measure against design 1.7, reviewed with the client
+
+**Exit criteria:** source plan evaluation areas meet the agreed targets over the pilot period, or the owner and client agree what changes before more merchants join. Zero unexplained money differences at any point.
+
+---
+
+# Phase 10: Bank assessment access
+
+**Goal:** a business can show a bank its record, on its own terms. Needs a bank and LEGAL-VERIFY on the Credit Reporting Act.
+
+**Source gate:** "Pilot with a participating bank. Verify data completeness, access logs and permission boundaries."
+
+### 10.1 Bank realm
+- [ ] `bank`, `bank_user`, email, password and TOTP, onboarding by operators
+- [ ] `(bank)` route group on `bank.<domain>`
+
+### 10.2 Authorisation
+- [ ] `data_authorization`: scope, period, step-up, revoke effective at once, expiry
+- [ ] **INVARIANT (INV-16):** no authorisation, no read. Per-query check, adversarial test
+- [ ] Owner sees every read
+
+### 10.3 Reports
+- [ ] Sales value, frequency, consistency, seasonality, inventory activity
+- [ ] Verified, merchant-reported and business-supplied always separate, with refunds, reversals and adjustments identified, and a coverage statement
+- [ ] No score, rating or recommendation (D22)
+- [ ] Customer contacts excluded by default
+- [ ] Watermarked exports, `report_access_log`, loan application reference
+- [ ] Business-supplied documents with their own label
+
+### 10.4 Bank fees
+- [ ] Billing per the client's model (OPEN-1)
+
+**Exit criteria:** S22 passes. A participating bank reviews real reports and records what is missing. Access logs are complete. Permission boundaries hold under the adversarial suite.
+
+---
+
+# Phase 11: Layer Two direct bank settlement
+
+**Goal:** customer payments settle directly to a business's bank account.
+
+**Source gate:** "Prove end-to-end bank receipts and reconciliation before enabling more businesses."
+
+- [ ] Partner confirms collection and settlement route for each customer wallet network (a bank API alone does not create one)
+- [ ] `settlement_account.kind = BANK`, verification through the bank, same change controls
+- [ ] Bank adapter, receipt matching in reconciliation
+- [ ] Per-business routing, new attempts only, with attempts keeping their snapshot
+- [ ] Financing evidence gains bank receipt visibility
+
+**Exit criteria:** end-to-end bank receipts reconcile to the pesewa for a controlled group before anyone else is enabled.
+
+---
+
+# Phase 12: Lending arrangements and expansion
+
+**Goal:** agreed repayment features where partner APIs and mandates support them, and more capacity.
+
+**Source gate:** "Validate mandate changes, repayment records, recovery procedures, load handling and production support."
+
+- [ ] Only against a signed agreement between bank and business. Nothing here is built on assumption
+- [ ] Mandate records, changes, repayment records, recovery procedures
+- [ ] Added providers, capacity work based on observed load
+
+---
+
+# Tracks after the pilot
+
+Order is set by the client with the owner, based on pilot learning.
+
+| Track | Summary | Depends on |
+|---|---|---|
+| Marketplace | Public listings, orders, customer identity, delivery or pickup choice | Pilot learning, its own discovery and design pass |
+| Recap Express | A separate project and codebase, its own design docs | Marketplace, or starts with in-person and phone sales |
+| GhQR | Interoperable QR as another channel | An acquirer relationship held by the client |
+| GRA E-VAT | Fiscal invoices through Docavra's adapter | GRA onboarding per merchant |
+| Local languages | Twi, Hausa, Dagbani in the merchant app and USSD | Catalogue exists from day one |
+| Bluetooth printers | Thermal receipts | A native module, tested per printer model |
+| Cards | On the payment page | Adapter already supports it |
+| Suppliers and payables | Supplier ledger | Free-text names already captured |
+| Cash drawer | Shift cash counts | Pilot feedback |
+| Automated identity checks | Ghana Card verification vendor | Volume (OPEN-7) |
+| Faster payouts or direct-wallet route | If merchants reject next-day payout | Provider and telco partnerships |
+
+---
+
+# Cross-phase: things that must not be deferred
+
+These are built in the phase that first needs them. Deferring any of them means retrofitting.
+
+| Item | Built in |
+|---|---|
+| Tenant isolation with RLS and its guard | Phase 0 |
+| Money and quantity types | Phase 0 |
+| Audit | Phase 0, wired in from the first write |
+| Idempotency | Phase 0 middleware, mandatory from the first money endpoint |
+| Permission checks and the startup guard | Phase 1 |
+| Device identity on every operation | Phase 1 |
+| String catalogue for all UI text | Phase 0, even though only English ships |
+| Sync operation versioning | Phase 3, from the first operation |
+| Evidence classes | Phase 3, from the first tender |
+| Stock movements as the source of truth | Phase 2 |
+| Effective-dated settings for money | Phase 1 platform settings |
+| API compatibility with old apps | Phase 0 rule, enforced from the first store release |
+
+# Deferred, deliberately
+
+Credit scoring (never, per D22). Marketplace. Delivery. GhQR. Cards. GRA submission. Printers. Supplier ledger. Production batches. Sub-recipes. Cash drawer reconciliation. Loyalty. Payroll. Live connections to phones. Certificate pinning. Table partitioning and read replicas. Local languages. Per-branch wallets. Automated ID checks.
+
+Each is excluded from the pilot and none is precluded by the data model.

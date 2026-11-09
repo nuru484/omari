@@ -1,0 +1,121 @@
+/**
+ * The stable error codes, their HTTP status and the plain message a person
+ * sees. The phone maps codes offline from here, so a code never changes
+ * meaning; add a new one instead.
+ */
+export const ERRORS = {
+  APP_VERSION_TOO_OLD: {
+    message: "Update Omari to keep taking payments.",
+    status: 426,
+  },
+  AMOUNT_MISMATCH: {
+    message: "The amount does not match. Check it and try again.",
+    status: 422,
+  },
+  ATTEMPT_IN_PROGRESS: {
+    message: "A payment is already in progress. Wait for it to finish.",
+    status: 409,
+  },
+  BUSINESS_NOT_APPROVED: {
+    message: "Your business is not approved yet.",
+    status: 403,
+  },
+  BUSINESS_SUSPENDED: {
+    message: "This business is suspended. Contact Omari support.",
+    status: 403,
+  },
+  CONFLICT: {
+    message: "This was changed by someone else. Refresh and try again.",
+    status: 409,
+  },
+  DEVICE_PENDING: {
+    message: "This phone is waiting for the owner to approve it.",
+    status: 403,
+  },
+  DEVICE_REVOKED: {
+    message: "This phone has been removed from the business.",
+    status: 403,
+  },
+  FORBIDDEN: { message: "You do not have permission to do this.", status: 403 },
+  IDEMPOTENCY_KEY_REUSED: {
+    message: "This request was already sent with different details.",
+    status: 422,
+  },
+  INSUFFICIENT_SMS_CREDITS: {
+    message: "Not enough SMS credits. Buy more to send.",
+    status: 402,
+  },
+  INSUFFICIENT_STOCK: {
+    message: "There is not enough stock for this item.",
+    status: 409,
+  },
+  INTERNAL: {
+    message: "Something went wrong on our side. Try again.",
+    status: 500,
+  },
+  NO_ACTIVE_SETTLEMENT_ACCOUNT: {
+    message: "This shop cannot take payments right now.",
+    status: 409,
+  },
+  NO_CONSENT: {
+    message: "This customer has not agreed to get messages.",
+    status: 403,
+  },
+  NOT_FOUND: { message: "We could not find that.", status: 404 },
+  OFFLINE_WINDOW_EXCEEDED: {
+    message:
+      "This phone has been offline too long. Connect to the internet to keep selling.",
+    status: 422,
+  },
+  PAYMENT_RATE_LIMITED: {
+    message: "Too many tries. Wait a few minutes and try again.",
+    status: 429,
+  },
+  PROVIDER_UNAVAILABLE: {
+    message:
+      "Mobile money is not working right now. Try again soon, or take cash.",
+    status: 503,
+  },
+  RATE_LIMITED: {
+    message: "Too many tries. Wait a few minutes and try again.",
+    status: 429,
+  },
+  SALE_EXPIRED: {
+    message: "This sale has expired. Ask the shop for a new one.",
+    status: 410,
+  },
+  SALE_NOT_PAYABLE: { message: "This sale cannot be paid now.", status: 409 },
+  STEP_UP_REQUIRED: {
+    message: "Enter the code we sent you to confirm.",
+    status: 403,
+  },
+  UNAUTHENTICATED: { message: "Please sign in again.", status: 401 },
+  VALIDATION_FAILED: {
+    message: "Some details are not right. Check them and try again.",
+    status: 400,
+  },
+} as const satisfies Record<string, { message: string; status: number }>;
+
+export type ErrorCode = keyof typeof ERRORS;
+
+/** An expected failure with a stable code. `message` is for logs; people see the catalogue's. */
+export class AppError extends Error {
+  readonly code: ErrorCode;
+  readonly details: unknown;
+  readonly status: number;
+
+  constructor(
+    code: ErrorCode,
+    message: string = ERRORS[code].message,
+    details?: unknown,
+  ) {
+    super(message);
+    this.name = "AppError";
+    this.code = code;
+    this.status = ERRORS[code].status;
+    this.details = details;
+  }
+}
+
+export const isErrorCode = (value: unknown): value is ErrorCode =>
+  typeof value === "string" && Object.hasOwn(ERRORS, value);
