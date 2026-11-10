@@ -700,6 +700,9 @@ model Branch {
   stockExceptions StockException[]
   payCodes        StaticPayCode[]
 
+  transfersOut StockTransfer[] @relation("transferFrom")
+  transfersIn  StockTransfer[] @relation("transferTo")
+
   @@id([businessId, id])
   @@map("branch")
 }
@@ -838,6 +841,8 @@ model Variant {
 
   batches Batch[]
 
+  transferLines StockTransferLine[]
+
   @@id([businessId, id])
   @@index([businessId, productId])
   @@index([businessId, updatedAt, id])
@@ -863,6 +868,8 @@ model SellingUnit {
   branchPrices BranchPriceOverride[]
   priceChanges SellingUnitPrice[]
   receiptLines StockReceiptLine[]
+
+  transferLines StockTransferLine[]
 
   @@id([businessId, id])
   @@index([businessId, variantId])
@@ -1966,6 +1973,8 @@ model Batch {
   receiptLines StockReceiptLine[]
   allocations  SaleLineAllocation[]
 
+  transferLines StockTransferLine[]
+
   @@id([businessId, id])
   @@unique([businessId, variantId, number])
   @@index([businessId, expiresOn])
@@ -2006,4 +2015,78 @@ model SaleLineAllocation {
   @@index([businessId, saleLineId])
   @@index([businessId, batchId])
   @@map("sale_line_allocation")
+}
+
+enum StockTransferStatus {
+  /// It has left the source branch and is on its way.
+  SENT
+  RECEIVED
+  /// Called back by a manager before it arrived: its stock is at the source again.
+  CANCELLED
+}
+
+/// Stock sent from one branch to another (design 7.7). Sending takes it out
+/// of the source; until the destination confirms it, it is in transit and
+/// in neither branch's position.
+model StockTransfer {
+  businessId   String              @map("business_id") @db.Uuid
+  id           String              @db.Uuid
+  /// T and six digits, to say which one over the phone.
+  number       String              @db.VarChar(12)
+  fromBranchId String              @map("from_branch_id") @db.Uuid
+  toBranchId   String              @map("to_branch_id") @db.Uuid
+  status       StockTransferStatus @default(SENT)
+  note         String?             @db.VarChar(300)
+  sentBy       String              @map("sent_by") @db.Uuid
+  sentAt       DateTime            @default(now()) @map("sent_at") @db.Timestamptz(6)
+  /// Who confirmed it at the destination, or called it back, and when.
+  closedBy     String?             @map("closed_by") @db.Uuid
+  closedAt     DateTime?           @map("closed_at") @db.Timestamptz(6)
+  /// Why it was called back.
+  cancelReason String?             @map("cancel_reason") @db.VarChar(300)
+
+  from  Branch              @relation("transferFrom", fields: [businessId, fromBranchId], references: [businessId, id], onDelete: Restrict)
+  to    Branch              @relation("transferTo", fields: [businessId, toBranchId], references: [businessId, id], onDelete: Restrict)
+  lines StockTransferLine[]
+
+  @@id([businessId, id])
+  @@unique([businessId, number])
+  @@index([businessId, fromBranchId, sentAt])
+  @@index([businessId, toBranchId, sentAt])
+  @@map("stock_transfer")
+}
+
+/// One item on a transfer, counted the way it was packed. Its lines never
+/// change once sent, but for what the destination found.
+model StockTransferLine {
+  businessId       String            @map("business_id") @db.Uuid
+  id               String            @db.Uuid
+  transferId       String            @map("transfer_id") @db.Uuid
+  position         Int
+  variantId        String            @map("variant_id") @db.Uuid
+  sellingUnitId    String            @map("selling_unit_id") @db.Uuid
+  /// The batch sent, for a product that tracks batches.
+  batchId          String?           @map("batch_id") @db.Uuid
+  /// How many of the selling unit, in thousandths.
+  count            BigInt
+  /// Thousandths of the base unit the selling unit held when it was sent.
+  factor           BigInt
+  /// Thousandths of the base unit sent.
+  baseQuantity     BigInt            @map("base_quantity")
+  /// What one base unit cost at the source when it left, in thousandths of
+  /// a pesewa: the cost it arrives at.
+  unitCost         BigInt?           @map("unit_cost")
+  /// Thousandths of the base unit the destination found; null until then.
+  receivedQuantity BigInt?           @map("received_quantity")
+  /// Why what arrived differs from what was sent.
+  varianceReason   AdjustmentReason? @map("variance_reason")
+
+  transfer StockTransfer @relation(fields: [businessId, transferId], references: [businessId, id], onDelete: Restrict)
+  variant  Variant       @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict)
+  unit     SellingUnit   @relation(fields: [businessId, sellingUnitId], references: [businessId, id], onDelete: Restrict)
+  batch    Batch?        @relation(fields: [businessId, batchId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, transferId])
+  @@map("stock_transfer_line")
 }

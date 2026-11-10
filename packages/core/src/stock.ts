@@ -351,3 +351,128 @@ export const zExpiryCheck = z.strictObject({
     .min(1)
     .max(200),
 });
+
+export const TRANSFER_STATUSES = ["SENT", "RECEIVED", "CANCELLED"] as const;
+export type TransferStatus = (typeof TRANSFER_STATUSES)[number];
+
+const TRANSFER_WORDS: Record<TransferStatus, string> = {
+  CANCELLED: "Called back",
+  RECEIVED: "Received",
+  SENT: "On its way",
+};
+export const transferWord = (status: TransferStatus): string =>
+  TRANSFER_WORDS[status];
+
+/**
+ * Stock sent from one branch to another (design 7.7). Each line is counted
+ * the way it is packed, a carton as a carton, and names its batch where
+ * the product keeps batches. `id` is made by whoever sends it, so sending
+ * it twice sends once.
+ */
+export const zTransferInput = z
+  .strictObject({
+    fromBranchId: zId,
+    id: zId,
+    lines: z
+      .array(
+        z.strictObject({
+          /** The batch sent, for a product that tracks batches; null for stock with no batch. */
+          batchId: zId.nullable().default(null),
+          /** How many of the selling unit: "3" cartons is "3000". */
+          count: positive,
+          id: zId,
+          unitId: zId,
+        }),
+      )
+      .min(1)
+      .max(200),
+    note: zNote.nullable(),
+    toBranchId: zId,
+  })
+  .superRefine((transfer, ctx) => {
+    if (transfer.fromBranchId === transfer.toBranchId)
+      ctx.addIssue({
+        code: "custom",
+        message: "Choose another branch to send to",
+        path: ["toBranchId"],
+      });
+    const ids = transfer.lines.map((line) => line.id);
+    if (new Set(ids).size !== ids.length)
+      ctx.addIssue({
+        code: "custom",
+        message: "A line is there twice",
+        path: ["lines"],
+      });
+  });
+export type TransferInput = z.infer<typeof zTransferInput>;
+
+/**
+ * What arrived, for the lines that differ from what was sent: how many of
+ * the line's own unit, and why. A line not named arrived as sent.
+ */
+export const zTransferReceive = z.strictObject({
+  lines: z
+    .array(
+      z.strictObject({
+        /** How many of the line's selling unit arrived, in thousandths. Nothing is "0". */
+        count: zQuantity.refine((n) => n >= 0n, "Cannot be below zero"),
+        id: zId,
+        reason: z.enum(ADJUSTMENT_REASONS),
+      }),
+    )
+    .max(200)
+    .default([]),
+});
+export type TransferReceive = z.infer<typeof zTransferReceive>;
+
+/** A manager calls a transfer back before it arrives, saying why. */
+export const zTransferCancel = z.strictObject({
+  reason: z.string().trim().min(3).max(300),
+});
+
+export const zTransferFilter = z.strictObject({
+  after: zId.optional(),
+  /** Transfers out of or into this branch. */
+  branchId: zId.optional(),
+  status: z.enum(TRANSFER_STATUSES).optional(),
+});
+
+/** A transfer in a list. */
+export interface TransferRow {
+  closedAt: null | string;
+  from: { id: string; name: string };
+  id: string;
+  lines: number;
+  number: string;
+  sentAt: string;
+  status: TransferStatus;
+  to: { id: string; name: string };
+}
+
+/** One item on a transfer. Quantities in thousandths. */
+export interface TransferLineView {
+  baseQuantity: string;
+  baseUnit: string;
+  batch: null | { expiresOn: null | string; id: string; number: string };
+  /** How many of the selling unit were sent. */
+  count: string;
+  id: string;
+  product: string;
+  /** Why what arrived differs from what was sent. */
+  reason: AdjustmentReason | null;
+  /** Thousandths of the base unit the destination found; null until it has. */
+  received: null | string;
+  unit: string;
+  variant: null | string;
+  variantId: string;
+}
+
+/** A transfer, whole. */
+export interface TransferView extends Omit<TransferRow, "lines"> {
+  cancelReason: null | string;
+  /** Who confirmed it at the destination, or called it back. */
+  closedBy: null | string;
+  lines: TransferLineView[];
+  note: null | string;
+  sentBy: null | string;
+}

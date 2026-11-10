@@ -8,12 +8,23 @@ import {
   zBatchCorrection,
   zBatchFilter,
   zWriteOffInput,
+  zTransferCancel,
+  zTransferFilter,
+  zTransferInput,
+  zTransferReceive,
 } from "@omari/core";
 import { Router } from "express";
 import { z } from "zod";
 
 import { access } from "../../platform/access";
 import { personOf, requirePerson } from "../identity";
+import {
+  cancelTransfer,
+  getTransfer,
+  listTransfers,
+  receiveTransfer,
+  sendTransfer,
+} from "./transfers.usecase";
 import {
   batchBuyers,
   correctBatch,
@@ -37,6 +48,7 @@ const zBusiness = z.strictObject({ businessId: zId });
 const zVariant = z.strictObject({ businessId: zId, variantId: zId });
 const zReceipt = z.strictObject({ businessId: zId, receiptId: zId });
 const zBatch = z.strictObject({ batchId: zId, businessId: zId });
+const zTransfer = z.strictObject({ businessId: zId, transferId: zId });
 const zAfter = z.strictObject({ after: zId.optional() });
 const zReceiptFilter = z.strictObject({
   after: zId.optional(),
@@ -103,6 +115,59 @@ export function stockRoutes(): Router {
       const { businessId } = zBusiness.parse(req.params);
       const input = zWriteOffInput.parse(req.body);
       res.status(201).json(await writeOff(personOf(res), businessId, input));
+    },
+  );
+
+  // Stock between branches (design 7.7).
+  const transfers = `${base}/transfers`;
+  router.get(transfers, VIEW, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    const filter = zTransferFilter.parse(req.query);
+    res.json(await listTransfers(personOf(res), businessId, filter));
+  });
+  router.post(
+    transfers,
+    access("transfer.create"),
+    requirePerson,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      const input = zTransferInput.parse(req.body);
+      res
+        .status(201)
+        .json(await sendTransfer(personOf(res), businessId, input));
+    },
+  );
+  router.get(
+    `${transfers}/:transferId`,
+    VIEW,
+    requirePerson,
+    async (req, res) => {
+      const { businessId, transferId } = zTransfer.parse(req.params);
+      res.json(await getTransfer(personOf(res), businessId, transferId));
+    },
+  );
+  router.post(
+    `${transfers}/:transferId/receive`,
+    access("transfer.receive"),
+    requirePerson,
+    async (req, res) => {
+      const { businessId, transferId } = zTransfer.parse(req.params);
+      const input = zTransferReceive.parse(req.body ?? {});
+      res.json(
+        await receiveTransfer(personOf(res), businessId, transferId, input),
+      );
+    },
+  );
+  router.post(
+    `${transfers}/:transferId/cancel`,
+    ADJUST,
+    requirePerson,
+    async (req, res) => {
+      const { businessId, transferId } = zTransfer.parse(req.params);
+      const { reason } = zTransferCancel.parse(req.body);
+      res.json(
+        await cancelTransfer(personOf(res), businessId, transferId, reason),
+      );
     },
   );
 
