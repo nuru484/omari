@@ -1,0 +1,171 @@
+import { newId } from "@omari/core";
+
+import type { Prisma } from "../../../generated/prisma/client";
+
+import { writeAudit } from "../../platform/audit";
+import { type Tx } from "../../platform/db";
+import { alert } from "../../platform/logging";
+import { appendEvent } from "../../platform/outbox";
+import { completeDigitalSale } from "../sales";
+import { decide, type Signal } from "./domain/attempt-machine";
+import type { AttemptStatus } from "./domain/pay-state";
+
+type ExceptionKind = "AMOUNT_MISMATCH" | "DUPLICATE_PAYMENT" | "LATE_SUCCESS";
+
+/** What the provider said beyond the signal itself, when it said. */
+export interface Reported {
+  feeMinor: bigint | null;
+  providerReference: null | string;
+}
+
+/**
+ * Keeps a payment that did not end the way a payment should for a person
+ * (INV-12, INV-13): once an attempt and kind, so saying a thing twice
+ * raises it once.
+ */
+async function raise(
+  tx: Tx,
+  found: {
+    attemptId: string;
+    businessId: string;
+    detail: Prisma.InputJsonObject;
+    kind: ExceptionKind;
+    saleId: string;
+  },
+): Promise<void> {
+  const { attemptId, businessId, kind } = found;
+  const already = await tx.paymentException.count({
+    where: { attemptId, businessId, kind },
+  });
+  if (already > 0) return;
+  const id = newId();
+  await tx.paymentException.create({
+    data: {
+      attemptId,
+      businessId,
+      detail: found.detail,
+      id,
+      kind,
+      saleId: found.saleId,
+    },
+  });
+  await writeAudit(tx, {
+    action: "payment.exception_raised",
+    actor: { id: null, type: "SYSTEM" },
+    after: { kind, ...found.detail },
+    realm: "SYSTEM",
+    resource: { id, type: "payment_exception" },
+  });
+  await appendEvent(tx, {
+    aggregateId: id,
+    aggregateType: "payment_exception",
+    payload: { attemptId, businessId, exceptionId: id, kind },
+    type: "payment.exception_raised",
+  });
+  alert("payment exception raised", { attemptId, businessId, kind });
+}
+
+/**
+ * Applies one thing learned about an attempt, inside the caller's
+ * transaction: from a provider's signed event, from asking the provider,
+ * or from the clock. The attempt's row is locked first, so two signals for
+ * one attempt wait for each other, and the pure table in
+ * `domain/attempt-machine.ts` decides what the signal does.
+ *
+ * This is the only place an attempt's status changes after it is made, and
+ * so the only place that can mark one succeeded (INV-7).
+ *
+ * Returns null when nothing is left for a person, or the kind of exception
+ * that was raised: a wrong amount never completes a sale (INV-12), and
+ * money for a sale that can no longer be completed is never completed by
+ * itself and never dropped (INV-13).
+ */
+export async function applySignal(
+  tx: Tx,
+  attemptId: string,
+  signal: Signal,
+  via: "EVENT" | "RECONCILIATION" | "STATUS_QUERY",
+  reported: Reported = { feeMinor: null, providerReference: null },
+  now: Date = new Date(),
+): Promise<ExceptionKind | null> {
+  const [attempt] = await tx.$queryRaw<
+    {
+      amount: bigint;
+      business_id: string;
+      platform_fee: bigint;
+      provider_reference: null | string;
+      sale_id: string;
+      status: AttemptStatus;
+    }[]
+  >`
+    SELECT a.amount, a.business_id, a.platform_fee, a.provider_reference,
+           a.status, t.sale_id
+    FROM payment_attempt a
+    JOIN sale_tender t ON t.business_id = a.business_id AND t.id = a.tender_id
+    WHERE a.id = ${attemptId}::uuid
+    FOR UPDATE OF a`;
+  if (!attempt) return null;
+  const decision = decide(attempt, signal);
+  if (decision.to === null) return null;
+
+  const paid = signal.kind === "succeeded";
+  const final = decision.to === "SUCCEEDED" || decision.to === "FAILED";
+  await tx.paymentAttempt.updateMany({
+    data: {
+      status: decision.to,
+      version: { increment: 1 },
+      ...(decision.failureCode ? { failureCode: decision.failureCode } : {}),
+      // Nothing more to ask once it is final; a stale one is asked at once.
+      ...(final ? { nextCheckAt: null } : {}),
+      ...(signal.kind === "stale" ? { nextCheckAt: now } : {}),
+      ...(paid ? { confirmedAt: now, confirmedVia: via } : {}),
+      // What the merchant is paid out: the amount less both fees (D16).
+      ...(paid && reported.feeMinor !== null
+        ? {
+            netAmount:
+              attempt.amount - reported.feeMinor - attempt.platform_fee,
+            providerFee: reported.feeMinor,
+          }
+        : {}),
+      ...(paid && reported.providerReference && !attempt.provider_reference
+        ? { providerReference: reported.providerReference }
+        : {}),
+    },
+    where: { id: attemptId },
+  });
+
+  const about = {
+    attemptId,
+    businessId: attempt.business_id,
+    saleId: attempt.sale_id,
+  };
+  if (decision.exception && signal.kind === "succeeded") {
+    await raise(tx, {
+      ...about,
+      detail: {
+        asked: attempt.amount.toString(),
+        confirmed: signal.amountMinor.toString(),
+        currency: signal.currency,
+      },
+      kind: decision.exception,
+    });
+    return decision.exception;
+  }
+  if (!decision.settle) return null;
+  if (await completeDigitalSale(tx, attempt.sale_id, now)) return null;
+
+  // The money moved, and the sale cannot take it: another payment already
+  // completed it, or its time ran out. A person decides (design 7.15).
+  const sale = await tx.sale.findFirstOrThrow({
+    select: { status: true },
+    where: { id: attempt.sale_id },
+  });
+  const kind =
+    sale.status === "COMPLETED" ? "DUPLICATE_PAYMENT" : "LATE_SUCCESS";
+  await raise(tx, {
+    ...about,
+    detail: { amount: attempt.amount.toString(), saleStatus: sale.status },
+    kind,
+  });
+  return kind;
+}

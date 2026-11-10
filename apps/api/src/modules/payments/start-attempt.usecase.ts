@@ -67,6 +67,8 @@ export async function startAttempt(
         businessId,
         channel: "QR_DYNAMIC",
         id,
+        // The sweep asks the provider about it from here on, until it is final.
+        nextCheckAt: new Date(Date.now() + 30_000),
         payerMsisdn: payer.msisdn,
         payerNetwork: payer.network,
         platformFee: created.platformFee,

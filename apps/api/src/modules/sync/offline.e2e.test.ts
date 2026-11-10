@@ -103,7 +103,9 @@ async function sell(phone: { code: string; db: Db }, pieces: number, at: Date) {
 
 const book = (shop: { businessId: string; variantId: string }) =>
   withTenant(shop.businessId, async (tx) => ({
-    exceptions: await tx.stockException.count(),
+    exceptions: await tx.stockException.count({
+      where: { kind: "NEGATIVE_STOCK" },
+    }),
     moved: (
       await tx.stockMovement.aggregate({
         _sum: { quantity: true },

@@ -102,6 +102,23 @@ export async function approvedShop(personId: string, onHand = 20_000n) {
         variantId,
       },
     }),
+    // Stock is on hand because a movement put it there (INV-4): the nightly
+    // ledger check, which another test runs over this whole database, would
+    // rightly flag a position that nothing explains.
+    opsDb.stockMovement.create({
+      data: {
+        branchId,
+        businessId,
+        id: newId(),
+        occurredAt: new Date(),
+        quantity: onHand,
+        sourceId: variantId,
+        sourceLineId: variantId,
+        sourceType: "opening",
+        type: "OPENING",
+        variantId,
+      },
+    }),
     opsDb.stockPosition.create({
       data: { branchId, businessId, onHand, variantId },
     }),

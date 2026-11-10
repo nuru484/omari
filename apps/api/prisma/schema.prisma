@@ -1467,21 +1467,26 @@ model PaymentAttempt {
   confirmedVia     ConfirmedVia?        @map("confirmed_via")
   version          Int                  @default(1)
 
+  /// When the provider is asked about it next, while nothing is final, and
+  /// how often it has been asked: the wait grows with each (design 7.11).
+  nextCheckAt         DateTime? @map("next_check_at") @db.Timestamptz(6)
+  checks              Int       @default(0)
   /// The provider's own reference for the charge, once it gives one.
-  providerReference   String? @map("provider_reference") @db.VarChar(80)
+  providerReference   String?   @map("provider_reference") @db.VarChar(80)
   /// Omari's fee in pesewas, worked out when the attempt is made and sent
   /// with the charge: a later change of rate does not touch it (D16).
-  platformFee         BigInt  @default(0) @map("platform_fee")
+  platformFee         BigInt    @default(0) @map("platform_fee")
   /// What the provider took, from its event or its settlement record.
-  providerFee         BigInt? @map("provider_fee")
+  providerFee         BigInt?   @map("provider_fee")
   /// The amount less both fees: what the merchant is paid out.
-  netAmount           BigInt? @map("net_amount")
+  netAmount           BigInt?   @map("net_amount")
   /// Where the money goes, fixed when the attempt is made and never
   /// changed (INV-8): a later change of wallet cannot redirect it.
-  settlementAccountId String? @map("settlement_account_id") @db.Uuid
-  providerPayeeCode   String? @map("provider_payee_code") @db.VarChar(80)
+  settlementAccountId String?   @map("settlement_account_id") @db.Uuid
+  providerPayeeCode   String?   @map("provider_payee_code") @db.VarChar(80)
 
   tender            SaleTender         @relation(fields: [businessId, tenderId], references: [businessId, id], onDelete: Restrict)
+  exceptions        PaymentException[]
   settlementAccount SettlementAccount? @relation(fields: [businessId, settlementAccountId], references: [businessId, id], onDelete: Restrict)
 
   @@id([businessId, id])
@@ -1489,6 +1494,49 @@ model PaymentAttempt {
   @@index([businessId, tenderId])
   @@index([businessId, settlementAccountId])
   @@map("payment_attempt")
+}
+
+enum PaymentExceptionKind {
+  AMOUNT_MISMATCH
+  LATE_SUCCESS
+  DUPLICATE_PAYMENT
+  ORPHAN_PROVIDER_TXN
+  UNRESOLVED_PENDING
+  SETTLEMENT_MISMATCH
+  PROVIDER_REVERSAL
+}
+
+enum PaymentExceptionStatus {
+  OPEN
+  RESOLVED
+}
+
+/// A payment that did not end the way a payment should, kept for a person
+/// (design 7.15): money that moved is never silently completed and never
+/// dropped (INV-12, INV-13). One of a kind an attempt.
+model PaymentException {
+  businessId String                 @map("business_id") @db.Uuid
+  id         String                 @db.Uuid
+  kind       PaymentExceptionKind
+  status     PaymentExceptionStatus @default(OPEN)
+  attemptId  String?                @map("attempt_id") @db.Uuid
+  saleId     String?                @map("sale_id") @db.Uuid
+  /// What was found: amounts in pesewas as strings, and the like.
+  detail     Json
+  /// How it was put right, by whom (a member or an operator) and when.
+  resolution String?                @db.VarChar(40)
+  resolvedBy String?                @map("resolved_by") @db.Uuid
+  resolvedAt DateTime?              @map("resolved_at") @db.Timestamptz(6)
+  note       String?                @db.VarChar(300)
+  createdAt  DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  attempt PaymentAttempt? @relation(fields: [businessId, attemptId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@unique([businessId, attemptId, kind])
+  @@index([businessId, status, createdAt])
+  @@index([status, createdAt])
+  @@map("payment_exception")
 }
 
 /// What a provider told us, stored before anything acts on it. Global: the
@@ -1507,6 +1555,8 @@ model ProviderEvent {
   processedAt     DateTime? @map("processed_at") @db.Timestamptz(6)
   /// Why processing stopped short, or what it found and left for a person.
   processingError String?   @map("processing_error") @db.VarChar(200)
+  /// How often processing was tried: one that keeps failing is left for a person.
+  attempts        Int       @default(0)
 
   @@unique([provider, eventId])
   @@index([reference])

@@ -2,7 +2,12 @@ import * as Sentry from "@sentry/node";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { sweepIdentity } from "./modules/identity";
-import { activateDue, retireFinished } from "./modules/payments";
+import {
+  activateDue,
+  reprocessEvents,
+  retireFinished,
+  sweepAttempts,
+} from "./modules/payments";
 import { checkLedger } from "./modules/stock";
 import { appDb, opsDb } from "./platform/db";
 import { sweepIdempotency } from "./platform/idempotency";
@@ -26,6 +31,12 @@ const workers = [
     // INV-4: every position against the sum of its movements.
     "ledger-check": async () => ({ mismatches: await checkLedger(opsDb) }),
     "outbox-lag": async () => ({ lagMs: await checkOutboxLag(opsDb) }),
+    // Asks providers about payments that are not final, and tries again
+    // the events whose processing did not finish.
+    "payment-sweep": async () => ({
+      ...(await sweepAttempts()),
+      events: await reprocessEvents(),
+    }),
     // Starts wallets whose wait is over, and retires the ones they replaced.
     "settlement-accounts": async () => ({
       ...(await activateDue()),
@@ -36,6 +47,12 @@ const workers = [
 
 await writeSchedules([
   { every: 60_000, id: "outbox-lag", job: "outbox-lag", queue: "maintenance" },
+  {
+    every: 15_000,
+    id: "payment-sweep",
+    job: "payment-sweep",
+    queue: "maintenance",
+  },
   {
     every: 60_000,
     id: "settlement-accounts",

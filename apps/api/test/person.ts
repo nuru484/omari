@@ -20,7 +20,7 @@ export function lastCode(phone: string): string {
 /**
  * Asks for a sign-up code for a number nobody has. The test database is
  * never emptied, so now and then a random number is somebody's already,
- * and sign-up texts those no code: another number is drawn.
+ * and sign-up texts those a notice with no code: another number is drawn.
  */
 export async function freshPhone(
   ask: (phone: string) => Promise<unknown>,
@@ -28,7 +28,10 @@ export async function freshPhone(
   for (let tries = 0; ; tries++) {
     const phone = newPhone();
     await ask(phone);
-    if (sentSms.some((sms) => sms.to === phone) || tries === 4) return phone;
+    // A number that already has an account is texted too, but a notice
+    // with no code in it: only a code means the number was free.
+    const texted = sentSms.filter((sms) => sms.to === phone).at(-1)?.text;
+    if (/\d{6}/.test(texted ?? "") || tries === 4) return phone;
   }
 }
 

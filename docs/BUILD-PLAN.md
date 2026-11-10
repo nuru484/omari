@@ -280,15 +280,15 @@ Where the exit criteria stand (10 Nov 2026): importing 2,000 products takes a fe
 - [x] Platform fee from plan with a placeholder rate until OPEN-1, snapshot on the attempt. The rate is the platform setting `fee.platform_basis_points`, 0 until the client decides (OPEN-1), read when an attempt is made, kept on the attempt as `platform_fee` and sent with the charge. The provider's fee comes from its event; `net_amount` is the amount less both. Triggers refuse any later change to the amount or the fee, and let the provider's figures be written once
 
 ### 4.3 Attempts and events
-- [ ] `payment_attempt` with all states, `provider_event`
-- [ ] Initiate use case: commit first, call outside the transaction, record the outcome
-- [ ] Webhook route: raw body, signature, store, `200`, queue
-- [ ] Event processing: find by reference, amount and currency check, transitions per design 4.6
-- [ ] Status query and backoff sweep. `CREATED` older than a minute becomes `UNKNOWN`
-- [ ] **INVARIANT (INV-5):** one sale, one completion, one set of movements under any order and duplication. Property test
-- [ ] **INVARIANT (INV-6):** one live attempt per tender, by partial unique index
-- [ ] **INVARIANT (INV-7):** only the payments module sets `SUCCEEDED`. Dependency rule plus test
-- [ ] **INVARIANT (INV-12, INV-13):** amount mismatch and late success raise exceptions and do not complete
+- [x] `payment_attempt` with all states, `provider_event`. With the destination and fees of 4.1 and 4.2, the provider's own reference, and when the provider is asked about it next
+- [x] Initiate use case: commit first, call outside the transaction, record the outcome. `start-attempt.usecase.ts`: accepted is `PENDING`, refused `FAILED`, no answer `UNKNOWN`, which is never followed by a second charge
+- [~] Webhook route: raw body, signature, store, `200`, queue. The signature is checked on the bytes as they arrived, by the provider's own scheme, and the event is stored before anything acts on it; a forged one is kept as invalid and changes nothing. Decided: the event is processed in the request, one short transaction, instead of through a queue; one whose processing fails stays stored and is tried again by `reprocessEvents` every 15 seconds, up to ten times, then left with an alert. The same guarantees with no second moving part; a queue can replace it if a provider's volume asks for one
+- [x] Event processing: find by reference, amount and currency check, transitions per design 4.6. One function, `applySignal`, takes everything learned about an attempt, from an event, a status query or the clock, locks the attempt's row and lets the pure table in `domain/attempt-machine.ts` decide. A success may follow a failure (the provider said failed or not found, then that the money moved); nothing follows a success
+- [x] Status query and backoff sweep. `CREATED` older than a minute becomes `UNKNOWN`. `sweepAttempts`, the `payment-sweep` job every 15 seconds: each pending or unknown attempt is asked about from 30 seconds out to every two hours, and what the provider says is applied like an event (`confirmed_via = STATUS_QUERY`). A provider that does not answer changes nothing. The sweep only asks: it never charges
+- [x] **INVARIANT (INV-5):** one sale, one completion, one set of movements under any order and duplication. Property test. The decision table over 10,000 random orders of everything a provider can say (`attempt-machine.test.ts`), and the real code against the database over random orders of events, repeats, status sweeps and two confirmations at once (`sweep.test.ts`)
+- [x] **INVARIANT (INV-6):** one live attempt per tender, by partial unique index. In `schema-rules.test.ts`; a retry while one is live answers `ATTEMPT_IN_PROGRESS`
+- [x] **INVARIANT (INV-7):** only the payments module sets `SUCCEEDED`. Dependency rule plus test. A test reads the source: attempts are written in three files of the payments module, only `applySignal` can name the status, and the module's index does not export it, which the dependency rules then keep every other module away from
+- [x] **INVARIANT (INV-12, INV-13):** amount mismatch and late success raise exceptions and do not complete. `payment_exception` (migration `20261110002100_payment_exceptions`), one of a kind an attempt: `AMOUNT_MISMATCH` with both amounts, `LATE_SUCCESS` for money that came after the sale's time, and `DUPLICATE_PAYMENT` for a second payment of a sale already completed by another. What was found is written once; resolving them, and showing them to merchants and operators, is 4.9
 
 ### 4.4 Digital sale on the phone
 - [ ] Create digital sale online, reserve stock, get token and sale code
