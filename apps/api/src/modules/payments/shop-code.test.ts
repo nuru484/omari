@@ -1,0 +1,311 @@
+import {
+  newId,
+  type PayCodeView,
+  type PayView,
+  type SaleRow,
+  type ShopPayView,
+} from "@omari/core";
+import { randomInt } from "node:crypto";
+import request from "supertest";
+import { afterAll, describe, expect, it, vi } from "vitest";
+
+import { ownerDb } from "../../../test/db";
+import { caller } from "../../../test/person";
+import { shopWithOwner } from "../../../test/shop";
+import { createApp } from "../../app";
+import { createDemoShop, type DemoShop } from "../../dev/demo-shop";
+import { appDb, opsDb, withTenant } from "../../platform/db";
+import { mountRoutes } from "../../routes";
+import { settleCharge } from "./infra/memory-provider";
+
+// Three payments from one sticker and three prompts to one number in ten
+// minutes here, so the limits can be met; the shared database has them wide.
+vi.mock("../../platform/settings", async (original) => {
+  const actual = await original<typeof import("../../platform/settings")>();
+  return {
+    ...actual,
+    setting: (key: Parameters<typeof actual.setting>[0]) =>
+      key === "pay.prompts_per_10_minutes.shop_code" ||
+      key === "pay.prompts_per_10_minutes.number"
+        ? Promise.resolve(3)
+        : actual.setting(key),
+  };
+});
+
+/*
+ * A shop's own QR (design 7.13, build plan 4.6, scenario S7): one code per
+ * branch, a customer who types what they pay, a sale that is nobody's
+ * until it is paid and somebody says what it was for, and the limits that
+ * keep a sticker on a wall from being used against strangers' phones.
+ */
+const app = createApp({
+  mount: mountRoutes,
+  ready: () => Promise.resolve(true),
+});
+const SECRET = process.env.MEMORY_PROVIDER_SECRET ?? "";
+
+afterAll(() =>
+  Promise.all([
+    opsDb.$disconnect(),
+    appDb.$disconnect(),
+    ownerDb.$disconnect(),
+  ]),
+);
+
+const errorCode = (response: { body: unknown }) =>
+  (response.body as { code: string }).code;
+const payer = (ending = "67") =>
+  `024${String(randomInt(100_000)).padStart(5, "0")}${ending}`;
+const address = () =>
+  `10.${String(randomInt(256))}.${String(randomInt(256))}.${String(randomInt(1, 255))}`;
+
+const ownerOf = (shop: DemoShop) =>
+  caller(app, {
+    Authorization: `Bearer ${shop.deviceToken}`,
+    "X-App-Version": "1.0.0",
+  });
+const codePath = (shop: { branchId: string; businessId: string }) =>
+  `/businesses/${shop.businessId}/branches/${shop.branchId}/pay-code`;
+const codeOf = async (shop: DemoShop) =>
+  (await ownerOf(shop).get(codePath(shop)).expect(200)).body as PayCodeView;
+/** The token in a code's path: /shop/<token>. */
+const tokenOf = (code: PayCodeView) => code.path.slice("/shop/".length);
+
+const pay = (
+  token: string,
+  body: { amount: string; msisdn?: string; network?: string },
+) =>
+  request(app)
+    .post(`/v1/shop/${token}/payments`)
+    .set("X-Forwarded-For", address())
+    .send({ msisdn: payer(), network: "MTN", ...body });
+
+const customerSales = (businessId: string) =>
+  withTenant(businessId, (tx) =>
+    tx.sale.findMany({ where: { source: "CUSTOMER_INITIATED" } }),
+  );
+
+describe("a branch's own code", () => {
+  it("is one code, the same for whoever asks, until the owner replaces it", async () => {
+    const shop = await createDemoShop(opsDb, { name: "Ama's Provisions" });
+    const first = await codeOf(shop);
+    expect(first.serial).toMatch(/^[2-9A-HJ-NP-Z]{6}$/);
+    expect(first.path).toMatch(/^\/shop\/[\w-]{20,}$/);
+    expect(await codeOf(shop)).toEqual(first);
+    const atCounter = await ownerOf(shop).get("/pay-code").expect(200);
+    expect(atCounter.body).toEqual(first);
+
+    const view = await request(app)
+      .get(`/v1/shop/${tokenOf(first)}`)
+      .expect(200);
+    expect(view.body).toEqual({
+      branch: first.branchName,
+      business: "Ama's Provisions",
+      maxAmount: "200000",
+      minAmount: "100",
+    } satisfies ShopPayView);
+
+    const next = (
+      await ownerOf(shop)
+        .post(`${codePath(shop)}/rotate`)
+        .expect(200)
+    ).body as PayCodeView;
+    expect(next.serial).not.toBe(first.serial);
+    expect(next.path).not.toBe(first.path);
+    expect(await codeOf(shop)).toEqual(next);
+    // The old sticker opens nothing and takes nothing.
+    await request(app)
+      .get(`/v1/shop/${tokenOf(first)}`)
+      .expect(404);
+    await pay(tokenOf(first), { amount: "500" }).expect(404);
+    await request(app)
+      .get(`/v1/shop/${tokenOf(next)}`)
+      .expect(200);
+
+    const audit = await withTenant(shop.businessId, (tx) =>
+      tx.auditEvent.findFirst({
+        where: { action: "pay_code.rotated", resourceId: shop.branchId },
+      }),
+    );
+    expect(audit).not.toBeNull();
+  });
+
+  it("is read by a seller, replaced only by the owner, and never by another business", async () => {
+    const shop = await shopWithOwner(app);
+    const seller = await shop.join("CASHIER");
+    const path = codePath(shop);
+    const seen = (await seller.as.get(path).expect(200)).body as PayCodeView;
+    const rotate = await seller.as.post(`${path}/rotate`);
+    expect(rotate.status).toBe(403);
+    expect(((await shop.owner.as.get(path)).body as PayCodeView).serial).toBe(
+      seen.serial,
+    );
+
+    const other = await shopWithOwner(app);
+    expect((await other.owner.as.get(path)).status).toBe(404);
+    expect((await other.owner.as.post(`${path}/rotate`)).status).toBe(404);
+    // Somebody else's branch under one's own business is no branch at all.
+    const crossed = `/businesses/${other.businessId}/branches/${shop.branchId}/pay-code`;
+    expect((await other.owner.as.get(crossed)).status).toBe(404);
+  });
+});
+
+describe("a customer pays from it (S7)", () => {
+  it("makes a sale nobody sees until it is paid, then staff say what it was for", async () => {
+    const shop = await createDemoShop(opsDb);
+    const owner = ownerOf(shop);
+    const token = tokenOf(await codeOf(shop));
+    const started = await pay(token, { amount: "9000" }).expect(201);
+    const { payToken } = started.body as { payToken: string };
+
+    const [sale] = await customerSales(shop.businessId);
+    expect(sale).toMatchObject({
+      createdBy: null,
+      deviceId: null,
+      kind: "AMOUNT_ONLY",
+      status: "AWAITING_PAYMENT",
+      total: 9000n,
+    });
+    expect(sale?.number).toMatch(/^Q-\d{6}$/);
+    const attempt = await withTenant(shop.businessId, (tx) =>
+      tx.paymentAttempt.findFirstOrThrow({
+        where: { tender: { saleId: sale?.id ?? "" } },
+      }),
+    );
+    expect(attempt).toMatchObject({ amount: 9000n, channel: "QR_STATIC" });
+
+    // Unpaid, it is on nobody's list.
+    const unexplained = async () =>
+      (
+        (await owner.get("/sales/unexplained").expect(200)).body as {
+          sales: SaleRow[];
+        }
+      ).sales;
+    const listed = async (query = "") =>
+      (
+        (await owner.get(`/businesses/${shop.businessId}/sales${query}`))
+          .body as { sales: SaleRow[] }
+      ).sales;
+    expect(await unexplained()).toEqual([]);
+    expect((await listed()).map((row) => row.id)).not.toContain(sale?.id);
+    const waiting = (await request(app).get(`/v1/pay/${payToken}`).expect(200))
+      .body as PayView;
+    expect(waiting).toMatchObject({ amount: "9000", state: "WAITING" });
+
+    const event = settleCharge(SECRET, attempt.requestReference, "succeeded");
+    await request(app)
+      .post("/v1/webhooks/memory")
+      .set("Content-Type", "application/json")
+      .set("X-Omari-Signature", event.signature)
+      .send(event.body)
+      .expect(200);
+    const paid = (await request(app).get(`/v1/pay/${payToken}`).expect(200))
+      .body as PayView;
+    expect(paid.state).toBe("PAID");
+    expect(paid.receiptPath).toMatch(/^\/r\//);
+
+    // Paid, it waits for someone to say what it was for.
+    expect(await unexplained()).toMatchObject([
+      {
+        byCustomer: true,
+        id: sale?.id,
+        needsDetails: true,
+        seller: null,
+        total: "9000",
+      },
+    ]);
+    expect((await listed("?needsDetails=1")).map((row) => row.id)).toContain(
+      sale?.id,
+    );
+
+    await owner
+      .post(`/sales/${sale?.id ?? ""}/details`, {
+        id: newId(),
+        lines: [
+          {
+            count: "2000",
+            discount: "0",
+            factor: "1000",
+            id: newId(),
+            lineTotal: "9000",
+            name: "Milo 400g, piece",
+            unitId: shop.variantId,
+            unitPrice: "4500",
+            variantId: shop.variantId,
+          },
+        ],
+      })
+      .expect(204);
+    expect(await unexplained()).toEqual([]);
+    const moved = await withTenant(shop.businessId, (tx) =>
+      tx.stockMovement.findMany({
+        where: { sourceId: sale?.id ?? "", sourceType: "sale" },
+      }),
+    );
+    expect(moved.map((movement) => movement.quantity)).toEqual([-2000n]);
+  });
+});
+
+describe("what a sticker on a wall may not do", () => {
+  it("takes only an amount a QR takes, and makes no sale of a refused one", async () => {
+    const shop = await createDemoShop(opsDb);
+    const token = tokenOf(await codeOf(shop));
+    await pay(token, { amount: "99" }).expect(400);
+    await pay(token, { amount: "200001" }).expect(400);
+    await pay(token, { amount: "-500" }).expect(400);
+    await pay(token, { amount: "500", msisdn: "12345" }).expect(400);
+    await pay("no-such-token-at-all-0000", { amount: "500" }).expect(404);
+    expect(await customerSales(shop.businessId)).toEqual([]);
+    await pay(token, { amount: "100" }).expect(201);
+    await pay(token, { amount: "200000" }).expect(201);
+  });
+
+  it("takes nothing for a shop with no wallet or one that is suspended", async () => {
+    const bare = await shopWithOwner(app);
+    const code = (await bare.owner.as.get(codePath(bare)).expect(200))
+      .body as PayCodeView;
+    const refused = await pay(tokenOf(code), { amount: "500" });
+    expect([refused.status, errorCode(refused)]).toEqual([
+      409,
+      "NO_ACTIVE_SETTLEMENT_ACCOUNT",
+    ]);
+    expect(await customerSales(bare.businessId)).toEqual([]);
+
+    const shop = await createDemoShop(opsDb);
+    const token = tokenOf(await codeOf(shop));
+    await opsDb.business.update({
+      data: { status: "SUSPENDED" },
+      where: { id: shop.businessId },
+    });
+    expect((await pay(token, { amount: "500" })).status).toBe(409);
+    expect(await customerSales(shop.businessId)).toEqual([]);
+  });
+
+  it("stops after so many payments from one sticker in ten minutes", async () => {
+    const shop = await createDemoShop(opsDb);
+    const token = tokenOf(await codeOf(shop));
+    for (let n = 0; n < 3; n++) await pay(token, { amount: "500" }).expect(201);
+    const fourth = await pay(token, { amount: "500" });
+    expect([fourth.status, errorCode(fourth)]).toEqual([
+      429,
+      "PAYMENT_RATE_LIMITED",
+    ]);
+    expect(await customerSales(shop.businessId)).toHaveLength(3);
+  });
+
+  it("stops prompts to one number across every shop, before any sale is made", async () => {
+    const [one, two] = [
+      await createDemoShop(opsDb),
+      await createDemoShop(opsDb),
+    ];
+    const msisdn = payer();
+    const first = tokenOf(await codeOf(one));
+    const second = tokenOf(await codeOf(two));
+    await pay(first, { amount: "500", msisdn }).expect(201);
+    await pay(first, { amount: "500", msisdn }).expect(201);
+    await pay(second, { amount: "500", msisdn }).expect(201);
+    const fourth = await pay(second, { amount: "500", msisdn });
+    expect(fourth.status).toBe(429);
+    expect(await customerSales(two.businessId)).toHaveLength(1);
+  });
+});

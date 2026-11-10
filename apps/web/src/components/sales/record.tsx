@@ -161,7 +161,11 @@ export function SaleRecord({
             <p className="type-amount">{money(sale.total)}</p>
             <p className="type-help [overflow-wrap:anywhere]">
               {when(sale.occurredAt)} at {name(sale.branchId)}
-              {sale.seller ? `, sold by ${sale.seller}` : ""}
+              {sale.byCustomer
+                ? ", paid by the customer from your Shop QR"
+                : sale.seller
+                  ? `, sold by ${sale.seller}`
+                  : ""}
             </p>
             {sale.status !== "COMPLETED" ? (
               <Badge variant="secondary">{statusWord(sale.status)}</Badge>
@@ -191,7 +195,10 @@ export function SaleRecord({
             <h2 className="type-section-title">What was sold</h2>
             {sale.kind === "AMOUNT_ONLY" ? (
               <p className="type-body max-w-prose [overflow-wrap:anywhere]">
-                {sale.note ?? "A quick sale: an amount with no items."}
+                {sale.note ??
+                  (sale.byCustomer
+                    ? "An amount the customer typed and paid from your Shop QR."
+                    : "A quick sale: an amount with no items.")}
               </p>
             ) : null}
             {sale.lines.length > 0 ? (
@@ -199,7 +206,7 @@ export function SaleRecord({
             ) : (
               <p className="type-help max-w-prose">
                 {sale.needsDetails
-                  ? "No products are attached yet, so it has taken nothing from stock. Attach them from the phone: open the sale under Sales."
+                  ? `No products are attached yet, so it has taken nothing from stock. Attach them from the phone: open ${sale.byCustomer ? "Shop QR, then the payment" : "the sale under Sales"}.`
                   : "It took nothing from stock."}
               </p>
             )}

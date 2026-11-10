@@ -9,7 +9,7 @@ import {
 import { type SubmitEvent, useId, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import {
   Dialog,
   DialogClose,
@@ -176,30 +176,44 @@ export function BranchRegister({ me }: { me: MembershipView }) {
     setAction(null);
   };
 
+  const takesQr = can(me.role, "sale.collect_digital");
   const actions = (branch: BranchView) =>
-    manages && branch.status === "OPEN" ? (
+    branch.status !== "OPEN" ? null : (
       <div className="flex flex-wrap gap-1">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            setAction({ branch, kind: "edit" });
-          }}
-        >
-          Change
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-destructive"
-          onClick={() => {
-            setAction({ branch, kind: "close" });
-          }}
-        >
-          Close
-        </Button>
+        {takesQr ? (
+          <ButtonLink
+            variant="ghost"
+            size="sm"
+            href={`/app/b/${businessId}/branches/${branch.id}/qr`}
+          >
+            Shop QR
+          </ButtonLink>
+        ) : null}
+        {manages ? (
+          <>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setAction({ branch, kind: "edit" });
+              }}
+            >
+              Change
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-destructive"
+              onClick={() => {
+                setAction({ branch, kind: "close" });
+              }}
+            >
+              Close
+            </Button>
+          </>
+        ) : null}
       </div>
-    ) : null;
+    );
   const status = (branch: BranchView) =>
     branch.status === "CLOSED" ? (
       <Badge variant="secondary">Closed</Badge>

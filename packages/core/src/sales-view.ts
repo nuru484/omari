@@ -45,6 +45,8 @@ export const zSummaryFilter = z.strictObject({
 /** A sale in a list. */
 export interface SaleRow {
   branchId: string;
+  /** Started by the customer, from the shop's own QR: no member of staff sold it. */
+  byCustomer: boolean;
   customer: null | string;
   /** What a person should look at: "NEGATIVE_STOCK", "DISCOUNT_UNAPPROVED", "CLOCK_AHEAD", "CLOCK_BEHIND". */
   flags: string[];

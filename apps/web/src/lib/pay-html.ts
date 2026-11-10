@@ -8,6 +8,7 @@ import {
   type PayView,
   Quantity,
   type SaleReceiptView,
+  type ShopPayView,
 } from "@omari/core";
 
 /*
@@ -76,8 +77,8 @@ li small{display:block;font-size:13px;color:#55606e}
 form{margin-top:24px;display:flex;flex-direction:column;gap:20px}
 label,legend{font-weight:600}
 fieldset{margin:0;padding:0;border:0;min-width:0}
-input[type=tel]{display:block;width:100%;height:48px;margin-top:6px;padding:0 14px;border:1px solid #8a94a3;border-radius:6px;background:#fff;color:inherit;font:inherit}
-input[type=tel]:focus-visible{outline:2px solid #27348b;outline-offset:0}
+input[type=tel],input[type=text]{display:block;width:100%;height:48px;margin-top:6px;padding:0 14px;border:1px solid #8a94a3;border-radius:6px;background:#fff;color:inherit;font:inherit}
+input[type=tel]:focus-visible,input[type=text]:focus-visible{outline:2px solid #27348b;outline-offset:0}
 input[aria-invalid=true]{border:2px solid #b42318}
 .error{margin-top:6px;font-size:14px;color:#b42318}
 .networks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
@@ -133,6 +134,58 @@ function items(view: PayView): string {
  */
 const MISSED_PROMPT = `<details><summary>No prompt on your phone?</summary><p>Keep this page open. On MTN, dial *170#, choose My Wallet, then My Approvals. On another network, open its mobile money menu and look for a payment waiting to be approved.</p><p>If nothing is there after a minute, tap Check again. You are not charged unless you approve.</p></details>`;
 
+/** The wallet a payment comes from, and the customer's own choice to hear from the shop. */
+const payerFields = (business: string, badNumber: boolean): string =>
+  `<div><label for="msisdn">Your mobile money number</label><input id="msisdn" name="msisdn" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" placeholder="024 123 4567"${badNumber ? ' aria-invalid="true" aria-describedby="msisdn-error"' : ""}>${
+    badNumber
+      ? '<p class="error" id="msisdn-error">Enter a Ghana mobile money number, like 024 123 4567.</p>'
+      : ""
+  }</div><fieldset><legend>Network</legend><div class="networks">${PAYER_NETWORKS.map(
+    (network) =>
+      `<label><input type="radio" name="network" value="${network}" required> ${NETWORK_NAME[network]}</label>`,
+  ).join(
+    "",
+  )}</div></fieldset><label class="check"><input type="checkbox" name="optIn" value="1"><span>Send me offers from ${e(business)} by SMS. You can stop at any time.</span></label>`;
+
+/** Why a shop's QR page gave the form back: which field, or the API's refusal. */
+export type ShopPayProblem = "amount" | "number" | ErrorCode;
+
+/**
+ * A shop's own QR (design 7.13): the customer types what they are paying
+ * and the wallet it comes from. The amount they typed comes back with a
+ * refusal, so it is not typed twice.
+ */
+export function shopPage(
+  token: string,
+  view: ShopPayView,
+  problem: null | ShopPayProblem = null,
+  typedAmount = "",
+): string {
+  const [least, most] = [money(view.minAmount), money(view.maxAmount)];
+  const refusal =
+    problem && problem !== "amount" && problem !== "number"
+      ? (REFUSAL[problem] ??
+        (problem === "NO_ACTIVE_SETTLEMENT_ACCOUNT"
+          ? "This shop cannot take mobile money here right now. Pay the shop another way."
+          : ERRORS[problem].message))
+      : null;
+  const badAmount = problem === "amount";
+  return page({
+    body: `<header><p class="help">You are paying</p><h1>${e(view.business)}</h1><p class="help" style="margin-top:4px;overflow-wrap:anywhere">${e(view.branch)}</p><p class="verified">Verified business</p></header><form method="post" action="/shop/${e(token)}/submit">${
+      refusal ? `<p class="alert" role="alert">${e(refusal)}</p>` : ""
+    }<div><label for="amount">Amount to pay (GHS)</label><input id="amount" name="amount" type="text" inputmode="decimal" autocomplete="off" required maxlength="12" placeholder="0.00" aria-describedby="amount-help${
+      badAmount ? " amount-error" : ""
+    }"${typedAmount ? ` value="${e(typedAmount)}"` : ""}${
+      badAmount ? ' aria-invalid="true"' : ""
+    }>${
+      badAmount
+        ? `<p class="error" id="amount-error">Enter an amount from ${e(least)} to ${e(most)}, like 25 or 12.50.</p>`
+        : ""
+    }<p class="help" id="amount-help" style="margin-top:6px">Ask the shop how much to pay. From ${e(least)} to ${e(most)}.</p></div>${payerFields(view.business, problem === "number")}<button type="submit">Pay</button></form><p class="help center" style="margin-top:20px">You approve the amount on your own phone before anything is paid. Omari will never ask for your MoMo PIN.</p><p class="help center" style="margin-top:12px"><a href="/privacy">How Omari uses your number</a></p>`,
+    title: "Pay with Omari",
+  });
+}
+
 /**
  * The payment page: who is being paid, how much, and one thing to do.
  * Every state is the server's, so reloading shows the same thing. `error`
@@ -179,18 +232,7 @@ export function payPage(
     if (canPay)
       body += `<form method="post" action="${path}/submit">${
         refusal ? `<p class="alert" role="alert">${e(refusal)}</p>` : ""
-      }<div><label for="msisdn">Your mobile money number</label><input id="msisdn" name="msisdn" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" placeholder="024 123 4567"${
-        badNumber ? ' aria-invalid="true" aria-describedby="msisdn-error"' : ""
-      }>${
-        badNumber
-          ? '<p class="error" id="msisdn-error">Enter a Ghana mobile money number, like 024 123 4567.</p>'
-          : ""
-      }</div><fieldset><legend>Network</legend><div class="networks">${PAYER_NETWORKS.map(
-        (network) =>
-          `<label><input type="radio" name="network" value="${network}" required> ${NETWORK_NAME[network]}</label>`,
-      ).join(
-        "",
-      )}</div></fieldset><label class="check"><input type="checkbox" name="optIn" value="1"><span>Send me offers from ${e(view.business)} by SMS. You can stop at any time.</span></label><button type="submit">Pay ${amount}</button></form>`;
+      }${payerFields(view.business, badNumber)}<button type="submit">Pay ${amount}</button></form>`;
   }
 
   const foot =
@@ -248,13 +290,15 @@ export function receiptPage(receipt: SaleReceiptView): string {
 }
 
 /** A link that opens nothing: said plainly, with what to do. */
-export function notFoundPage(kind: "pay" | "receipt"): string {
+export function notFoundPage(kind: "pay" | "receipt" | "shop"): string {
   return page({
     body:
-      kind === "pay"
-        ? '<h1>This payment link does not work</h1><p style="margin-top:12px">It may be typed wrongly, or the sale may be closed. Ask the shop for a new link or QR code.</p>'
-        : '<h1>This receipt link does not work</h1><p style="margin-top:12px">It may be typed wrongly, or the shop\'s phone may not have sent the sale yet. Try again in a little while, or ask the shop.</p>',
-    title: kind === "pay" ? "Pay with Omari" : "Your receipt",
+      kind === "shop"
+        ? '<h1>This shop code does not work</h1><p style="margin-top:12px">The shop may have replaced it. Nothing was paid. Ask the shop for their new code, or pay another way.</p>'
+        : kind === "pay"
+          ? '<h1>This payment link does not work</h1><p style="margin-top:12px">It may be typed wrongly, or the sale may be closed. Ask the shop for a new link or QR code.</p>'
+          : '<h1>This receipt link does not work</h1><p style="margin-top:12px">It may be typed wrongly, or the shop\'s phone may not have sent the sale yet. Try again in a little while, or ask the shop.</p>',
+    title: kind === "receipt" ? "Your receipt" : "Pay with Omari",
   });
 }
 

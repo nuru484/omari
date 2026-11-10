@@ -328,3 +328,33 @@
     text-decoration: underline;
   }
 }
+
+/*
+ * Printing a page that marks a print area prints that and nothing else:
+ * the shop's QR sticker, without the application around it.
+ */
+@media print {
+  body:has([data-print-area]) * {
+    visibility: hidden;
+  }
+  body:has([data-print-area]) [data-print-area],
+  body:has([data-print-area]) [data-print-area] * {
+    visibility: visible;
+  }
+  /* Black on white whatever the theme: paper is white, and ink is not free. */
+  body:has([data-print-area]),
+  body:has([data-print-area]) [data-print-area],
+  body:has([data-print-area]) [data-print-area] * {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  /* A6 across: big enough to scan from where a customer stands. */
+  [data-print-area] {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    inline-size: 105mm;
+    max-inline-size: none;
+    border: 0;
+  }
+}

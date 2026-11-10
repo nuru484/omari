@@ -2,6 +2,7 @@ import {
   AppError,
   zId,
   zPayStart,
+  zShopPay,
   zWalletEntry,
   zWalletVerify,
 } from "@omari/core";
@@ -20,9 +21,17 @@ import {
   requestWalletChange,
   walletView,
 } from "./settlement.usecase";
+import {
+  payCode,
+  payCodeAtCounter,
+  payShop,
+  rotatePayCode,
+  shopView,
+} from "./shop-code.usecase";
 import { startAttempt } from "./start-attempt.usecase";
 
 const zBusiness = z.strictObject({ businessId: zId });
+const zBranch = z.strictObject({ branchId: zId, businessId: zId });
 
 // 128 bits in base62 (design 4.7). Anything else is not a token.
 const zToken = z.string().regex(/^[0-9A-Za-z]{22}$/);
@@ -45,6 +54,43 @@ export function paymentRoutes(): Router {
       .status(202)
       .json(await startAttempt(payToken, zPayStart.parse(req.body)));
   });
+
+  // A shop's own QR: the customer types what they are paying.
+  router.get("/shop/:token", access("public"), async (req, res) => {
+    res.json(await shopView(token(req.params.token)));
+  });
+  router.post("/shop/:token/payments", access("public"), async (req, res) => {
+    const shopToken = token(req.params.token);
+    res.status(201).json(await payShop(shopToken, zShopPay.parse(req.body)));
+  });
+  // The QR of the branch a counter phone is at, to show or share.
+  router.get(
+    "/pay-code",
+    access("device"),
+    requireDevice,
+    async (_req, res) => {
+      res.json(await payCodeAtCounter(deviceOf(res)));
+    },
+  );
+  const branchCode = "/businesses/:businessId/branches/:branchId/pay-code";
+  router.get(
+    branchCode,
+    access("sale.collect_digital"),
+    requirePerson,
+    async (req, res) => {
+      const { branchId, businessId } = zBranch.parse(req.params);
+      res.json(await payCode(personOf(res), businessId, branchId));
+    },
+  );
+  router.post(
+    `${branchCode}/rotate`,
+    access("branch.manage"),
+    requirePerson,
+    async (req, res) => {
+      const { branchId, businessId } = zBranch.parse(req.params);
+      res.json(await rotatePayCode(personOf(res), businessId, branchId));
+    },
+  );
 
   // The cashier's phone, while it waits for the customer.
   router.get(

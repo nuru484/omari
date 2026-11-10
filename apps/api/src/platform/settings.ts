@@ -62,6 +62,20 @@ export const SETTINGS = {
     max: 100,
     min: 2,
   },
+  "pay.prompts_per_10_minutes.shop_code": {
+    default: 30,
+    description:
+      "Payments customers may start from one branch's own QR in 10 minutes.",
+    max: 5000,
+    min: 5,
+  },
+  "pay.shop_code_max_cedis": {
+    default: 2000,
+    description:
+      "The most, in cedis, a customer may pay in one go from a shop's own QR.",
+    max: 100_000,
+    min: 10,
+  },
   "sale.digital_expiry_minutes": {
     default: 15,
     description:

@@ -8,6 +8,7 @@ import type {
   MembershipStatus,
   MembershipView,
   OtpSent,
+  PayCodeView,
   PayerNetwork,
   StaffView,
   WalletView,
@@ -36,6 +37,7 @@ const tagged = apiSlice.enhanceEndpoints({
     "Invitations",
     "Devices",
     "Wallet",
+    "PayCode",
   ],
 });
 
@@ -85,6 +87,23 @@ export const businessApi = tagged.injectEndpoints({
         body,
         method: "POST",
         url: `/businesses/${businessId}/wallet/change`,
+      }),
+    }),
+    payCode: build.query<PayCodeView, { branchId: string; businessId: string }>(
+      {
+        providesTags: ["PayCode"],
+        query: ({ branchId, businessId }) =>
+          `/businesses/${businessId}/branches/${branchId}/pay-code`,
+      },
+    ),
+    rotatePayCode: build.mutation<
+      PayCodeView,
+      { branchId: string; businessId: string }
+    >({
+      invalidatesTags: ["PayCode"],
+      query: ({ branchId, businessId }) => ({
+        method: "POST",
+        url: `/businesses/${businessId}/branches/${branchId}/pay-code/rotate`,
       }),
     }),
     wallet: build.query<WalletView, string>({
@@ -251,10 +270,12 @@ export const {
   useInvitationsQuery,
   useInviteStaffMutation,
   useMembershipsQuery,
+  usePayCodeQuery,
   useRenameDeviceMutation,
   useRequestStepUpMutation,
   useResetPinMutation,
   useRevokeDeviceMutation,
+  useRotatePayCodeMutation,
   useSaveBranchMutation,
   useSetStandingMutation,
   useStaffQuery,

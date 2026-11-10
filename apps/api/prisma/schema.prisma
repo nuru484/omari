@@ -698,6 +698,7 @@ model Branch {
   receipts        StockReceipt[]
   adjustments     StockAdjustment[]
   stockExceptions StockException[]
+  payCodes        StaticPayCode[]
 
   @@id([businessId, id])
   @@map("branch")
@@ -1117,7 +1118,9 @@ model Sale {
   status        SaleStatus
   /// Pesewas.
   total         BigInt
-  deviceId      String     @map("device_id") @db.Uuid
+  /// The phone it was made on. Null for a sale the customer started
+  /// themselves, from a shop's own QR or by USSD.
+  deviceId      String?    @map("device_id") @db.Uuid
   occurredAt    DateTime   @map("occurred_at") @db.Timestamptz(6)
   receivedAt    DateTime   @default(now()) @map("received_at") @db.Timestamptz(6)
   /// The day in Africa/Accra the sale belongs to.
@@ -1144,7 +1147,7 @@ model Sale {
   hardExpiresAt DateTime?  @map("hard_expires_at") @db.Timestamptz(6)
 
   branch       Branch                @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
-  device       Device                @relation(fields: [businessId, deviceId], references: [businessId, id], onDelete: Restrict)
+  device       Device?               @relation(fields: [businessId, deviceId], references: [businessId, id], onDelete: Restrict)
   seller       Membership?           @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: Restrict)
   customer     Customer?             @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
   credit       CreditEntry[]
@@ -1251,6 +1254,34 @@ enum ReservationStatus {
   HELD
   CONVERTED
   RELEASED
+}
+
+enum PayCodeStatus {
+  ACTIVE
+  ROTATED
+}
+
+/// A branch's own QR for the counter (design 7.13): the customer scans it,
+/// types an amount and pays. One in use a branch; rotating it makes a new
+/// one and the old sticker stops working.
+model StaticPayCode {
+  businessId String        @map("business_id") @db.Uuid
+  id         String        @db.Uuid
+  branchId   String        @map("branch_id") @db.Uuid
+  /// 128 random bits in base62: what the sticker's QR carries.
+  token      String        @unique @db.VarChar(22)
+  /// Printed small on the sticker, so staff can tell which one is on the wall.
+  serial     String        @db.VarChar(12)
+  status     PayCodeStatus @default(ACTIVE)
+  createdBy  String?       @map("created_by") @db.Uuid
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  rotatedAt  DateTime?     @map("rotated_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, branchId])
+  @@map("static_pay_code")
 }
 
 /// Stock held for a digital sale while the customer pays (design 7.5, 7.9).

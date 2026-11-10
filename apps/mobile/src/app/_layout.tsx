@@ -65,6 +65,7 @@ const COUNTER = [
   "sale/[id]",
   "sale/return",
   "sale/attach",
+  "shop-qr",
   "sync",
   "pay/[id]",
   "update",

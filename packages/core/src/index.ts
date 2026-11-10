@@ -137,9 +137,12 @@ export {
   PAYER_NETWORKS,
   type PayerNetwork,
   type PayState,
+  type PayCodeView,
   type PayView,
   type SalePaymentView,
+  type ShopPayView,
   zPayStart,
+  zShopPay,
 } from "./payments";
 export {
   checkSaleRecord2,

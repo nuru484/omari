@@ -36,7 +36,8 @@ export default function setup(project: TestProject): void {
     `INSERT INTO platform_setting (key, value, updated_at) VALUES
        ('pay.prompts_per_10_minutes.address', '5000', now()),
        ('pay.prompts_per_10_minutes.number', '1000', now()),
-       ('pay.prompts_per_10_minutes.sale', '100', now())
+       ('pay.prompts_per_10_minutes.sale', '100', now()),
+       ('pay.prompts_per_10_minutes.shop_code', '5000', now())
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;`,
   );
 }

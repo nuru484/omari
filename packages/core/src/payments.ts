@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { zPhone } from "./schemas";
+import { zMoney, zPhone } from "./schemas";
 
 /** The mobile money networks a customer can pay from. */
 export const PAYER_NETWORKS = ["MTN", "TELECEL", "AT"] as const;
@@ -16,6 +16,38 @@ export const zPayStart = z.strictObject({
    */
   optIn: z.boolean().optional(),
 });
+
+/**
+ * What a customer gives a shop's own QR page: the amount they are paying,
+ * and the wallet it comes from (design 7.13).
+ */
+export const zShopPay = z.strictObject({
+  amount: zMoney,
+  msisdn: zPhone,
+  network: z.enum(PAYER_NETWORKS),
+  optIn: z.boolean().optional(),
+});
+
+/** All a shop's QR page may know of the shop. Amounts in pesewas. */
+export interface ShopPayView {
+  branch: string;
+  business: string;
+  maxAmount: string;
+  minAmount: string;
+}
+
+/** A branch's own QR, as its staff see it. */
+export interface PayCodeView {
+  branchId: string;
+  branchName: string;
+  /** The business, as the sticker names it. */
+  businessName: string;
+  /** The path its QR opens on the web: /shop/<token>. */
+  path: string;
+  /** Printed small on the sticker, to tell which one is on the wall. */
+  serial: string;
+  since: string;
+}
 
 /**
  * Where a sale's payment stands, as the payment page shows it. WAITING

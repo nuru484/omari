@@ -27,6 +27,7 @@ import {
   listSales,
   receiptByToken,
   saleAtCounter,
+  unexplainedAtCounter,
 } from "./read-sales.usecase";
 import { returnAtCounter, returnByMember } from "./return-sale.usecase";
 
@@ -87,6 +88,16 @@ export function salesRoutes(config: { minimumAppVersion: string }): Router {
     },
   );
 
+  // Paid from the shop's own QR and not yet explained. Before the route
+  // that takes a sale's id, so "unexplained" is never read as one.
+  router.get(
+    "/sales/unexplained",
+    access("device"),
+    requireDevice,
+    async (_req, res) => {
+      res.json({ sales: await unexplainedAtCounter(deviceOf(res)) });
+    },
+  );
   // The counter reads a sale of its own branch to take a return of it,
   // as whoever is active on the phone.
   router.get(

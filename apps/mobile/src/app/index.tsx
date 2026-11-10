@@ -23,6 +23,7 @@ import {
   ClipboardCheck,
   LayoutGrid,
   LogOut,
+  QrCode,
   Plus,
   ReceiptText,
   ShieldCheck,
@@ -225,6 +226,14 @@ export default function Home() {
             detail="What this phone has sold"
             onPress={() => {
               router.push("/sales");
+            }}
+          />
+          <Row
+            icon={QrCode}
+            title="Shop QR"
+            detail="Customers scan it and type the amount. See what they paid."
+            onPress={() => {
+              router.push("/shop-qr");
             }}
           />
         </>

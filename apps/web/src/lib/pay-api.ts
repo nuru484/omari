@@ -3,6 +3,7 @@ import {
   isErrorCode,
   type PayView,
   type SaleReceiptView,
+  type ShopPayView,
 } from "@omari/core";
 
 const API = (process.env.API_INTERNAL_URL ?? "http://localhost:4000").replace(
@@ -64,4 +65,40 @@ export async function startPay(
     code?: unknown;
   };
   return isErrorCode(code) ? code : "INTERNAL";
+}
+
+/** What a shop's own QR page shows, or null when the code opens nothing. */
+export async function readShop(token: string): Promise<null | ShopPayView> {
+  if (!isPayToken(token)) return null;
+  const response = await fetch(`${API}/v1/shop/${token}`, {
+    cache: "no-store",
+  });
+  if (response.status === 404) return null;
+  if (!response.ok)
+    throw new Error(`shop view failed: ${String(response.status)}`);
+  return (await response.json()) as ShopPayView;
+}
+
+/**
+ * Starts a payment of a typed amount, in pesewas, to a shop. Returns the
+ * pay token of the sale it made, or the API's refusal code.
+ */
+export async function payShop(
+  request: Request,
+  token: string,
+  body: { amount: string; msisdn: string; network: string; optIn: boolean },
+): Promise<{ payToken: string } | { refused: ErrorCode }> {
+  const response = await fetch(`${API}/v1/shop/${token}/payments`, {
+    body: JSON.stringify(body),
+    cache: "no-store",
+    headers: { "Content-Type": "application/json", ...forwarded(request) },
+    method: "POST",
+  });
+  const answer = (await response.json().catch(() => ({}))) as {
+    code?: unknown;
+    payToken?: unknown;
+  };
+  if (response.ok && typeof answer.payToken === "string")
+    return { payToken: answer.payToken };
+  return { refused: isErrorCode(answer.code) ? answer.code : "INTERNAL" };
 }

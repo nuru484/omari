@@ -1,8 +1,14 @@
-import type { PayView, SaleReceiptView } from "@omari/core";
+import type { PayView, SaleReceiptView, ShopPayView } from "@omari/core";
 
 import { describe, expect, it } from "vitest";
 
-import { notFoundPage, payPage, receiptPage, troublePage } from "./pay-html";
+import {
+  notFoundPage,
+  payPage,
+  receiptPage,
+  shopPage,
+  troublePage,
+} from "./pay-html";
 
 const TOKEN = "0123456789abcdefghijkl";
 const view = (
@@ -231,6 +237,99 @@ describe("a link that opens nothing, and a page that cannot be read", () => {
     expect(trouble.body.textContent).toContain("Nothing was charged");
     expect(trouble.querySelector("a.link")?.getAttribute("href")).toBe(
       `/pay/${TOKEN}`,
+    );
+  });
+});
+
+describe("a shop's own QR page", () => {
+  const shop: ShopPayView = {
+    branch: "Main shop",
+    business: "Ama's Provisions",
+    maxAmount: "200000",
+    minAmount: "100",
+  };
+
+  it("names the shop and asks for the amount and the wallet in one plain form", () => {
+    const html = shopPage(TOKEN, shop);
+    const page = dom(html);
+    expect(page.querySelector("h1")?.textContent).toBe("Ama's Provisions");
+    expect(text(html)).toContain("Main shop");
+    const form = page.querySelector("form");
+    expect(form?.getAttribute("method")).toBe("post");
+    expect(form?.getAttribute("action")).toBe(`/shop/${TOKEN}/submit`);
+    expect(page.querySelector("label[for=amount]")?.textContent).toBe(
+      "Amount to pay (GHS)",
+    );
+    const amount = page.querySelector("#amount");
+    expect(amount?.getAttribute("inputmode")).toBe("decimal");
+    expect(amount?.hasAttribute("required")).toBe(true);
+    expect(text(html)).toContain("From GHS 1.00 to GHS 2,000.00");
+    expect(page.querySelector("#msisdn")?.getAttribute("name")).toBe("msisdn");
+    expect(page.querySelectorAll("input[type=radio]")).toHaveLength(3);
+    expect(page.querySelector("button")?.textContent).toBe("Pay");
+    expect(text(html)).toMatch(/never ask for your MoMo PIN/);
+    expect(page.querySelectorAll("script")).toHaveLength(0);
+    expect(page.querySelector("[role=alert]")).toBeNull();
+  });
+
+  it("gives the amount back with what was wrong with it", () => {
+    const page = dom(shopPage(TOKEN, shop, "amount", "0.50"));
+    const amount = page.querySelector("#amount");
+    expect(amount?.getAttribute("value")).toBe("0.50");
+    expect(amount?.getAttribute("aria-invalid")).toBe("true");
+    expect(amount?.getAttribute("aria-describedby")).toBe(
+      "amount-help amount-error",
+    );
+    expect(page.querySelector("#amount-error")?.textContent).toMatch(
+      /from GHS 1.00 to GHS 2,000.00/,
+    );
+    expect(page.querySelector("#msisdn")?.hasAttribute("aria-invalid")).toBe(
+      false,
+    );
+  });
+
+  it("marks a number that is not a Ghana mobile number, and says a refusal plainly", () => {
+    const wrong = dom(shopPage(TOKEN, shop, "number", "25"));
+    expect(wrong.querySelector("#msisdn")?.getAttribute("aria-invalid")).toBe(
+      "true",
+    );
+    expect(wrong.querySelector("#amount")?.getAttribute("value")).toBe("25");
+    expect(
+      dom(shopPage(TOKEN, shop, "PAYMENT_RATE_LIMITED")).querySelector(
+        "[role=alert]",
+      )?.textContent,
+    ).toMatch(/Wait ten minutes/);
+    expect(
+      dom(shopPage(TOKEN, shop, "NO_ACTIVE_SETTLEMENT_ACCOUNT")).querySelector(
+        "[role=alert]",
+      )?.textContent,
+    ).toMatch(/cannot take mobile money/);
+  });
+
+  it("escapes what the shop and the customer wrote", () => {
+    const html = shopPage(
+      TOKEN,
+      {
+        ...shop,
+        branch: "<b>Kejetia</b>",
+        business: '<script>alert("x")</script>',
+      },
+      "amount",
+      '"><script>1</script>',
+    );
+    const page = dom(html);
+    expect(page.querySelectorAll("script, b")).toHaveLength(0);
+    expect(page.querySelector("h1")?.textContent).toBe(
+      '<script>alert("x")</script>',
+    );
+    expect(page.querySelector("#amount")?.getAttribute("value")).toBe(
+      '"><script>1</script>',
+    );
+  });
+
+  it("says a replaced code does not work, and that nothing was paid", () => {
+    expect(text(notFoundPage("shop"))).toMatch(
+      /shop code does not work.*Nothing was paid/,
     );
   });
 });

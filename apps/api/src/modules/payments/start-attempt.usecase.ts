@@ -30,8 +30,9 @@ const TEN_MINUTES_MS = 10 * 60_000;
  * ponytail: a hard refusal for ten minutes. The challenge the design puts
  * in front of the limit needs a captcha service and its keys (9.0).
  */
-async function guardPrompts(
-  saleId: string,
+export async function guardPrompts(
+  /** Null before the sale exists: only the number and the address are counted. */
+  saleId: null | string,
   msisdn: string,
   ip: null | string,
 ): Promise<void> {
@@ -45,16 +46,18 @@ async function guardPrompts(
           where: { clientIp: ip, initiatedAt: since },
         })
       : 0,
-    await opsDb.paymentAttempt.count({
-      where: { initiatedAt: since, tender: { saleId } },
-    }),
+    saleId
+      ? await opsDb.paymentAttempt.count({
+          where: { initiatedAt: since, tender: { saleId } },
+        })
+      : 0,
   ];
   if (
     toNumber >= (await setting("pay.prompts_per_10_minutes.number")) ||
     fromAddress >= (await setting("pay.prompts_per_10_minutes.address")) ||
     onSale >= (await setting("pay.prompts_per_10_minutes.sale"))
   )
-    throw new AppError("PAYMENT_RATE_LIMITED", `sale ${saleId}`);
+    throw new AppError("PAYMENT_RATE_LIMITED", `sale ${saleId ?? "to be"}`);
 }
 
 /**
@@ -70,6 +73,7 @@ async function guardPrompts(
 export async function startAttempt(
   payToken: string,
   payer: { msisdn: string; network: PayerNetwork; optIn?: boolean | undefined },
+  channel: "QR_DYNAMIC" | "QR_STATIC" = "QR_DYNAMIC",
 ): Promise<PayView> {
   const provider = collectionProvider();
   const { businessId, saleId } = await scopeOfToken(payToken);
@@ -108,7 +112,7 @@ export async function startAttempt(
       data: {
         amount: created.amount,
         businessId,
-        channel: "QR_DYNAMIC",
+        channel,
         clientIp: ip,
         id,
         marketingOptIn: payer.optIn === true,

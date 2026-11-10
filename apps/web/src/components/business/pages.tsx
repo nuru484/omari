@@ -25,6 +25,7 @@ import {
 import { AuditTrail } from "./audit-trail";
 import { BranchRegister } from "./branch-register";
 import { BusinessShell, tabsFor } from "./business-shell";
+import { ShopQr } from "./shop-qr";
 import { WalletSettings } from "./wallet";
 import { DeviceRegister } from "./device-register";
 import { StaffRegister } from "./staff-register";
@@ -43,6 +44,15 @@ export function BranchesPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <BranchRegister me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function ShopQrPage() {
+  const { branchId } = useParams<{ branchId: string }>();
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <ShopQr branchId={branchId} me={me} />}
     </BusinessShell>
   );
 }

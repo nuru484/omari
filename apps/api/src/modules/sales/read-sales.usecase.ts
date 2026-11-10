@@ -34,6 +34,7 @@ const ROW = {
   number: true,
   occurredAt: true,
   seller: { select: { name: true, person: { select: { phone: true } } } },
+  source: true,
   status: true,
   tenders: { orderBy: { id: "asc" }, select: { method: true } },
   total: true,
@@ -43,6 +44,7 @@ type Kept = Prisma.SaleGetPayload<{ select: typeof ROW }>;
 
 const toRow = (sale: Kept): SaleRow => ({
   branchId: sale.branchId,
+  byCustomer: sale.source === "CUSTOMER_INITIATED",
   customer: sale.customer?.name ?? null,
   flags: sale.flags,
   id: sale.id,
@@ -76,9 +78,26 @@ function within(actor: Actor, branchId: string | undefined) {
       : actor.branches === "ALL"
         ? {}
         : { branchId: { in: [...actor.branches] } }),
-    ...(can(actor.role, "sale.view_all")
-      ? {}
-      : { createdBy: actor.membershipId }),
+    // Under AND, so a filter beside it can add conditions of its own
+    // without replacing these.
+    AND: [
+      // One a customer started is shown to staff only once it is paid (7.9).
+      {
+        OR: [{ source: "STAFF" as const }, { status: "COMPLETED" as const }],
+      },
+      // A seller reads their own sales, and those customers started
+      // themselves, which are nobody's until someone says what they were for.
+      ...(can(actor.role, "sale.view_all")
+        ? []
+        : [
+            {
+              OR: [
+                { createdBy: actor.membershipId },
+                { source: "CUSTOMER_INITIATED" as const },
+              ],
+            },
+          ]),
+    ],
   };
 }
 
@@ -227,6 +246,33 @@ export const saleAtCounter = (
       { branchId: device.branchId, businessId: device.businessId, id: saleId },
       false,
     ),
+  );
+
+/**
+ * What customers paid at this phone's branch from the shop's own QR and
+ * nobody has yet said what for (S7): newest first, the last fifty. These
+ * sales were made by no phone, so no phone has them until it asks.
+ */
+export const unexplainedAtCounter = (
+  device: DeviceContext,
+): Promise<SaleRow[]> =>
+  withTenant(device.businessId, async (tx) =>
+    (
+      await tx.sale.findMany({
+        orderBy: { id: "desc" },
+        select: ROW,
+        take: 50,
+        where: {
+          branchId: device.branchId,
+          businessId: device.businessId,
+          kind: "AMOUNT_ONLY",
+          lines: { none: {} },
+          returns: { none: {} },
+          source: "CUSTOMER_INITIATED",
+          status: "COMPLETED",
+        },
+      })
+    ).map(toRow),
   );
 
 /**

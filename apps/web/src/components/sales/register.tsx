@@ -272,8 +272,12 @@ export function SalesRegister({ me }: { me: MembershipView }) {
                 </div>
                 <p className="type-help [overflow-wrap:anywhere]">
                   {when(row.occurredAt)}, {methodsLine(row.methods)}
-                  {row.seller ? `, by ${row.seller}` : ""} at{" "}
-                  {name(row.branchId)}
+                  {row.byCustomer
+                    ? ", by Shop QR"
+                    : row.seller
+                      ? `, by ${row.seller}`
+                      : ""}{" "}
+                  at {name(row.branchId)}
                   {row.customer ? `, for ${row.customer}` : ""}
                 </p>
                 {row.status !== "COMPLETED" ||
@@ -328,7 +332,9 @@ export function SalesRegister({ me }: { me: MembershipView }) {
                     {when(row.occurredAt)}
                   </TableCell>
                   <TableCell className="max-w-40 whitespace-normal [overflow-wrap:anywhere]">
-                    {row.seller ?? ""}
+                    {row.byCustomer
+                      ? "Customer, by Shop QR"
+                      : (row.seller ?? "")}
                     <span className="type-help block">
                       {name(row.branchId)}
                     </span>

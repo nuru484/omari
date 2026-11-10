@@ -61,7 +61,7 @@ export async function completeDigitalSale(
     const moved = await moveStock(tx, {
       branchId,
       businessId,
-      deviceId: sale.deviceId,
+      ...(sale.deviceId ? { deviceId: sale.deviceId } : {}),
       occurredAt: now,
       quantity: 0n - line.quantity,
       sourceId: saleId,
