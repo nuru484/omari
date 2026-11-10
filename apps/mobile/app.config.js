@@ -51,6 +51,15 @@ export default () => ({
       },
     ],
     [
+      "expo-camera",
+      {
+        cameraPermission:
+          "Omari uses the camera to scan the barcodes of what you sell.",
+        // Barcodes only: no video or sound is ever recorded.
+        recordAudioAndroid: false,
+      },
+    ],
+    [
       "expo-build-properties",
       {
         android: {

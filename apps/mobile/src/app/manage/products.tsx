@@ -1,6 +1,6 @@
 import type { CatalogueStatus, ProductRow } from "@omari/core";
 
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 
 import { failureText } from "../../lib/auth-form";
@@ -20,6 +20,8 @@ import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
  * and the phone's own catalogue (build plan 2.2, 2.4).
  */
 export default function Products() {
+  // Set when a scanned barcode is looking for the product it belongs on.
+  const { barcode } = useLocalSearchParams<{ barcode?: string }>();
   const business = useBusiness();
   const id = business?.businessId ?? "";
   const [typed, setTyped] = useState("");
@@ -60,20 +62,36 @@ export default function Products() {
 
   return (
     <Screen
-      title="Products"
+      title={barcode ? "Choose the product" : "Products"}
       onBack={() => {
         router.back();
       }}
       onRefresh={reload}
-      footer={
-        <Button
-          label="Add a product"
-          onPress={() => {
-            router.push("/manage/product-edit");
-          }}
-        />
-      }
+      {...(barcode
+        ? {}
+        : {
+            footer: (
+              <>
+                <Button
+                  label="Add a product"
+                  onPress={() => {
+                    router.push("/manage/product-edit");
+                  }}
+                />
+                <Button
+                  label="Scan a barcode"
+                  tone="secondary"
+                  onPress={() => {
+                    router.push("/manage/scan");
+                  }}
+                />
+              </>
+            ),
+          })}
     >
+      {barcode ? (
+        <Body>{`Choose the product the barcode ${barcode} belongs on.`}</Body>
+      ) : null}
       <Field
         label="Name or barcode"
         value={typed}
@@ -120,7 +138,11 @@ export default function Products() {
               .filter(Boolean)
               .join(". ")}
             onPress={() => {
-              router.push(`/manage/product?id=${row.id}`);
+              router.push(
+                barcode
+                  ? `/manage/product-edit?id=${row.id}&barcode=${barcode}`
+                  : `/manage/product?id=${row.id}`,
+              );
             }}
           />
         ))

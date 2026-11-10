@@ -1,10 +1,12 @@
 import {
   type CatalogueStatus,
   type CategoryView,
+  type ProductDraft,
   Money,
   type ProductBody,
   type ProductRow,
   type ProductView,
+  zBarcode,
 } from "@omari/core";
 
 import type { Session } from "./session";
@@ -98,4 +100,28 @@ export function priceLine(
   return row.priceFrom === row.priceTo
     ? cedis(row.priceFrom)
     : `${cedis(row.priceFrom)} to ${cedis(row.priceTo)}`;
+}
+
+/**
+ * What a scan or a typed code is worth as a barcode: tidied, or null when
+ * it is not one a product can carry (a web address in a QR code, a blank).
+ */
+export function scannedBarcode(raw: string): null | string {
+  const read = zBarcode.safeParse(raw);
+  return read.success ? read.data : null;
+}
+
+/**
+ * Puts a scanned barcode into a product's form: on the first way it is
+ * sold that has none. False when every unit already has one, so the person
+ * chooses which to replace.
+ */
+export function placeBarcode(draft: ProductDraft, barcode: string): boolean {
+  for (const variant of draft.variants)
+    for (const unit of variant.units)
+      if (unit.barcode.trim() === "") {
+        unit.barcode = barcode;
+        return true;
+      }
+  return false;
 }

@@ -16,6 +16,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 
 import { failureCode, failureText } from "../../lib/auth-form";
+import { placeBarcode, scannedBarcode } from "../../lib/catalogue";
 import { catalogue } from "../../lib/runtime";
 import { Agree, Choice } from "../../ui/apply";
 import {
@@ -36,7 +37,10 @@ import { toast } from "../../ui/toast";
  * web uses, checked by the same rules.
  */
 export default function ProductEdit() {
-  const { id: productId } = useLocalSearchParams<{ id?: string }>();
+  const { barcode, id: productId } = useLocalSearchParams<{
+    barcode?: string;
+    id?: string;
+  }>();
   const business = useBusiness();
   const id = business?.businessId ?? "";
   const { data, problem, reload } = useRemote(
@@ -62,7 +66,12 @@ export default function ProductEdit() {
       </Screen>
     );
   return (
-    <Editor businessId={id} categories={data.categories} saved={data.product} />
+    <Editor
+      businessId={id}
+      categories={data.categories}
+      saved={data.product}
+      scanned={barcode ? scannedBarcode(barcode) : null}
+    />
   );
 }
 
@@ -144,18 +153,27 @@ function Unit({
   );
 }
 
+/** A product's form as it opens, with a scanned barcode put where it fits. */
+function opening(saved: null | ProductView, scanned: null | string) {
+  const draft = saved ? draftOf(saved) : emptyDraft();
+  const placed = scanned === null || placeBarcode(draft, scanned);
+  return { draft, placed };
+}
+
 function Editor({
   businessId,
   categories,
   saved,
+  scanned,
 }: {
   businessId: string;
   categories: CategoryView[];
   saved: null | ProductView;
+  /** A barcode just scanned for this product. */
+  scanned: null | string;
 }) {
-  const [draft, setDraft] = useState<ProductDraft>(() =>
-    saved ? draftOf(saved) : emptyDraft(),
-  );
+  const [start] = useState(() => opening(saved, scanned));
+  const [draft, setDraft] = useState<ProductDraft>(start.draft);
   // Once sent, the form is checked as it is typed, so a problem goes as
   // soon as it is put right.
   const [checked, setChecked] = useState(false);
@@ -217,6 +235,16 @@ function Editor({
       }
     >
       {failure ? <Banner tone="danger" text={failure} /> : null}
+      {scanned ? (
+        <Banner
+          tone="info"
+          text={
+            start.placed
+              ? `The barcode ${scanned} is filled in below. Check the rest and save.`
+              : `Every way this is sold already has a barcode. Type ${scanned} over the one it replaces.`
+          }
+        />
+      ) : null}
       {count > 0 ? (
         <Banner
           tone="danger"

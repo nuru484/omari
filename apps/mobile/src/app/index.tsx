@@ -22,9 +22,11 @@ import {
   ClipboardCheck,
   LayoutGrid,
   LogOut,
+  Plus,
   ReceiptText,
   ShieldCheck,
 } from "../ui/icons";
+import { listVariants } from "../lib/sales";
 import { Banner, Body, Row, Screen, SectionTitle } from "../ui/kit";
 import { useActsAsSelf } from "../ui/manage";
 
@@ -112,6 +114,11 @@ export default function Home() {
   const self = useActsAsSelf();
   const manageable =
     self && me ? MANAGE.filter((item) => can(me.role, item.permission)) : [];
+  // Nothing to sell yet: whoever may add products is shown how.
+  const held = useLocal(listVariants);
+  const starting =
+    held?.length === 0 &&
+    manageable.some((item) => item.permission === "catalogue.manage");
 
   return (
     <Screen
@@ -170,6 +177,16 @@ export default function Home() {
         onPress={lock}
       />
 
+      {starting ? (
+        <Row
+          icon={Plus}
+          title="Add what you sell"
+          detail="Scan, type, or import your first products"
+          onPress={() => {
+            router.push("/manage/first-products");
+          }}
+        />
+      ) : null}
       {manageable.length > 0 ? <SectionTitle>Manage</SectionTitle> : null}
       {manageable.map((item) => (
         <Row

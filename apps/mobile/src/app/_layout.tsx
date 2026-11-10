@@ -59,6 +59,8 @@ const MANAGING = [
   "manage/products",
   "manage/product",
   "manage/product-edit",
+  "manage/scan",
+  "manage/first-products",
   "manage/staff",
   "manage/invite",
   "manage/member",
