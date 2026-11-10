@@ -1,3 +1,4 @@
+export { closeException, refundThroughProvider } from "./exceptions.usecase";
 export { expireSales } from "./expire-sales.usecase";
 export { readPayment } from "./pay-view.usecase";
 export { reprocessEvents } from "./receive-event.usecase";

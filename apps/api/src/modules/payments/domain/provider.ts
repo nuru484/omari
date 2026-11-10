@@ -110,6 +110,21 @@ export interface CollectionProvider {
   listTransactions(range: DateRange): AsyncIterable<ProviderTransaction>;
   /** The event in a body, or null when it is not one this adapter reads. */
   parseEvent(rawBody: Buffer): InboundEvent | null;
+  /**
+   * Sends a confirmed payment back to the customer, where the provider can
+   * (design 7.16; VERIFY how a refund meets a split). `reference` is ours
+   * for the refund: sent twice, it is one refund.
+   */
+  refund?(input: {
+    amountMinor: bigint;
+    /** The charge being refunded, by our reference for it. */
+    chargeReference: string;
+    reason: string;
+    reference: string;
+  }): Promise<{
+    providerReference: null | string;
+    status: "accepted" | "refused";
+  }>;
   /** The name a network holds for a wallet, where the provider can say. */
   resolveWallet?(input: {
     msisdn: string;

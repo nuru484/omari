@@ -1,6 +1,8 @@
 import {
   AppError,
   zId,
+  zIssueFilter,
+  zLateChoice,
   zPayStart,
   zShopPay,
   zWalletEntry,
@@ -13,7 +15,9 @@ import { z } from "zod";
 import type { RawBodyRequest } from "../../app";
 import { deviceOf, requireDevice } from "../devices";
 import { personOf, requirePerson, requireStepUp } from "../identity";
+import { chooseLate, listIssues, readIssue } from "./exceptions.usecase";
 import { viewByToken, viewForBusiness } from "./pay-view.usecase";
+import { listPayouts, readPayout } from "./payouts.usecase";
 import { receiveEvent } from "./receive-event.usecase";
 import {
   cancelWalletChange,
@@ -32,6 +36,8 @@ import { startAttempt } from "./start-attempt.usecase";
 
 const zBusiness = z.strictObject({ businessId: zId });
 const zBranch = z.strictObject({ branchId: zId, businessId: zId });
+const zOne = z.strictObject({ businessId: zId, id: zId });
+const zAfter = z.strictObject({ after: zId.optional() });
 
 // 128 bits in base62 (design 4.7). Anything else is not a token.
 const zToken = z.string().regex(/^[0-9A-Za-z]{22}$/);
@@ -118,6 +124,41 @@ export function paymentRoutes(): Router {
     if (!signed) throw new AppError("UNAUTHENTICATED", "bad event signature");
     res.json({ received: true });
   });
+  // Payments a person must put right, as the business reads them (7.15).
+  const issues = "/businesses/:businessId/payment-issues";
+  const FINANCE = access("report.view_financial");
+  router.get(issues, FINANCE, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    const filter = zIssueFilter.parse(req.query);
+    res.json(await listIssues(personOf(res), businessId, filter));
+  });
+  router.get(`${issues}/:id`, FINANCE, requirePerson, async (req, res) => {
+    const { businessId, id } = zOne.parse(req.params);
+    res.json(await readIssue(personOf(res), businessId, id));
+  });
+  // A payment that came after its sale ran out: a manager decides (S5).
+  router.post(
+    `${issues}/:id/late`,
+    access("sale.approve_override"),
+    requirePerson,
+    async (req, res) => {
+      const { businessId, id } = zOne.parse(req.params);
+      const choice = zLateChoice.parse(req.body);
+      res.json(await chooseLate(personOf(res), businessId, id, choice));
+    },
+  );
+  // What has reached the wallet, and what has not yet.
+  const payouts = "/businesses/:businessId/payouts";
+  router.get(payouts, FINANCE, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    const { after } = zAfter.parse(req.query);
+    res.json(await listPayouts(personOf(res), businessId, after));
+  });
+  router.get(`${payouts}/:id`, FINANCE, requirePerson, async (req, res) => {
+    const { businessId, id } = zOne.parse(req.params);
+    res.json(await readPayout(personOf(res), businessId, id));
+  });
+
   // Where the business is paid out (design 7.12): the owner's alone.
   const wallet = "/businesses/:businessId/wallet";
   const OWNER = access("settings.business");

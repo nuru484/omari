@@ -1572,6 +1572,7 @@ model PaymentAttempt {
 
   tender            SaleTender         @relation(fields: [businessId, tenderId], references: [businessId, id], onDelete: Restrict)
   exceptions        PaymentException[]
+  refunds           PaymentRefund[]
   settlementItem    SettlementItem?
   settlementAccount SettlementAccount? @relation(fields: [businessId, settlementAccountId], references: [businessId, id], onDelete: Restrict)
 
@@ -1837,4 +1838,41 @@ model ReconciliationItem {
 
   @@index([runId, id])
   @@map("reconciliation_item")
+}
+
+enum PaymentRefundMethod {
+  /// Handed back at the counter by the merchant.
+  CASH
+  /// Sent back by the merchant from their own wallet.
+  MOMO
+  /// Sent back through the provider, by a person at Omari.
+  PROVIDER
+}
+
+/// Money given back for a payment that could not stand: a late payment the
+/// merchant chose to refund, or a refund a person at Omari sent through the
+/// provider (design 7.15, 7.16). The payment itself is never altered.
+model PaymentRefund {
+  businessId        String              @map("business_id") @db.Uuid
+  id                String              @db.Uuid
+  attemptId         String              @map("attempt_id") @db.Uuid
+  /// The exception this refund put right, when it was one.
+  exceptionId       String?             @map("exception_id") @db.Uuid
+  method            PaymentRefundMethod
+  /// Pesewas.
+  amount            BigInt
+  /// The merchant's own word, or the provider's.
+  evidenceClass     EvidenceClass       @map("evidence_class")
+  /// The provider's own reference for a refund it sent.
+  providerReference String?             @map("provider_reference") @db.VarChar(80)
+  /// The member or the operator who recorded it.
+  recordedBy        String              @map("recorded_by") @db.Uuid
+  note              String?             @db.VarChar(300)
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  attempt PaymentAttempt @relation(fields: [businessId, attemptId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, attemptId])
+  @@map("payment_refund")
 }

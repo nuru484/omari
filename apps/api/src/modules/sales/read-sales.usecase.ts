@@ -42,6 +42,13 @@ const ROW = {
 
 type Kept = Prisma.SaleGetPayload<{ select: typeof ROW }>;
 
+/** Paid is one fact and paid out another (design 7.15). */
+const PAYOUT_STATE = {
+  MISMATCH: "CHECKING",
+  SETTLED: "PAID_OUT",
+  UNSETTLED: "PENDING",
+} as const;
+
 const toRow = (sale: Kept): SaleRow => ({
   branchId: sale.branchId,
   byCustomer: sale.source === "CUSTOMER_INITIATED",
@@ -176,6 +183,21 @@ async function saleWhole(
   });
   if (!sale) throw new AppError("NOT_FOUND", "no such sale");
   const room = await refundRoom(tx, where.businessId, sale);
+  // Read here and not through the payments module, which depends on this
+  // one: whether the sale's confirmed payment has been paid out yet.
+  const paid = await tx.paymentAttempt.findFirst({
+    orderBy: { confirmedAt: "desc" },
+    select: { settledAt: true, settlementStatus: true },
+    where: {
+      businessId: where.businessId,
+      status: "SUCCEEDED",
+      tender: { saleId: sale.id },
+    },
+  });
+  const payout = paid && {
+    at: paid.settledAt?.toISOString() ?? null,
+    state: PAYOUT_STATE[paid.settlementStatus],
+  };
   return {
     ...toRow(sale),
     details: sale.details
@@ -205,16 +227,20 @@ async function saleWhole(
       paid: room.paid.toString(),
     },
     returns: await returnsOf(tx, where.businessId, sale.id),
-    tenders: sale.tenders.map((tender) => ({
-      amount: tender.amount.toString(),
-      id: tender.id,
-      method: tender.method,
-      reference: tender.reference,
-      status: tender.status,
-      verified:
+    tenders: sale.tenders.map((tender) => {
+      const verified =
         tender.evidenceClass === "PROVIDER_VERIFIED" &&
-        tender.status === "CONFIRMED",
-    })),
+        tender.status === "CONFIRMED";
+      return {
+        amount: tender.amount.toString(),
+        id: tender.id,
+        method: tender.method,
+        payout: verified ? payout : null,
+        reference: tender.reference,
+        status: tender.status,
+        verified,
+      };
+    }),
   };
 }
 

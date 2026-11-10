@@ -113,6 +113,11 @@ interface Held {
 // What this process was asked to charge, and what it "paid out".
 const charges = new Map<string, Held>();
 const settlements: ProviderSettlement[] = [];
+const refunds = new Set<string>();
+
+/** Whether this provider was asked for a refund under a reference, for tests. */
+export const refundSent = (reference: string): boolean =>
+  refunds.has(reference);
 
 /** The charge this provider holds under a reference, for tests that play its part. */
 export const heldCharge = (reference: string): Held | undefined =>
@@ -288,6 +293,18 @@ export function memoryProvider(secret: string): CollectionProvider {
         providerReference: `mem_${event.data.reference}`,
         reference: event.data.reference,
       };
+    },
+
+    refund(input) {
+      const held = charges.get(input.chargeReference);
+      // Only money it took can go back, and no more than it took.
+      if (held?.state !== "succeeded" || input.amountMinor > held.amountMinor)
+        return Promise.resolve({ providerReference: null, status: "refused" });
+      refunds.add(input.reference);
+      return Promise.resolve({
+        providerReference: `mem_${input.reference}`,
+        status: "accepted",
+      });
     },
 
     resolveWallet(input: { msisdn: string; network: PayerNetwork }) {

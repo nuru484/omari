@@ -529,6 +529,8 @@ describe("INV-7: only the payments module marks an attempt succeeded", () => {
     expect(writers).toEqual([
       // Sets the outcome of every signal, SUCCEEDED included.
       "modules/payments/apply-signal.usecase.ts",
+      // Marks a payout a person settled with the provider.
+      "modules/payments/exceptions.usecase.ts",
       // Marks a paid attempt paid out or not, and fills in the provider's fee.
       "modules/payments/reconcile.usecase.ts",
       // Makes the attempt, then records the provider's first answer.
@@ -544,17 +546,19 @@ describe("INV-7: only the payments module marks an attempt succeeded", () => {
       expect(readFileSync(join(SRC, file), "utf8")).not.toContain("SUCCEEDED");
     // Reconciliation reads the status and never sets it: whether a payment
     // was paid out is another fact (design 7.15).
-    const reconcile = readFileSync(
-      join(SRC, "modules/payments/reconcile.usecase.ts"),
-      "utf8",
-    );
-    const changes = [
-      ...reconcile.matchAll(
-        /paymentAttempt\s*\.\s*updateMany\(\{\s*data:\s*\{([^}]*)\}/g,
-      ),
-    ].map((match) => match[1] ?? "");
-    expect(changes.length).toBeGreaterThan(0);
-    for (const data of changes) expect(data).not.toMatch(/\bstatus\s*:/);
+    for (const file of ["reconcile", "exceptions"]) {
+      const source = readFileSync(
+        join(SRC, `modules/payments/${file}.usecase.ts`),
+        "utf8",
+      );
+      const changes = [
+        ...source.matchAll(
+          /paymentAttempt\s*\.\s*updateMany\(\{\s*data:\s*\{([^}]*)\}/g,
+        ),
+      ].map((match) => match[1] ?? "");
+      expect(changes.length).toBeGreaterThan(0);
+      for (const data of changes) expect(data).not.toMatch(/\bstatus\s*:/);
+    }
     // And nothing outside the module can reach it.
     expect(
       readFileSync(join(SRC, "modules/payments/index.ts"), "utf8"),

@@ -6,6 +6,7 @@ import {
   type TenderMethod,
   type TenderStatus,
 } from "./sale-rules";
+import type { PayoutState } from "./payment-issues";
 import type { ReturnView } from "./returns";
 import { zId } from "./schemas";
 import { zPin } from "./staff";
@@ -83,6 +84,11 @@ export interface SaleTenderView {
   status: TenderStatus;
   /** Whether the provider confirmed the money, or the shop recorded it. */
   verified: boolean;
+  /**
+   * For a payment a provider confirmed: whether it has reached the wallet
+   * yet. Paid never means paid out. Null for every other tender.
+   */
+  payout: null | { at: null | string; state: PayoutState };
 }
 
 /** A sale, whole. */

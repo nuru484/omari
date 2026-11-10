@@ -12,6 +12,9 @@ import {
   zVerificationCheck,
   zWalletDecision,
   zWithReason,
+  zExceptionFilter,
+  zExceptionResolve,
+  zProviderRefund,
 } from "@omari/core";
 import { type CookieOptions, type Request, Router } from "express";
 import { z } from "zod";
@@ -35,6 +38,12 @@ import {
 } from "./operators.usecase";
 import { listLegal, publishLegal, readLegal } from "./legal.usecase";
 import { browseAudit, changeSetting, listSettings } from "./platform.usecase";
+import {
+  exceptionCase,
+  exceptionQueue,
+  refundException,
+  resolveException,
+} from "./exceptions.usecase";
 import {
   reconciliationRun,
   reconciliationRuns,
@@ -103,6 +112,7 @@ const zWalletPage = z.strictObject({
   afterTime: z.iso.datetime().optional(),
 });
 const zWalletChange = z.strictObject({ accountId: zId, businessId: zId });
+const zException = z.strictObject({ businessId: zId, id: zId });
 
 const businessOf = (req: Request) => zBusiness.parse(req.params).businessId;
 /** Drops keys left undefined, so an optional filter is simply absent. */
@@ -228,6 +238,46 @@ export function consoleRoutes(): Router {
     const { id } = zTarget.parse(req.params);
     res.json(await reconciliationRun(operatorOf(res), id));
   });
+
+  // Payments a person must put right (design 7.15).
+  const RESOLVE = access("payment.resolve");
+  router.get(
+    "/console/exceptions",
+    RESOLVE,
+    requireOperator,
+    async (req, res) => {
+      const filter = zExceptionFilter.parse(req.query);
+      res.json(await exceptionQueue(operatorOf(res), filter));
+    },
+  );
+  const exception = "/console/exceptions/:businessId/:id";
+  router.get(exception, RESOLVE, requireOperator, async (req, res) => {
+    const { businessId, id } = zException.parse(req.params);
+    res.json(await exceptionCase(operatorOf(res), businessId, id));
+  });
+  router.post(
+    `${exception}/resolve`,
+    RESOLVE,
+    requireOperator,
+    async (req, res) => {
+      const { businessId, id } = zException.parse(req.params);
+      const decision = zExceptionResolve.parse(req.body);
+      await resolveException(operatorOf(res), businessId, id, decision);
+      res.status(204).end();
+    },
+  );
+  // Sending money back is its own permission: not everyone who reads may.
+  router.post(
+    `${exception}/refund`,
+    access("refund.initiate"),
+    requireOperator,
+    async (req, res) => {
+      const { businessId, id } = zException.parse(req.params);
+      const { reason } = zProviderRefund.parse(req.body);
+      await refundException(operatorOf(res), businessId, id, reason);
+      res.status(204).end();
+    },
+  );
 
   const cases = "/console/verification/:businessId";
   router.get(cases, REVIEW, requireOperator, async (req, res) => {
