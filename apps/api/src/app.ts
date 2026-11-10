@@ -4,6 +4,11 @@ import { env } from "./platform/config";
 import { errorHandler, notFound } from "./platform/errors";
 import { requestContext } from "./platform/logging";
 
+/** A webhook request, with the body exactly as it arrived. */
+export interface RawBodyRequest {
+  rawBody?: Buffer;
+}
+
 export interface AppOptions {
   /** Mounts the API's routes; tests mount their own. */
   mount?: (app: Express) => void;
@@ -23,7 +28,16 @@ export function createApp({ mount, ready }: AppOptions): Express {
     const ok = await ready().catch(() => false);
     res.status(ok ? 200 : 503).json({ status: ok ? "ready" : "unavailable" });
   });
-  app.use(express.json({ limit: "100kb" }));
+  app.use(
+    express.json({
+      limit: "100kb",
+      // A provider signs the bytes it sent, so webhooks keep them (design 7.11).
+      verify: (req, _res, body) => {
+        if (req.url?.startsWith("/v1/webhooks/"))
+          (req as RawBodyRequest).rawBody = body;
+      },
+    }),
+  );
   mount?.(app);
   app.use(notFound);
   app.use(errorHandler);

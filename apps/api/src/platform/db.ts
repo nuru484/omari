@@ -33,3 +33,10 @@ export function withTenant<T>(
     return work(tx);
   });
 }
+
+/** Whether a write failed on a unique key: the row another writer got in first. */
+export const isUniqueViolation = (error: unknown): boolean =>
+  typeof error === "object" &&
+  error !== null &&
+  "code" in error &&
+  error.code === "P2002";

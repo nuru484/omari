@@ -1,10 +1,11 @@
-import { AppError, checkSaleRecord, newId, type SaleRecord } from "@omari/core";
+import { AppError, checkSaleRecord, type SaleRecord } from "@omari/core";
 
 import type { DeviceContext } from "../devices";
 import { writeAudit } from "../../platform/audit";
 import type { Tx } from "../../platform/db";
 import { appendEvent } from "../../platform/outbox";
 import { businessDate } from "./domain/business-date";
+import { deductStock } from "./stock";
 
 /** The sale is already on the server: a retry, or the same sale under another operation. */
 export class SaleAlreadyRecorded extends Error {}
@@ -44,45 +45,8 @@ export async function recordSale(
   if (occurredAt.getTime() > Date.now() + CLOCK_AHEAD_MS)
     flags.add("CLOCK_AHEAD");
 
-  // Positions are taken in one order by every sale, so two sales of the same
-  // goods wait for each other instead of deadlocking.
-  const lines = [...record.lines].sort((a, b) =>
-    a.variantId.localeCompare(b.variantId),
-  );
-  for (const line of lines) {
-    await tx.stockMovement.create({
-      data: {
-        branchId,
-        businessId,
-        deviceId,
-        id: newId(),
-        occurredAt,
-        quantity: 0n - line.quantity,
-        sourceId: record.saleId,
-        sourceLineId: line.id,
-        sourceType: "sale",
-        type: "SALE",
-        variantId: line.variantId,
-      },
-    });
-    const position = await tx.stockPosition.upsert({
-      create: {
-        branchId,
-        businessId,
-        onHand: 0n - line.quantity,
-        variantId: line.variantId,
-      },
-      update: { onHand: { decrement: line.quantity }, updatedAt: new Date() },
-      where: {
-        businessId_branchId_variantId: {
-          branchId,
-          businessId,
-          variantId: line.variantId,
-        },
-      },
-    });
-    if (position.onHand < 0n) flags.add("NEGATIVE_STOCK");
-  }
+  if (await deductStock(tx, device, record.saleId, record.lines, occurredAt))
+    flags.add("NEGATIVE_STOCK");
 
   await tx.sale.create({
     data: {

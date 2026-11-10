@@ -16,3 +16,5 @@ next-env.d.ts
 /.playwright-mcp/
 /.claude/worktrees/
 generated/
+# Written by `next dev` on every start.
+/apps/web/AGENTS.md

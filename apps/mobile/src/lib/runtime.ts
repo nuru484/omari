@@ -23,6 +23,10 @@ export const API_URL =
   process.env.EXPO_PUBLIC_API_URL ??
   (bundlerHost ? `http://${bundlerHost}:4000` : "");
 
+/** The payment page a sale's QR opens: the web app, on the same machine in development. */
+export const PAY_URL =
+  process.env.EXPO_PUBLIC_PAY_URL ??
+  (bundlerHost ? `http://${bundlerHost}:3000/pay` : "");
 // ponytail: the local seed hands the phone its token through .env. Signing
 // in and activating a phone replace this (build plan 1.1, 1.3).
 const DEVICE_TOKEN = process.env.EXPO_PUBLIC_DEV_DEVICE_TOKEN ?? "";

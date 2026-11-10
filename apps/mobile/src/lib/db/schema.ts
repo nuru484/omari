@@ -33,6 +33,12 @@ export const MIGRATIONS: string[] = [
     occurred_at TEXT NOT NULL, payload TEXT NOT NULL
   );
   `,
+  // Digital sales (design 7.11). pay_state is the server's last word on the
+  // payment and pay_token is what the QR carries; both are null for cash.
+  `
+  ALTER TABLE sales ADD COLUMN pay_state TEXT;
+  ALTER TABLE sales ADD COLUMN pay_token TEXT;
+  `,
 ];
 
 export async function migrate(

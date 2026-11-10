@@ -349,6 +349,12 @@ const STATUS = {
     icon: CircleX,
     word: "Failed",
   },
+  expired: {
+    bg: color.surface,
+    fg: color.muted,
+    icon: Clock,
+    word: "Expired",
+  },
   attention: {
     bg: color.waitingSoft,
     fg: color.waiting,
@@ -506,16 +512,19 @@ export function SaleRow({
   amount,
   children,
   number,
+  onPress,
   time,
 }: {
   amount: string;
   /** Its status badges. */
   children: ReactNode;
   number: string;
+  /** Set when the sale opens something, such as a payment still waiting. */
+  onPress?: (() => void) | undefined;
   time: string;
 }) {
-  return (
-    <View style={s.sale}>
+  const content = (
+    <>
       <View style={s.saleTop}>
         <Text style={s.saleNumber}>{number}</Text>
         <Text style={s.moneyAmount}>{amount}</Text>
@@ -524,7 +533,18 @@ export function SaleRow({
         <Text style={s.help}>{time}</Text>
         <View style={s.saleBadges}>{children}</View>
       </View>
-    </View>
+    </>
+  );
+  return onPress ? (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [s.sale, pressed && s.rowPressed]}
+    >
+      {content}
+    </Pressable>
+  ) : (
+    <View style={s.sale}>{content}</View>
   );
 }
 

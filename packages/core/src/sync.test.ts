@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { newId } from "./codes";
-import { checkSaleRecord, zSaleRecord, zSyncPush } from "./sync";
+import { zPayStart } from "./payments";
+import { checkSaleRecord, zDigitalSale, zSaleRecord, zSyncPush } from "./sync";
 
 const line = (unitPrice: string, quantity: string, lineTotal: string) => ({
   id: newId(),
@@ -92,6 +93,48 @@ describe("zSyncPush", () => {
     expect(
       zSyncPush.safeParse({ ops: [{ ...op(1), occurredAt: "yesterday" }] })
         .success,
+    ).toBe(false);
+  });
+});
+
+describe("zDigitalSale", () => {
+  const digital = (method: string) => ({
+    ...record([line("4500", "2000", "9000")], "9000"),
+    tenders: [{ id: newId(), method, amount: "9000" }],
+  });
+
+  it("takes one QR tender, and the same checks as a cash sale apply", () => {
+    const sale = zDigitalSale.parse(digital("QR"));
+    expect(checkSaleRecord(sale)).toBeNull();
+    expect(
+      checkSaleRecord(
+        zDigitalSale.parse({
+          ...digital("QR"),
+          tenders: [{ id: newId(), method: "QR", amount: "8000" }],
+        }),
+      ),
+    ).toBe("AMOUNT_MISMATCH");
+  });
+
+  it("keeps cash and digital apart: neither schema reads the other's sale", () => {
+    expect(zDigitalSale.safeParse(digital("CASH")).success).toBe(false);
+    expect(zSaleRecord.safeParse(digital("QR")).success).toBe(false);
+  });
+});
+
+describe("zPayStart", () => {
+  it("normalises the payer's number and takes a known network", () => {
+    expect(zPayStart.parse({ msisdn: "024 123 4567", network: "MTN" })).toEqual(
+      { msisdn: "+233241234567", network: "MTN" },
+    );
+  });
+
+  it("refuses a number that is not Ghanaian and a network it does not know", () => {
+    expect(
+      zPayStart.safeParse({ msisdn: "12345", network: "MTN" }).success,
+    ).toBe(false);
+    expect(
+      zPayStart.safeParse({ msisdn: "0241234567", network: "GLO" }).success,
     ).toBe(false);
   });
 });

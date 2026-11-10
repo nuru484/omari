@@ -9,15 +9,9 @@ import type { z } from "zod";
 
 import type { DeviceContext } from "../devices";
 import { recordSale, SaleAlreadyRecorded } from "../sales";
-import { type Tx, withTenant } from "../../platform/db";
+import { isUniqueViolation, type Tx, withTenant } from "../../platform/db";
 
 type Op = z.output<typeof zSyncOp>;
-
-const isUniqueViolation = (error: unknown): boolean =>
-  typeof error === "object" &&
-  error !== null &&
-  "code" in error &&
-  error.code === "P2002";
 
 /** What the server already decided about an operation, as a retry hears it. */
 async function decided(

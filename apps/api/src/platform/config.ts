@@ -12,6 +12,13 @@ const Env = z.object({
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .default("info"),
+  /**
+   * How long the memory provider's pretend customer takes to approve, in
+   * milliseconds. Unset, it answers only when a test sends the event.
+   */
+  MEMORY_PROVIDER_CONFIRM_MS: optional(z.coerce.number().int().min(0)),
+  /** Signs the memory provider's events. Set only where no real money moves. */
+  MEMORY_PROVIDER_SECRET: optional(z.string().min(16)),
   /** The oldest app version still served; raised when a release must be left behind. */
   MIN_APP_VERSION: zAppVersion.default("0.0.0"),
   NODE_ENV: z
@@ -26,4 +33,9 @@ const Env = z.object({
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
 });
 
-export const env = Env.parse(process.env);
+export const env = Env.refine(
+  (value) =>
+    value.NODE_ENV !== "production" ||
+    value.MEMORY_PROVIDER_SECRET === undefined,
+  "The memory provider confirms payments nobody made: never set MEMORY_PROVIDER_SECRET in production",
+).parse(process.env);

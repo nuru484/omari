@@ -20,25 +20,37 @@ const zSaleLine = z.strictObject({
   lineTotal: zMoney,
 });
 
+const saleShape = <M extends "CASH" | "QR">(method: M) =>
+  z.strictObject({
+    saleId: zId,
+    /** <device code>-<counter>, issued offline by the device (design 4.7). */
+    number: z.string().regex(/^[A-Z0-9]{1,4}-\d{6}$/),
+    lines: z.array(zSaleLine).min(1).max(200),
+    tenders: z
+      .array(
+        z.strictObject({ id: zId, method: z.literal(method), amount: zMoney }),
+      )
+      .length(1),
+    total: zMoney,
+  });
+
 /** A sale recorded on the phone and already complete: version 1 takes cash. */
-export const zSaleRecord = z.strictObject({
-  saleId: zId,
-  /** <device code>-<counter>, issued offline by the device (design 4.7). */
-  number: z.string().regex(/^[A-Z0-9]{1,4}-\d{6}$/),
-  lines: z.array(zSaleLine).min(1).max(200),
-  tenders: z
-    .array(
-      z.strictObject({ id: zId, method: z.literal("CASH"), amount: zMoney }),
-    )
-    .length(1),
-  total: zMoney,
-});
+export const zSaleRecord = saleShape("CASH");
+/**
+ * A sale that waits for the customer to pay by mobile money. It is created
+ * online and never queued (design 7.10): its one tender is the QR.
+ */
+export const zDigitalSale = saleShape("QR");
+export type DigitalSale = z.output<typeof zDigitalSale>;
+export type DigitalSaleWire = z.input<typeof zDigitalSale>;
 export type SaleRecord = z.output<typeof zSaleRecord>;
 /** The same sale as it travels: money and quantities as strings of digits. */
 export type SaleRecordWire = z.input<typeof zSaleRecord>;
 
 /** Whether a sale's own numbers agree. The server never repairs them (INV-12). */
-export function checkSaleRecord(sale: SaleRecord): ErrorCode | null {
+export function checkSaleRecord(
+  sale: SaleRecord | DigitalSale,
+): ErrorCode | null {
   for (const line of sale.lines)
     if (
       line.quantity <= 0n ||

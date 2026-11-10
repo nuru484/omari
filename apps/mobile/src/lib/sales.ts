@@ -2,6 +2,7 @@ import {
   checkSaleRecord,
   Money,
   newId,
+  type PayState,
   Quantity,
   type SaleRecordWire,
   type SyncOpWire,
@@ -24,6 +25,10 @@ export interface LocalSale {
   id: string;
   number: string;
   occurredAt: string;
+  /** Where a digital sale's payment stands, by the server's last word. Null for cash. */
+  payState: PayState | null;
+  /** What the sale's QR carries. Null for cash. */
+  payToken: string | null;
   rejectCode: string | null;
   /** waiting: on this phone only. synced: the server has it. rejected: a person must look. */
   sync: "waiting" | "synced" | "rejected";
@@ -34,6 +39,100 @@ export interface BasketItem {
   /** Thousandths, as a string of digits. */
   quantity: string;
   variantId: string;
+}
+
+type Method = "CASH" | "QR";
+type Draft<M extends Method> = Omit<SaleRecordWire, "tenders"> & {
+  tenders: [{ amount: string; id: string; method: M }];
+};
+
+/**
+ * Builds a sale from the basket: prices from the phone's catalogue, the
+ * next number from the device's counter. Call it inside a transaction, so
+ * the counter moves with whatever the caller saves. A number is used once
+ * even when its sale is not kept: gaps are allowed (design 4.7).
+ */
+export async function draftSale<M extends Method>(
+  db: Db,
+  deviceCode: string,
+  basket: readonly BasketItem[],
+  method: M,
+  now: Date,
+): Promise<Draft<M>> {
+  const lines: SaleRecordWire["lines"] = [];
+  for (const item of basket) {
+    const variant = await db.get<{ name: string; price: string }>(
+      "SELECT name, price FROM variants WHERE id = ?",
+      [item.variantId],
+    );
+    if (!variant) throw new Error("That product is not on this phone");
+    const quantity = Quantity.fromWire(item.quantity);
+    const unitPrice = Money.fromWire(variant.price);
+    lines.push({
+      id: newId(now.getTime()),
+      variantId: item.variantId,
+      name: variant.name,
+      quantity: Quantity.toWire(quantity),
+      unitPrice: Money.toWire(unitPrice),
+      lineTotal: Money.toWire(Money.times(unitPrice, quantity)),
+    });
+  }
+  const total = Money.toWire(
+    Money.sum(lines.map((line) => Money.fromWire(line.lineTotal))),
+  );
+  const counter = Number((await getMeta(db, "sale_counter")) ?? "0") + 1;
+  await setMeta(db, "sale_counter", String(counter));
+  return {
+    saleId: newId(now.getTime()),
+    number: `${deviceCode}-${String(counter).padStart(6, "0")}`,
+    lines,
+    tenders: [{ id: newId(now.getTime()), method, amount: total }],
+    total,
+  };
+}
+
+/** Saves a sale and its lines. Call it inside a transaction. */
+export async function saveSale(
+  db: Db,
+  record: Draft<Method>,
+  occurredAt: string,
+  digital?: { payToken: string },
+): Promise<LocalSale> {
+  await db.run(
+    "INSERT INTO sales (id, number, total, occurred_at, sync, pay_state, pay_token) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    [
+      record.saleId,
+      record.number,
+      record.total,
+      occurredAt,
+      digital ? "synced" : "waiting",
+      digital ? "PAYABLE" : null,
+      digital?.payToken ?? null,
+    ],
+  );
+  for (const line of record.lines)
+    await db.run(
+      "INSERT INTO sale_lines (id, sale_id, variant_id, name, quantity, unit_price, line_total) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      [
+        line.id,
+        record.saleId,
+        line.variantId,
+        line.name,
+        line.quantity,
+        line.unitPrice,
+        line.lineTotal,
+      ],
+    );
+  return {
+    id: record.saleId,
+    number: record.number,
+    occurredAt,
+    payState: digital ? "PAYABLE" : null,
+    payToken: digital?.payToken ?? null,
+    rejectCode: null,
+    sync: digital ? "synced" : "waiting",
+    total: record.total,
+  };
 }
 
 /**
@@ -49,70 +148,17 @@ export async function recordCashSale(
   now: Date = new Date(),
 ): Promise<LocalSale> {
   return db.tx(async () => {
-    const lines: SaleRecordWire["lines"] = [];
-    for (const item of basket) {
-      const variant = await db.get<{ name: string; price: string }>(
-        "SELECT name, price FROM variants WHERE id = ?",
-        [item.variantId],
-      );
-      if (!variant) throw new Error("That product is not on this phone");
-      const quantity = Quantity.fromWire(item.quantity);
-      const unitPrice = Money.fromWire(variant.price);
-      lines.push({
-        id: newId(now.getTime()),
-        variantId: item.variantId,
-        name: variant.name,
-        quantity: Quantity.toWire(quantity),
-        unitPrice: Money.toWire(unitPrice),
-        lineTotal: Money.toWire(Money.times(unitPrice, quantity)),
-      });
-    }
-    const total = Money.toWire(
-      Money.sum(lines.map((line) => Money.fromWire(line.lineTotal))),
-    );
-    const counter = Number((await getMeta(db, "sale_counter")) ?? "0") + 1;
-    const record: SaleRecordWire = {
-      saleId: newId(now.getTime()),
-      number: `${deviceCode}-${String(counter).padStart(6, "0")}`,
-      lines,
-      tenders: [{ id: newId(now.getTime()), method: "CASH", amount: total }],
-      total,
-    };
+    const record = await draftSale(db, deviceCode, basket, "CASH", now);
     // The same checks the server runs, before anything is saved.
     const mismatch = checkSaleRecord(zSaleRecord.parse(record));
     if (mismatch) throw new Error(mismatch);
-
     const occurredAt = now.toISOString();
-    await setMeta(db, "sale_counter", String(counter));
-    await db.run(
-      "INSERT INTO sales (id, number, total, occurred_at) VALUES (?, ?, ?, ?)",
-      [record.saleId, record.number, total, occurredAt],
-    );
-    for (const line of lines)
-      await db.run(
-        "INSERT INTO sale_lines (id, sale_id, variant_id, name, quantity, unit_price, line_total) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        [
-          line.id,
-          record.saleId,
-          line.variantId,
-          line.name,
-          line.quantity,
-          line.unitPrice,
-          line.lineTotal,
-        ],
-      );
+    const sale = await saveSale(db, record, occurredAt);
     await db.run(
       "INSERT INTO ops (op_id, type, schema_version, occurred_at, payload) VALUES (?, 'sale.record', 1, ?, ?)",
       [newId(now.getTime()), occurredAt, JSON.stringify(record)],
     );
-    return {
-      id: record.saleId,
-      number: record.number,
-      occurredAt,
-      rejectCode: null,
-      sync: "waiting",
-      total,
-    };
+    return sale;
   });
 }
 
@@ -141,22 +187,35 @@ export async function countQueued(db: Db): Promise<number> {
   return row?.n ?? 0;
 }
 
+export async function readSale(db: Db, id: string): Promise<LocalSale | null> {
+  return (await listSales(db, 1, id))[0] ?? null;
+}
+
 /** Newest first. */
-export async function listSales(db: Db, limit = 100): Promise<LocalSale[]> {
+export async function listSales(
+  db: Db,
+  limit = 100,
+  id: string | null = null,
+): Promise<LocalSale[]> {
   const rows = await db.all<{
     id: string;
     number: string;
     occurred_at: string;
+    pay_state: PayState | null;
+    pay_token: string | null;
     reject_code: string | null;
     sync: LocalSale["sync"];
     total: string;
-  }>("SELECT * FROM sales ORDER BY occurred_at DESC, number DESC LIMIT ?", [
-    limit,
-  ]);
+  }>(
+    "SELECT * FROM sales WHERE ? IS NULL OR id = ? ORDER BY occurred_at DESC, number DESC LIMIT ?",
+    [id, id, limit],
+  );
   return rows.map((row) => ({
     id: row.id,
     number: row.number,
     occurredAt: row.occurred_at,
+    payState: row.pay_state,
+    payToken: row.pay_token,
     rejectCode: row.reject_code,
     sync: row.sync,
     total: row.total,

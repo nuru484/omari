@@ -28,6 +28,9 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Development only: a phone on the same Wi-Fi or hotspot opens the payment
+  // page by this machine's address, which the dev server otherwise refuses.
+  allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "172.20.10.*"],
   // Each route group has its own root layout, so an unmatched URL needs a
   // document of its own.
   experimental: { globalNotFound: true },

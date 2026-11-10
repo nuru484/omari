@@ -1,0 +1,54 @@
+import { AppError, type PayView } from "@omari/core";
+
+import { type Tx, withTenant } from "../../platform/db";
+import { type PayableSale, payableSale, saleByPayToken } from "../sales";
+import { payState } from "./domain/pay-state";
+
+/** A sale that takes a digital payment, with where its payment stands. */
+export async function readPayment(
+  tx: Tx,
+  saleId: string,
+  now: Date = new Date(),
+): Promise<{ sale: PayableSale; view: PayView } | null> {
+  const sale = await payableSale(tx, saleId);
+  if (!sale) return null;
+  const last = await tx.paymentAttempt.findFirst({
+    orderBy: { initiatedAt: "desc" },
+    select: { status: true },
+    where: { tenderId: sale.tender.id },
+  });
+  return {
+    sale,
+    view: {
+      amount: sale.tender.amount.toString(),
+      business: sale.business,
+      number: sale.number,
+      state: payState(sale, last?.status ?? null, now),
+    },
+  };
+}
+
+/** The business and sale a pay token opens, or not found: a guess learns nothing. */
+export async function scopeOfToken(payToken: string) {
+  const scope = await saleByPayToken(payToken);
+  if (!scope) throw new AppError("NOT_FOUND", "unknown pay token");
+  return scope;
+}
+
+/** What the payment page shows for a token. */
+export async function viewByToken(payToken: string): Promise<PayView> {
+  const { businessId, saleId } = await scopeOfToken(payToken);
+  const payment = await withTenant(businessId, (tx) => readPayment(tx, saleId));
+  if (!payment) throw new AppError("NOT_FOUND", "sale takes no payment");
+  return payment.view;
+}
+
+/** What the cashier's phone shows while it waits. Scoped to the phone's business. */
+export async function viewForBusiness(
+  businessId: string,
+  saleId: string,
+): Promise<PayView> {
+  const payment = await withTenant(businessId, (tx) => readPayment(tx, saleId));
+  if (!payment) throw new AppError("NOT_FOUND", `sale ${saleId}`);
+  return payment.view;
+}

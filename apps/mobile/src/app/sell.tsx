@@ -1,13 +1,26 @@
 import { Money, Quantity } from "@omari/core";
+import { useNetInfo } from "@react-native-community/netinfo";
 import { router } from "expo-router";
 import { useState } from "react";
+import { View } from "react-native";
+
+import { ApiError } from "../lib/api";
 
 import { openDb } from "../lib/db/expo";
-import { localChanged, sync, useLocal, useShop } from "../lib/runtime";
+import { createDigitalSale } from "../lib/digital";
+import {
+  api,
+  localChanged,
+  sync,
+  useLocal,
+  useRelease,
+  useShop,
+} from "../lib/runtime";
 import { listVariants, recordCashSale, type Variant } from "../lib/sales";
 import { confirm } from "../ui/confirm";
-import { Banknote } from "../ui/icons";
+import { Banknote, QrCode } from "../ui/icons";
 import { Button, Empty, Loading, ProductRow, Screen } from "../ui/kit";
+import { space } from "../ui/theme";
 import { toast } from "../ui/toast";
 
 const price = (variant: Variant) => Money.format(Money.fromWire(variant.price));
@@ -22,12 +35,14 @@ function stockLine(variant: Variant): { text: string; negative: boolean } {
   };
 }
 
-/** The walking skeleton's counter: tap to add, then take cash (build plan 0.8). */
+/** The walking skeleton's counter: tap to add, then take cash or show a QR (build plan 0.8). */
 export default function Sell() {
   const shop = useShop();
   const variants = useLocal(listVariants);
   const [basket, setBasket] = useState<Record<string, number>>({});
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<"cash" | "qr" | null>(null);
+  const online = useNetInfo().isConnected !== false;
+  const { updateRequired } = useRelease();
 
   const change = (id: string, by: number) => {
     setBasket((current) => {
@@ -46,6 +61,12 @@ export default function Sell() {
   );
   const items = Object.values(basket).reduce((sum, count) => sum + count, 0);
 
+  const basketItems = () =>
+    Object.entries(basket).map(([variantId, count]) => ({
+      quantity: String(count * 1000),
+      variantId,
+    }));
+
   async function takeCash() {
     if (!shop) return;
     const ok = await confirm({
@@ -54,15 +75,12 @@ export default function Sell() {
       confirm: "Record cash",
     });
     if (!ok) return;
-    setSaving(true);
+    setSaving("cash");
     try {
       const sale = await recordCashSale(
         await openDb(),
         shop.deviceCode,
-        Object.entries(basket).map(([variantId, count]) => ({
-          quantity: String(count * 1000),
-          variantId,
-        })),
+        basketItems(),
       );
       setBasket({});
       localChanged();
@@ -74,7 +92,33 @@ export default function Sell() {
         "error",
       );
     } finally {
-      setSaving(false);
+      setSaving(null);
+    }
+  }
+
+  /** A digital sale needs the server: it exists there before the QR shows. */
+  async function takeQr() {
+    if (!shop) return;
+    setSaving("qr");
+    try {
+      const sale = await createDigitalSale(
+        await openDb(),
+        api,
+        shop.deviceCode,
+        basketItems(),
+      );
+      setBasket({});
+      localChanged();
+      router.push(`/pay/${sale.id}`);
+    } catch (error) {
+      toast(
+        error instanceof ApiError
+          ? error.message
+          : "Could not start the payment. Nothing was saved. Try again.",
+        "error",
+      );
+    } finally {
+      setSaving(null);
     }
   }
 
@@ -87,15 +131,43 @@ export default function Sell() {
       }}
       onRefresh={sync}
       footer={
-        <Button
-          icon={Banknote}
-          label={items === 0 ? "Cash" : `Cash ${Money.format(total)}`}
-          busy={saving}
-          disabledReason={items === 0 ? "Tap a product to add it." : undefined}
-          onPress={() => {
-            void takeCash();
-          }}
-        />
+        <View style={{ gap: space.sm }}>
+          <Button
+            icon={Banknote}
+            label={items === 0 ? "Cash" : `Cash ${Money.format(total)}`}
+            busy={saving === "cash"}
+            disabledReason={
+              items === 0
+                ? "Tap a product to add it."
+                : saving === "qr"
+                  ? ""
+                  : undefined
+            }
+            onPress={() => {
+              void takeCash();
+            }}
+          />
+          {items === 0 ? null : (
+            <Button
+              icon={QrCode}
+              label="Mobile money by QR"
+              tone="secondary"
+              busy={saving === "qr"}
+              disabledReason={
+                updateRequired
+                  ? "Update Omari to take mobile money."
+                  : !online
+                    ? "Mobile money needs the internet. Cash still works."
+                    : saving === "cash"
+                      ? ""
+                      : undefined
+              }
+              onPress={() => {
+                void takeQr();
+              }}
+            />
+          )}
+        </View>
       }
     >
       {variants.length === 0 ? (

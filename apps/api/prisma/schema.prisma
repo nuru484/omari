@@ -154,6 +154,35 @@ enum MovementType {
   EXPIRY_WRITE_OFF
 }
 
+/// Design 4.6. Only the payments module moves an attempt (INV-7).
+enum PaymentAttemptStatus {
+  CREATED
+  PENDING
+  SUCCEEDED
+  FAILED
+  UNKNOWN
+  REVERSED
+}
+
+enum PaymentChannel {
+  QR_DYNAMIC
+  QR_STATIC
+  USSD
+  LINK
+}
+
+enum PayerNetwork {
+  MTN
+  TELECEL
+  AT
+}
+
+enum ConfirmedVia {
+  EVENT
+  STATUS_QUERY
+  RECONCILIATION
+}
+
 enum SyncOpStatus {
   APPLIED
   DUPLICATE
@@ -309,6 +338,9 @@ model Sale {
   completedAt  DateTime?  @map("completed_at") @db.Timestamptz(6)
   flags        String[]   @default([])
   version      Int        @default(1)
+  /// 128 random bits in base62: what a QR or payment link carries. Only a
+  /// sale that waits for a digital payment has one.
+  payToken     String?    @unique @map("pay_token") @db.VarChar(22)
 
   branch  Branch       @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
   device  Device       @relation(fields: [businessId, deviceId], references: [businessId, id], onDelete: Restrict)
@@ -354,11 +386,62 @@ model SaleTender {
   evidenceClass EvidenceClass @map("evidence_class")
   status        TenderStatus
 
-  sale Sale @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)
+  sale     Sale             @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)
+  attempts PaymentAttempt[]
 
   @@id([businessId, id])
   @@index([businessId, saleId])
   @@map("sale_tender")
+}
+
+/// One try at collecting a digital tender. A partial unique index in the
+/// migration allows one live attempt per tender (INV-6).
+model PaymentAttempt {
+  businessId       String               @map("business_id") @db.Uuid
+  id               String               @db.Uuid
+  tenderId         String               @map("tender_id") @db.Uuid
+  provider         String               @db.VarChar(20)
+  /// omr_<attempt id>: sent to the provider, never sent twice.
+  requestReference String               @unique @map("request_reference") @db.VarChar(60)
+  channel          PaymentChannel
+  payerMsisdn      String               @map("payer_msisdn") @db.VarChar(16)
+  payerNetwork     PayerNetwork         @map("payer_network")
+  /// Pesewas.
+  amount           BigInt
+  status           PaymentAttemptStatus @default(CREATED)
+  failureCode      String?              @map("failure_code") @db.VarChar(60)
+  initiatedAt      DateTime             @default(now()) @map("initiated_at") @db.Timestamptz(6)
+  confirmedAt      DateTime?            @map("confirmed_at") @db.Timestamptz(6)
+  confirmedVia     ConfirmedVia?        @map("confirmed_via")
+  version          Int                  @default(1)
+
+  tender SaleTender @relation(fields: [businessId, tenderId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, tenderId])
+  @@map("payment_attempt")
+}
+
+/// What a provider told us, stored before anything acts on it. Global: the
+/// business is not known until the event is read (design 4.5).
+model ProviderEvent {
+  id              String    @id @db.Uuid
+  provider        String    @db.VarChar(20)
+  /// The provider's own id for the event. Null when the signature failed, so
+  /// a forged event can never take a real one's place.
+  eventId         String?   @map("event_id") @db.VarChar(120)
+  kind            String?   @db.VarChar(40)
+  reference       String?   @db.VarChar(60)
+  signatureValid  Boolean   @map("signature_valid")
+  rawBody         String    @map("raw_body")
+  receivedAt      DateTime  @default(now()) @map("received_at") @db.Timestamptz(6)
+  processedAt     DateTime? @map("processed_at") @db.Timestamptz(6)
+  /// Why processing stopped short, or what it found and left for a person.
+  processingError String?   @map("processing_error") @db.VarChar(200)
+
+  @@unique([provider, eventId])
+  @@index([reference])
+  @@map("provider_event")
 }
 
 /// What the server decided about each operation a phone pushed. The op id

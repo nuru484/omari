@@ -15,6 +15,7 @@ export { default as LayoutGrid } from "lucide-react-native/icons/layout-grid";
 export { default as Minus } from "lucide-react-native/icons/minus";
 export { default as Pencil } from "lucide-react-native/icons/pencil";
 export { default as Plus } from "lucide-react-native/icons/plus";
+export { default as QrCode } from "lucide-react-native/icons/qr-code";
 export { default as ReceiptText } from "lucide-react-native/icons/receipt-text";
 export { default as ShieldCheck } from "lucide-react-native/icons/shield-check";
 export type { LucideIcon } from "lucide-react-native";

@@ -10,6 +10,7 @@ const from = (name: string) => process.env[name] ?? file[name] ?? "";
 const env = {
   DATABASE_URL: from("TEST_DATABASE_URL"),
   LOG_LEVEL: "silent",
+  MEMORY_PROVIDER_SECRET: "memory-provider-test-secret",
   MIGRATE_DATABASE_URL: from("TEST_MIGRATE_DATABASE_URL"),
   NODE_ENV: "test",
   OPS_DATABASE_URL: from("TEST_OPS_DATABASE_URL"),

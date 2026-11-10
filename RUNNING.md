@@ -95,7 +95,11 @@ The phone runs a development build: the app with its native parts (SQLCipher, Se
 
 5. Sell: run `npm run seed -w @omari/api` and restart the bundler, so the phone has its token. Home then shows the shop's name. Open Sell, tap Milo 400g twice, take cash. Sales shows the sale as Recorded, and the server has it within a moment. Then turn on airplane mode, sell again (the sale shows Waiting to sync and Home counts it), turn airplane mode off: it syncs by itself.
 
-To see the update gate: set `MIN_APP_VERSION=9.0.0` in `apps/api/.env`, restart the API, pull down on Home. The banner appears and stays through airplane mode. Set it back to `0.0.0` and pull again to clear it.
+6. Mobile money by QR: start the web app too (section 3) and keep the phone online. Add `MEMORY_PROVIDER_SECRET` and `MEMORY_PROVIDER_CONFIRM_MS` to `apps/api/.env` from `.env.example` if they are missing, and restart the API. Open Sell, tap a product, choose Mobile money by QR. Scan the code with a second phone on the same Wi-Fi: the payment page names the shop and the amount. Enter any Ghana number and a network, and pay. The test provider approves after four seconds: the page turns to Paid, and the cashier's phone shows the green Paid screen. Nobody is charged: no real provider is connected.
+
+   The number scripts the test provider: one ending `00` declines, `01` is refused at once, `02` never answers (the page keeps checking and offers no second charge). Without a second phone, open `http://localhost:3000/pay/<token>` in a browser; the token is in the `sale` table's `pay_token` column.
+
+To see the update gate: set `MIN_APP_VERSION=9.0.0` in `apps/api/.env`, restart the API, pull down on Home. The banner appears and stays through airplane mode. Sell then explains that mobile money needs an update, and cash still works. Set it back to `0.0.0` and pull again to clear it.
 
 Tests cover `src/lib` only, on Node's SQLite. Screens and native modules are walked on the phone.
 
