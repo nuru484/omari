@@ -79,6 +79,11 @@ export const setBranchPrice = (
         setBy: actor.membershipId,
       },
     });
+    // The unit is stamped as changed, so the branch's phones pull its price.
+    await tx.sellingUnit.update({
+      data: { updatedAt: now },
+      where: { businessId_id: { businessId, id: unitId } },
+    });
     await appendEvent(tx, {
       aggregateId: productId,
       aggregateType: "product",

@@ -59,7 +59,7 @@ async function planImport(
     }),
     await tx.category.findMany({
       select: { id: true, name: true },
-      where: { businessId },
+      where: { businessId, deletedAt: null },
     }),
   ];
   const known = new Set(names.map((row) => lower(row.name)));

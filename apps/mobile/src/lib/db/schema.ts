@@ -50,6 +50,34 @@ export const MIGRATIONS: string[] = [
   );
   ALTER TABLE sales ADD COLUMN staff_id TEXT;
   `,
+  // The catalogue as the server keeps it (design 7.4, 7.10): products,
+  // their variants, and the units each is sold in, pulled as they change.
+  // A variant keeps the name, price and stock the counter reads, worked out
+  // from these after each pull. Rows held from before stay sellable until
+  // the first pull brings them again under the same ids. Cost is filled in
+  // only on a phone whose signed-in member may see cost.
+  `
+  CREATE TABLE categories (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, position INTEGER NOT NULL
+  );
+  CREATE TABLE products (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL,
+    category_id TEXT, status TEXT NOT NULL, image_url TEXT
+  );
+  CREATE TABLE units (
+    id TEXT PRIMARY KEY, variant_id TEXT NOT NULL, name TEXT NOT NULL,
+    factor TEXT NOT NULL, price TEXT NOT NULL, barcode TEXT,
+    status TEXT NOT NULL
+  );
+  CREATE INDEX units_variant ON units(variant_id);
+  CREATE INDEX units_barcode ON units(barcode);
+  ALTER TABLE variants ADD COLUMN product_id TEXT;
+  ALTER TABLE variants ADD COLUMN variant_name TEXT;
+  ALTER TABLE variants ADD COLUMN base_unit TEXT NOT NULL DEFAULT 'piece';
+  ALTER TABLE variants ADD COLUMN status TEXT NOT NULL DEFAULT 'ACTIVE';
+  ALTER TABLE variants ADD COLUMN reorder_at TEXT;
+  ALTER TABLE variants ADD COLUMN average_cost TEXT;
+  `,
 ];
 
 export async function migrate(

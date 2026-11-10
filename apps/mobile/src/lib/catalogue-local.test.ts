@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+
+import { testDb } from "../../test/node-db";
+import { findBarcode, searchLocal } from "./catalogue-local";
+import type { Db } from "./db/db";
+
+const id = (n: number) =>
+  `01900000-0000-7000-8000-${String(n).padStart(12, "0")}`;
+
+/** A phone holding `count` products, each sold by the piece and by a barcoded carton. */
+async function phoneWith(count: number): Promise<Db> {
+  const db = await testDb();
+  await db.tx(async () => {
+    for (let n = 1; n <= count; n++) {
+      const name =
+        n === 7 ? "Milo Tin 400g" : `Item ${String(n).padStart(4, "0")}`;
+      await db.run(
+        "INSERT INTO products (id, name, kind, status) VALUES (?, ?, 'STOCKED', 'ACTIVE')",
+        [id(n), name],
+      );
+      await db.run(
+        "INSERT INTO variants (id, name, price, on_hand, product_id, base_unit, status) VALUES (?, ?, '450', '12000', ?, 'piece', 'ACTIVE')",
+        [id(n), name, id(n)],
+      );
+      await db.run(
+        "INSERT INTO units (id, variant_id, name, factor, price, barcode, status) VALUES (?, ?, 'piece', '1000', '450', NULL, 'ACTIVE'), (?, ?, 'carton', '24000', '10000', ?, 'ACTIVE')",
+        [
+          id(n),
+          id(n),
+          id(n + 100_000),
+          id(n),
+          `600${String(n).padStart(10, "0")}`,
+        ],
+      );
+    }
+  });
+  return db;
+}
+
+describe("finding what the phone holds", () => {
+  it("finds the unit a barcode is on, with what it holds and costs here", async () => {
+    const db = await phoneWith(20);
+    expect(await findBarcode(db, " 6000000000007 ")).toEqual({
+      barcode: "6000000000007",
+      baseUnit: "piece",
+      factor: "24000",
+      name: "Milo Tin 400g",
+      onHand: "12000",
+      price: "10000",
+      productId: id(7),
+      unit: "carton",
+      unitId: id(100_007),
+      variantId: id(7),
+    });
+    expect(await findBarcode(db, "0000000000000")).toBeNull();
+  });
+
+  it("does not find what is archived", async () => {
+    const db = await phoneWith(8);
+    await db.run("UPDATE units SET status = 'ARCHIVED' WHERE id = ?", [
+      id(100_007),
+    ]);
+    expect(await findBarcode(db, "6000000000007")).toBeNull();
+    await db.run("UPDATE products SET status = 'ARCHIVED' WHERE id = ?", [
+      id(3),
+    ]);
+    expect(await findBarcode(db, "6000000000003")).toBeNull();
+    expect(await searchLocal(db, "item 0003")).toEqual([]);
+  });
+
+  it("searches by words in any order and any capitals, offering the smallest unit", async () => {
+    const db = await phoneWith(20);
+    const found = await searchLocal(db, "TIN milo");
+    expect(found.map((item) => [item.name, item.unit, item.price])).toEqual([
+      ["Milo Tin 400g", "piece", "450"],
+    ]);
+    expect(await searchLocal(db, "  ")).toEqual([]);
+    expect(await searchLocal(db, "100%")).toEqual([]);
+    expect(await searchLocal(db, "item", 5)).toHaveLength(5);
+  });
+
+  it("looks a barcode up among two thousand products in well under a second", async () => {
+    const db = await phoneWith(2000);
+    const started = performance.now();
+    for (let n = 1; n <= 200; n++)
+      await findBarcode(db, `600${String(n * 10).padStart(10, "0")}`);
+    const each = (performance.now() - started) / 200;
+    // The design allows a second from scan to basket; the read is a sliver of it.
+    expect(each).toBeLessThan(20);
+    const typed = performance.now();
+    expect(await searchLocal(db, "item 19")).toHaveLength(50);
+    expect(performance.now() - typed).toBeLessThan(200);
+  });
+});

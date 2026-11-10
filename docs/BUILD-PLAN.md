@@ -188,13 +188,15 @@ This applies to **every** item in this plan. An item is not done until all of it
 - [x] **INVARIANT (INV-4):** `on_hand` equals the sum of movements. Property test over random sequences. Nightly check job. The property test runs 1,000 random sequences of stock in and out through `moveStock` against the database and compares on hand, the sum of movements, the average cost and the exceptions raised with a model that uses no database. The `ledger-check` job compares every position with its movements once a day, raises a mismatch once and alerts, and corrects nothing
 
 ### 2.4 Sync pull
-- [ ] `GET /v1/sync/pull`: cursor, 5-minute overlap, pages, tombstones, resumable first sync
-- [ ] Role filtering: no cost fields in a Cashier's payload. Test it by inspecting the response body
-- [ ] Phone repositories, upserts, background-free triggers (foreground, reconnect, interval)
-- [ ] Search on phone, barcode lookup under 1 second on the low-end device
-- [ ] Device heartbeat
+- [x] `GET /v1/sync/pull`: cursor, 5-minute overlap, pages, tombstones, resumable first sync. With no cursor a phone is sent everything it sells, 500 rows a page, in the order it needs them (categories, products, variants, units, stock); the cursor it passes back names the last row sent, by the database's own microsecond stamp and id, so a pull cut short carries on from the last page kept. After a whole pass, each new pass starts five minutes before the last one began, and rows are upserts, so a row committed a little out of order is read again and never missed. A removed category is kept as a row marked deleted and sent as a tombstone; products, variants and units are never deleted, only archived, and arrive as archived. A unit's price is the phone's own branch's. A cursor the server did not make is refused and the phone starts over
+- [x] Role filtering: no cost fields in a Cashier's payload. Test it by inspecting the response body. What is sent follows the member signed in on the phone: average cost goes only to a role that may see cost. A cursor made for a role that saw otherwise starts the phone over, and the phone then clears the cost it held. `sync/routes.test.ts` reads the Cashier's body for any mention of cost, and `staff/phone.e2e.test.ts` reads every table of a Cashier's phone
+- [x] Phone repositories, upserts, background-free triggers (foreground, reconnect, interval). The phone keeps categories, products, variants and units in its own tables (a new local migration; what it held before stays sellable until the first pull), keeps each page with its cursor in one transaction, and works out the name, price and stock the counter reads. The counter still sells one price a variant, the smallest unit's, until it sells by unit (3.1). The triggers are the walking skeleton's. Home says what the first sync is doing and that it uses little data (UI-SPEC item 76)
+- [x] Search on phone, barcode lookup under 1 second on the low-end device. `searchLocal` finds by words in any order and `findBarcode` is one indexed read: among 2,000 products on Node's SQLite a lookup takes well under 20 ms, tested. The scanner asks the phone first and the server only for a barcode it does not hold. The time on a real low-end phone is part of the phone walk **(owner walks)**
+- [x] Device heartbeat. At each pull the phone says how many operations it still holds, since when, and the app it runs; they are kept on the device's row with when it was last seen. A stale-devices list reads them in 3.5
 
 **Exit criteria:** an owner imports 2,000 products and first sync completes under the design's size and time limits on the low-end phone. Stock receipts change position and average cost correctly. A property test passes over 1,000 random sequences. A Cashier's phone holds no cost data, proven by reading its SQLite file in a test.
+
+Where the exit criteria stand (10 Nov 2026): importing 2,000 products takes a few seconds and a first sync of a 2,000-product catalogue with 4,000 units is under 5 MB, both tested; the time on the low-end phone waits for the phone walk. The other three are met by tests.
 
 ---
 

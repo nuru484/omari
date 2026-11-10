@@ -5,7 +5,8 @@ import { Linking, StyleSheet, View } from "react-native";
 
 import { failureText } from "../../lib/auth-form";
 import { scannedBarcode } from "../../lib/catalogue";
-import { catalogue } from "../../lib/runtime";
+import { findBarcode } from "../../lib/catalogue-local";
+import { catalogue, local } from "../../lib/runtime";
 import {
   Banner,
   Body,
@@ -54,13 +55,18 @@ export default function Scanner() {
     setLast(barcode);
     setProblem(undefined);
     setFound({ kind: "looking" });
-    catalogue
-      .products(id, { search: barcode })
+    // What the phone holds answers at once and with no network; a barcode
+    // added since its last sync is asked of the server.
+    local((db) => findBarcode(db, barcode))
+      .then(async (held) => {
+        if (held) return held.productId;
+        const { products } = await catalogue.products(id, { search: barcode });
+        // A search also matches names: only one match is the barcode's product.
+        return products.length === 1 ? products[0]?.id : undefined;
+      })
       .then(
-        ({ products }) => {
-          // A search also matches names: only a barcode match opens a product.
-          const match = products.length === 1 ? products[0] : undefined;
-          if (match) router.replace(`/manage/product?id=${match.id}`);
+        (productId) => {
+          if (productId) router.replace(`/manage/product?id=${productId}`);
           else setFound({ barcode, kind: "unknown" });
         },
         (error: unknown) => {

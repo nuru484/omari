@@ -704,6 +704,11 @@ model Device {
   /// The membership that registered it.
   registeredBy     String?      @map("registered_by") @db.Uuid
   lastSeenAt       DateTime?    @map("last_seen_at") @db.Timestamptz(6)
+  /// The phone's last report of itself (design 7.10): how many operations it
+  /// still holds, since when, and the app it runs.
+  queueLength      Int?         @map("queue_length")
+  oldestQueuedAt   DateTime?    @map("oldest_queued_at") @db.Timestamptz(6)
+  appVersion       String?      @map("app_version") @db.VarChar(20)
   createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
 
   branch  Branch        @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
@@ -748,15 +753,20 @@ enum CatalogueStatus {
 
 /// A shelf label for products. Its order is the business's own.
 model Category {
-  businessId String   @map("business_id") @db.Uuid
-  id         String   @db.Uuid
-  name       String   @db.VarChar(60)
-  position   Int      @default(0)
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  businessId String    @map("business_id") @db.Uuid
+  id         String    @db.Uuid
+  name       String    @db.VarChar(60)
+  position   Int       @default(0)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// Moves whenever the row changes, so phones pull what changed (design 7.10).
+  updatedAt  DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  /// A removed category stays as a tombstone for phones to pull.
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(6)
 
   products Product[]
 
   @@id([businessId, id])
+  @@index([businessId, updatedAt, id])
   @@map("category")
 }
 
@@ -783,6 +793,7 @@ model Product {
   @@id([businessId, id])
   @@index([businessId, status, name])
   @@index([businessId, categoryId])
+  @@index([businessId, updatedAt, id])
   @@map("product")
 }
 
@@ -808,6 +819,7 @@ model Variant {
 
   @@id([businessId, id])
   @@index([businessId, productId])
+  @@index([businessId, updatedAt, id])
   @@map("variant")
 }
 
@@ -833,6 +845,7 @@ model SellingUnit {
 
   @@id([businessId, id])
   @@index([businessId, variantId])
+  @@index([businessId, updatedAt, id])
   @@map("selling_unit")
 }
 
@@ -891,6 +904,7 @@ model StockPosition {
 
   @@id([businessId, branchId, variantId])
   @@index([businessId, variantId])
+  @@index([businessId, branchId, updatedAt, variantId])
   @@map("stock_position")
 }
 

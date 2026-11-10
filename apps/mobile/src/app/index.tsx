@@ -138,6 +138,13 @@ export default function Home() {
           text="You're offline. Cash and credit sales still work."
         />
       ) : null}
+      {/* UI-SPEC 4.2 item 76: the first sync says what it is doing. */}
+      {state.running && !state.ready ? (
+        <Banner
+          tone="info"
+          text="Bringing your products to this phone. It uses a little data, and pictures are not downloaded. If it stops, it carries on from where it was."
+        />
+      ) : null}
       {release.updateRequired ? (
         <Banner
           tone="warning"

@@ -96,3 +96,97 @@ export interface SyncOpResult {
   opId: string;
   status: SyncOpStatus;
 }
+
+const zDigits = z.string().regex(/^-?\d+$/);
+const zStatus = z.enum(["ACTIVE", "ARCHIVED"]);
+
+const zPulledCategory = z.object({
+  /** A tombstone: the phone forgets this category. */
+  deleted: z.boolean(),
+  id: zId,
+  name: z.string(),
+  position: z.number().int(),
+});
+const zPulledProduct = z.object({
+  categoryId: zId.nullable(),
+  id: zId,
+  imageUrl: z.string().nullable(),
+  kind: z.enum(["STOCKED", "UNTRACKED"]),
+  name: z.string(),
+  status: zStatus,
+});
+const zPulledVariant = z.object({
+  baseUnit: z.string(),
+  id: zId,
+  name: z.string().nullable(),
+  productId: zId,
+  status: zStatus,
+});
+const zPulledUnit = z.object({
+  barcode: z.string().nullable(),
+  factor: zDigits,
+  id: zId,
+  name: z.string(),
+  /** Pesewas at the phone's branch: its own price where it has one. */
+  price: zDigits,
+  status: zStatus,
+  variantId: zId,
+});
+const zPulledStock = z.object({
+  /** Only for a member who may see cost; absent for everyone else. */
+  averageCost: zDigits.nullable().optional(),
+  onHand: zDigits,
+  reorderAt: zDigits.nullable(),
+  variantId: zId,
+});
+
+/**
+ * What a phone is sent by `GET /v1/sync/pull` (design 7.10): the rows of
+ * its business and branch that changed, a page at a time. The phone passes
+ * `cursor` back as it was given; while `more` is true there is another
+ * page now. Rows are upserted by id, so a row sent twice does no harm.
+ */
+export const zPullPage = z.object({
+  /** What the signed-in member may see. When it changes, the phone starts over. */
+  access: z.object({ costs: z.boolean() }),
+  branch: z.object({ name: z.string() }),
+  business: z.object({ name: z.string() }),
+  changes: z.object({
+    categories: z.array(zPulledCategory),
+    products: z.array(zPulledProduct),
+    stock: z.array(zPulledStock),
+    units: z.array(zPulledUnit),
+    variants: z.array(zPulledVariant),
+  }),
+  cursor: z.string(),
+  device: z.object({ code: z.string() }),
+  /** The membership of the person signed in on the phone. */
+  me: zId,
+  more: z.boolean(),
+  /** True when this is a fresh start: the phone drops what the last member's role let it hold. */
+  reset: z.boolean(),
+  staff: z.array(
+    z.object({
+      id: zId,
+      name: z.string(),
+      pinSalt: z.string(),
+      pinVerifier: z.string(),
+      role: z.enum(["OWNER", "MANAGER", "CASHIER", "STOCK_KEEPER"]),
+    }),
+  ),
+});
+export type PullPage = z.infer<typeof zPullPage>;
+export type PulledCategory = z.infer<typeof zPulledCategory>;
+export type PulledProduct = z.infer<typeof zPulledProduct>;
+export type PulledVariant = z.infer<typeof zPulledVariant>;
+export type PulledUnit = z.infer<typeof zPulledUnit>;
+export type PulledStock = z.infer<typeof zPulledStock>;
+
+/** What a phone says of itself at each contact. */
+export const zHeartbeat = z.strictObject({
+  cursor: z.string().max(400).optional(),
+  /** When the oldest operation it still holds happened. */
+  oldest: z.iso.datetime().optional(),
+  /** Operations it holds that the server does not have. */
+  queued: z.coerce.number().int().min(0).max(100_000).optional(),
+});

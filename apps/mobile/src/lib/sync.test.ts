@@ -1,10 +1,10 @@
-import type { SyncOpResult } from "@omari/core";
+import type { PullPage, SyncOpResult } from "@omari/core";
 import { describe, expect, it, vi } from "vitest";
 
 import { testDb } from "../../test/node-db";
 import { type Api, ApiError } from "./api";
 import { listSales, listVariants, queuedOps, recordCashSale } from "./sales";
-import { pullCatalogue, pushQueue, readShop, syncNow } from "./sync";
+import { pullChanges, pushQueue, readShop, syncNow } from "./sync";
 
 const MILO = "01900000-0000-7000-8000-000000000001";
 const at = new Date("2026-11-10T09:30:00.000Z");
@@ -121,28 +121,79 @@ describe("pushQueue", () => {
   });
 });
 
-const page = (variants: unknown[], next: string | null = null) => ({
-  business: { name: "Adwoa's Provisions" },
-  branch: { name: "Main shop" },
-  device: { code: "K7" },
-  me: "01900000-0000-7000-8000-00000000000a",
-  staff: [],
-  variants,
-  next,
+const PRODUCT = "01900000-0000-7000-8000-0000000000b1";
+const RICE = "01900000-0000-7000-8000-000000000002";
+const ME = "01900000-0000-7000-8000-00000000000a";
+const unitOf = (variantId: string, change: object = {}) => ({
+  barcode: null,
+  factor: "1000",
+  id: variantId,
+  name: "piece",
+  price: "4700",
+  status: "ACTIVE",
+  variantId,
+  ...change,
 });
 
-describe("pullCatalogue", () => {
-  it("stores the shop and what it sells, replacing prices and stock", async () => {
+/** A page as the server sends it, holding whatever changed. */
+const page = (
+  changes: Partial<PullPage["changes"]>,
+  rest: Partial<PullPage> = {},
+): PullPage => ({
+  access: { costs: false },
+  branch: { name: "Main shop" },
+  business: { name: "Adwoa's Provisions" },
+  changes: {
+    categories: [],
+    products: [],
+    stock: [],
+    units: [],
+    variants: [],
+    ...changes,
+  },
+  cursor: "c1",
+  device: { code: "K7" },
+  me: ME,
+  more: false,
+  reset: false,
+  staff: [],
+  ...rest,
+});
+
+/** Milo as the server sends it: its product, its variant, a unit and its stock. */
+const milo = (change: { onHand?: string; price?: string } = {}) => ({
+  products: [
+    {
+      categoryId: null,
+      id: PRODUCT,
+      imageUrl: null,
+      kind: "STOCKED" as const,
+      name: "Milo 400g",
+      status: "ACTIVE" as const,
+    },
+  ],
+  stock: [
+    { onHand: change.onHand ?? "15000", reorderAt: null, variantId: MILO },
+  ],
+  units: [
+    unitOf(MILO, { price: change.price ?? "4700" }),
+  ] as PullPage["changes"]["units"],
+  variants: [
+    {
+      baseUnit: "piece",
+      id: MILO,
+      name: null,
+      productId: PRODUCT,
+      status: "ACTIVE" as const,
+    },
+  ],
+});
+
+describe("pullChanges", () => {
+  it("stores the shop and what it sells, replacing what the phone held", async () => {
     const db = await shopWithSales(0);
-    const api: Api = {
-      request: () =>
-        Promise.resolve(
-          page([
-            { id: MILO, name: "Milo 400g", onHand: "15000", price: "4700" },
-          ]),
-        ),
-    };
-    await pullCatalogue(db, api);
+    const request = vi.fn<Api["request"]>(() => Promise.resolve(page(milo())));
+    await pullChanges(db, { request });
     expect(await readShop(db)).toEqual({
       branch: "Main shop",
       business: "Adwoa's Provisions",
@@ -151,37 +202,164 @@ describe("pullCatalogue", () => {
     expect(await listVariants(db)).toEqual([
       { id: MILO, name: "Milo 400g", onHand: "15000", price: "4700" },
     ]);
+    // It asks with what it still holds, and next time with the cursor it kept.
+    expect(request.mock.calls[0]?.[1]).toBe("/sync/pull?queued=0");
+    await pullChanges(db, { request });
+    expect(request.mock.calls[1]?.[1]).toBe("/sync/pull?cursor=c1&queued=0");
   });
 
-  it("follows the pages to the end", async () => {
+  it("follows the pages to the end, and carries on from the last page it kept", async () => {
     const db = await shopWithSales(0);
-    const second = "01900000-0000-7000-8000-000000000002";
-    const request = vi.fn<Api["request"]>((_method, path) =>
-      Promise.resolve(
-        path.includes("after=")
-          ? page([
-              { id: second, name: "Rice 5kg", onHand: "0", price: "12050" },
-            ])
-          : page(
-              [{ id: MILO, name: "Milo 400g", onHand: "1000", price: "4500" }],
-              MILO,
-            ),
-      ),
-    );
-    await pullCatalogue(db, { request });
+    const second = {
+      products: [{ ...milo().products[0], id: RICE, name: "Rice 5kg" }],
+      units: [unitOf(RICE, { price: "12050" })],
+      variants: [{ ...milo().variants[0], id: RICE, productId: RICE }],
+    } as Partial<PullPage["changes"]>;
+    let fail = true;
+    const request = vi.fn<Api["request"]>((_method, path) => {
+      if (!path.includes("cursor="))
+        return Promise.resolve(page(milo(), { cursor: "p1", more: true }));
+      // The network drops on the second page, once.
+      if (fail) {
+        fail = false;
+        return offline();
+      }
+      return Promise.resolve(page(second, { cursor: "p2" }));
+    });
+
+    await expect(pullChanges(db, { request })).rejects.toMatchObject({
+      code: "OFFLINE",
+    });
+    expect(await listVariants(db)).toHaveLength(1);
+    await pullChanges(db, { request });
+
     expect(request.mock.calls.map((call) => call[1])).toEqual([
-      "/sync/pull",
-      `/sync/pull?after=${MILO}`,
+      "/sync/pull?queued=0",
+      "/sync/pull?cursor=p1&queued=0",
+      "/sync/pull?cursor=p1&queued=0",
     ]);
-    expect(await listVariants(db)).toHaveLength(2);
+    expect((await listVariants(db)).map((row) => row.name)).toEqual([
+      "Milo 400g",
+      "Rice 5kg",
+    ]);
   });
 
-  it("ignores an answer that is not the catalogue", async () => {
+  it("stops selling what was archived, and prices by the smallest unit in use", async () => {
+    const db = await shopWithSales(0);
+    const pages = [
+      page({
+        ...milo(),
+        units: [
+          unitOf(MILO, { price: "4700" }),
+          unitOf(MILO, {
+            factor: "24000",
+            id: RICE,
+            name: "carton",
+            price: "105000",
+          }),
+        ] as PullPage["changes"]["units"],
+      }),
+      // The piece is archived: the carton is what is left to sell it by.
+      page({
+        units: [
+          unitOf(MILO, { status: "ARCHIVED" }),
+        ] as PullPage["changes"]["units"],
+      }),
+      page({
+        products: [
+          { ...milo().products[0], status: "ARCHIVED" as const },
+        ] as PullPage["changes"]["products"],
+      }),
+    ];
+    const request = vi.fn<Api["request"]>(() => Promise.resolve(pages.shift()));
+    await pullChanges(db, { request });
+    expect((await listVariants(db))[0]?.price).toBe("4700");
+    await pullChanges(db, { request });
+    expect((await listVariants(db))[0]?.price).toBe("105000");
+    await pullChanges(db, { request });
+    expect(await listVariants(db)).toEqual([]);
+  });
+
+  it("keeps cost only when the server sends it, and drops it on a fresh start without", async () => {
+    const db = await shopWithSales(0);
+    const cost = () =>
+      db.get<{ average_cost: null | string }>(
+        "SELECT average_cost FROM variants WHERE id = ?",
+        [MILO],
+      );
+    const withCost = {
+      ...milo(),
+      stock: [
+        {
+          averageCost: "416667",
+          onHand: "15000",
+          reorderAt: null,
+          variantId: MILO,
+        },
+      ],
+    };
+    await pullChanges(db, {
+      request: () =>
+        Promise.resolve(page(withCost, { access: { costs: true } })),
+    });
+    expect((await cost())?.average_cost).toBe("416667");
+
+    // A Cashier signs in on the phone: the server starts it over, with no cost.
+    await pullChanges(db, {
+      request: () => Promise.resolve(page(milo(), { reset: true })),
+    });
+    expect((await cost())?.average_cost).toBeNull();
+  });
+
+  it("forgets a category the server removed", async () => {
+    const db = await shopWithSales(0);
+    const category = {
+      deleted: false,
+      id: PRODUCT,
+      name: "Drinks",
+      position: 1,
+    };
+    const names = () => db.all<{ name: string }>("SELECT name FROM categories");
+    await pullChanges(db, {
+      request: () => Promise.resolve(page({ categories: [category] })),
+    });
+    expect(await names()).toEqual([{ name: "Drinks" }]);
+    await pullChanges(db, {
+      request: () =>
+        Promise.resolve(page({ categories: [{ ...category, deleted: true }] })),
+    });
+    expect(await names()).toEqual([]);
+  });
+
+  it("ignores an answer that is not a page, and starts over when its cursor is refused", async () => {
     const db = await shopWithSales(0);
     await expect(
-      pullCatalogue(db, { request: () => Promise.resolve({ variants: "no" }) }),
+      pullChanges(db, { request: () => Promise.resolve({ changes: "no" }) }),
     ).rejects.toThrow();
     expect(await listVariants(db)).toHaveLength(1);
+
+    await pullChanges(db, { request: () => Promise.resolve(page(milo())) });
+    const request = vi.fn<Api["request"]>((_method, path) =>
+      path.includes("cursor=")
+        ? Promise.reject(
+            new ApiError(400, "VALIDATION_FAILED", "not a pull cursor"),
+          )
+        : Promise.resolve(page(milo())),
+    );
+    await expect(pullChanges(db, { request })).rejects.toMatchObject({
+      code: "VALIDATION_FAILED",
+    });
+    await pullChanges(db, { request });
+    expect(request.mock.calls.at(-1)?.[1]).toBe("/sync/pull?queued=0");
+  });
+
+  it("tells the server how much it still holds", async () => {
+    const db = await shopWithSales(2);
+    const request = vi.fn<Api["request"]>(() => Promise.resolve(page({})));
+    await pullChanges(db, { request });
+    expect(request.mock.calls[0]?.[1]).toBe(
+      `/sync/pull?queued=2&oldest=${encodeURIComponent(at.toISOString())}`,
+    );
   });
 });
 
@@ -191,21 +369,21 @@ describe("syncNow", () => {
     const calls: string[] = [];
     const api: Api = {
       request: (_method, path, body) => {
-        calls.push(path);
+        calls.push(path.split("?")[0] ?? "");
         if (path === "/sync/push") {
           const { ops } = body as { ops: { opId: string }[] };
           return Promise.resolve({
             results: ops.map((op) => ({ opId: op.opId, status: "APPLIED" })),
           });
         }
-        return Promise.resolve(
-          page([
-            { id: MILO, name: "Milo 400g", onHand: "19000", price: "4500" },
-          ]),
-        );
+        return Promise.resolve(page(milo({ onHand: "19000", price: "4500" })));
       },
     };
-    expect(await syncNow(db, api)).toEqual({ error: null, waiting: 0 });
+    expect(await syncNow(db, api)).toEqual({
+      error: null,
+      ready: true,
+      waiting: 0,
+    });
     expect(calls).toEqual(["/sync/push", "/sync/pull"]);
     expect((await listVariants(db))[0]?.onHand).toBe("19000");
   });
@@ -214,6 +392,7 @@ describe("syncNow", () => {
     const db = await shopWithSales(3);
     expect(await syncNow(db, { request: offline })).toEqual({
       error: "OFFLINE",
+      ready: false,
       waiting: 3,
     });
   });

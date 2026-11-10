@@ -225,7 +225,7 @@ async function requireCategory(
 ) {
   if (categoryId === null) return;
   const found = await tx.category.count({
-    where: { businessId, id: categoryId },
+    where: { businessId, deletedAt: null, id: categoryId },
   });
   if (found === 0) throw new AppError("VALIDATION_FAILED", "unknown category");
 }

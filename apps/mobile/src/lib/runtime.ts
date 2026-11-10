@@ -88,7 +88,7 @@ let state: State = {
   person: null,
   release: { minimumAppVersion: null, updateRequired: false },
   shop: null,
-  sync: { error: null, running: false, waiting: 0 },
+  sync: { error: null, ready: false, running: false, waiting: 0 },
   version: 0,
 };
 const listeners = new Set<() => void>();
@@ -359,7 +359,7 @@ export function sync(): Promise<void> {
       const result =
         state.device?.status === "ACTIVE"
           ? await syncNow(db, api)
-          : { error: null, waiting: 0 };
+          : { error: null, ready: state.sync.ready, waiting: 0 };
       // The server refused the phone or the member: ask again where it stands.
       if (result.error?.startsWith("DEVICE_") || result.error === "FORBIDDEN")
         await refreshMemberships();
@@ -373,6 +373,10 @@ export function sync(): Promise<void> {
   });
   return running;
 }
+
+/** Reads the phone's own store once, outside a screen's render. */
+export const local = async <T>(read: (db: Db) => Promise<T>): Promise<T> =>
+  read(await openDb());
 
 /** Tells screens the local store changed, after a sale. */
 export function localChanged() {

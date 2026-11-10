@@ -235,8 +235,11 @@ export async function listSales(
  */
 export async function listVariants(db: Db): Promise<Variant[]> {
   const [variants, unsynced] = await Promise.all([
+    // What is in use: not archived, of a product not archived, with a way
+    // to sell it. A row held from before the catalogue was pulled has no
+    // product yet and stays sellable.
     db.all<{ id: string; name: string; on_hand: string; price: string }>(
-      "SELECT id, name, price, on_hand FROM variants ORDER BY name",
+      "SELECT v.id, v.name, v.price, v.on_hand FROM variants v LEFT JOIN products p ON p.id = v.product_id WHERE v.status = 'ACTIVE' AND (v.product_id IS NULL OR (p.status = 'ACTIVE' AND EXISTS (SELECT 1 FROM units u WHERE u.variant_id = v.id AND u.status = 'ACTIVE'))) ORDER BY v.name COLLATE NOCASE",
     ),
     db.all<{ quantity: string; variant_id: string }>(
       "SELECT l.variant_id, l.quantity FROM sale_lines l JOIN sales s ON s.id = l.sale_id WHERE s.sync = 'waiting'",

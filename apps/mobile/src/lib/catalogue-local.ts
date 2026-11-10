@@ -1,0 +1,69 @@
+import type { Db } from "./db/db";
+
+/** Something this phone can sell, found in what it holds. */
+export interface LocalItem {
+  /** What it is counted in. */
+  baseUnit: string;
+  /** The unit's own barcode, when the find was by barcode. */
+  barcode: null | string;
+  /** Thousandths of the base unit one of the unit holds. */
+  factor: string;
+  name: string;
+  onHand: string;
+  /** Pesewas at this branch. */
+  price: string;
+  productId: string;
+  unit: string;
+  unitId: string;
+  variantId: string;
+}
+
+const ITEM = `
+  SELECT u.id AS unitId, u.name AS unit, u.factor, u.price, u.barcode,
+         v.id AS variantId, v.name, v.base_unit AS baseUnit, v.on_hand AS onHand,
+         p.id AS productId
+  FROM units u
+  JOIN variants v ON v.id = u.variant_id
+  JOIN products p ON p.id = v.product_id
+  WHERE u.status = 'ACTIVE' AND v.status = 'ACTIVE' AND p.status = 'ACTIVE'`;
+
+/**
+ * The selling unit a barcode is on, from what the phone holds: no network,
+ * and one indexed read, so a scan lands in the basket at once (design 13,
+ * barcode to basket under a second).
+ */
+export const findBarcode = async (
+  db: Db,
+  barcode: string,
+): Promise<LocalItem | null> =>
+  (await db.get<LocalItem>(`${ITEM} AND u.barcode = ? LIMIT 1`, [
+    barcode.trim(),
+  ])) ?? null;
+
+/**
+ * What matches a few typed letters, by name, each with the smallest unit it
+ * is sold in. Words may come in any order: "milo tin" finds "Tin of Milo".
+ */
+export async function searchLocal(
+  db: Db,
+  text: string,
+  limit = 50,
+): Promise<LocalItem[]> {
+  const words = text.trim().split(/\s+/).filter(Boolean).slice(0, 6);
+  if (words.length === 0) return [];
+  // LIKE's own wildcards in what was typed are matched as themselves.
+  const like = words.map(
+    (word) => `%${word.replace(/[\\%_]/g, (char) => `\\${char}`)}%`,
+  );
+  return db.all<LocalItem>(
+    `${ITEM}
+      AND ${words.map(() => "v.name LIKE ? ESCAPE '\\'").join(" AND ")}
+      AND u.id = (
+        SELECT s.id FROM units s
+        WHERE s.variant_id = v.id AND s.status = 'ACTIVE'
+        ORDER BY CAST(s.factor AS INTEGER), s.id LIMIT 1
+      )
+    ORDER BY v.name COLLATE NOCASE LIMIT ?`,
+    [...like, limit],
+  );
+}

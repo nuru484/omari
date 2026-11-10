@@ -50,7 +50,10 @@ describe("a phone selling for cash", () => {
       token: shop.deviceToken,
     });
 
-    expect(await syncNow(phone, online)).toEqual({ error: null, waiting: 0 });
+    expect(await syncNow(phone, online)).toMatchObject({
+      error: null,
+      waiting: 0,
+    });
     expect(await readShop(phone)).toEqual({
       branch: "Main shop",
       business: "Adwoa's Provisions",
@@ -68,7 +71,7 @@ describe("a phone selling for cash", () => {
     const basket = [{ quantity: "2000", variantId: milo.id }];
     const first = await recordCashSale(phone, "K7", basket);
     const second = await recordCashSale(phone, "K7", basket);
-    expect(await syncNow(phone, airplane)).toEqual({
+    expect(await syncNow(phone, airplane)).toMatchObject({
       error: "OFFLINE",
       waiting: 2,
     });
@@ -82,7 +85,10 @@ describe("a phone selling for cash", () => {
     });
 
     // Back online: the queue empties and the phone shows the server's stock.
-    expect(await syncNow(phone, online)).toEqual({ error: null, waiting: 0 });
+    expect(await syncNow(phone, online)).toMatchObject({
+      error: null,
+      waiting: 0,
+    });
     expect((await listSales(phone)).map((sale) => sale.sync)).toEqual([
       "synced",
       "synced",
@@ -101,7 +107,10 @@ describe("a phone selling for cash", () => {
     });
 
     // Syncing again sends nothing and changes nothing.
-    expect(await syncNow(phone, online)).toEqual({ error: null, waiting: 0 });
+    expect(await syncNow(phone, online)).toMatchObject({
+      error: null,
+      waiting: 0,
+    });
     await withTenant(shop.businessId, async (tx) => {
       expect(await tx.sale.count()).toBe(2);
     });
@@ -125,7 +134,7 @@ describe("a phone selling for cash", () => {
       data: { status: "REVOKED" },
       where: { id: shop.deviceId },
     });
-    expect(await syncNow(phone, api)).toEqual({
+    expect(await syncNow(phone, api)).toMatchObject({
       error: "DEVICE_REVOKED",
       waiting: 1,
     });

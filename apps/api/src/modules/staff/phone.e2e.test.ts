@@ -180,7 +180,7 @@ describe("an owner and a cashier on their phones", () => {
     ).toBe("READY");
 
     // It syncs as the owner's session: no seeded token anywhere.
-    expect(await syncNow(owner.db, owner.api)).toEqual({
+    expect(await syncNow(owner.db, owner.api)).toMatchObject({
       error: null,
       waiting: 0,
     });
@@ -246,7 +246,7 @@ describe("an owner and a cashier on their phones", () => {
     ]);
     await owner.manage.approveDevice(shop.businessId, waiting.id);
 
-    expect(await syncNow(cashier.db, cashier.api)).toEqual({
+    expect(await syncNow(cashier.db, cashier.api)).toMatchObject({
       error: null,
       waiting: 0,
     });
@@ -299,6 +299,33 @@ describe("an owner and a cashier on their phones", () => {
         [registered.code, "Kofi"],
       ].sort(),
     );
+
+    // The stock gets a cost. The owner's phone is sent it; the cashier's
+    // phone holds no cost anywhere in its store (design 7.10).
+    await opsDb.stockPosition.updateMany({
+      data: { averageCost: 3_800_000n, updatedAt: new Date() },
+      where: { businessId: shop.businessId },
+    });
+    await syncNow(owner.db, owner.api);
+    await syncNow(cashier.db, cashier.api);
+    const costOn = async (db: typeof owner.db) =>
+      (
+        await db.all<{ average_cost: null | string }>(
+          "SELECT average_cost FROM variants",
+        )
+      ).map((row) => row.average_cost);
+    expect(await costOn(owner.db)).toEqual(["3800000"]);
+    expect(await costOn(cashier.db)).toEqual([null]);
+    const tables = await cashier.db.all<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+    );
+    const everything = JSON.stringify(
+      await Promise.all(
+        tables.map(({ name }) => cashier.db.all(`SELECT * FROM ${name}`)),
+      ),
+    );
+    expect(everything).toContain("Milo 400g");
+    expect(everything).not.toContain("3800000");
 
     // A revoked phone stops working at its next contact.
     await owner.manage.revokeDevice(shop.businessId, waiting.id);

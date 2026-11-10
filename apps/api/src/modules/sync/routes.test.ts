@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import {
   newId,
+  type PullPage,
   type SaleRecordWire,
   type SyncOpResult,
   type SyncOpWire,
@@ -8,6 +9,7 @@ import {
 import request from "supertest";
 import { afterAll, describe, expect, it } from "vitest";
 
+import { ownerDb } from "../../../test/db";
 import { createApp } from "../../app";
 import { createDemoShop, type DemoShop } from "../../dev/demo-shop";
 import { appDb, opsDb, withTenant } from "../../platform/db";
@@ -19,7 +21,13 @@ const app = createApp({
   ready: () => Promise.resolve(true),
 });
 
-afterAll(() => Promise.all([opsDb.$disconnect(), appDb.$disconnect()]));
+afterAll(() =>
+  Promise.all([
+    opsDb.$disconnect(),
+    appDb.$disconnect(),
+    ownerDb.$disconnect(),
+  ]),
+);
 
 let counter = 0;
 function saleOp(
@@ -367,26 +375,98 @@ describe("GET /v1/sync/pull", () => {
     request(app)
       .get(`/v1/sync/pull${query}`)
       .set("Authorization", `Bearer ${shop.deviceToken}`);
+  const page = async (shop: DemoShop, query = "") =>
+    (await pull(shop, query).expect(200)).body as PullPage;
+  /** Every page of a pass, from a cursor or from nothing. */
+  const pass = async (shop: DemoShop, cursor?: string) => {
+    const pages: PullPage[] = [];
+    let next = cursor;
+    do {
+      const got = await page(shop, next ? `?cursor=${next}` : "");
+      pages.push(got);
+      next = got.cursor;
+    } while (pages.at(-1)?.more);
+    return pages;
+  };
+  /** Makes everything the business holds look ten minutes old: past the overlap. */
+  const age = (shop: DemoShop) =>
+    ownerDb.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.business_id', ${shop.businessId}, true)`;
+      for (const table of [
+        "category",
+        "product",
+        "variant",
+        "selling_unit",
+        "stock_position",
+      ])
+        await tx.$executeRawUnsafe(
+          `UPDATE ${table} SET updated_at = updated_at - interval '10 minutes'`,
+        );
+    });
+  const none = {
+    categories: [],
+    products: [],
+    stock: [],
+    units: [],
+    variants: [],
+  };
 
-  it("gives the phone its shop, its sale-number prefix and what it sells, with money as strings", async () => {
+  it("gives a phone with no cursor its shop and everything it sells, with money as strings", async () => {
     const shop = await createDemoShop(opsDb, { name: "Kofi's Cold Store" });
-    const res = await pull(shop).expect(200);
-    expect(res.body).toEqual({
-      business: { name: "Kofi's Cold Store" },
+    const got = await page(shop);
+    expect(got).toEqual({
+      // The demo shop's phone is its owner's.
+      access: { costs: true },
       branch: { name: "Main shop" },
+      business: { name: "Kofi's Cold Store" },
+      changes: {
+        categories: [],
+        products: [
+          {
+            categoryId: null,
+            id: expect.any(String) as string,
+            imageUrl: null,
+            kind: "STOCKED",
+            name: "Milo 400g",
+            status: "ACTIVE",
+          },
+        ],
+        stock: [
+          {
+            averageCost: null,
+            onHand: "20000",
+            reorderAt: null,
+            variantId: shop.variantId,
+          },
+        ],
+        units: [
+          {
+            barcode: null,
+            factor: "1000",
+            id: shop.variantId,
+            name: "piece",
+            price: "4500",
+            status: "ACTIVE",
+            variantId: shop.variantId,
+          },
+        ],
+        variants: [
+          {
+            baseUnit: "piece",
+            id: shop.variantId,
+            name: null,
+            productId: got.changes.products[0]?.id,
+            status: "ACTIVE",
+          },
+        ],
+      },
+      cursor: expect.any(String) as string,
       device: { code: "K7" },
       me: shop.membershipId,
+      more: false,
+      reset: true,
       // Nobody has set a PIN yet, so nobody can be switched to.
       staff: [],
-      variants: [
-        {
-          id: shop.variantId,
-          name: "Milo 400g",
-          onHand: "20000",
-          price: "4500",
-        },
-      ],
-      next: null,
     });
   });
 
@@ -414,9 +494,7 @@ describe("GET /v1/sync/pull", () => {
     // Limited to branches, and this is not one of them.
     await member("MANAGER", { allBranches: false });
 
-    const res = await pull(shop).expect(200);
-
-    expect(res.body.staff).toEqual([
+    expect((await page(shop)).staff).toEqual([
       {
         id: cashier,
         name: "cashier",
@@ -434,10 +512,207 @@ describe("GET /v1/sync/pull", () => {
     ]);
   });
 
-  it("notes when the phone was last seen", async () => {
+  it("then sends only what changed, reading again whatever changed in the five minutes before", async () => {
     const shop = await createDemoShop(opsDb);
+    const [first] = await pass(shop);
+    await age(shop);
 
-    await pull(shop).expect(200);
+    // Nothing changed since: nothing is sent, and the phone is not started over.
+    const quiet = await page(shop, `?cursor=${first?.cursor ?? ""}`);
+    expect(quiet).toMatchObject({ changes: none, more: false, reset: false });
+
+    // A price changes: that unit comes, alone.
+    await opsDb.sellingUnit.update({
+      data: { price: 4700n, updatedAt: new Date() },
+      where: {
+        businessId_id: { businessId: shop.businessId, id: shop.variantId },
+      },
+    });
+    const changed = await page(shop, `?cursor=${quiet.cursor}`);
+    expect(changed.changes).toMatchObject({
+      ...none,
+      units: [{ id: shop.variantId, price: "4700" }],
+    });
+
+    // Asked again at once, it is sent again: it changed inside the overlap,
+    // and the phone keeps a row it already has without harm.
+    const again = await page(shop, `?cursor=${changed.cursor}`);
+    expect(again.changes.units).toHaveLength(1);
+
+    // A change stamped three minutes before the last pass began, as one
+    // committed late would be, is still caught. One ten minutes old is not.
+    const stampUnit = (minutes: number) =>
+      ownerDb.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT set_config('app.business_id', ${shop.businessId}, true)`;
+        await tx.$executeRawUnsafe(
+          `UPDATE selling_unit SET updated_at = now() - interval '${String(minutes)} minutes'`,
+        );
+      });
+    await stampUnit(3);
+    expect(
+      (await page(shop, `?cursor=${again.cursor}`)).changes.units,
+    ).toHaveLength(1);
+    await stampUnit(10);
+    expect((await page(shop, `?cursor=${again.cursor}`)).changes.units).toEqual(
+      [],
+    );
+  });
+
+  it("sends a whole catalogue of two thousand products in pages, each once, in under five megabytes", async () => {
+    const shop = await createDemoShop(opsDb);
+    const { businessId } = shop;
+    const ids = Array.from({ length: 2000 }, () => newId());
+    await opsDb.product.createMany({
+      data: ids.map((id, n) => ({
+        businessId,
+        id,
+        name: `Product ${String(n).padStart(4, "0")} with a name of ordinary length`,
+      })),
+    });
+    await opsDb.variant.createMany({
+      data: ids.map((id) => ({ businessId, id, productId: id })),
+    });
+    await opsDb.sellingUnit.createMany({
+      data: ids.flatMap((id, n) => [
+        {
+          businessId,
+          factor: 1000n,
+          id,
+          name: "piece",
+          price: 450n,
+          variantId: id,
+        },
+        {
+          barcode: `P${String(n).padStart(12, "0")}${businessId.slice(-6)}`,
+          businessId,
+          factor: 24_000n,
+          id: newId(),
+          name: "carton",
+          price: 10_000n,
+          variantId: id,
+        },
+      ]),
+    });
+
+    const first = await page(shop);
+    // Asking again with nothing kept gives the same page: a pull cut short
+    // carries on from the last page the phone kept.
+    expect((await page(shop)).changes).toEqual(first.changes);
+
+    const pages = await pass(shop);
+    const count = (key: keyof PullPage["changes"]) =>
+      pages.flatMap((got) => got.changes[key] as { id?: string }[]);
+    expect(pages.length).toBeGreaterThan(10);
+    for (const got of pages)
+      expect(
+        Object.values(got.changes).reduce((sum, rows) => sum + rows.length, 0),
+      ).toBeLessThanOrEqual(500);
+    // Two thousand and the demo shop's own one.
+    expect(count("products")).toHaveLength(2001);
+    expect(count("variants")).toHaveLength(2001);
+    expect(count("units")).toHaveLength(4001);
+    expect(new Set(count("units").map((row) => row.id)).size).toBe(4001);
+    // A variant is never sent before its product, nor a unit before its variant.
+    const order = pages.flatMap((got) =>
+      (["products", "variants", "units", "stock"] as const).filter(
+        (key) => got.changes[key].length > 0,
+      ),
+    );
+    expect(order.join(" ")).toMatch(
+      /^(products ?)+(variants ?)+(units ?)+stock$/,
+    );
+    const bytes = pages.reduce(
+      (sum, got) => sum + Buffer.byteLength(JSON.stringify(got)),
+      0,
+    );
+    expect(bytes).toBeLessThan(5 * 1024 * 1024);
+  }, 60_000);
+
+  it("sends a removed category as a tombstone, and an archived product as archived", async () => {
+    const shop = await createDemoShop(opsDb);
+    const { businessId } = shop;
+    const categoryId = newId();
+    await opsDb.category.create({
+      data: { businessId, id: categoryId, name: "Drinks", position: 1 },
+    });
+    const [first] = await pass(shop);
+    expect(first?.changes.categories).toEqual([
+      { deleted: false, id: categoryId, name: "Drinks", position: 1 },
+    ]);
+    await age(shop);
+
+    const now = new Date();
+    await opsDb.category.update({
+      data: { deletedAt: now, updatedAt: now },
+      where: { businessId_id: { businessId, id: categoryId } },
+    });
+    await opsDb.product.updateMany({
+      data: { status: "ARCHIVED", updatedAt: now },
+      where: { businessId },
+    });
+    const next = await page(shop, `?cursor=${first?.cursor ?? ""}`);
+    expect(next.changes).toMatchObject({
+      ...none,
+      categories: [{ deleted: true, id: categoryId }],
+      products: [{ name: "Milo 400g", status: "ARCHIVED" }],
+    });
+  });
+
+  it("prices a unit as the phone's own branch sells it", async () => {
+    const shop = await createDemoShop(opsDb);
+    const { branchId, businessId } = shop;
+    await opsDb.branchPriceOverride.create({
+      data: {
+        branchId,
+        businessId,
+        price: 4900n,
+        sellingUnitId: shop.variantId,
+      },
+    });
+    expect((await page(shop)).changes.units[0]?.price).toBe("4900");
+  });
+
+  it("keeps cost from a phone whose member may not see it, and starts a phone over when that changes", async () => {
+    const shop = await createDemoShop(opsDb);
+    await opsDb.stockPosition.updateMany({
+      data: { averageCost: 3_800_000n },
+      where: { businessId: shop.businessId },
+    });
+    const asOwner = await page(shop);
+    expect(asOwner.changes.stock[0]?.averageCost).toBe("3800000");
+
+    // The member signed in on the phone becomes a Manager, who still sees
+    // cost, and then a Cashier, who does not.
+    const become = (role: "CASHIER" | "MANAGER") =>
+      opsDb.membership.update({
+        data: { role },
+        where: {
+          businessId_id: { businessId: shop.businessId, id: shop.membershipId },
+        },
+      });
+    await become("MANAGER");
+    expect((await page(shop, `?cursor=${asOwner.cursor}`)).reset).toBe(false);
+    await become("CASHIER");
+
+    const asCashier = await pull(shop, `?cursor=${asOwner.cursor}`).expect(200);
+    const body = asCashier.body as PullPage;
+    // Its old cursor was made for a role that saw cost: it starts over.
+    expect(body).toMatchObject({ access: { costs: false }, reset: true });
+    expect(body.changes.stock).toEqual([
+      { onHand: "20000", reorderAt: null, variantId: shop.variantId },
+    ]);
+    // Nothing in what it is sent to keep speaks of cost.
+    expect(JSON.stringify(body.changes)).not.toMatch(/cost/i);
+    expect(asCashier.text).not.toContain("3800000");
+  });
+
+  it("keeps what the phone says of itself: when it was seen, what it holds, the app it runs", async () => {
+    const shop = await createDemoShop(opsDb);
+    const oldest = "2026-11-10T09:30:00.000Z";
+
+    await pull(shop, `?queued=3&oldest=${encodeURIComponent(oldest)}`)
+      .set("X-App-Version", "0.4.2")
+      .expect(200);
 
     const device = await opsDb.device.findFirstOrThrow({
       where: { id: shop.deviceId },
@@ -445,6 +720,15 @@ describe("GET /v1/sync/pull", () => {
     expect(Date.now() - (device.lastSeenAt?.getTime() ?? 0)).toBeLessThan(
       60_000,
     );
+    expect(device).toMatchObject({ appVersion: "0.4.2", queueLength: 3 });
+    expect(device.oldestQueuedAt?.toISOString()).toBe(oldest);
+
+    // Its queue empties: the next contact says so at once.
+    await pull(shop, "?queued=0").expect(200);
+    const after = await opsDb.device.findFirstOrThrow({
+      where: { id: shop.deviceId },
+    });
+    expect(after).toMatchObject({ oldestQueuedAt: null, queueLength: 0 });
   });
 
   it("never shows another business's products", async () => {
@@ -452,17 +736,30 @@ describe("GET /v1/sync/pull", () => {
       createDemoShop(opsDb),
       createDemoShop(opsDb, { product: "Someone else's rice" }),
     ]);
-    const res = await pull(mine).expect(200);
-    expect(res.body.variants).toHaveLength(1);
-    expect(res.body.variants[0].name).toBe("Milo 400g");
+    const got = await page(mine);
+    expect(got.changes.products.map((row) => row.name)).toEqual(["Milo 400g"]);
+    expect(got.changes.units).toHaveLength(1);
   });
 
   it("needs a device", async () => {
     await request(app).get("/v1/sync/pull").expect(401);
   });
 
-  it("refuses unknown query keys", async () => {
+  it("refuses unknown query keys and a cursor it did not make", async () => {
     const shop = await createDemoShop(opsDb);
     await pull(shop, "?limit=1000000").expect(400);
+    await pull(shop, "?after=01900000-0000-7000-8000-000000000001").expect(400);
+    await pull(shop, "?cursor=not-a-cursor").expect(400);
+    const forged = Buffer.from(
+      JSON.stringify({
+        after: null,
+        at: 99,
+        costs: true,
+        from: null,
+        started: "x",
+      }),
+    ).toString("base64url");
+    await pull(shop, `?cursor=${forged}`).expect(400);
+    await pull(shop, "?queued=-1").expect(400);
   });
 });

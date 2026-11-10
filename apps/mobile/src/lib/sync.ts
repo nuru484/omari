@@ -1,4 +1,4 @@
-import { isErrorCode, zId } from "@omari/core";
+import { isErrorCode, type PullPage, zPullPage } from "@omari/core";
 import { z } from "zod";
 
 import { type Api, ApiError } from "./api";
@@ -56,48 +56,113 @@ export async function pushQueue(db: Db, api: Api): Promise<number> {
   }
 }
 
-const zPage = z.object({
-  business: z.object({ name: z.string() }),
-  branch: z.object({ name: z.string() }),
-  device: z.object({ code: z.string() }),
-  /** The membership of the person signed in on this phone. */
-  me: zId,
-  staff: z.array(
-    z.object({
-      id: zId,
-      name: z.string(),
-      pinSalt: z.string(),
-      pinVerifier: z.string(),
-      role: z.enum(["OWNER", "MANAGER", "CASHIER", "STOCK_KEEPER"]),
-    }),
-  ),
-  variants: z.array(
-    z.object({
-      id: zId,
-      name: z.string(),
-      onHand: z.string().regex(/^-?\d+$/),
-      price: z.string().regex(/^\d+$/),
-    }),
-  ),
-  next: z.string().nullable(),
-});
-
 export interface Shop {
   branch: string;
   business: string;
   deviceCode: string;
 }
 
-/** Brings down the shop and what it sells, page by page, replacing prices and stock. */
-export async function pullCatalogue(db: Db, api: Api): Promise<void> {
-  let after: string | null = null;
-  do {
-    const page = zPage.parse(
-      await api.request(
-        "GET",
-        after ? `/sync/pull?after=${after}` : "/sync/pull",
-      ),
+const CURSOR = "pull_cursor";
+/** Set once a whole pass has been kept: the phone holds its catalogue. */
+const PULLED = "pulled_once";
+
+/** Keeps one page of changed rows. Every row is an upsert, so a page kept twice does no harm. */
+async function keep(db: Db, page: PullPage): Promise<void> {
+  const { categories, products, stock, units, variants } = page.changes;
+  // A fresh start for a member who may not see cost: none is left behind.
+  if (page.reset && !page.access.costs)
+    await db.run("UPDATE variants SET average_cost = NULL");
+  for (const row of categories)
+    if (row.deleted)
+      await db.run("DELETE FROM categories WHERE id = ?", [row.id]);
+    else
+      await db.run(
+        "INSERT INTO categories (id, name, position) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, position = excluded.position",
+        [row.id, row.name, row.position],
+      );
+  for (const row of products)
+    await db.run(
+      "INSERT INTO products (id, name, kind, category_id, status, image_url) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, kind = excluded.kind, category_id = excluded.category_id, status = excluded.status, image_url = excluded.image_url",
+      [row.id, row.name, row.kind, row.categoryId, row.status, row.imageUrl],
     );
+  // A new variant has no name, price or stock of its own yet: they are
+  // worked out below, once its product and units are here.
+  for (const row of variants)
+    await db.run(
+      "INSERT INTO variants (id, name, price, on_hand, product_id, variant_name, base_unit, status) VALUES (?, '', '0', '0', ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET product_id = excluded.product_id, variant_name = excluded.variant_name, base_unit = excluded.base_unit, status = excluded.status",
+      [row.id, row.productId, row.name, row.baseUnit, row.status],
+    );
+  for (const row of units)
+    await db.run(
+      "INSERT INTO units (id, variant_id, name, factor, price, barcode, status) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET variant_id = excluded.variant_id, name = excluded.name, factor = excluded.factor, price = excluded.price, barcode = excluded.barcode, status = excluded.status",
+      [
+        row.id,
+        row.variantId,
+        row.name,
+        row.factor,
+        row.price,
+        row.barcode,
+        row.status,
+      ],
+    );
+  for (const row of stock) {
+    await db.run(
+      "UPDATE variants SET on_hand = ?, reorder_at = ? WHERE id = ?",
+      [row.onHand, row.reorderAt, row.variantId],
+    );
+    // Cost is there only for a member who may see it.
+    if (row.averageCost !== undefined)
+      await db.run("UPDATE variants SET average_cost = ? WHERE id = ?", [
+        row.averageCost,
+        row.variantId,
+      ]);
+  }
+  // What the counter reads of a variant: its product's name with its own,
+  // and the price of the smallest unit it is sold in.
+  // ponytail: one price a variant until the counter sells by unit (build plan 3.1).
+  if (products.length + variants.length > 0)
+    await db.run(
+      "UPDATE variants SET name = COALESCE((SELECT p.name || CASE WHEN variants.variant_name IS NULL THEN '' ELSE ' ' || variants.variant_name END FROM products p WHERE p.id = variants.product_id), name) WHERE product_id IS NOT NULL",
+    );
+  if (units.length + variants.length > 0)
+    await db.run(
+      "UPDATE variants SET price = COALESCE((SELECT u.price FROM units u WHERE u.variant_id = variants.id AND u.status = 'ACTIVE' ORDER BY CAST(u.factor AS INTEGER), u.id LIMIT 1), price) WHERE product_id IS NOT NULL",
+    );
+}
+
+/**
+ * Brings down what changed since the last pull, a page at a time (design
+ * 7.10). Each page is kept with the cursor that follows it in one
+ * transaction, so a pull cut short carries on from the last page kept. The
+ * phone tells the server how much it still holds as it asks.
+ */
+export async function pullChanges(db: Db, api: Api): Promise<void> {
+  for (;;) {
+    const cursor = await getMeta(db, CURSOR);
+    const held = await db.get<{ n: number; oldest: null | string }>(
+      "SELECT count(*) AS n, min(occurred_at) AS oldest FROM ops",
+    );
+    const query = [
+      cursor ? `cursor=${cursor}` : null,
+      `queued=${String(held?.n ?? 0)}`,
+      held?.oldest ? `oldest=${encodeURIComponent(held.oldest)}` : null,
+    ]
+      .filter(Boolean)
+      .join("&");
+    let page: PullPage;
+    try {
+      // Checked as strictly as anything typed: a wrong answer changes nothing.
+      page = zPullPage.parse(await api.request("GET", `/sync/pull?${query}`));
+    } catch (error) {
+      // The server no longer reads this cursor: the next pull starts over.
+      if (
+        cursor &&
+        error instanceof ApiError &&
+        error.code === "VALIDATION_FAILED"
+      )
+        await db.run("DELETE FROM meta WHERE key = ?", [CURSOR]);
+      throw error;
+    }
     await db.tx(async () => {
       const shop: Shop = {
         branch: page.branch.name,
@@ -106,14 +171,12 @@ export async function pullCatalogue(db: Db, api: Api): Promise<void> {
       };
       await setMeta(db, "shop", JSON.stringify(shop));
       await saveStaff(db, page.me, page.staff);
-      for (const variant of page.variants)
-        await db.run(
-          "INSERT INTO variants (id, name, price, on_hand) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, price = excluded.price, on_hand = excluded.on_hand",
-          [variant.id, variant.name, variant.price, variant.onHand],
-        );
+      await keep(db, page);
+      await setMeta(db, CURSOR, page.cursor);
+      if (!page.more) await setMeta(db, PULLED, "1");
     });
-    after = page.next;
-  } while (after);
+    if (!page.more) return;
+  }
 }
 
 export async function readShop(db: Db): Promise<Shop | null> {
@@ -124,6 +187,8 @@ export async function readShop(db: Db): Promise<Shop | null> {
 export interface SyncState {
   /** Why the last sync stopped short, or null when it finished. */
   error: string | null;
+  /** Whether the phone has ever kept a whole catalogue: false during its first sync. */
+  ready: boolean;
   /** Sales on this phone the server does not have yet. */
   waiting: number;
 }
@@ -136,7 +201,7 @@ export async function syncNow(db: Db, api: Api): Promise<SyncState> {
   let error: string | null = null;
   try {
     await pushQueue(db, api);
-    await pullCatalogue(db, api);
+    await pullChanges(db, api);
   } catch (caught) {
     error =
       caught instanceof ApiError &&
@@ -144,5 +209,9 @@ export async function syncNow(db: Db, api: Api): Promise<SyncState> {
         ? caught.code
         : "INTERNAL";
   }
-  return { error, waiting: await countQueued(db) };
+  return {
+    error,
+    ready: (await getMeta(db, PULLED)) !== null,
+    waiting: await countQueued(db),
+  };
 }
