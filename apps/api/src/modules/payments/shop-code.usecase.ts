@@ -126,6 +126,8 @@ export const rotatePayCode = (
   branchId: string,
 ): Promise<PayCodeView> =>
   withActor(session, businessId, "branch.manage", async (tx, actor) => {
+    // Role and branch, then a business in good standing, before anything changes.
+    authorize(actor, "branch.manage", { branchId, businessId });
     requireApproved(actor);
     const old = await tx.staticPayCode.updateMany({
       data: { rotatedAt: new Date(), status: "ROTATED" },
