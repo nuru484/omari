@@ -1,6 +1,7 @@
 import type {
   CatalogueStatus,
   CategoryView,
+  ImportPlan,
   PriceChangeView,
   ProductBody,
   ProductRow,
@@ -53,6 +54,26 @@ export const catalogueApi = tagged.injectEndpoints({
         body: { name },
         method: "POST",
         url: at(businessId, "/categories"),
+      }),
+    }),
+    /**
+     * Reads a products sheet: with `commit`, creates what it promised;
+     * without, only says what it would do. The body is the sheet's text.
+     */
+    importProducts: build.mutation<
+      ImportPlan,
+      { branchId?: string; businessId: string; commit: boolean; csv: string }
+    >({
+      invalidatesTags: (_plan, _error, { commit }) =>
+        commit ? ["Products", "Categories"] : [],
+      query: ({ branchId, businessId, commit, csv }) => ({
+        body: csv,
+        headers: { "Content-Type": "text/csv" },
+        method: "POST",
+        url: at(
+          businessId,
+          `/imports/products${commit ? "" : "/preview"}${branchId ? `?branchId=${branchId}` : ""}`,
+        ),
       }),
     }),
     orderCategories: build.mutation<
@@ -183,6 +204,7 @@ export const {
   useArchiveProductMutation,
   useCategoriesQuery,
   useCreateCategoryMutation,
+  useImportProductsMutation,
   useOrderCategoriesMutation,
   usePriceHistoryQuery,
   useProductQuery,

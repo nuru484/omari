@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { useMembershipsQuery } from "@/redux/business-api";
 
 import { Categories } from "@/components/catalogue/categories";
+import { ImportProducts } from "@/components/catalogue/import";
 import { EditProduct, NewProduct } from "@/components/catalogue/product-form";
 import { ProductRecord } from "@/components/catalogue/product-record";
 import { ProductRegister } from "@/components/catalogue/product-register";
@@ -74,6 +75,14 @@ export function EditProductPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <EditProduct me={me} productId={productId} />}
+    </BusinessShell>
+  );
+}
+
+export function ImportProductsPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <ImportProducts me={me} />}
     </BusinessShell>
   );
 }

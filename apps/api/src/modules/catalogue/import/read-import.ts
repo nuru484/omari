@@ -1,5 +1,6 @@
 import {
   Cost,
+  type ImportProblem,
   Money,
   type ProductBody,
   Quantity,
@@ -75,14 +76,6 @@ export const IMPORT_TEMPLATE = `${[
 ]
   .map(csvLine)
   .join("\r\n")}\r\n`;
-
-export interface ImportProblem {
-  /** The column at fault, when one is. */
-  column: null | string;
-  /** The line in the sheet, counting the header as 1. 0 is the file itself. */
-  line: number;
-  message: string;
-}
 
 export interface ImportedProduct {
   category: null | string;

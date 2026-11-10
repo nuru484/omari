@@ -4,6 +4,8 @@ export {
   CATALOGUE_STATUSES,
   type CatalogueStatus,
   type CategoryView,
+  type ImportPlan,
+  type ImportProblem,
   type PriceChangeView,
   PRODUCT_KINDS,
   type ProductInput,

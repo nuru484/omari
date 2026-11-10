@@ -1,4 +1,4 @@
-import type { ProductRow, ProductView } from "@omari/core";
+import type { ImportPlan, ProductRow, ProductView } from "@omari/core";
 
 import { randomInt } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
@@ -13,7 +13,6 @@ import { createApp } from "../../../app";
 import { appDb, opsDb } from "../../../platform/db";
 import { mountRoutes } from "../../../routes";
 import { csvLine } from "./csv";
-import type { ImportPlan } from "./import.usecase";
 import { IMPORT_COLUMNS, IMPORT_TEMPLATE } from "./read-import";
 
 const app = createApp({

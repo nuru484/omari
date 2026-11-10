@@ -105,7 +105,12 @@ export function ProductRegister({ me }: { me: MembershipView }) {
             Categories
           </ButtonLink>
           {manages ? (
-            <ButtonLink href={`${base}/new`}>Add a product</ButtonLink>
+            <>
+              <ButtonLink variant="outline" href={`${base}/import`}>
+                Import
+              </ButtonLink>
+              <ButtonLink href={`${base}/new`}>Add a product</ButtonLink>
+            </>
           ) : null}
         </div>
       </div>

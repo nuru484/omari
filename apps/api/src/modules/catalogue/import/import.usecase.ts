@@ -1,4 +1,4 @@
-import { AppError, Cost, newId, Quantity } from "@omari/core";
+import { AppError, Cost, type ImportPlan, newId, Quantity } from "@omari/core";
 
 import { writeAudit } from "../../../platform/audit";
 import {
@@ -9,11 +9,7 @@ import {
 } from "../../../platform/authz";
 import { type Tx } from "../../../platform/db";
 import { appendEvent } from "../../../platform/outbox";
-import {
-  type ImportedProduct,
-  type ImportProblem,
-  readImport,
-} from "./read-import";
+import { type ImportedProduct, readImport } from "./read-import";
 
 interface Session {
   personId: string;
@@ -29,23 +25,6 @@ const IMPORT_TIMEOUT_MS = 25_000;
 
 /** The most problems sent back; the count says how many there are in all. */
 const MAX_PROBLEMS = 500;
-
-export interface ImportPlan {
-  /** Categories the sheet names that the business does not have yet. */
-  newCategories: string[];
-  problemCount: number;
-  problems: ImportProblem[];
-  /** Products the import will create, or did. */
-  products: number;
-  /** Rows of the sheet that hold something. */
-  rows: number;
-  /** Products left alone because the business already has one of that name. */
-  skipped: { line: number; name: string }[];
-  units: number;
-  variants: number;
-  /** Variants that open with stock. */
-  withStock: number;
-}
 
 interface Planned {
   categories: Map<string, { id: string; isNew: boolean; name: string }>;

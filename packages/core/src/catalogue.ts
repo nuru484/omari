@@ -206,3 +206,31 @@ export function unitExample(
     return null;
   return `1 ${unit.name} = ${digits(factor)} ${baseUnit}`;
 }
+
+/** What is wrong with one row of an imported sheet. */
+export interface ImportProblem {
+  /** The column at fault, when one is. */
+  column: null | string;
+  /** The line in the sheet, counting the header as 1. 0 is the file itself. */
+  line: number;
+  message: string;
+}
+
+/** What importing a products sheet will do, or did (design 12). */
+export interface ImportPlan {
+  /** Categories the sheet names that the business does not have yet. */
+  newCategories: string[];
+  /** How many problems there are in all; `problems` holds the first 500. */
+  problemCount: number;
+  problems: ImportProblem[];
+  /** Products the import will create, or did. */
+  products: number;
+  /** Rows of the sheet that hold something. */
+  rows: number;
+  /** Products left alone because the business already has one of that name. */
+  skipped: { line: number; name: string }[];
+  units: number;
+  variants: number;
+  /** Variants that open with stock. */
+  withStock: number;
+}
