@@ -176,7 +176,7 @@ export function CodeStep({
       ) : wait > 0 ? (
         <Body
           muted
-        >{`You can ask for a new code in ${String(wait)} seconds.`}</Body>
+        >{`You can ask for a new code in ${String(wait)} ${wait === 1 ? "second" : "seconds"}.`}</Body>
       ) : (
         <Button
           tone="text"

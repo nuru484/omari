@@ -1,0 +1,94 @@
+"use client";
+
+import { localPhone } from "@omari/core";
+import { useRouter } from "next/navigation";
+import { type ReactNode, useEffect } from "react";
+
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { shownError } from "@/lib/api-error";
+import { useMeQuery, useSignOutMutation } from "@/redux/auth-api";
+
+const SIGN_IN = "/app/sign-in";
+
+/**
+ * Shows its pages to a signed-in person and sends anyone else to sign in.
+ * Only the API's own refusal sends them: a failed connection or a server
+ * fault says so and offers another try, and signs nobody out. The API
+ * enforces access; this only decides what to draw.
+ */
+export function SignedIn({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const { data, error, isFetching, refetch } = useMeQuery();
+  const [signOut, signingOut] = useSignOutMutation();
+  const refused =
+    error !== undefined && "status" in error && error.status === 401;
+  useEffect(() => {
+    if (refused) router.replace(SIGN_IN);
+  }, [refused, router]);
+
+  if (data)
+    return (
+      <>
+        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 border-b bg-card px-4 py-1.5">
+          <p className="type-help">
+            Signed in as{" "}
+            <span className="whitespace-nowrap">
+              {localPhone(data.person.phone)}
+            </span>
+          </p>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={signingOut.isLoading}
+            onClick={() => {
+              void signOut().then(() => {
+                router.replace(SIGN_IN);
+              });
+            }}
+          >
+            Sign out
+          </Button>
+        </div>
+        {children}
+      </>
+    );
+
+  return (
+    <main className="mx-auto w-full max-w-6xl px-4 py-6">
+      {error && !refused ? (
+        <Alert variant="destructive">
+          <AlertTitle>We could not check who is signed in</AlertTitle>
+          <AlertDescription>{shownError(error).message}</AlertDescription>
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-3"
+            disabled={isFetching}
+            onClick={() => {
+              void refetch();
+            }}
+          >
+            Try again
+          </Button>
+        </Alert>
+      ) : (
+        <div role="status" aria-label="Loading" className="grid gap-3">
+          <Skeleton className="h-8 w-40" />
+          <Skeleton className="h-24 w-full" />
+        </div>
+      )}
+    </main>
+  );
+}
+
+/** The sign-in page's side of the gate: someone already signed in goes straight to /app. */
+export function SignedOutOnly({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const { data } = useMeQuery();
+  useEffect(() => {
+    if (data) router.replace("/app");
+  }, [data, router]);
+  return children;
+}

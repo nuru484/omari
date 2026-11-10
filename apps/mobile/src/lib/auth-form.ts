@@ -1,5 +1,7 @@
 import { zPassword, zPhone } from "@omari/core";
 
+export { localPhone, secondsUntil } from "@omari/core";
+
 import { ApiError } from "./api";
 
 /** Why a typed phone number cannot be used, or undefined when it can. */
@@ -15,14 +17,6 @@ export function passwordError(text: string): string | undefined {
     ? undefined
     : `${parsed.error.issues[0]?.message ?? "Choose another password"}.`;
 }
-
-/** "+233241234567" as people say it: "024 123 4567". */
-export const localPhone = (e164: string): string =>
-  e164.replace(/^\+233(\d{2})(\d{3})(\d{4})$/, "0$1 $2 $3");
-
-/** Whole seconds until a time, never below zero. */
-export const secondsUntil = (iso: string, now: number): number =>
-  Math.max(0, Math.ceil((Date.parse(iso) - now) / 1000));
 
 /** The sentence to show for a failed call on a sign-in screen. */
 export function failureText(error: unknown): string {

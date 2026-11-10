@@ -16,6 +16,11 @@ const mediaQuery = (media: string) => ({
   removeListener: noop,
   dispatchEvent: () => false,
 });
-if (typeof window !== "undefined") window.matchMedia = mediaQuery;
+if (typeof window !== "undefined") {
+  window.matchMedia = mediaQuery;
+  // jsdom lays nothing out; the code field asks what sits beside it when it
+  // looks for a password manager's badge. Nothing does.
+  document.elementFromPoint = () => null;
+}
 
 afterEach(cleanup);

@@ -115,12 +115,12 @@ This applies to **every** item in this plan. An item is not done until all of it
 **Source gate:** "Separate development, staging and production; use managed secrets and automated deployments; verify business-data isolation."
 
 ### 1.1 Person and sessions
-- [ ] `person`, credentials, OTP challenges, rate limits per number, device and IP
-- [ ] Phone sign-up with OTP and password (argon2)
-- [ ] Device activation, access and rotating refresh tokens, reuse detection
-- [ ] Web sessions, cookie, CSRF, new-browser OTP
-- [ ] Step-up OTP helper
-- [ ] **INVARIANT:** realms cannot cross, by token audience. Test each direction
+- [x] `person`, credentials, OTP challenges, rate limits per number, device and IP. Codes are six digits, hashed, single use, five minutes, five tries; sends are limited to 5 an hour per number, 10 per phone or browser and 30 per address, with a one-minute resend timer. Wrong passwords pause a number after 5 in 15 minutes and an address after 30. The limits are constants in `identity/domain/policy.ts` until the settings screen (1.4) makes them data. `login_attempt` and old codes are swept hourly to Appendix B. SMS has no provider until 6.4: locally the API prints each message to its terminal
+- [~] Phone sign-up with OTP and password (argon2). Built and tested (10 Nov 2026): argon2id from Node's own `crypto` at 19 MiB, 2 passes; `POST /v1/auth/otp`, `/auth/otp/check`, `/auth/sign-up`, `/auth/sign-in`, `/auth/password-reset`. The answer never shows whether a number has an account. On the phone: Welcome, phone number, code, password, sign in and reset password (UI-SPEC 4.1 items 6 to 11), gated on being signed in; `identity/phone.e2e.test.ts` runs the phone's session code against the API. Choose business and Waiting for approval (items 12, 13) arrive with memberships and devices (1.3). Open: the walk on a real phone **(owner walks)**
+- [x] Device activation, access and rotating refresh tokens, reuse detection. A 15-minute access token and a refresh token rotated at each use, per install. The token just replaced works for one minute, so a phone that lost the answer can ask again; any older token revokes the session and makes the phone return a code at its next sign-in. A phone new to the person must return a code. Tying a session to a registered device of a business is 1.3
+- [x] Web sessions, cookie, CSRF, new-browser OTP. An httpOnly, SameSite=Lax, host-only session cookie backed by `web_session`, a derived CSRF token demanded on every cookie request that changes something, and a browser cookie that marks a browser the person has used. Sign in (UI-SPEC item 38) at `/app/sign-in`, with `/app` behind it; walked at 1440, 1024, 768, 390 and 344 (10 Nov 2026)
+- [x] Step-up OTP helper: `requireStepUp` after `requirePerson`, good for five minutes on the one session that confirmed the code
+- [x] **INVARIANT:** realms cannot cross, by token audience. Test each direction. A console-audience token is refused by the merchant API and the reverse, and each merchant credential is refused where another is expected. The console's own sessions arrive with 1.4
 
 ### 1.2 Business and verification
 - [ ] `business`, `verification_case`, documents, checks, settings

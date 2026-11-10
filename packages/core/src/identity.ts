@@ -98,3 +98,11 @@ export interface WebSession {
   csrfToken: string;
   person: PersonView;
 }
+
+/** "+233241234567" as people say it: "024 123 4567". */
+export const localPhone = (e164: string): string =>
+  e164.replace(/^\+233(\d{2})(\d{3})(\d{4})$/, "0$1 $2 $3");
+
+/** Whole seconds until a time, never below zero: the resend timer. */
+export const secondsUntil = (iso: string, now: number): number =>
+  Math.max(0, Math.ceil((Date.parse(iso) - now) / 1000));
