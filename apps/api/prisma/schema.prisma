@@ -653,6 +653,9 @@ model BusinessSettings {
   businessId        String   @id @map("business_id") @db.Uuid
   /// How long a phone may sell without reaching the server (design 6.2).
   offlineWindowDays Int      @default(7) @map("offline_window_days")
+  /// The most a seller may take off a line without a manager, in
+  /// hundredths of a percent (design 6.4): 500 is 5%.
+  discountLimitBp   Int      @default(500) @map("discount_limit_bp")
   updatedAt         DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
@@ -1052,10 +1055,15 @@ model Customer {
   phone      String   @db.VarChar(16)
   /// The member who added them.
   createdBy  String?  @map("created_by") @db.Uuid
+  /// What they owe the business, in pesewas: the sum of their credit
+  /// entries, kept here so a list does not add them up (design 7.17).
+  balance    BigInt   @default(0)
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   aliases CustomerAlias[]
+  sales   Sale[]
+  credit  CreditEntry[]
 
   @@id([businessId, id])
   @@unique([businessId, phone])
@@ -1105,12 +1113,21 @@ model Sale {
   payToken     String?    @unique @map("pay_token") @db.VarChar(22)
   /// The member who was active on the phone when the sale was made.
   createdBy    String?    @map("created_by") @db.Uuid
+  /// Who bought, when the sale names one. Required by a credit tender.
+  customerId   String?    @map("customer_id") @db.Uuid
+  /// What an amount-only sale was for.
+  note         String?    @db.VarChar(200)
+  /// A manager's approval of a discount over the seller's limit.
+  overrideId   String?    @map("override_id") @db.Uuid
 
-  branch  Branch       @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
-  device  Device       @relation(fields: [businessId, deviceId], references: [businessId, id], onDelete: Restrict)
-  seller  Membership?  @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: Restrict)
-  lines   SaleLine[]
-  tenders SaleTender[]
+  branch   Branch        @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  device   Device        @relation(fields: [businessId, deviceId], references: [businessId, id], onDelete: Restrict)
+  seller   Membership?   @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: Restrict)
+  customer Customer?     @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
+  credit   CreditEntry[]
+  receipt  Receipt?
+  lines    SaleLine[]
+  tenders  SaleTender[]
 
   @@id([businessId, id])
   @@unique([businessId, number])
@@ -1118,20 +1135,32 @@ model Sale {
   @@index([businessId, branchId])
   @@index([businessId, deviceId])
   @@index([businessId, createdBy])
+  @@index([businessId, customerId])
   @@map("sale")
 }
 
 model SaleLine {
-  businessId   String @map("business_id") @db.Uuid
-  id           String @db.Uuid
-  saleId       String @map("sale_id") @db.Uuid
-  variantId    String @map("variant_id") @db.Uuid
-  nameSnapshot String @map("name_snapshot") @db.VarChar(250)
+  businessId    String  @map("business_id") @db.Uuid
+  id            String  @db.Uuid
+  saleId        String  @map("sale_id") @db.Uuid
+  variantId     String  @map("variant_id") @db.Uuid
+  nameSnapshot  String  @map("name_snapshot") @db.VarChar(250)
   /// Thousandths.
-  quantity     BigInt
+  quantity      BigInt
   /// Pesewas.
-  unitPrice    BigInt @map("unit_price")
-  lineTotal    BigInt @map("line_total")
+  unitPrice     BigInt  @map("unit_price")
+  lineTotal     BigInt  @map("line_total")
+  /// The selling unit it was sold by. Null for a line recorded before sales named units.
+  sellingUnitId String? @map("selling_unit_id") @db.Uuid
+  /// How many of the selling unit, in thousandths, and what one held.
+  count         BigInt  @default(0)
+  factor        BigInt  @default(1000)
+  /// Pesewas off the line: line_total is price times count less this.
+  discount      BigInt  @default(0)
+  /// What one base unit cost on average when the sale completed, in
+  /// thousandths of a pesewa. Null where no cost was known, and for a
+  /// product that is not counted.
+  costSnapshot  BigInt? @map("cost_snapshot")
 
   sale    Sale    @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)
   variant Variant @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict)
@@ -1151,6 +1180,8 @@ model SaleTender {
   amount        BigInt
   evidenceClass EvidenceClass @map("evidence_class")
   status        TenderStatus
+  /// For an outside transfer: where the money went, in the cashier's words.
+  reference     String?       @db.VarChar(80)
 
   sale     Sale             @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)
   attempts PaymentAttempt[]
@@ -1158,6 +1189,70 @@ model SaleTender {
   @@id([businessId, id])
   @@index([businessId, saleId])
   @@map("sale_tender")
+}
+
+enum CreditEntryType {
+  CHARGE
+  PAYMENT
+  RETURN
+  WRITE_OFF
+}
+
+/// One line of a customer's credit book (design 7.17). Append-only: a
+/// mistake is put right by another entry.
+model CreditEntry {
+  businessId String          @map("business_id") @db.Uuid
+  id         String          @db.Uuid
+  customerId String          @map("customer_id") @db.Uuid
+  type       CreditEntryType
+  /// Pesewas: positive when the customer owes more, negative when less.
+  amount     BigInt
+  /// The sale a charge came from.
+  saleId     String?         @map("sale_id") @db.Uuid
+  occurredAt DateTime        @map("occurred_at") @db.Timestamptz(6)
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  customer Customer @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
+  sale     Sale?    @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, customerId, occurredAt])
+  @@map("credit_entry")
+}
+
+/// The page a customer can open for their sale (design 7.19): found by a
+/// random token, never by the sale's id.
+model Receipt {
+  businessId String   @map("business_id") @db.Uuid
+  saleId     String   @map("sale_id") @db.Uuid
+  /// 128 random bits in base62.
+  token      String   @unique @db.VarChar(22)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  sale Sale @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, saleId])
+  @@map("receipt")
+}
+
+/// A manager's approval at the counter, by PIN, of what a seller may not do
+/// alone (design 6.4). Used by one sale, and soon or not at all.
+model SaleOverride {
+  businessId String    @map("business_id") @db.Uuid
+  id         String    @db.Uuid
+  branchId   String    @map("branch_id") @db.Uuid
+  /// The manager or owner whose PIN it was.
+  approvedBy String    @map("approved_by") @db.Uuid
+  /// The member it was given to.
+  givenTo    String    @map("given_to") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  /// The sale that used it.
+  usedBy     String?   @map("used_by") @db.Uuid
+  usedAt     DateTime? @map("used_at") @db.Timestamptz(6)
+
+  @@id([businessId, id])
+  @@map("sale_override")
 }
 
 /// One try at collecting a digital tender. A partial unique index in the

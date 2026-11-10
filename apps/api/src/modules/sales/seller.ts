@@ -1,4 +1,4 @@
-import { AppError, can } from "@omari/core";
+import { AppError, can, type MemberRole } from "@omari/core";
 
 import type { DeviceContext } from "../devices";
 import type { Tx } from "../../platform/db";
@@ -16,7 +16,7 @@ export async function sellerOf(
   tx: Tx,
   device: DeviceContext,
   staffId: string | undefined,
-): Promise<{ membershipId: string; personId: string }> {
+): Promise<{ membershipId: string; personId: string; role: MemberRole }> {
   const id = staffId ?? device.membershipId;
   const member = await tx.membership.findUnique({
     select: {
@@ -41,5 +41,5 @@ export async function sellerOf(
     !inBranch
   )
     throw refused;
-  return { membershipId: id, personId: member.personId };
+  return { membershipId: id, personId: member.personId, role: member.role };
 }

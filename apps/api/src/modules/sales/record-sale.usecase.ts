@@ -1,12 +1,26 @@
-import { AppError, checkSaleRecord, type SaleRecord } from "@omari/core";
+import {
+  AppError,
+  checkSaleRecord2,
+  discountNeedsApproval,
+  evidenceOf,
+  firstTenderStatus,
+  lineAmounts,
+  newId,
+  newToken,
+  type SaleRecord,
+  type SaleRecord2,
+  upgradeSaleRecord,
+} from "@omari/core";
 
 import type { DeviceContext } from "../devices";
+
 import { writeAudit } from "../../platform/audit";
-import type { Tx } from "../../platform/db";
+import { type Tx } from "../../platform/db";
 import { appendEvent } from "../../platform/outbox";
+import { resolveCustomer } from "../customers";
+import { moveStock } from "../stock";
 import { businessDate } from "./domain/business-date";
 import { sellerOf } from "./seller";
-import { deductStock } from "./stock";
 
 /** The sale is already on the server: a retry, or the same sale under another operation. */
 export class SaleAlreadyRecorded extends Error {}
@@ -15,20 +29,58 @@ export class SaleAlreadyRecorded extends Error {}
 const CLOCK_AHEAD_MS = 5 * 60_000;
 
 /**
- * Records a sale the phone completed at the counter, inside the caller's
- * transaction. The phone asserts what happened: the price it charged stands.
- * The server decides what it means: it checks the numbers agree, deducts
- * stock without ever refusing the sale for it, and flags what a person
- * should look at.
+ * Whether a manager approved this sale's discounts (design 6.4). The
+ * approval was given by PIN to this seller a moment before, and serves one
+ * sale. Anything else leaves the sale flagged for a manager to look at:
+ * the sale happened, so it is never refused for this.
  */
-export async function recordSale(
+async function approved(
+  tx: Tx,
+  businessId: string,
+  record: SaleRecord2,
+  sellerId: string,
+  occurredAt: Date,
+): Promise<boolean> {
+  if (!record.overrideId) return false;
+  const used = await tx.saleOverride.updateMany({
+    data: { usedAt: new Date(), usedBy: record.saleId },
+    where: {
+      businessId,
+      expiresAt: { gte: occurredAt },
+      givenTo: sellerId,
+      id: record.overrideId,
+      usedBy: null,
+    },
+  });
+  return used.count === 1;
+}
+
+/**
+ * Completes a sale the phone recorded at the counter, inside the caller's
+ * transaction (design 7.9, 4.2). The phone asserts what happened: the
+ * prices, discounts and tenders it took stand. The server decides what it
+ * means, all at once or not at all:
+ *
+ * - the numbers must agree, to the pesewa, or the sale is refused whole;
+ * - each counted line leaves stock through the ledger, positions taken in
+ *   one order, and the line keeps what a unit cost on average just then;
+ * - a credit tender charges the customer's credit book, under the
+ *   customer the business really has for the id the phone named;
+ * - a discount over the seller's limit without a manager's approval, stock
+ *   gone below nothing, and a clock running ahead are flagged for a person;
+ * - the sale gets a receipt anyone holding its token can open;
+ * - it is audited, and announced once committed.
+ *
+ * It is never refused for stock. Its money is written once (INV-3).
+ */
+export async function completeSale(
   tx: Tx,
   device: DeviceContext,
-  record: SaleRecord,
+  record: SaleRecord2,
   occurredAt: Date,
 ): Promise<void> {
   const { branchId, businessId, deviceId } = device;
-  const mismatch = checkSaleRecord(record);
+  const mismatch = checkSaleRecord2(record);
   if (mismatch) throw new AppError(mismatch, `sale ${record.saleId}`);
 
   const existing = await tx.sale.findFirst({
@@ -38,17 +90,76 @@ export async function recordSale(
   if (existing) throw new SaleAlreadyRecorded();
 
   const variantIds = [...new Set(record.lines.map((line) => line.variantId))];
-  const known = await tx.variant.count({ where: { id: { in: variantIds } } });
-  if (known !== variantIds.length)
-    throw new AppError("NOT_FOUND", `a variant of sale ${record.saleId}`);
+  const variants = await tx.variant.findMany({
+    select: {
+      id: true,
+      product: { select: { kind: true } },
+      units: { select: { id: true } },
+    },
+    where: { businessId, id: { in: variantIds } },
+  });
+  const known = new Map(variants.map((variant) => [variant.id, variant]));
+  for (const line of record.lines) {
+    const variant = known.get(line.variantId);
+    if (!variant)
+      throw new AppError("NOT_FOUND", `a variant of sale ${record.saleId}`);
+    if (line.unitId && !variant.units.some((unit) => unit.id === line.unitId))
+      throw new AppError("NOT_FOUND", `a unit of sale ${record.saleId}`);
+  }
 
   const seller = await sellerOf(tx, device, record.staffId);
+  const customerId = record.customerId
+    ? await resolveCustomer(tx, businessId, record.customerId)
+    : null;
+  if (record.customerId && !customerId)
+    throw new AppError("NOT_FOUND", `the customer of sale ${record.saleId}`);
+
   const flags = new Set<string>();
   if (occurredAt.getTime() > Date.now() + CLOCK_AHEAD_MS)
     flags.add("CLOCK_AHEAD");
+  const lines = record.lines.map((line) => ({
+    ...line,
+    amounts: lineAmounts(line),
+  }));
+  const settings = await tx.businessSettings.findUnique({
+    select: { discountLimitBp: true },
+    where: { businessId },
+  });
+  const over = lines.some((line) =>
+    discountNeedsApproval(
+      seller.role,
+      line.amounts.gross,
+      line.discount,
+      settings?.discountLimitBp ?? 500,
+    ),
+  );
+  const override =
+    over &&
+    (await approved(tx, businessId, record, seller.membershipId, occurredAt));
+  if (over && !override) flags.add("DISCOUNT_UNAPPROVED");
 
-  if (await deductStock(tx, device, record.saleId, record.lines, occurredAt))
-    flags.add("NEGATIVE_STOCK");
+  // Positions are taken in one order by everything that moves stock, so
+  // two sales of the same goods wait for each other instead of deadlocking.
+  const costs = new Map<string, bigint | null>();
+  const counted = lines
+    .filter((line) => known.get(line.variantId)?.product.kind === "STOCKED")
+    .sort((a, b) => a.variantId.localeCompare(b.variantId));
+  for (const line of counted) {
+    const moved = await moveStock(tx, {
+      branchId,
+      businessId,
+      deviceId,
+      occurredAt,
+      quantity: 0n - line.amounts.baseQuantity,
+      sourceId: record.saleId,
+      sourceLineId: line.id,
+      sourceType: "sale",
+      type: "SALE",
+      variantId: line.variantId,
+    });
+    costs.set(line.id, moved.averageCost);
+    if (moved.onHand < 0n) flags.add("NEGATIVE_STOCK");
+  }
 
   await tx.sale.create({
     data: {
@@ -57,45 +168,81 @@ export async function recordSale(
       businessId,
       completedAt: new Date(),
       createdBy: seller.membershipId,
+      customerId,
       deviceId,
-      flags: [...flags],
+      flags: [...flags].sort(),
       id: record.saleId,
-      kind: "BASKET",
+      kind: record.kind,
+      note: record.note,
       number: record.number,
       occurredAt,
+      overrideId: override ? record.overrideId : null,
       status: "COMPLETED",
       total: record.total,
     },
   });
   await tx.saleLine.createMany({
-    data: record.lines.map((line) => ({
+    data: lines.map((line) => ({
       businessId,
+      costSnapshot: costs.get(line.id) ?? null,
+      count: line.count,
+      discount: line.discount,
+      factor: line.factor,
       id: line.id,
       lineTotal: line.lineTotal,
       nameSnapshot: line.name,
-      quantity: line.quantity,
+      quantity: line.amounts.baseQuantity,
       saleId: record.saleId,
+      sellingUnitId: line.unitId,
       unitPrice: line.unitPrice,
       variantId: line.variantId,
     })),
   });
+  // What stands behind each tender is set here and never changes (INV-9).
   await tx.saleTender.createMany({
     data: record.tenders.map((tender) => ({
       amount: tender.amount,
       businessId,
-      evidenceClass: "MERCHANT_REPORTED" as const,
+      evidenceClass: evidenceOf(tender.method),
       id: tender.id,
       method: tender.method,
+      reference: tender.reference,
       saleId: record.saleId,
-      status: "CONFIRMED" as const,
+      status: firstTenderStatus(tender.method),
     })),
+  });
+
+  const credit = record.tenders
+    .filter((tender) => tender.method === "CREDIT")
+    .reduce((sum, tender) => sum + tender.amount, 0n);
+  if (customerId && credit > 0n) {
+    await tx.creditEntry.create({
+      data: {
+        amount: credit,
+        businessId,
+        customerId,
+        id: newId(),
+        occurredAt,
+        saleId: record.saleId,
+        type: "CHARGE",
+      },
+    });
+    await tx.customer.update({
+      data: { balance: { increment: credit } },
+      where: { businessId_id: { businessId, id: customerId } },
+    });
+  }
+  await tx.receipt.create({
+    data: { businessId, saleId: record.saleId, token: newToken() },
   });
 
   await writeAudit(tx, {
     action: "sale.recorded",
     actor: { id: seller.personId, type: "PERSON" },
     after: {
-      flags: [...flags],
+      credit: credit.toString(),
+      flags: [...flags].sort(),
+      kind: record.kind,
       number: record.number,
       total: record.total.toString(),
     },
@@ -118,3 +265,12 @@ export async function recordSale(
     occurredAt,
   );
 }
+
+/** A sale as the first release of the app recorded it: read as version 2 and completed the same way. */
+export const recordSale = (
+  tx: Tx,
+  device: DeviceContext,
+  record: SaleRecord,
+  occurredAt: Date,
+): Promise<void> =>
+  completeSale(tx, device, upgradeSaleRecord(record), occurredAt);

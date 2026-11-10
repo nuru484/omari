@@ -90,6 +90,9 @@ export async function createDigitalSale(
       await tx.saleLine.createMany({
         data: record.lines.map((line) => ({
           businessId,
+          // ponytail: sold by the base unit until digital sales take the
+          // version 2 record with selling units (build plan 4.2).
+          count: line.quantity,
           id: line.id,
           lineTotal: line.lineTotal,
           nameSnapshot: line.name,

@@ -1,16 +1,18 @@
 import {
   AppError,
   type ErrorCode,
+  SALE_RECORD_VERSION,
   type SyncOpResult,
   zCustomerInput,
   zSaleRecord,
+  zSaleRecord2,
   type zSyncOp,
 } from "@omari/core";
 import type { z } from "zod";
 
 import type { DeviceContext } from "../devices";
 import { saveCustomer } from "../customers";
-import { recordSale, SaleAlreadyRecorded } from "../sales";
+import { completeSale, recordSale, SaleAlreadyRecorded } from "../sales";
 import { isUniqueViolation, type Tx, withTenant } from "../../platform/db";
 
 type Op = z.output<typeof zSyncOp>;
@@ -103,17 +105,36 @@ async function upsertCustomer(
   return mergedInto ? { mergedInto } : {};
 }
 
-async function apply(tx: Tx, device: DeviceContext, op: Op): Promise<Told> {
-  if (op.schemaVersion !== 1)
-    throw new AppError("VALIDATION_FAILED", `unknown operation ${op.type}`);
-  if (op.type === "customer.upsert") return upsertCustomer(tx, device, op);
-  if (op.type !== "sale.record")
-    throw new AppError("VALIDATION_FAILED", `unknown operation ${op.type}`);
-  const record = zSaleRecord.safeParse(op.payload);
-  if (!record.success)
-    throw new AppError("VALIDATION_FAILED", `sale.record ${op.opId}`);
-  await recordSale(tx, device, record.data, new Date(op.occurredAt));
+/**
+ * A sale the phone completed. A phone on an older app sends an older
+ * shape: it is read by its own version and brought up to the newest, so an
+ * operation is never dropped for being old (design 7.10).
+ */
+async function saleRecord(
+  tx: Tx,
+  device: DeviceContext,
+  op: Op,
+): Promise<Told> {
+  const unknown = () =>
+    new AppError("VALIDATION_FAILED", `sale.record ${op.opId}`);
+  const at = new Date(op.occurredAt);
+  if (op.schemaVersion === 1) {
+    const old = zSaleRecord.safeParse(op.payload);
+    if (!old.success) throw unknown();
+    await recordSale(tx, device, old.data, at);
+  } else if (op.schemaVersion === SALE_RECORD_VERSION) {
+    const record = zSaleRecord2.safeParse(op.payload);
+    if (!record.success) throw unknown();
+    await completeSale(tx, device, record.data, at);
+  } else throw unknown();
   return {};
+}
+
+async function apply(tx: Tx, device: DeviceContext, op: Op): Promise<Told> {
+  if (op.type === "sale.record") return saleRecord(tx, device, op);
+  if (op.type === "customer.upsert" && op.schemaVersion === 1)
+    return upsertCustomer(tx, device, op);
+  throw new AppError("VALIDATION_FAILED", `unknown operation ${op.type}`);
 }
 
 /**

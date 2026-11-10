@@ -141,6 +141,16 @@ export {
   zPayStart,
 } from "./payments";
 export {
+  checkSaleRecord2,
+  COUNTER_TENDERS,
+  type CounterTender,
+  SALE_RECORD_VERSION,
+  type SaleRecord2,
+  type SaleRecord2Wire,
+  upgradeSaleRecord,
+  zSaleRecord2,
+} from "./sale-record";
+export {
   canSaleMove,
   canTenderMove,
   checkTenders,
