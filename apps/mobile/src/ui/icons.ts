@@ -12,6 +12,7 @@ export { default as CloudOff } from "lucide-react-native/icons/cloud-off";
 export { default as Banknote } from "lucide-react-native/icons/banknote";
 export { default as Info } from "lucide-react-native/icons/info";
 export { default as LayoutGrid } from "lucide-react-native/icons/layout-grid";
+export { default as LogOut } from "lucide-react-native/icons/log-out";
 export { default as Minus } from "lucide-react-native/icons/minus";
 export { default as Pencil } from "lucide-react-native/icons/pencil";
 export { default as Plus } from "lucide-react-native/icons/plus";

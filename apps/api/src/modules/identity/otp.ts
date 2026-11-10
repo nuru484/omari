@@ -9,6 +9,7 @@ import { currentContext } from "../../platform/logging";
 import { sendSms } from "../../platform/sms";
 import {
   challengeIsLive,
+  OTP_CHECKED_TTL_MS,
   OTP_MAX_TRIES,
   OTP_RESEND_MS,
   OTP_SEND_LIMITS,
@@ -104,12 +105,16 @@ export type OtpVerdict = "EXPIRED" | "INVALID" | "OK";
  * Every try is spent before the code is compared, and a right code is used
  * exactly once, whatever runs beside it. The caller must commit a verdict
  * that is not OK before raising its error, or the spent try is rolled back.
+ *
+ * With `use: false` a right code is left unused and given ten more minutes:
+ * the code screen checks it, and the step after presents it again.
  */
 export async function checkOtp(
   tx: Tx,
   phone: string,
   purpose: OtpPurpose,
   code: string,
+  { use = true }: { use?: boolean } = {},
 ): Promise<OtpVerdict> {
   const now = new Date();
   const challenge = await tx.otpChallenge.findFirst({
@@ -130,7 +135,9 @@ export async function checkOtp(
   if (!sameHash(codeHash(challenge.id, code), challenge.codeHash))
     return "INVALID";
   const used = await tx.otpChallenge.updateMany({
-    data: { consumedAt: now },
+    data: use
+      ? { consumedAt: now }
+      : { expiresAt: new Date(now.getTime() + OTP_CHECKED_TTL_MS) },
     where: { consumedAt: null, id: challenge.id },
   });
   return used.count === 1 ? "OK" : "EXPIRED";

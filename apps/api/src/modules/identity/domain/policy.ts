@@ -5,6 +5,8 @@ const DAY = 24 * 60 * MINUTE;
 // makes them data.
 export const OTP_TTL_MS = 5 * MINUTE;
 export const OTP_RESEND_MS = MINUTE;
+/** How long a code checked on its own screen stays good for the step after it. */
+export const OTP_CHECKED_TTL_MS = 10 * MINUTE;
 export const OTP_MAX_TRIES = 5;
 export const OTP_WINDOW_MS = 60 * MINUTE;
 /** Codes sent in one window, per number, per phone or browser, per address. */

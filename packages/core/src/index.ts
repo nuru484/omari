@@ -16,6 +16,7 @@ export {
   type SignInResult,
   type WebSession,
   zInstallationId,
+  zOtpCheck,
   zOtpCode,
   zOtpRequest,
   zPassword,

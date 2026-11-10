@@ -1,9 +1,38 @@
 import { useNetInfo } from "@react-native-community/netinfo";
 import { router } from "expo-router";
 
-import { HAS_DEVICE, sync, useRelease, useShop, useSync } from "../lib/runtime";
-import { Banknote, ClipboardCheck, LayoutGrid, ReceiptText } from "../ui/icons";
+import { localPhone } from "../lib/auth-form";
+import {
+  HAS_DEVICE,
+  session,
+  sync,
+  usePerson,
+  useRelease,
+  useShop,
+  useSync,
+} from "../lib/runtime";
+import { confirm } from "../ui/confirm";
+import {
+  Banknote,
+  ClipboardCheck,
+  LayoutGrid,
+  LogOut,
+  ReceiptText,
+} from "../ui/icons";
 import { Banner, Body, Row, Screen, SectionTitle } from "../ui/kit";
+
+async function signOut(waiting: number) {
+  const sure = await confirm({
+    title: "Sign out of Omari?",
+    body:
+      waiting > 0
+        ? `${String(waiting)} sales on this phone are still waiting to sync. They are kept and sync after you sign in again.`
+        : "You will need your phone number and password to sign in again.",
+    confirm: "Sign out",
+    cancel: "Stay signed in",
+  });
+  if (sure) await session.signOut();
+}
 
 /** "Up to date", "3 waiting to sync" or "Offline": always in words (UI-SPEC 2.1). */
 function syncLine(
@@ -23,6 +52,7 @@ export default function Home() {
   const release = useRelease();
   const shop = useShop();
   const state = useSync();
+  const person = usePerson();
   return (
     <Screen
       title={shop?.business ?? "Omari"}
@@ -71,6 +101,17 @@ export default function Home() {
           />
         </>
       )}
+      <SectionTitle>Account</SectionTitle>
+      {person ? (
+        <Body muted>{`Signed in as ${localPhone(person.phone)}`}</Body>
+      ) : null}
+      <Row
+        icon={LogOut}
+        title="Sign out"
+        onPress={() => {
+          void signOut(state.waiting);
+        }}
+      />
       {__DEV__ ? (
         <>
           <SectionTitle>Build tools</SectionTitle>

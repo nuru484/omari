@@ -95,11 +95,13 @@ The phone runs a development build: the app with its native parts (SQLCipher, Se
 
 3. Open Omari Dev. If it does not find the bundler, choose Enter URL manually and give `http://<machine LAN IP>:8081`.
 
-4. On Home, open Phone checks. Every line must say Passed: the encrypted store, the sale rules on the phone's own engine, and the server. Kit reference shows each component in each state.
+4. Create an account: the app opens on Welcome. Choose Create account, give a Ghana number (any will do locally, nothing is texted), and read the six-digit code from the API's terminal, on the line `[sms to +233...]`. Choose a password. Home opens. Closing and reopening the app keeps you signed in. Sign out is at the bottom of Home; signing in again on the same phone asks for no code, and a second phone is asked for one. An `apps/api/.env` made before sign-in existed needs `AUTH_SECRET` from `.env.example`.
 
-5. Sell: run `npm run seed -w @omari/api` and restart the bundler, so the phone has its token. Home then shows the shop's name. Open Sell, tap Milo 400g twice, take cash. Sales shows the sale as Recorded, and the server has it within a moment. Then turn on airplane mode, sell again (the sale shows Waiting to sync and Home counts it), turn airplane mode off: it syncs by itself.
+5. On Home, open Phone checks. Every line must say Passed: the encrypted store, the sale rules on the phone's own engine, and the server. Kit reference shows each component in each state.
 
-6. Mobile money by QR: start the web app too (section 3) and keep the phone online. Add `MEMORY_PROVIDER_SECRET` and `MEMORY_PROVIDER_CONFIRM_MS` to `apps/api/.env` from `.env.example` if they are missing, and restart the API. Open Sell, tap a product, choose Mobile money by QR. Scan the code with a second phone on the same Wi-Fi: the payment page names the shop and the amount. Enter any Ghana number and a network, and pay. The test provider approves after four seconds: the page turns to Paid, and the cashier's phone shows the green Paid screen. Nobody is charged: no real provider is connected.
+6. Sell: run `npm run seed -w @omari/api` and restart the bundler, so the phone has its token. Home then shows the shop's name. Open Sell, tap Milo 400g twice, take cash. Sales shows the sale as Recorded, and the server has it within a moment. Then turn on airplane mode, sell again (the sale shows Waiting to sync and Home counts it), turn airplane mode off: it syncs by itself.
+
+7. Mobile money by QR: start the web app too (section 3) and keep the phone online. Add `MEMORY_PROVIDER_SECRET` and `MEMORY_PROVIDER_CONFIRM_MS` to `apps/api/.env` from `.env.example` if they are missing, and restart the API. Open Sell, tap a product, choose Mobile money by QR. Scan the code with a second phone on the same Wi-Fi: the payment page names the shop and the amount. Enter any Ghana number and a network, and pay. The test provider approves after four seconds: the page turns to Paid, and the cashier's phone shows the green Paid screen. Nobody is charged: no real provider is connected.
 
    The number scripts the test provider: one ending `00` declines, `01` is refused at once, `02` never answers (the page keeps checking and offers no second charge). Without a second phone, open `http://localhost:3000/pay/<token>` in a browser; the token is in the `sale` table's `pay_token` column.
 

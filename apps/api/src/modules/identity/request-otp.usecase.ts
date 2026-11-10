@@ -2,7 +2,7 @@ import type { OtpPurpose, OtpSent } from "@omari/core";
 
 import { hashToken } from "../../platform/auth";
 import { appDb } from "../../platform/db";
-import { codeMessage, issueOtp } from "./otp";
+import { checkOtp, codeMessage, issueOtp, otpError } from "./otp";
 
 const HAS_ACCOUNT =
   "You already have an Omari account with this number. Open Omari and sign in, or reset your password.";
@@ -29,4 +29,19 @@ export async function requestOtp(input: {
         ? (code) => (exists ? HAS_ACCOUNT : codeMessage(code))
         : (code) => (exists ? codeMessage(code) : null),
   });
+}
+
+/**
+ * Says whether a code is right without using it, so the code screen can
+ * answer before the person chooses a password. A wrong code spends a try.
+ */
+export async function checkCode(input: {
+  code: string;
+  phone: string;
+  purpose: OtpPurpose;
+}): Promise<void> {
+  const verdict = await appDb.$transaction((tx) =>
+    checkOtp(tx, input.phone, input.purpose, input.code, { use: false }),
+  );
+  if (verdict !== "OK") throw otpError(verdict);
 }

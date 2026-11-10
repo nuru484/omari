@@ -1,6 +1,9 @@
+import type { PersonView } from "@omari/core";
 import NetInfo from "@react-native-community/netinfo";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
+import * as Crypto from "expo-crypto";
+import * as SecureStore from "expo-secure-store";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
@@ -8,6 +11,7 @@ import { createApi } from "./api";
 import type { Db } from "./db/db";
 import { openDb } from "./db/expo";
 import { checkRelease, type Release } from "./release";
+import { createSession } from "./session";
 import { readShop, type Shop, syncNow, type SyncState } from "./sync";
 
 /** The installed build's version, which is what the stores and the API's minimum speak of. */
@@ -39,6 +43,8 @@ export const api = createApi({
 });
 
 interface State {
+  /** Who is signed in on this phone. */
+  person: null | PersonView;
   release: Release;
   shop: Shop | null;
   sync: SyncState & { running: boolean };
@@ -47,6 +53,7 @@ interface State {
 }
 
 let state: State = {
+  person: null,
   release: { minimumAppVersion: null, updateRequired: false },
   shop: null,
   sync: { error: null, running: false, waiting: 0 },
@@ -62,8 +69,37 @@ function set(change: Partial<State>) {
   for (const listener of listeners) listener();
 }
 
+const INSTALLATION_ITEM = "omari_installation_id";
+const SESSION_ITEM = "omari_session";
+
+/** Names this install to the server: a phone it has seen before skips the sign-in code. */
+async function installationId(): Promise<string> {
+  const existing = await SecureStore.getItemAsync(INSTALLATION_ITEM);
+  if (existing) return existing;
+  const id = Crypto.randomUUID();
+  await SecureStore.setItemAsync(INSTALLATION_ITEM, id);
+  return id;
+}
+
+/** The person's sign-in, kept in the Android Keystore or iOS Keychain. */
+export const session = createSession({
+  api: createApi({ appVersion: APP_VERSION, baseUrl: API_URL }),
+  installationId,
+  onChange: (person) => {
+    set({ person });
+  },
+  vault: {
+    get: () => SecureStore.getItemAsync(SESSION_ITEM),
+    set: (value) =>
+      value === null
+        ? SecureStore.deleteItemAsync(SESSION_ITEM)
+        : SecureStore.setItemAsync(SESSION_ITEM, value),
+  },
+});
+
 /** Opens the local store, then starts a first sync without waiting for it. */
 export async function boot(): Promise<void> {
+  await session.load();
   const db = await openDb();
   set({ shop: await readShop(db) });
   void sync();
@@ -120,6 +156,7 @@ export function localChanged() {
 const useStore = <T>(pick: (state: State) => T): T =>
   useSyncExternalStore(subscribe, () => pick(state));
 
+export const usePerson = () => useStore((s) => s.person);
 export const useRelease = () => useStore((s) => s.release);
 export const useShop = () => useStore((s) => s.shop);
 export const useSync = () => useStore((s) => s.sync);

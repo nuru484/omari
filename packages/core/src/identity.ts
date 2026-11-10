@@ -31,6 +31,13 @@ export const zOtpRequest = z.strictObject({
   purpose: z.enum(OTP_PURPOSES),
 });
 
+/** Asks whether a code is right, before the step that uses it. */
+export const zOtpCheck = z.strictObject({
+  code: zOtpCode,
+  phone: zPhone,
+  purpose: z.enum(OTP_PURPOSES),
+});
+
 export const zSignUp = z.strictObject({
   code: zOtpCode,
   installationId: zInstallationId,

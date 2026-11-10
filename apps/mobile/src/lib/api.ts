@@ -23,6 +23,8 @@ export interface Api {
     method: "GET" | "POST",
     path: string,
     body?: unknown,
+    /** A bearer token for this call, in place of the client's own. */
+    token?: string,
   ): Promise<unknown>;
 }
 
@@ -39,7 +41,7 @@ export function createApi(options: {
   const send = options.fetch ?? fetch;
   const base = options.baseUrl.replace(/\/+$/, "");
   return {
-    async request(method, path, body) {
+    async request(method, path, body, token = options.token) {
       if (!base) throw new ApiError(0, "OFFLINE", OFFLINE);
       const controller = new AbortController();
       const timer = setTimeout(() => {
@@ -53,9 +55,7 @@ export function createApi(options: {
           signal: controller.signal,
           headers: {
             "X-App-Version": options.appVersion,
-            ...(options.token
-              ? { Authorization: `Bearer ${options.token}` }
-              : {}),
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
             ...(body === undefined
               ? {}
               : { "Content-Type": "application/json" }),

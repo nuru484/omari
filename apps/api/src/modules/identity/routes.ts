@@ -1,5 +1,6 @@
 import {
   type WebSession,
+  zOtpCheck,
   zOtpRequest,
   zPasswordReset,
   zRefresh,
@@ -14,7 +15,7 @@ import { z } from "zod";
 import { env } from "../../platform/config";
 import { BROWSER_COOKIE_TTL_MS, WEB_SESSION_TTL_MS } from "./domain/policy";
 import { refreshSession } from "./refresh.usecase";
-import { requestOtp } from "./request-otp.usecase";
+import { checkCode, requestOtp } from "./request-otp.usecase";
 import {
   BROWSER_COOKIE,
   cookieOf,
@@ -46,6 +47,11 @@ export function identityRoutes(): Router {
 
   router.post("/auth/otp", async (req, res) => {
     res.status(202).json(await requestOtp(zOtpRequest.parse(req.body)));
+  });
+
+  router.post("/auth/otp/check", async (req, res) => {
+    await checkCode(zOtpCheck.parse(req.body));
+    res.status(204).end();
   });
 
   router.post("/auth/sign-up", async (req, res) => {

@@ -226,6 +226,66 @@ describe("POST /v1/auth/otp", () => {
   });
 });
 
+describe("POST /v1/auth/otp/check", () => {
+  it("confirms a right code without using it, and keeps it good while a password is chosen", async () => {
+    const who = visitor();
+    const phone = newPhone();
+    await who.post("/auth/otp", { phone, purpose: "SIGN_UP" }).expect(202);
+    const code = lastCode(phone);
+
+    await who
+      .post("/auth/otp/check", { code, phone, purpose: "SIGN_UP" })
+      .expect(204);
+
+    const stored = await latestChallenge(phone, "SIGN_UP");
+    expect(stored.consumedAt).toBeNull();
+    expect(stored.expiresAt.getTime() - Date.now()).toBeGreaterThan(9 * 60_000);
+    await who
+      .post("/auth/sign-up", {
+        code,
+        installationId: randomUUID(),
+        password: PASSWORD,
+        phone,
+      })
+      .expect(201);
+  });
+
+  it("spends a try on a wrong code, and stops answering after five", async () => {
+    const who = visitor();
+    const phone = newPhone();
+    await who.post("/auth/otp", { phone, purpose: "SIGN_UP" }).expect(202);
+    const code = lastCode(phone);
+    const check = (tried: string) =>
+      who.post("/auth/otp/check", { code: tried, phone, purpose: "SIGN_UP" });
+
+    for (let tries = 0; tries < 5; tries++)
+      await check(wrong(code)).expect(422);
+
+    await check(code).expect(410);
+  });
+
+  it("refuses a code sent for something else, and a number never texted", async () => {
+    const who = visitor();
+    const phone = newPhone();
+    await who.post("/auth/otp", { phone, purpose: "SIGN_UP" }).expect(202);
+
+    await who
+      .post("/auth/otp/check", {
+        code: lastCode(phone),
+        phone,
+        purpose: "PASSWORD_RESET",
+      })
+      .expect(422);
+    await who
+      .post("/auth/otp/check", {
+        code: "123456",
+        phone: newPhone(),
+        purpose: "SIGN_UP",
+      })
+      .expect(422);
+  });
+});
+
 describe("POST /v1/auth/sign-up", () => {
   it("creates the person, hashes the password and signs the phone in", async () => {
     const owner = await account();
