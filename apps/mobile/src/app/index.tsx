@@ -118,6 +118,18 @@ const MANAGE: {
     title: "Payout wallet",
   },
   {
+    detail: "What has reached your wallet, and what is on its way",
+    href: "/manage/payouts",
+    permission: "report.view_financial",
+    title: "Payouts",
+  },
+  {
+    detail: "Payments that need a look, and late ones to decide",
+    href: "/manage/issues",
+    permission: "report.view_financial",
+    title: "Payment issues",
+  },
+  {
     detail: "Add a branch, change one, or close it",
     href: "/manage/branches",
     permission: "branch.manage",

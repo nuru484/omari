@@ -1,4 +1,4 @@
-import { newId, type PayView } from "@omari/core";
+import { issueWords, newId, type PayView } from "@omari/core";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -19,6 +19,8 @@ import {
   createDigitalSale,
   paymentView,
 } from "../../../../mobile/src/lib/digital";
+import { createManage } from "../../../../mobile/src/lib/manage";
+import { issueAbout } from "../../../../mobile/src/lib/payouts";
 import { listSales, listVariants } from "../../../../mobile/src/lib/sales";
 import { syncNow } from "../../../../mobile/src/lib/sync";
 import { testDb } from "../../../../mobile/test/node-db";
@@ -26,7 +28,9 @@ import { createApp } from "../../app";
 import { createDemoShop } from "../../dev/demo-shop";
 import { opsDb, withTenant } from "../../platform/db";
 import { mountRoutes } from "../../routes";
-import { signedEvent } from "./infra/memory-provider";
+import { expireSales } from "./expire-sales.usecase";
+import { settleCharge, signedEvent } from "./infra/memory-provider";
+import { sweepAttempts } from "./sweep.usecase";
 
 /*
  * The walking skeleton's digital path (build plan 0.8): the phone's own
@@ -254,5 +258,91 @@ describe("a phone taking a mobile money payment", () => {
         expect(await held()).toEqual({ onHand: 2_000n, reserved: 0n });
       },
     );
+  });
+});
+
+describe("a phone deciding a late payment", () => {
+  it("shows the issue in plain words, completes the sale on the manager's word, and shows the money as not yet paid out", async () => {
+    const shop = await createDemoShop(opsDb);
+    const phone = await testDb();
+    const api = createApi({
+      appVersion: "0.1.0",
+      baseUrl,
+      token: shop.deviceToken,
+    });
+    const manage = createManage({
+      request: (method, path, body) => api.request(method, path, body),
+    });
+    await syncNow(phone, api);
+    const [milo] = await listVariants(phone);
+    if (!milo) throw new Error("no product pulled");
+    const sale = await createDigitalSale(phone, api, "K7", [
+      { quantity: "2000", variantId: milo.id },
+    ]);
+    await fetch(`${baseUrl}/v1/pay/${sale.payToken ?? ""}/attempts`, {
+      body: JSON.stringify({ msisdn: "024 555 1267", network: "MTN" }),
+      headers: json,
+      method: "POST",
+    });
+    const { requestReference } = await withTenant(shop.businessId, (tx) =>
+      tx.paymentAttempt.findFirstOrThrow({
+        select: { requestReference: true },
+      }),
+    );
+    // The sale runs out of time unpaid; then the customer approves after all.
+    await withTenant(shop.businessId, (tx) =>
+      tx.sale.updateMany({
+        data: { expiresAt: new Date(Date.now() - 1000) },
+        where: { id: sale.id },
+      }),
+    );
+    const SECRET = process.env.MEMORY_PROVIDER_SECRET ?? "";
+    settleCharge(SECRET, requestReference, "failed");
+    await sweepAttempts(new Date(Date.now() + 31_000), shop);
+    await expireSales(new Date(), shop);
+    const late = settleCharge(SECRET, requestReference, "succeeded");
+    await fetch(`${baseUrl}/v1/webhooks/memory`, {
+      body: late.body,
+      headers: { ...json, "X-Omari-Signature": late.signature },
+      method: "POST",
+    });
+    // Money came for a sale that could not complete: the phone is told
+    // neither Paid nor to charge again, until a person has decided.
+    expect(await checkPayment(phone, api, sale.id)).toBe("WAITING");
+
+    const { issues } = await manage.issues(shop.businessId, "OPEN");
+    expect(issues).toMatchObject([
+      {
+        amount: "9000",
+        canComplete: true,
+        kind: "LATE_SUCCESS",
+        owner: "MERCHANT",
+        sale: { number: sale.number },
+      },
+    ]);
+    const [issue] = issues;
+    if (!issue) throw new Error("no issue");
+    expect(issueWords(issue.kind).title).toBe("Paid late");
+    expect(issueAbout(issue)).toBe(`GHS 90.00, sale ${sale.number}`);
+
+    const decided = await manage.chooseLate(shop.businessId, issue.id, {
+      choice: "COMPLETE",
+    });
+    expect(decided).toMatchObject({
+      resolution: "SALE_COMPLETED",
+      status: "RESOLVED",
+    });
+    expect((await manage.issues(shop.businessId, "OPEN")).issues).toEqual([]);
+    expect(await manage.issue(shop.businessId, issue.id)).toMatchObject({
+      status: "RESOLVED",
+    });
+    // The phone hears Paid for the sale it had seen expire.
+    expect(await checkPayment(phone, api, sale.id)).toBe("PAID");
+    // Paid, and on its way to the wallet: one payment pending, none paid out.
+    const payouts = await manage.payouts(shop.businessId);
+    expect(payouts.payouts).toEqual([]);
+    expect(payouts.pending.payments).toBe(1);
+    expect(BigInt(payouts.pending.amount)).toBeGreaterThan(0n);
+    expect(payouts.checking).toEqual({ amount: "0", payments: 0 });
   });
 });

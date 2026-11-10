@@ -23,6 +23,10 @@ describe("the console's sections", () => {
       "Reconciliation",
       "Audit",
     ]);
+    // The queues come first: what waits for a person.
+    expect(
+      labels("payment.resolve", "wallet.review", "verification.review"),
+    ).toEqual(["Verification", "Wallet changes", "Exceptions"]);
     expect(labels("legal.publish", "settings.manage")).toEqual([
       "Settings",
       "Legal",

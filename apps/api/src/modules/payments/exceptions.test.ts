@@ -304,6 +304,13 @@ describe("a payment that came late (S5)", () => {
     expect(
       (await choose(shop, issue?.id ?? "", { choice: "COMPLETE" })).status,
     ).toBe(409);
+    // The money is back with the customer: the sale reads as not paid,
+    // no longer as a payment still on its way.
+    const state = await ownerOf(shop).get(`/sales/${sale.saleId}/payment`);
+    expect([state.status, (state.body as { state: string }).state]).toEqual([
+      200,
+      "EXPIRED",
+    ]);
   });
 
   it("can only be given back when part of the sale was paid at the counter", async () => {

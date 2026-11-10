@@ -2,6 +2,7 @@
 
 import { AuditBrowser, PlatformSettings } from "./platform";
 import { BusinessList, BusinessRecordPage } from "./businesses";
+import { ExceptionCase, ExceptionQueue } from "./exceptions";
 import { LegalVersions } from "./legal";
 import { Operators, Roles } from "./operators";
 import { ConsoleGate } from "./shell";
@@ -24,6 +25,12 @@ export const WalletQueuePage = () => (
 );
 export const WalletCasePage = () => (
   <ConsoleGate>{() => <WalletCase />}</ConsoleGate>
+);
+export const ExceptionQueuePage = () => (
+  <ConsoleGate>{() => <ExceptionQueue />}</ConsoleGate>
+);
+export const ExceptionCasePage = () => (
+  <ConsoleGate>{() => <ExceptionCase />}</ConsoleGate>
 );
 export const ReconciliationPage = () => (
   <ConsoleGate>{() => <ReconciliationRuns />}</ConsoleGate>

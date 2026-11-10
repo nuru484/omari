@@ -6,8 +6,13 @@ import type {
   MemberRole,
   MembershipStatus,
   MembershipView,
+  LateChoice,
   OtpSent,
   PayerNetwork,
+  PaymentIssueView,
+  PayoutRow,
+  PayoutsPending,
+  PayoutView,
   StaffView,
   WalletView,
 } from "@omari/core";
@@ -152,6 +157,37 @@ export function createManage(session: Pick<Session, "request">) {
       businessId: string,
       wallet: { msisdn: string; network: PayerNetwork },
     ) => (await post(at(businessId, "/wallet/change"), wallet)) as OtpSent,
+    /**
+     * A payment that came after its sale ran out: take it for the sale, or
+     * record that the money went back. A manager's choice, made once.
+     */
+    chooseLate: async (
+      businessId: string,
+      issueId: string,
+      choice: LateChoice,
+    ) =>
+      (await post(
+        at(businessId, `/payment-issues/${issueId}/late`),
+        choice,
+      )) as PaymentIssueView,
+    issue: async (businessId: string, issueId: string) =>
+      (await get(
+        at(businessId, `/payment-issues/${issueId}`),
+      )) as PaymentIssueView,
+    /** Payments a person must look at, as the business reads them. */
+    issues: async (businessId: string, status: "OPEN" | "RESOLVED") =>
+      (await get(at(businessId, `/payment-issues?status=${status}`))) as {
+        issues: PaymentIssueView[];
+        next: null | string;
+      },
+    payout: async (businessId: string, payoutId: string) =>
+      (await get(at(businessId, `/payouts/${payoutId}`))) as PayoutView,
+    /** What has reached the wallet, newest first, and what has not yet. */
+    payouts: async (businessId: string) =>
+      (await get(at(businessId, "/payouts"))) as {
+        next: null | string;
+        payouts: PayoutRow[];
+      } & PayoutsPending,
     wallet: async (businessId: string) =>
       (await get(at(businessId, "/wallet"))) as WalletView,
     transferOwnership: async (

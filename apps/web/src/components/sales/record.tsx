@@ -7,6 +7,7 @@ import {
   flagWord,
   type MembershipView,
   methodWord,
+  payoutWord,
   Quantity,
   refundWord,
   returnReasonWord,
@@ -244,6 +245,18 @@ export function SaleRecord({
                               ? "Waiting"
                               : "Given up"}
                       </Badge>
+                      {tender.payout ? (
+                        <span
+                          className={
+                            tender.payout.state === "PAID_OUT"
+                              ? "type-help text-success font-semibold"
+                              : "type-help"
+                          }
+                        >
+                          {payoutWord(tender.payout.state)}
+                          {tender.payout.at ? ` ${when(tender.payout.at)}` : ""}
+                        </span>
+                      ) : null}
                     </div>
                     {tender.reference ? (
                       <p className="type-help [overflow-wrap:anywhere]">
@@ -255,8 +268,9 @@ export function SaleRecord({
               </ul>
             )}
             <p className="type-help max-w-prose">
-              Confirmed means the mobile money provider told Omari the money
-              arrived. Recorded is the shop's own word.
+              Confirmed means the mobile money provider told Omari the customer
+              paid. Paid out means that money has reached your wallet, which
+              comes later. Recorded is the shop's own word.
             </p>
           </div>
           {sale.returns.length > 0 || (returns && canStillReturn(sale)) ? (

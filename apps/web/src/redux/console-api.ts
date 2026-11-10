@@ -13,6 +13,8 @@ import type {
   OperatorPermission,
   PayerNetwork,
   VerificationCheckKind,
+  ExceptionCaseView,
+  ExceptionQueueRow,
   ReconciliationItemView,
   ReconciliationRunView,
   WalletCaseView,
@@ -170,6 +172,7 @@ const query = (values: Record<string, string | undefined>) => {
 const tagged = apiSlice.enhanceEndpoints({
   addTagTypes: [
     "Wallets",
+    "Exceptions",
     "Reconciliation",
     "Queue",
     "Case",
@@ -402,6 +405,36 @@ export const consoleApi = tagged.injectEndpoints({
       query: ({ accountId, businessId, ...body }) =>
         post(`/console/wallets/${businessId}/${accountId}/decision`, body),
     }),
+    exceptionCase: build.query<
+      ExceptionCaseView,
+      { businessId: string; id: string }
+    >({
+      providesTags: ["Exceptions"],
+      query: ({ businessId, id }) => `/console/exceptions/${businessId}/${id}`,
+    }),
+    exceptionQueue: build.query<
+      { next: null | string; queue: ExceptionQueueRow[] },
+      { after?: string; kind?: string; owner?: string; status: string }
+    >({
+      providesTags: ["Exceptions"],
+      query: (filter) => `/console/exceptions${query(filter)}`,
+    }),
+    refundException: build.mutation<
+      null,
+      { businessId: string; id: string; reason: string }
+    >({
+      invalidatesTags: ["Exceptions"],
+      query: ({ businessId, id, reason }) =>
+        post(`/console/exceptions/${businessId}/${id}/refund`, { reason }),
+    }),
+    resolveException: build.mutation<
+      null,
+      { businessId: string; id: string; reason: string; resolution: string }
+    >({
+      invalidatesTags: ["Exceptions"],
+      query: ({ businessId, id, ...body }) =>
+        post(`/console/exceptions/${businessId}/${id}/resolve`, body),
+    }),
     reconciliationRun: build.query<
       { items: ReconciliationItemView[]; run: ReconciliationRunView },
       string
@@ -445,6 +478,10 @@ export const consoleApi = tagged.injectEndpoints({
 /* eslint-enable @typescript-eslint/no-invalid-void-type */
 
 export const {
+  useExceptionCaseQuery,
+  useExceptionQueueQuery,
+  useRefundExceptionMutation,
+  useResolveExceptionMutation,
   useReconciliationRunQuery,
   useReconciliationRunsQuery,
   useRunReconciliationMutation,

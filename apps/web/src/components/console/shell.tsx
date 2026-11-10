@@ -34,6 +34,11 @@ const SECTIONS: {
     permission: "wallet.review",
   },
   {
+    href: "/console/exceptions",
+    label: "Exceptions",
+    permission: "payment.resolve",
+  },
+  {
     href: "/console/businesses",
     label: "Businesses",
     permission: "merchant.read",

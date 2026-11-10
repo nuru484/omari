@@ -11,6 +11,11 @@ import { EditProduct, NewProduct } from "@/components/catalogue/product-form";
 import { ProductRecord } from "@/components/catalogue/product-record";
 import { ProductRegister } from "@/components/catalogue/product-register";
 
+import {
+  PaymentIssueRecord,
+  PaymentIssues,
+} from "@/components/payments/issues";
+import { PayoutRecord, Payouts } from "@/components/payments/payouts";
 import { NeedsAttention } from "@/components/sales/attention";
 import { SaleRecord } from "@/components/sales/record";
 import { SalesRegister } from "@/components/sales/register";
@@ -121,6 +126,38 @@ export function SalesPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <SalesRegister me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function PayoutsPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <Payouts me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function PayoutPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <PayoutRecord me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function PaymentIssuesPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <PaymentIssues me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function PaymentIssuePage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <PaymentIssueRecord me={me} />}
     </BusinessShell>
   );
 }

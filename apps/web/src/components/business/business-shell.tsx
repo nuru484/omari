@@ -81,6 +81,12 @@ const TABS: { href: string; label: string; permission: Permission }[] = [
   { href: "products", label: "Products", permission: "business.view" },
   { href: "stock", label: "Stock", permission: "stock.view" },
   { href: "sales", label: "Sales", permission: "sale.view_own" },
+  { href: "payouts", label: "Payouts", permission: "report.view_financial" },
+  {
+    href: "issues",
+    label: "Payment issues",
+    permission: "report.view_financial",
+  },
   { href: "staff", label: "Staff", permission: "staff.manage" },
   { href: "branches", label: "Branches", permission: "business.view" },
   { href: "devices", label: "Phones", permission: "device.manage" },

@@ -20,9 +20,16 @@ export async function readPayment(
   if (!sale) return null;
   const last = await tx.paymentAttempt.findFirst({
     orderBy: { initiatedAt: "desc" },
-    select: { status: true },
+    select: { id: true, status: true },
     where: { tenderId: sale.tender.id },
   });
+  // Money that came for a sale that could not complete, and has since
+  // gone back to the customer, is no longer on its way anywhere: the sale
+  // simply was not paid.
+  const givenBack =
+    last?.status === "SUCCEEDED" &&
+    sale.status !== "COMPLETED" &&
+    (await tx.paymentRefund.count({ where: { attemptId: last.id } })) > 0;
   return {
     sale,
     view: {
@@ -40,7 +47,7 @@ export async function readPayment(
           ? `/r/${sale.receiptToken}`
           : null,
       saleTotal: sale.total.toString(),
-      state: payState(sale, last?.status ?? null, now),
+      state: payState(sale, givenBack ? "FAILED" : (last?.status ?? null), now),
     },
   };
 }
