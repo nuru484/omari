@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/node";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { sweepIdentity } from "./modules/identity";
 import { appDb, opsDb } from "./platform/db";
 import { sweepIdempotency } from "./platform/idempotency";
 import {
@@ -19,12 +20,19 @@ const workers = [
     "idempotency-sweep": async () => ({
       deleted: await sweepIdempotency(appDb),
     }),
+    "identity-sweep": async () => ({ deleted: await sweepIdentity(appDb) }),
     "outbox-lag": async () => ({ lagMs: await checkOutboxLag(opsDb) }),
   }),
 ];
 
 await writeSchedules([
   { every: 60_000, id: "outbox-lag", job: "outbox-lag", queue: "maintenance" },
+  {
+    every: 3_600_000,
+    id: "identity-sweep",
+    job: "identity-sweep",
+    queue: "maintenance",
+  },
   {
     every: 3_600_000,
     id: "idempotency-sweep",

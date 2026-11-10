@@ -1,0 +1,195 @@
+import {
+  AppError,
+  type AppSession,
+  newId,
+  newToken,
+  type OtpSent,
+  type PersonView,
+  type SignInResult,
+  type WebSession,
+} from "@omari/core";
+
+import type { RevokedReason } from "./sessions";
+
+import { writeAudit } from "../../platform/audit";
+import { csrfTokenFor, hashToken } from "../../platform/auth";
+import { appDb, type Tx } from "../../platform/db";
+import { currentContext } from "../../platform/logging";
+import {
+  LOGIN_FAILURE_LIMITS,
+  LOGIN_WINDOW_MS,
+  overLimit,
+} from "./domain/policy";
+import { verifyAgainstNothing, verifyPassword } from "./infra/password";
+import { checkOtp, issueOtp, otpError } from "./otp";
+import { appSession, openDeviceSession, openWebSession } from "./sessions";
+
+interface Credentials {
+  code?: string | undefined;
+  password: string;
+  phone: string;
+}
+
+/**
+ * Checks a password, inside the limits on wrong ones per number and per
+ * address. An unknown number and a wrong password fail the same way and
+ * take the same time. Every check is recorded, outside any transaction, so
+ * a refusal still counts.
+ */
+async function checkPassword({
+  password,
+  phone,
+}: Credentials): Promise<PersonView> {
+  const ip = currentContext()?.ip;
+  const windowStart = new Date(Date.now() - LOGIN_WINDOW_MS);
+  // A success, or a password reset, clears the wrong tries before it.
+  const lastGood = await appDb.loginAttempt.findFirst({
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
+    where: { createdAt: { gte: windowStart }, phone, succeeded: true },
+  });
+  const failures = {
+    client: 0,
+    ip: ip
+      ? await appDb.loginAttempt.count({
+          where: { createdAt: { gte: windowStart }, ip, succeeded: false },
+        })
+      : 0,
+    phone: await appDb.loginAttempt.count({
+      where: {
+        createdAt: { gt: lastGood?.createdAt ?? windowStart },
+        phone,
+        succeeded: false,
+      },
+    }),
+  };
+  if (overLimit(failures, LOGIN_FAILURE_LIMITS))
+    throw new AppError("RATE_LIMITED", "too many wrong passwords");
+
+  const person = await appDb.person.findUnique({
+    select: {
+      credential: { select: { passwordHash: true } },
+      id: true,
+      phone: true,
+    },
+    where: { phone },
+  });
+  const succeeded = person?.credential
+    ? await verifyPassword(password, person.credential.passwordHash)
+    : await verifyAgainstNothing(password);
+  await appDb.loginAttempt.create({
+    data: { id: newId(), ip: ip ?? null, phone, succeeded },
+  });
+  if (!person || !succeeded) throw new AppError("INVALID_CREDENTIALS");
+  return { id: person.id, phone: person.phone };
+}
+
+/**
+ * Opens a session once the phone or browser is proven: one this person has
+ * used before, or one that returns the code texted to their number.
+ */
+async function proveAndOpen<T>(
+  person: PersonView,
+  input: Credentials,
+  client: { hash: string | undefined; known: boolean; realm: "APP" | "WEB" },
+  open: (tx: Tx) => Promise<T>,
+): Promise<({ step: "CODE" } & OtpSent) | { step: "DONE"; value: T }> {
+  const { code } = input;
+  if (!client.known && code === undefined)
+    return {
+      step: "CODE",
+      ...(await issueOtp({
+        clientHash: client.hash,
+        phone: person.phone,
+        purpose: "SIGN_IN",
+      })),
+    };
+  const result = await appDb.$transaction(async (tx) => {
+    if (!client.known && code !== undefined) {
+      const verdict = await checkOtp(tx, person.phone, "SIGN_IN", code);
+      if (verdict !== "OK") return { verdict };
+    }
+    const value = await open(tx);
+    await writeAudit(tx, {
+      action: "person.signed_in",
+      actor: { id: person.id, type: "PERSON" },
+      realm: client.realm,
+      resource: { id: person.id, type: "person" },
+    });
+    return { value, verdict: "OK" as const };
+  });
+  if (result.verdict !== "OK") throw otpError(result.verdict);
+  return { step: "DONE", value: result.value };
+}
+
+/** Signs a phone in. A phone new to this person must return a code first. */
+export async function signInApp(
+  input: { installationId: string } & Credentials,
+): Promise<SignInResult<AppSession>> {
+  const person = await checkPassword(input);
+  const installationHash = hashToken(input.installationId);
+  const last = await appDb.deviceSession.findFirst({
+    orderBy: { createdAt: "desc" },
+    select: { revokedReason: true },
+    where: { installationHash, personId: person.id },
+  });
+  const result = await proveAndOpen(
+    person,
+    input,
+    {
+      hash: installationHash,
+      // A phone whose token was copied proves itself again.
+      known:
+        last !== null &&
+        last.revokedReason !== ("REFRESH_REUSED" satisfies RevokedReason),
+      realm: "APP",
+    },
+    (tx) => openDeviceSession(tx, person.id, installationHash),
+  );
+  if (result.step === "CODE") return result;
+  return {
+    step: "DONE",
+    ...(await appSession(
+      person,
+      result.value.sessionId,
+      result.value.refreshToken,
+    )),
+  };
+}
+
+/** What a web sign-in sets as cookies, beside what the page is told. */
+export interface WebSignedIn extends WebSession {
+  browserToken: string;
+  sessionToken: string;
+}
+
+/**
+ * Signs a browser in. The browser cookie marks one this person has signed
+ * in from before; any other must return a code first (design 6.2).
+ */
+export async function signInWeb(
+  input: Credentials,
+  browserToken: string | undefined,
+): Promise<SignInResult<WebSignedIn>> {
+  const person = await checkPassword(input);
+  const known =
+    browserToken !== undefined &&
+    (await appDb.webSession.count({
+      where: { browserHash: hashToken(browserToken), personId: person.id },
+    })) > 0;
+  const browser = browserToken ?? newToken();
+  const result = await proveAndOpen(
+    person,
+    input,
+    { hash: browserToken && hashToken(browserToken), known, realm: "WEB" },
+    (tx) => openWebSession(tx, person.id, hashToken(browser)),
+  );
+  if (result.step === "CODE") return result;
+  return {
+    browserToken: browser,
+    csrfToken: csrfTokenFor(result.value),
+    person,
+    sessionToken: result.value,
+    step: "DONE",
+  };
+}

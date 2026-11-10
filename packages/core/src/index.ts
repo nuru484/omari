@@ -8,6 +8,25 @@ export {
 } from "./codes";
 export { AppError, type ErrorCode, ERRORS, isErrorCode } from "./errors";
 export {
+  type AppSession,
+  OTP_PURPOSES,
+  type OtpPurpose,
+  type OtpSent,
+  type PersonView,
+  type SignInResult,
+  type WebSession,
+  zInstallationId,
+  zOtpCode,
+  zOtpRequest,
+  zPassword,
+  zPasswordReset,
+  zRefresh,
+  zSignIn,
+  zSignUp,
+  zStepUpVerify,
+  zWebSignIn,
+} from "./identity";
+export {
   PAYER_NETWORKS,
   type PayerNetwork,
   type PayState,

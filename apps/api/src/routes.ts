@@ -1,5 +1,6 @@
 import { type Express, Router } from "express";
 
+import { identityRoutes } from "./modules/identity";
 import { paymentRoutes } from "./modules/payments";
 import { releaseRoutes } from "./modules/release/routes";
 import { salesRoutes } from "./modules/sales";
@@ -10,6 +11,7 @@ import { env } from "./platform/config";
 export function mountRoutes(app: Express): void {
   const v1 = Router();
   v1.use(releaseRoutes({ minimumAppVersion: env.MIN_APP_VERSION }));
+  v1.use(identityRoutes());
   v1.use(syncRoutes());
   v1.use(salesRoutes({ minimumAppVersion: env.MIN_APP_VERSION }));
   v1.use(paymentRoutes());

@@ -28,6 +28,10 @@ npm run api                              # API on :4000: /health, /ready
 npm run worker                           # outbox relay and scheduled jobs
 ```
 
+`AUTH_SECRET` in `.env` signs access tokens and derives CSRF tokens. Each environment has its own value of at least 32 characters (`openssl rand -base64 48`); changing it signs everyone out.
+
+There is no SMS provider yet (build plan 6.4). Locally the API prints each text message, sign-in codes included, to its own terminal as `[sms to +233...] ...`. Tests collect them in memory. Production refuses to send.
+
 `db:setup` connects with the default `psql` login, which must be a superuser on the local cluster. It is safe to run again.
 
 The database roles: `omari_owner` owns the schema and runs migrations, `omari_app` is what the API and worker use (row-level security always applies, 30-second statement and transaction limits), and `omari_ops` bypasses row-level security for operator paths and the outbox relay. Each environment creates them with `apps/api/prisma/roles.sql`.

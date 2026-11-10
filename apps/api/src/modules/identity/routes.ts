@@ -1,0 +1,122 @@
+import {
+  type WebSession,
+  zOtpRequest,
+  zPasswordReset,
+  zRefresh,
+  zSignIn,
+  zSignUp,
+  zStepUpVerify,
+  zWebSignIn,
+} from "@omari/core";
+import { type CookieOptions, Router } from "express";
+import { z } from "zod";
+
+import { env } from "../../platform/config";
+import { BROWSER_COOKIE_TTL_MS, WEB_SESSION_TTL_MS } from "./domain/policy";
+import { refreshSession } from "./refresh.usecase";
+import { requestOtp } from "./request-otp.usecase";
+import {
+  BROWSER_COOKIE,
+  cookieOf,
+  personOf,
+  requirePerson,
+  SESSION_COOKIE,
+} from "./require-person";
+import { resetPassword } from "./reset-password.usecase";
+import { signInApp, signInWeb } from "./sign-in.usecase";
+import { signOut } from "./sign-out.usecase";
+import { signUp } from "./sign-up.usecase";
+import { requestStepUp, verifyStepUp } from "./step-up.usecase";
+
+// Host-only cookies: each web host keeps its own, so one realm's cookie is
+// never sent to another's host (design 3.5).
+const COOKIE: CookieOptions = {
+  httpOnly: true,
+  path: "/",
+  sameSite: "lax",
+  secure: env.NODE_ENV === "production",
+};
+
+const zSignOut = z
+  .strictObject({ refreshToken: z.string().max(200) })
+  .partial();
+
+export function identityRoutes(): Router {
+  const router = Router();
+
+  router.post("/auth/otp", async (req, res) => {
+    res.status(202).json(await requestOtp(zOtpRequest.parse(req.body)));
+  });
+
+  router.post("/auth/sign-up", async (req, res) => {
+    res.status(201).json(await signUp(zSignUp.parse(req.body)));
+  });
+
+  router.post("/auth/sign-in", async (req, res) => {
+    res.json(await signInApp(zSignIn.parse(req.body)));
+  });
+
+  router.post("/auth/refresh", async (req, res) => {
+    res.json(await refreshSession(zRefresh.parse(req.body).refreshToken));
+  });
+
+  router.post("/auth/password-reset", async (req, res) => {
+    await resetPassword(zPasswordReset.parse(req.body));
+    res.status(204).end();
+  });
+
+  router.post("/auth/web/sign-in", async (req, res) => {
+    const result = await signInWeb(
+      zWebSignIn.parse(req.body),
+      cookieOf(req, BROWSER_COOKIE),
+    );
+    if (result.step === "CODE") {
+      res.json(result);
+      return;
+    }
+    const { browserToken, sessionToken, ...body } = result;
+    res.cookie(SESSION_COOKIE, sessionToken, {
+      ...COOKIE,
+      maxAge: WEB_SESSION_TTL_MS,
+    });
+    res.cookie(BROWSER_COOKIE, browserToken, {
+      ...COOKIE,
+      maxAge: BROWSER_COOKIE_TTL_MS,
+    });
+    res.json(body);
+  });
+
+  // No session is required: signing out with nothing to end still succeeds,
+  // and the cookie is cleared either way.
+  router.post("/auth/sign-out", async (req, res) => {
+    const { refreshToken } = zSignOut.parse(req.body ?? {});
+    await signOut({
+      refreshToken,
+      sessionToken: cookieOf(req, SESSION_COOKIE),
+    });
+    res.clearCookie(SESSION_COOKIE, COOKIE);
+    res.status(204).end();
+  });
+
+  router.get("/auth/me", requirePerson, (_req, res) => {
+    const session = personOf(res);
+    const body: Partial<WebSession> & Pick<WebSession, "person"> = {
+      person: { id: session.personId, phone: session.phone },
+      ...(session.csrfToken === undefined
+        ? {}
+        : { csrfToken: session.csrfToken }),
+    };
+    res.json(body);
+  });
+
+  router.post("/auth/step-up", requirePerson, async (_req, res) => {
+    res.status(202).json(await requestStepUp(personOf(res)));
+  });
+
+  router.post("/auth/step-up/verify", requirePerson, async (req, res) => {
+    await verifyStepUp(personOf(res), zStepUpVerify.parse(req.body).code);
+    res.status(204).end();
+  });
+
+  return router;
+}

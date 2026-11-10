@@ -8,6 +8,8 @@ const optional = <T extends z.ZodType>(schema: T) =>
   );
 
 const Env = z.object({
+  /** Signs access tokens and derives CSRF tokens. Rotating it signs everyone out. */
+  AUTH_SECRET: z.string().min(32),
   DATABASE_URL: z.url(),
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])

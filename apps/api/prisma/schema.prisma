@@ -190,6 +190,117 @@ enum SyncOpStatus {
   REJECTED
 }
 
+/// Why a code was sent. SIGN_IN proves a phone or browser the person has
+/// not used before; STEP_UP confirms a sensitive action (design 6.2).
+enum OtpPurpose {
+  SIGN_UP
+  SIGN_IN
+  PASSWORD_RESET
+  STEP_UP
+}
+
+/// The global login: one per phone number (design 7.1). Memberships connect
+/// it to businesses. These identity tables carry no business_id and no
+/// row-level security; the grants in the migration bound what omari_app may do.
+model Person {
+  id        String   @id @db.Uuid
+  /// E.164.
+  phone     String   @unique @db.VarChar(16)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  credential     PersonCredential?
+  deviceSessions DeviceSession[]
+  webSessions    WebSession[]
+
+  @@map("person")
+}
+
+model PersonCredential {
+  personId     String   @id @map("person_id") @db.Uuid
+  /// argon2id in PHC string format.
+  passwordHash String   @map("password_hash") @db.VarChar(200)
+  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  person Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@map("person_credential")
+}
+
+/// A code sent by SMS: stored hashed, single use, five minutes, five wrong
+/// tries. Rows also count sends for the per-number, per-client and per-IP limits.
+model OtpChallenge {
+  id         String     @id @db.Uuid
+  phone      String     @db.VarChar(16)
+  purpose    OtpPurpose
+  codeHash   String     @map("code_hash") @db.Char(64)
+  expiresAt  DateTime   @map("expires_at") @db.Timestamptz(6)
+  attempts   Int        @default(0)
+  consumedAt DateTime?  @map("consumed_at") @db.Timestamptz(6)
+  /// Hash of the installation id or browser token that asked.
+  clientHash String?    @map("client_hash") @db.Char(64)
+  ip         String?    @db.Inet
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([phone, createdAt])
+  @@index([clientHash, createdAt])
+  @@index([ip, createdAt])
+  @@map("otp_challenge")
+}
+
+/// One sign-in on one phone. The refresh token is <id>.<secret>; only the
+/// current secret's hash, and the one before it, are kept.
+model DeviceSession {
+  id               String    @id @db.Uuid
+  personId         String    @map("person_id") @db.Uuid
+  installationHash String    @map("installation_hash") @db.Char(64)
+  refreshHash      String    @map("refresh_hash") @db.Char(64)
+  /// The token this one replaced, honoured briefly for a lost response.
+  previousHash     String?   @map("previous_hash") @db.Char(64)
+  rotatedAt        DateTime? @map("rotated_at") @db.Timestamptz(6)
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(6)
+  steppedUpAt      DateTime? @map("stepped_up_at") @db.Timestamptz(6)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokedReason    String?   @map("revoked_reason") @db.VarChar(40)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  person Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@index([personId, installationHash])
+  @@map("device_session")
+}
+
+/// One sign-in in one browser, found by the hash of its cookie.
+model WebSession {
+  id            String    @id @db.Uuid
+  personId      String    @map("person_id") @db.Uuid
+  tokenHash     String    @unique @map("token_hash") @db.Char(64)
+  /// Hash of the long-lived browser cookie: a browser seen before skips the code.
+  browserHash   String    @map("browser_hash") @db.Char(64)
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(6)
+  steppedUpAt   DateTime? @map("stepped_up_at") @db.Timestamptz(6)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokedReason String?   @map("revoked_reason") @db.VarChar(40)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  person Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@index([personId, browserHash])
+  @@map("web_session")
+}
+
+/// Every password check, for the limits per number and per IP. Append-only.
+model LoginAttempt {
+  id        String   @id @db.Uuid
+  phone     String   @db.VarChar(16)
+  ip        String?  @db.Inet
+  succeeded Boolean
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([phone, createdAt])
+  @@index([ip, createdAt])
+  @@map("login_attempt")
+}
+
 /// The tenant. Its id is the business_id every tenant table carries.
 model Business {
   id           String         @id @db.Uuid

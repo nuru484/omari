@@ -37,6 +37,10 @@ export const ERRORS = {
     status: 403,
   },
   FORBIDDEN: { message: "You do not have permission to do this.", status: 403 },
+  CSRF_FAILED: {
+    message: "This page is out of date. Refresh it and try again.",
+    status: 403,
+  },
   IDEMPOTENCY_KEY_REUSED: {
     message: "This request was already sent with different details.",
     status: 422,
@@ -53,6 +57,10 @@ export const ERRORS = {
     message: "Something went wrong on our side. Try again.",
     status: 500,
   },
+  INVALID_CREDENTIALS: {
+    message: "The phone number or password is not right.",
+    status: 401,
+  },
   NO_ACTIVE_SETTLEMENT_ACCOUNT: {
     message: "This shop cannot take payments right now.",
     status: 409,
@@ -67,9 +75,21 @@ export const ERRORS = {
       "This phone has been offline too long. Connect to the internet to keep selling.",
     status: 422,
   },
+  OTP_EXPIRED: {
+    message: "That code has expired. Ask for a new one.",
+    status: 410,
+  },
+  OTP_INVALID: {
+    message: "That code is not right. Check it and try again.",
+    status: 422,
+  },
   PAYMENT_RATE_LIMITED: {
     message: "Too many tries. Wait a few minutes and try again.",
     status: 429,
+  },
+  PHONE_TAKEN: {
+    message: "This number already has an account. Sign in instead.",
+    status: 409,
   },
   PROVIDER_UNAVAILABLE: {
     message:
