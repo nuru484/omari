@@ -464,7 +464,6 @@ describe("branches", () => {
         data: {
           businessId: shop.businessId,
           id: variantId,
-          price: 4500n,
           productId,
         },
       });

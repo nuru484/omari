@@ -43,8 +43,16 @@ if (!business) {
       opsDb.product.create({
         data: { businessId, id: productId, name: PRODUCT },
       }),
-      opsDb.variant.create({
-        data: { businessId, id: variantId, price: PRICE, productId },
+      opsDb.variant.create({ data: { businessId, id: variantId, productId } }),
+      opsDb.sellingUnit.create({
+        data: {
+          businessId,
+          factor: 1000n,
+          id: variantId,
+          name: "piece",
+          price: PRICE,
+          variantId,
+        },
       }),
     ]);
   }

@@ -670,12 +670,13 @@ model Branch {
   status         BranchStatus @default(OPEN)
   closedAt       DateTime?    @map("closed_at") @db.Timestamptz(6)
 
-  business       Business           @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  business       Business              @relation(fields: [businessId], references: [id], onDelete: Restrict)
   members        MembershipBranch[]
   devices        Device[]
   stockPositions StockPosition[]
   stockMovements StockMovement[]
   sales          Sale[]
+  priceOverrides BranchPriceOverride[]
 
   @@id([businessId, id])
   @@map("branch")
@@ -731,29 +732,70 @@ model DeviceEvent {
   @@map("device_event")
 }
 
-model Product {
+enum ProductKind {
+  STOCKED
+  UNTRACKED
+}
+
+/// Nothing in the catalogue is deleted once it may have been sold.
+enum CatalogueStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+/// A shelf label for products. Its order is the business's own.
+model Category {
   businessId String   @map("business_id") @db.Uuid
   id         String   @db.Uuid
-  name       String   @db.VarChar(120)
-  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  name       String   @db.VarChar(60)
+  position   Int      @default(0)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
+  products Product[]
+
+  @@id([businessId, id])
+  @@map("category")
+}
+
+/// What a business sells (design 7.4). Its variants are what is counted, and
+/// their selling units what is priced and scanned.
+model Product {
+  businessId    String          @map("business_id") @db.Uuid
+  id            String          @db.Uuid
+  name          String          @db.VarChar(120)
+  kind          ProductKind     @default(STOCKED)
+  categoryId    String?         @map("category_id") @db.Uuid
+  /// Opt-in, so a shop with no expiry dates never sees batches (build plan 5.1).
+  tracksBatches Boolean         @default(false) @map("tracks_batches")
+  status        CatalogueStatus @default(ACTIVE)
+  /// The file of its picture under the public prefix, when it has one.
+  imageKey      String?         @map("image_key") @db.VarChar(120)
+  version       Int             @default(1)
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime        @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  category Category? @relation(fields: [businessId, categoryId], references: [businessId, id], onDelete: Restrict)
   variants Variant[]
 
   @@id([businessId, id])
+  @@index([businessId, status, name])
+  @@index([businessId, categoryId])
   @@map("product")
 }
 
-/// What is priced, stocked and sold. A product with no options has one.
+/// What is stocked and sold. A product with no options has one.
 model Variant {
-  businessId String   @map("business_id") @db.Uuid
-  id         String   @db.Uuid
-  productId  String   @map("product_id") @db.Uuid
-  name       String?  @db.VarChar(120)
-  /// Pesewas.
-  price      BigInt
-  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  businessId String          @map("business_id") @db.Uuid
+  id         String          @db.Uuid
+  productId  String          @map("product_id") @db.Uuid
+  name       String?         @db.VarChar(120)
+  /// What stock is counted in: piece, kg, litre. Quantities are thousandths of it.
+  baseUnit   String          @default("piece") @map("base_unit") @db.VarChar(20)
+  status     CatalogueStatus @default(ACTIVE)
+  updatedAt  DateTime        @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   product        Product         @relation(fields: [businessId, productId], references: [businessId, id], onDelete: Restrict)
+  units          SellingUnit[]
   stockPositions StockPosition[]
   stockMovements StockMovement[]
   saleLines      SaleLine[]
@@ -761,6 +803,66 @@ model Variant {
   @@id([businessId, id])
   @@index([businessId, productId])
   @@map("variant")
+}
+
+/// A way a variant is sold: a piece, a carton of 24. One barcode among a
+/// business's active units, by a partial unique index in the migration.
+model SellingUnit {
+  businessId String          @map("business_id") @db.Uuid
+  id         String          @db.Uuid
+  variantId  String          @map("variant_id") @db.Uuid
+  name       String          @db.VarChar(30)
+  /// Thousandths of the variant's base unit that one of these holds.
+  factor     BigInt
+  /// Pesewas: the business's price now. Changes are kept in selling_unit_price.
+  price      BigInt
+  barcode    String?         @db.VarChar(32)
+  status     CatalogueStatus @default(ACTIVE)
+  updatedAt  DateTime        @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  variant      Variant               @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict)
+  branchPrices BranchPriceOverride[]
+  priceChanges SellingUnitPrice[]
+
+  @@id([businessId, id])
+  @@index([businessId, variantId])
+  @@map("selling_unit")
+}
+
+/// A branch's own price for a selling unit, where it differs.
+model BranchPriceOverride {
+  businessId    String   @map("business_id") @db.Uuid
+  sellingUnitId String   @map("selling_unit_id") @db.Uuid
+  branchId      String   @map("branch_id") @db.Uuid
+  /// Pesewas.
+  price         BigInt
+  updatedAt     DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  unit   SellingUnit @relation(fields: [businessId, sellingUnitId], references: [businessId, id], onDelete: Restrict)
+  branch Branch      @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, sellingUnitId, branchId])
+  @@map("branch_price_override")
+}
+
+/// Every price a selling unit has had. Append-only.
+model SellingUnitPrice {
+  businessId    String   @map("business_id") @db.Uuid
+  id            String   @db.Uuid
+  sellingUnitId String   @map("selling_unit_id") @db.Uuid
+  /// The branch whose own price this was; null for the business's price.
+  branchId      String?  @map("branch_id") @db.Uuid
+  /// Pesewas. Null records that a branch's own price was removed.
+  price         BigInt?
+  /// The member who set it.
+  setBy         String?  @map("set_by") @db.Uuid
+  setAt         DateTime @default(now()) @map("set_at") @db.Timestamptz(6)
+
+  unit SellingUnit @relation(fields: [businessId, sellingUnitId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, sellingUnitId, setAt])
+  @@map("selling_unit_price")
 }
 
 /// On hand equals the sum of the variant's movements at the branch (INV-4).

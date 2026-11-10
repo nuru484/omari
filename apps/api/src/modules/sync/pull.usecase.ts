@@ -34,15 +34,27 @@ export async function pull(device: DeviceContext, after: string | undefined) {
         select: {
           id: true,
           name: true,
-          price: true,
           product: { select: { name: true } },
+          // ponytail: the phone sells by one price a variant until sync
+          // pull carries selling units (build plan 2.4): the smallest unit's.
+          units: {
+            orderBy: { factor: "asc" },
+            select: { price: true },
+            take: 1,
+            where: { status: "ACTIVE" },
+          },
           stockPositions: {
             select: { onHand: true },
             where: { branchId: device.branchId },
           },
         },
         take: PULL_PAGE + 1,
-        ...(after ? { where: { id: { gt: after } } } : {}),
+        where: {
+          product: { status: "ACTIVE" },
+          status: "ACTIVE",
+          units: { some: { status: "ACTIVE" } },
+          ...(after ? { id: { gt: after } } : {}),
+        },
       }),
     ]);
     // Only who has a PIN can be switched to, and never anyone above the
@@ -112,7 +124,7 @@ export async function pull(device: DeviceContext, after: string | undefined) {
         onHand: Quantity.toWire(
           Quantity.of(variant.stockPositions[0]?.onHand ?? 0n),
         ),
-        price: Money.toWire(Money.of(variant.price)),
+        price: Money.toWire(Money.of(variant.units[0]?.price ?? 0n)),
       })),
       next: variants.length > PULL_PAGE ? (page.at(-1)?.id ?? null) : null,
     };

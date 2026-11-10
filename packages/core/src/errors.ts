@@ -37,6 +37,10 @@ export const ERRORS = {
     message: "Your application is being reviewed. You cannot change it now.",
     status: 409,
   },
+  BARCODE_TAKEN: {
+    message: "That barcode is already on another product.",
+    status: 409,
+  },
   BRANCH_IN_USE: {
     message: "This branch still has stock or phones. Move them first.",
     status: 409,
@@ -102,6 +106,7 @@ export const ERRORS = {
     message: "This customer has not agreed to get messages.",
     status: 403,
   },
+  NAME_TAKEN: { message: "That name is already used.", status: 409 },
   NOT_FOUND: { message: "We could not find that.", status: 404 },
   OFFLINE_WINDOW_EXCEEDED: {
     message:

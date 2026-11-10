@@ -118,8 +118,17 @@ async function approvedShop(personId: string) {
     opsDb.product.create({
       data: { businessId, id: productId, name: "Milo 400g" },
     }),
-    opsDb.variant.create({
-      data: { businessId, id: variantId, price: 4500n, productId },
+    opsDb.variant.create({ data: { businessId, id: variantId, productId } }),
+    // What the phone is sent a price from: a unit of one piece.
+    opsDb.sellingUnit.create({
+      data: {
+        businessId,
+        factor: 1000n,
+        id: variantId,
+        name: "piece",
+        price: 4500n,
+        variantId,
+      },
     }),
     opsDb.stockPosition.create({
       data: { branchId, businessId, onHand: 20_000n, variantId },

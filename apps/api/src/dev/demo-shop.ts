@@ -124,12 +124,17 @@ export async function createDemoShop(
     ops.product.create({
       data: { businessId, id: productId, name: options.product ?? "Milo 400g" },
     }),
-    ops.variant.create({
+    ops.variant.create({ data: { businessId, id: variantId, productId } }),
+    // Sold by the piece. The unit takes the variant's id, as the units of
+    // the first shops did when prices moved onto them.
+    ops.sellingUnit.create({
       data: {
         businessId,
+        factor: 1000n,
         id: variantId,
+        name: "piece",
         price: options.price ?? 4500n,
-        productId,
+        variantId,
       },
     }),
     ops.stockMovement.create({
