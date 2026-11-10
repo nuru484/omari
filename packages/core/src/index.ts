@@ -138,6 +138,7 @@ export {
   type PayerNetwork,
   type PayState,
   type PayView,
+  type SalePaymentView,
   zPayStart,
 } from "./payments";
 export {
@@ -151,6 +152,11 @@ export {
   type AttachInput,
   type AttachInputWire,
   checkAttachment,
+  checkDigitalSale,
+  type DigitalSaleRecord,
+  type DigitalSaleRecordWire,
+  upgradeDigitalSale,
+  zDigitalSaleRecord,
   zAttachInput,
   zSaleRecord2,
 } from "./sale-record";

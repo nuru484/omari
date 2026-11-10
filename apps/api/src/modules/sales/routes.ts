@@ -1,6 +1,8 @@
 import {
+  upgradeDigitalSale,
   zAttachInput,
   zDigitalSale,
+  zDigitalSaleRecord,
   zId,
   zOverrideRequest,
   zReturnInput,
@@ -17,6 +19,7 @@ import { deviceOf, requireDevice } from "../devices";
 import { requireCurrentApp } from "../release";
 import { attachAtCounter, attachByMember } from "./attach-details.usecase";
 import { createDigitalSale } from "./create-digital-sale.usecase";
+import { cancelDigitalSale } from "./end-digital-sale.usecase";
 import { giveOverride } from "./override.usecase";
 import {
   daySummary,
@@ -53,8 +56,24 @@ export function salesRoutes(config: { minimumAppVersion: string }): Router {
     requireDevice,
     requireCurrentApp(config.minimumAppVersion),
     async (req, res) => {
-      const record = zDigitalSale.parse(req.body);
+      // An app that has not updated sends the first shape of a digital
+      // sale: it is read as today's, and never refused for being old.
+      const old = zDigitalSale.safeParse(req.body);
+      const record = old.success
+        ? upgradeDigitalSale(old.data)
+        : zDigitalSaleRecord.parse(req.body);
       res.status(201).json(await createDigitalSale(deviceOf(res), record));
+    },
+  );
+  // The cashier gives up a sale that is waiting to be paid.
+  router.post(
+    "/sales/:saleId/cancel",
+    access("device"),
+    requireDevice,
+    async (req, res) => {
+      const { saleId } = zCounterSale.parse(req.params);
+      await cancelDigitalSale(deviceOf(res), saleId);
+      res.status(204).end();
     },
   );
   // A manager's PIN, typed on the seller's phone (design 6.4).

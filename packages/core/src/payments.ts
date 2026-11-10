@@ -27,3 +27,19 @@ export interface PayView {
   number: string;
   state: PayState;
 }
+
+/**
+ * What the cashier's phone shows while a sale waits to be paid: the page's
+ * view, and what only staff may know.
+ */
+export interface SalePaymentView extends PayView {
+  /**
+   * Money already in the cashier's hand for a sale that was not paid in
+   * time or was cancelled: it goes back to the customer.
+   */
+  giveBack: { amount: string; method: "CASH" | "CREDIT" | "EXTERNAL" }[];
+  /** When the sale stops waiting. Null once it no longer waits. */
+  expiresAt: null | string;
+  /** Six digits the customer can pay the sale by. */
+  saleCode: null | string;
+}

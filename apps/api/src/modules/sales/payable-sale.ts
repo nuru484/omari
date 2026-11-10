@@ -22,6 +22,13 @@ export interface PayableSale {
   expiresAt: Date | null;
   number: string;
   saleId: string;
+  /**
+   * What the cashier was handed for a sale that then was not paid: the
+   * other tenders of a sale that expired or was cancelled.
+   */
+  giveBack: { amount: bigint; method: "CASH" | "CREDIT" | "EXTERNAL" }[];
+  /** Six digits the customer can pay the sale by. */
+  saleCode: null | string;
   status: SaleStatus;
   /** The sale's one digital tender. */
   tender: { amount: bigint; id: string };
@@ -36,22 +43,34 @@ export async function payableSale(
       branch: { select: { business: { select: { name: true } } } },
       expiresAt: true,
       number: true,
+      saleCode: true,
       status: true,
       tenders: {
-        select: { amount: true, id: true },
-        where: { method: { in: ["QR", "USSD"] } },
+        orderBy: { id: "asc" },
+        select: { amount: true, id: true, method: true, status: true },
       },
     },
     where: { id: saleId },
   });
-  const tender = sale?.tenders[0];
+  const tender = sale?.tenders.find(
+    (one) => one.method === "QR" || one.method === "USSD",
+  );
   if (!sale || !tender) return null;
   return {
     business: sale.branch.business.name,
     expiresAt: sale.expiresAt,
+    giveBack: sale.tenders.flatMap((one) =>
+      one.status === "ABANDONED" &&
+      (one.method === "CASH" ||
+        one.method === "CREDIT" ||
+        one.method === "EXTERNAL")
+        ? [{ amount: one.amount, method: one.method }]
+        : [],
+    ),
     number: sale.number,
+    saleCode: sale.saleCode,
     saleId,
     status: sale.status,
-    tender,
+    tender: { amount: tender.amount, id: tender.id },
   };
 }

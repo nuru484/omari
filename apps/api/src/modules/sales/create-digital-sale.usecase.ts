@@ -1,49 +1,79 @@
 import {
   AppError,
-  checkSaleRecord,
-  type DigitalSale,
+  checkDigitalSale,
+  type DigitalSaleRecord,
+  discountNeedsApproval,
+  evidenceOf,
+  isDigital,
+  lineAmounts,
   newToken,
 } from "@omari/core";
+import { randomInt } from "node:crypto";
 
 import type { DeviceContext } from "../devices";
+
 import { writeAudit } from "../../platform/audit";
 import { isUniqueViolation, withTenant } from "../../platform/db";
+import { setting } from "../../platform/settings";
+import { resolveCustomer } from "../customers";
+import { holdStock } from "../stock";
 import { businessDate } from "./domain/business-date";
+import { approved, variantsOf } from "./record-sale.usecase";
 import { sellerOf } from "./seller";
-
-/** How long a customer has to start paying (design 7.10). */
-const PAYMENT_WINDOW_MS = 15 * 60_000;
 
 export interface CreatedDigitalSale {
   expiresAt: string;
   /** What the QR carries. */
   payToken: string;
+  /** Six digits the customer can pay the sale by. */
+  saleCode: null | string;
   saleId: string;
 }
 
 /**
- * Creates a sale that waits for the customer to pay by mobile money. Nothing
- * is deducted and nothing counts as revenue until a provider confirms the
- * payment. The phone made the sale's id, so a retry gets the same sale and
- * the same token back.
+ * Creates a sale that waits for the customer to pay by mobile money (design
+ * 7.9). It is the same record as any sale, with one digital tender. Nothing
+ * leaves stock and nothing counts as revenue until a provider confirms the
+ * payment; until then:
  *
- * ponytail: no stock is held for the sale and nothing sweeps expired sales
- * yet (build plan 4.4). Past its time an unpaid sale can be neither paid
- * nor completed, which is all the skeleton needs.
+ * - each counted line's stock is held, so another digital sale cannot
+ *   promise the same goods. A line that asks for more than is free is
+ *   refused (S15), unless the business lets a seller sell anyway;
+ * - any other tender on the sale, cash in hand or credit, is recorded as
+ *   pending: it stands only once the payment is confirmed, and is given
+ *   back if the sale expires or is cancelled;
+ * - the sale gets a pay token for its QR and a six-digit code, and waits
+ *   15 minutes for the customer to start, 30 at most.
+ *
+ * The phone made the sale's id, so a retry gets the same sale back.
+ *
+ * Each line keeps what a unit costs on average now, when it is held,
+ * rather than at the moment of payment a few minutes later: a completed
+ * sale's lines are never written again (INV-3).
  */
 export async function createDigitalSale(
   device: DeviceContext,
-  record: DigitalSale,
+  record: DigitalSaleRecord,
   now: Date = new Date(),
+  again = false,
 ): Promise<CreatedDigitalSale> {
   const { branchId, businessId, deviceId } = device;
-  const mismatch = checkSaleRecord(record);
+  const mismatch = checkDigitalSale(record);
   if (mismatch) throw new AppError(mismatch, `sale ${record.saleId}`);
+  const [wait, cap] = [
+    await setting("sale.digital_expiry_minutes"),
+    await setting("sale.digital_hard_cap_minutes"),
+  ];
 
   try {
     return await withTenant(businessId, async (tx) => {
       const existing = await tx.sale.findFirst({
-        select: { deviceId: true, expiresAt: true, payToken: true },
+        select: {
+          deviceId: true,
+          expiresAt: true,
+          payToken: true,
+          saleCode: true,
+        },
         where: { id: record.saleId },
       });
       if (existing) {
@@ -56,6 +86,7 @@ export async function createDigitalSale(
         return {
           expiresAt: existing.expiresAt.toISOString(),
           payToken: existing.payToken,
+          saleCode: existing.saleCode,
           saleId: record.saleId,
         };
       }
@@ -71,57 +102,119 @@ export async function createDigitalSale(
           `sale ${record.saleId}`,
         );
 
-      const variantIds = [...new Set(record.lines.map((l) => l.variantId))];
-      const known = await tx.variant.count({
-        where: { id: { in: variantIds } },
-      });
-      if (known !== variantIds.length)
-        throw new AppError("NOT_FOUND", `a variant of sale ${record.saleId}`);
-
+      const known = await variantsOf(
+        tx,
+        businessId,
+        record.saleId,
+        record.lines,
+      );
       const seller = await sellerOf(tx, device, record.staffId);
+      const customerId = record.customerId
+        ? await resolveCustomer(tx, businessId, record.customerId)
+        : null;
+      if (record.customerId && !customerId)
+        throw new AppError("NOT_FOUND", `the customer of ${record.saleId}`);
+
+      const settings = await tx.businessSettings.findUnique({
+        select: { discountLimitBp: true, oversellDigital: true },
+        where: { businessId },
+      });
+      const lines = record.lines.map((line) => ({
+        ...line,
+        amounts: lineAmounts(line),
+      }));
+      const flags = new Set<string>();
+      const over = lines.some((line) =>
+        discountNeedsApproval(
+          seller.role,
+          line.amounts.gross,
+          line.discount,
+          settings?.discountLimitBp ?? 500,
+        ),
+      );
+      if (
+        over &&
+        !(await approved(tx, businessId, record, seller.membershipId, now))
+      )
+        flags.add("DISCOUNT_UNAPPROVED");
+
+      // The sale first, then its holds, which point at it. Positions are
+      // taken in one order, like everything that touches stock.
       const payToken = newToken();
-      const expiresAt = new Date(now.getTime() + PAYMENT_WINDOW_MS);
+      const saleCode = String(randomInt(1_000_000)).padStart(6, "0");
+      const expiresAt = new Date(now.getTime() + wait * 60_000);
       await tx.sale.create({
         data: {
           branchId,
-          createdBy: seller.membershipId,
           businessDate: businessDate(now),
           businessId,
+          createdBy: seller.membershipId,
+          customerId,
           deviceId,
           expiresAt,
+          flags: [...flags].sort(),
+          hardExpiresAt: new Date(now.getTime() + Math.max(wait, cap) * 60_000),
           id: record.saleId,
-          kind: "BASKET",
+          kind: record.kind,
+          note: record.note,
           number: record.number,
           occurredAt: now,
+          overrideId: record.overrideId,
           payToken,
+          saleCode,
           status: "AWAITING_PAYMENT",
           total: record.total,
         },
       });
+      const allowShort =
+        (settings?.oversellDigital ?? false) && record.sellAnyway;
+      const costs = new Map<string, bigint | null>();
+      const counted = lines
+        .filter((line) => known.get(line.variantId)?.product.kind === "STOCKED")
+        .sort((a, b) => a.variantId.localeCompare(b.variantId));
+      for (const line of counted) {
+        const held = await holdStock(
+          tx,
+          {
+            branchId,
+            businessId,
+            quantity: line.amounts.baseQuantity,
+            saleId: record.saleId,
+            saleLineId: line.id,
+            variantId: line.variantId,
+          },
+          allowShort,
+        );
+        costs.set(line.id, held.averageCost);
+      }
       await tx.saleLine.createMany({
-        data: record.lines.map((line) => ({
+        data: lines.map((line) => ({
           businessId,
-          // ponytail: sold by the base unit until digital sales take the
-          // version 2 record with selling units (build plan 4.2).
-          count: line.quantity,
+          costSnapshot: costs.get(line.id) ?? null,
+          count: line.count,
+          discount: line.discount,
+          factor: line.factor,
           id: line.id,
           lineTotal: line.lineTotal,
           nameSnapshot: line.name,
-          quantity: line.quantity,
+          quantity: line.amounts.baseQuantity,
           saleId: record.saleId,
+          sellingUnitId: line.unitId,
           unitPrice: line.unitPrice,
           variantId: line.variantId,
         })),
       });
-      // The evidence class is set here and never changes (INV-9): only a
-      // provider can confirm this tender.
+      // What stands behind each tender is set here and never changes
+      // (INV-9): only a provider can confirm the digital one. All of them
+      // wait: the others stand once the payment is confirmed.
       await tx.saleTender.createMany({
         data: record.tenders.map((tender) => ({
           amount: tender.amount,
           businessId,
-          evidenceClass: "PROVIDER_VERIFIED" as const,
+          evidenceClass: evidenceOf(tender.method),
           id: tender.id,
           method: tender.method,
+          reference: isDigital(tender.method) ? null : tender.reference,
           saleId: record.saleId,
           status: "PENDING" as const,
         })),
@@ -137,13 +230,16 @@ export async function createDigitalSale(
       return {
         expiresAt: expiresAt.toISOString(),
         payToken,
+        saleCode,
         saleId: record.saleId,
       };
     });
   } catch (error) {
-    // The sale number is taken, or the same request is racing itself.
-    if (isUniqueViolation(error))
-      throw new AppError("CONFLICT", `sale ${record.saleId} or its number`);
-    throw error;
+    if (!isUniqueViolation(error)) throw error;
+    // The sale's code is one a waiting sale already has: draw another. Or
+    // the same request is racing itself, and the second look finds it.
+    if (!again) return createDigitalSale(device, record, now, true);
+    // The sale number is taken by another sale.
+    throw new AppError("CONFLICT", `sale ${record.saleId} or its number`);
   }
 }

@@ -664,6 +664,9 @@ model BusinessSettings {
   /// How long after a sale recorded as an amount its products may still be
   /// attached (design 7.9).
   attachWindowDays  Int      @default(7) @map("attach_window_days")
+  /// Whether a digital sale may take more than the book says is free,
+  /// when the seller says to sell anyway (S15). Off: it is refused.
+  oversellDigital   Boolean  @default(false) @map("oversell_digital")
   returnLimit       BigInt   @default(20000) @map("return_limit")
   /// The most a seller may take off a line without a manager, in
   /// hundredths of a percent (design 6.4): 500 is 5%.
@@ -907,6 +910,9 @@ model StockPosition {
   variantId   String   @map("variant_id") @db.Uuid
   /// Thousandths of the base unit. May go negative: a sale is never refused for stock the shelf says is there.
   onHand      BigInt   @default(0) @map("on_hand")
+  /// Held for digital sales still waiting to be paid (design 7.9): on hand
+  /// less this is what another digital sale may take.
+  reserved    BigInt   @default(0)
   /// What one base unit cost on average, in thousandths of a pesewa (design
   /// 7.5). Null until a cost is known.
   averageCost BigInt?  @map("average_cost")
@@ -1100,48 +1106,54 @@ model CustomerAlias {
 
 /// Once COMPLETED, a sale, its lines and its tenders never change (INV-3).
 model Sale {
-  businessId   String     @map("business_id") @db.Uuid
+  businessId    String     @map("business_id") @db.Uuid
   /// UUIDv7 made on the phone, so a retry is the same sale.
-  id           String     @db.Uuid
-  branchId     String     @map("branch_id") @db.Uuid
+  id            String     @db.Uuid
+  branchId      String     @map("branch_id") @db.Uuid
   /// <device code>-<counter>, issued offline by the device.
-  number       String     @db.VarChar(20)
-  kind         SaleKind
-  source       SaleSource @default(STAFF)
-  status       SaleStatus
+  number        String     @db.VarChar(20)
+  kind          SaleKind
+  source        SaleSource @default(STAFF)
+  status        SaleStatus
   /// Pesewas.
-  total        BigInt
-  deviceId     String     @map("device_id") @db.Uuid
-  occurredAt   DateTime   @map("occurred_at") @db.Timestamptz(6)
-  receivedAt   DateTime   @default(now()) @map("received_at") @db.Timestamptz(6)
+  total         BigInt
+  deviceId      String     @map("device_id") @db.Uuid
+  occurredAt    DateTime   @map("occurred_at") @db.Timestamptz(6)
+  receivedAt    DateTime   @default(now()) @map("received_at") @db.Timestamptz(6)
   /// The day in Africa/Accra the sale belongs to.
-  businessDate DateTime   @map("business_date") @db.Date
-  expiresAt    DateTime?  @map("expires_at") @db.Timestamptz(6)
-  completedAt  DateTime?  @map("completed_at") @db.Timestamptz(6)
-  flags        String[]   @default([])
-  version      Int        @default(1)
+  businessDate  DateTime   @map("business_date") @db.Date
+  expiresAt     DateTime?  @map("expires_at") @db.Timestamptz(6)
+  completedAt   DateTime?  @map("completed_at") @db.Timestamptz(6)
+  flags         String[]   @default([])
+  version       Int        @default(1)
   /// 128 random bits in base62: what a QR or payment link carries. Only a
   /// sale that waits for a digital payment has one.
-  payToken     String?    @unique @map("pay_token") @db.VarChar(22)
+  payToken      String?    @unique @map("pay_token") @db.VarChar(22)
   /// The member who was active on the phone when the sale was made.
-  createdBy    String?    @map("created_by") @db.Uuid
+  createdBy     String?    @map("created_by") @db.Uuid
   /// Who bought, when the sale names one. Required by a credit tender.
-  customerId   String?    @map("customer_id") @db.Uuid
+  customerId    String?    @map("customer_id") @db.Uuid
   /// What an amount-only sale was for.
-  note         String?    @db.VarChar(200)
+  note          String?    @db.VarChar(200)
   /// A manager's approval of a discount over the seller's limit.
-  overrideId   String?    @map("override_id") @db.Uuid
+  overrideId    String?    @map("override_id") @db.Uuid
+  /// Six digits a customer can type to pay by USSD, unique among the
+  /// business's sales still waiting for payment (design 7.14).
+  saleCode      String?    @map("sale_code") @db.VarChar(6)
+  /// However long a payment is live, the sale waits no longer than this.
+  hardExpiresAt DateTime?  @map("hard_expires_at") @db.Timestamptz(6)
 
-  branch   Branch                @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
-  device   Device                @relation(fields: [businessId, deviceId], references: [businessId, id], onDelete: Restrict)
-  seller   Membership?           @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: Restrict)
-  customer Customer?             @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
-  credit   CreditEntry[]
-  receipt  Receipt?
-  lines    SaleLine[]
-  tenders  SaleTender[]
-  returns  SaleReturn[]
-  details  SaleDetailAttachment?
+  branch       Branch                @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  device       Device                @relation(fields: [businessId, deviceId], references: [businessId, id], onDelete: Restrict)
+  seller       Membership?           @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: Restrict)
+  customer     Customer?             @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
+  credit       CreditEntry[]
+  receipt      Receipt?
+  lines        SaleLine[]
+  tenders      SaleTender[]
+  returns      SaleReturn[]
+  details      SaleDetailAttachment?
+  reservations StockReservation[]
 
   @@id([businessId, id])
   @@unique([businessId, number])
@@ -1233,6 +1245,37 @@ model CreditEntry {
   @@id([businessId, id])
   @@index([businessId, customerId, occurredAt])
   @@map("credit_entry")
+}
+
+enum ReservationStatus {
+  HELD
+  CONVERTED
+  RELEASED
+}
+
+/// Stock held for a digital sale while the customer pays (design 7.5, 7.9).
+/// It becomes the sale's movement when the payment is confirmed, or is let
+/// go when the sale expires or is cancelled. Each ends once.
+model StockReservation {
+  businessId String            @map("business_id") @db.Uuid
+  id         String            @db.Uuid
+  saleId     String            @map("sale_id") @db.Uuid
+  saleLineId String            @map("sale_line_id") @db.Uuid
+  branchId   String            @map("branch_id") @db.Uuid
+  variantId  String            @map("variant_id") @db.Uuid
+  /// Thousandths of the base unit.
+  quantity   BigInt
+  status     ReservationStatus @default(HELD)
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  endedAt    DateTime?         @map("ended_at") @db.Timestamptz(6)
+
+  sale Sale @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@unique([businessId, saleLineId])
+  @@index([businessId, saleId])
+  @@index([businessId, branchId, variantId, status])
+  @@map("stock_reservation")
 }
 
 /// The products of a sale recorded as an amount alone, attached afterwards

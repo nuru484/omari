@@ -199,5 +199,50 @@ export async function checkLedger(db: Db = opsDb): Promise<number> {
       onHand: found.on_hand.toString(),
     });
   }
-  return mismatches.length;
+  // What a position says is held must be what its live holds add up to.
+  const drifted = await db.$queryRaw<
+    {
+      branch_id: string;
+      business_id: string;
+      held: bigint;
+      reserved: bigint;
+      variant_id: string;
+    }[]
+  >`
+    SELECT p.business_id, p.branch_id, p.variant_id, p.reserved,
+           COALESCE(SUM(r.quantity), 0)::bigint AS held
+    FROM stock_position p
+    LEFT JOIN stock_reservation r
+      ON r.business_id = p.business_id AND r.branch_id = p.branch_id
+     AND r.variant_id = p.variant_id AND r.status = 'HELD'
+    GROUP BY p.business_id, p.branch_id, p.variant_id, p.reserved
+    HAVING p.reserved <> COALESCE(SUM(r.quantity), 0)`;
+  for (const found of drifted) {
+    const where = {
+      branchId: found.branch_id,
+      businessId: found.business_id,
+      variantId: found.variant_id,
+    };
+    const open = await db.stockException.count({
+      where: { ...where, kind: "LEDGER_MISMATCH", resolvedAt: null },
+    });
+    if (open > 0) continue;
+    await db.stockException.create({
+      data: {
+        ...where,
+        detail: {
+          held: found.held.toString(),
+          reserved: found.reserved.toString(),
+        },
+        id: newId(),
+        kind: "LEDGER_MISMATCH",
+      },
+    });
+    alert("stock held does not equal its live reservations", {
+      ...where,
+      held: found.held.toString(),
+      reserved: found.reserved.toString(),
+    });
+  }
+  return mismatches.length + drifted.length;
 }

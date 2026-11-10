@@ -1,4 +1,5 @@
 export { completeDigitalSale } from "./complete-digital-sale.usecase";
+export { endUnpaidSale, waitForPayment } from "./end-digital-sale.usecase";
 export { type PayableSale, payableSale, saleByPayToken } from "./payable-sale";
 export {
   completeSale,

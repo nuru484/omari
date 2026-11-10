@@ -13,6 +13,7 @@ import { isUniqueViolation, withTenant } from "../../platform/db";
 import { reportError } from "../../platform/logging";
 import { setting } from "../../platform/settings";
 import { readBusiness } from "../businesses";
+import { waitForPayment } from "../sales";
 import { collectionProvider, notifyUrl } from "./infra/providers";
 import { readPayment, scopeOfToken } from "./pay-view.usecase";
 import { activeDestination } from "./settlement.usecase";
@@ -49,6 +50,8 @@ export async function startAttempt(
     if (state === "WAITING") throw new AppError("ATTEMPT_IN_PROGRESS");
     if (state === "EXPIRED") throw new AppError("SALE_EXPIRED");
     if (state === "PAID") throw new AppError("SALE_NOT_PAYABLE");
+    // A payment in progress is waited for as long as a sale may wait.
+    await waitForPayment(tx, saleId);
     // Where this money goes is fixed here, for good (INV-8).
     const destination = await activeDestination(tx, businessId);
     const id = newId();

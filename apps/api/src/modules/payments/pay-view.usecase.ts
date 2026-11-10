@@ -1,4 +1,4 @@
-import { AppError, type PayView } from "@omari/core";
+import { AppError, type PayView, type SalePaymentView } from "@omari/core";
 
 import { type Tx, withTenant } from "../../platform/db";
 import { type PayableSale, payableSale, saleByPayToken } from "../sales";
@@ -43,12 +43,28 @@ export async function viewByToken(payToken: string): Promise<PayView> {
   return payment.view;
 }
 
-/** What the cashier's phone shows while it waits. Scoped to the phone's business. */
+/**
+ * What the cashier's phone shows while it waits: the page's view, the
+ * sale's code and when it stops waiting, and what to hand back when it was
+ * not paid. Scoped to the phone's business.
+ */
 export async function viewForBusiness(
   businessId: string,
   saleId: string,
-): Promise<PayView> {
+): Promise<SalePaymentView> {
   const payment = await withTenant(businessId, (tx) => readPayment(tx, saleId));
   if (!payment) throw new AppError("NOT_FOUND", `sale ${saleId}`);
-  return payment.view;
+  const { sale, view } = payment;
+  return {
+    ...view,
+    expiresAt:
+      sale.status === "AWAITING_PAYMENT"
+        ? (sale.expiresAt?.toISOString() ?? null)
+        : null,
+    giveBack: sale.giveBack.map((tender) => ({
+      amount: tender.amount.toString(),
+      method: tender.method,
+    })),
+    saleCode: sale.saleCode,
+  };
 }

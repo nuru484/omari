@@ -4,6 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { sweepIdentity } from "./modules/identity";
 import {
   activateDue,
+  expireSales,
   reprocessEvents,
   retireFinished,
   sweepAttempts,
@@ -36,6 +37,9 @@ const workers = [
     "payment-sweep": async () => ({
       ...(await sweepAttempts()),
       events: await reprocessEvents(),
+      // After the attempts: a sale is ended only once its payment has been
+      // asked about.
+      sales: await expireSales(),
     }),
     // Starts wallets whose wait is over, and retires the ones they replaced.
     "settlement-accounts": async () => ({

@@ -2,9 +2,15 @@ import { z } from "zod";
 
 import { Money, Quantity } from "./amounts";
 import type { ErrorCode } from "./errors";
-import { checkTenders, lineAmounts } from "./sale-rules";
+import {
+  checkTenders,
+  isDigital,
+  lineAmounts,
+  TENDER_METHODS,
+  type TenderMethod,
+} from "./sale-rules";
 import { zId, zMoney, zQuantity } from "./schemas";
-import type { SaleRecord } from "./sync";
+import type { DigitalSale, SaleRecord } from "./sync";
 
 /*
  * A sale as the phone records it and the server keeps it, version 2
@@ -91,7 +97,11 @@ export type SaleRecord2Wire = z.input<typeof zSaleRecord2>;
  * Whether a sale's own numbers and parts agree. The server never repairs
  * them (INV-12): a sale that does not add up is refused whole.
  */
-export function checkSaleRecord2(sale: SaleRecord2): ErrorCode | null {
+export function checkSaleRecord2(
+  sale: Omit<SaleRecord2, "tenders"> & {
+    tenders: readonly { amount: Money; id: string; method: TenderMethod }[];
+  },
+): ErrorCode | null {
   if (sale.kind === "AMOUNT_ONLY") {
     if (sale.lines.length > 0 || sale.total <= 0n) return "AMOUNT_MISMATCH";
   } else {
@@ -174,6 +184,55 @@ export function upgradeSaleRecord(old: SaleRecord): SaleRecord2 {
     ...(old.staffId ? { staffId: old.staffId } : {}),
     tenders: old.tenders.map((tender) => ({ ...tender, reference: null })),
     total: old.total,
+  };
+}
+
+/**
+ * A sale the customer pays by mobile money (design 7.9): the same record
+ * as any sale, with exactly one digital tender among its tenders. It is
+ * made online, never queued: creating it holds its stock and issues what
+ * the customer pays with. Any other tender on it (cash in hand, credit) is
+ * recorded with it and stands only once the payment is confirmed.
+ */
+export const zDigitalSaleRecord = zSaleRecord2
+  .omit({ receiptToken: true, tenders: true })
+  .extend({
+    /**
+     * Sell although the book says there is not enough free stock (S15).
+     * Honoured only where the business allows it.
+     */
+    sellAnyway: z.boolean(),
+    tenders: z
+      .array(
+        z.strictObject({
+          amount: zMoney,
+          id: zId,
+          method: z.enum(TENDER_METHODS),
+          reference: zText(80).nullable(),
+        }),
+      )
+      .min(1)
+      .max(5),
+  });
+export type DigitalSaleRecord = z.output<typeof zDigitalSaleRecord>;
+export type DigitalSaleRecordWire = z.input<typeof zDigitalSaleRecord>;
+
+/** Whether a digital sale agrees with itself, and has its one digital tender. */
+export function checkDigitalSale(sale: DigitalSaleRecord): ErrorCode | null {
+  if (sale.tenders.filter((tender) => isDigital(tender.method)).length !== 1)
+    return "VALIDATION_FAILED";
+  return checkSaleRecord2(sale);
+}
+
+/**
+ * A digital sale as the first release of the app sent it, read as the
+ * record of today: sold by the base unit, paid whole by QR, nobody named.
+ */
+export function upgradeDigitalSale(old: DigitalSale): DigitalSaleRecord {
+  return {
+    ...upgradeSaleRecord({ ...old, tenders: [] }),
+    sellAnyway: false,
+    tenders: old.tenders.map((tender) => ({ ...tender, reference: null })),
   };
 }
 

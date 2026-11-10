@@ -35,10 +35,10 @@ const DAY_MS = 24 * 60 * 60_000;
  * sale. Anything else leaves the sale flagged for a manager to look at:
  * the sale happened, so it is never refused for this.
  */
-async function approved(
+export async function approved(
   tx: Tx,
   businessId: string,
-  record: SaleRecord2,
+  record: Pick<SaleRecord2, "overrideId" | "saleId">,
   sellerId: string,
   occurredAt: Date,
 ): Promise<boolean> {

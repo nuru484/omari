@@ -42,6 +42,20 @@ export const SETTINGS = {
     max: 20,
     min: 3,
   },
+  "sale.digital_expiry_minutes": {
+    default: 15,
+    description:
+      "Minutes a sale waits for the customer to start paying by mobile money.",
+    max: 60,
+    min: 5,
+  },
+  "sale.digital_hard_cap_minutes": {
+    default: 30,
+    description:
+      "Minutes a sale waits at most, however long a payment has been in progress.",
+    max: 120,
+    min: 10,
+  },
   "sign_in.wrong_passwords.address": {
     default: 30,
     description:
