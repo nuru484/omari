@@ -1,4 +1,9 @@
-import { AppError, type DeviceView, newId } from "@omari/core";
+import {
+  AppError,
+  type CurrentDevice,
+  type DeviceView,
+  newId,
+} from "@omari/core";
 
 import { writeAudit } from "../../platform/audit";
 import {
@@ -290,14 +295,9 @@ export const revokeDevice = (
  * how the app decides between setting the phone up, waiting for approval
  * and the counter.
  */
-export async function currentDevice(session: Session): Promise<{
-  branchId: string;
-  businessId: string;
-  code: string;
-  id: string;
-  name: null | string;
-  status: DeviceView["status"];
-} | null> {
+export async function currentDevice(
+  session: Session,
+): Promise<CurrentDevice | null> {
   if (!session.installationHash) return null;
   const device = await deviceByInstallation(
     session.installationHash,

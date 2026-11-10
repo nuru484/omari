@@ -39,6 +39,17 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE sales ADD COLUMN pay_state TEXT;
   ALTER TABLE sales ADD COLUMN pay_token TEXT;
   `,
+  // The branch's staff who can be switched to on this phone, with what
+  // checks each PIN offline and how many wrong tries they have had here
+  // (design 6.2). A sale remembers who made it.
+  `
+  CREATE TABLE staff (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL,
+    pin_salt TEXT NOT NULL, pin_verifier TEXT NOT NULL,
+    failures INTEGER NOT NULL DEFAULT 0
+  );
+  ALTER TABLE sales ADD COLUMN staff_id TEXT;
+  `,
 ];
 
 export async function migrate(

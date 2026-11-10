@@ -75,6 +75,7 @@ export {
   type BranchView,
   can,
   canManageRole,
+  type CurrentDevice,
   DEVICE_STATUSES,
   type DeviceStatus,
   type DeviceView,

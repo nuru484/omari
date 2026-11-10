@@ -23,7 +23,7 @@ This also installs the git hooks: lint-staged on commit, the message rules on th
 ```bash
 cp apps/api/.env.example apps/api/.env   # the local passwords in it are fine as they are
 npm run db:setup -w @omari/api           # once: roles, the omari and omari_test databases, migrations
-npm run seed -w @omari/api               # a demo shop, one phone (K7) and one stocked product; writes the phone's token to apps/mobile/.env
+npm run seed -w @omari/api               # after a business is approved: puts a demo product with stock in each of its branches
 npm run api                              # API on :4000: /health, /ready
 npm run worker                           # outbox relay and scheduled jobs
 ```
@@ -109,9 +109,13 @@ The phone runs a development build: the app with its native parts (SQLCipher, Se
 
    Apply for a business: after sign-up the app opens on Set up your business. Start, then do the six steps: business details, first branch, Ghana Card (number and a photo of each side), selfie, business documents, payout wallet. The wallet's code prints in the API's terminal like the sign-in code. Answers are saved step by step, so signing out and back in carries on. Agree to the terms and send. The screen then says the application is being reviewed and nothing can be changed. Decide it from the terminal (section 2, `npm run review`): `approve` opens Home by itself when the app comes to the front or is pulled down, `more SELFIE "..."` shows the message and reopens only that step, `reject "..."` shows the reason and offers a new application. Installing these screens needs a fresh development build, because the camera packages are native.
 
-5. On Home, open Phone checks. Every line must say Passed: the encrypted store, the sale rules on the phone's own engine, and the server. Kit reference shows each component in each state.
+5. Set up the phone: once the business is approved the app asks for two things before the counter opens. Choose your PIN (six digits, typed twice; `111111` and `123456` are refused). Then Set up this phone: with one branch there is nothing to choose, so name the phone and continue. The owner's own phone works at once, and Home opens. Closing and reopening the app now asks for the PIN first.
 
-6. Sell: run `npm run seed -w @omari/api` and restart the bundler, so the phone has its token. Home then shows the shop's name. Open Sell, tap Milo 400g twice, take cash. Sales shows the sale as Recorded, and the server has it within a moment. Then turn on airplane mode, sell again (the sale shows Waiting to sync and Home counts it), turn airplane mode off: it syncs by itself.
+   On Home, open Phone checks. Every line must say Passed: the encrypted store, the sale rules on the phone's own engine, and the server. Kit reference shows each component in each state.
+
+6. Sell: run `npm run seed -w @omari/api`, then pull down on Home so the phone fetches the product. Home shows the shop's name. Open Sell, tap Milo 400g twice, take cash. Sales shows the sale as Recorded, and the server has it within a moment. Then turn on airplane mode, sell again (the sale shows Waiting to sync and Home counts it), turn airplane mode off: it syncs by itself.
+
+   Staff and a second phone: on Home open Staff, Invite someone, and give a second Ghana number as a Cashier. On a second phone (or after signing out), create an account with that number: the start screen shows the invitation. Join, choose a PIN, set up the phone. It says Waiting for approval. On the owner's phone open Phones, tap the waiting phone, Approve; pull down on the second phone and its counter opens. Back on the owner's phone pull down on Home, tap Switch staff, choose the cashier and enter the cashier's PIN: the next sale is theirs. Five wrong PINs lock that person on that phone until a manager resets their PIN (Staff, the person, Reset their PIN) and they choose a new one. Removing a phone in Phones stops it at its next sync. Transfer ownership asks for a texted code, then waits for `npm run review -w @omari/api -- transfer`.
 
 7. Mobile money by QR: start the web app too (section 3) and keep the phone online. Add `MEMORY_PROVIDER_SECRET` and `MEMORY_PROVIDER_CONFIRM_MS` to `apps/api/.env` from `.env.example` if they are missing, and restart the API. Open Sell, tap a product, choose Mobile money by QR. Scan the code with a second phone on the same Wi-Fi: the payment page names the shop and the amount. Enter any Ghana number and a network, and pay. The test provider approves after four seconds: the page turns to Paid, and the cashier's phone shows the green Paid screen. Nobody is charged: no real provider is connected.
 

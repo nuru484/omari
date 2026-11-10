@@ -5,6 +5,7 @@ import { type Api, ApiError } from "./api";
 import type { Db } from "./db/db";
 import { getMeta, setMeta } from "./db/schema";
 import { countQueued, queuedOps } from "./sales";
+import { saveStaff } from "./staff";
 
 const zResults = z.object({
   results: z.array(
@@ -59,6 +60,17 @@ const zPage = z.object({
   business: z.object({ name: z.string() }),
   branch: z.object({ name: z.string() }),
   device: z.object({ code: z.string() }),
+  /** The membership of the person signed in on this phone. */
+  me: zId,
+  staff: z.array(
+    z.object({
+      id: zId,
+      name: z.string(),
+      pinSalt: z.string(),
+      pinVerifier: z.string(),
+      role: z.enum(["OWNER", "MANAGER", "CASHIER", "STOCK_KEEPER"]),
+    }),
+  ),
   variants: z.array(
     z.object({
       id: zId,
@@ -93,6 +105,7 @@ export async function pullCatalogue(db: Db, api: Api): Promise<void> {
         deviceCode: page.device.code,
       };
       await setMeta(db, "shop", JSON.stringify(shop));
+      await saveStaff(db, page.me, page.staff);
       for (const variant of page.variants)
         await db.run(
           "INSERT INTO variants (id, name, price, on_hand) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, price = excluded.price, on_hand = excluded.on_hand",

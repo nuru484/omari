@@ -1,16 +1,21 @@
+import { can, localPhone, type Permission } from "@omari/core";
 import { useNetInfo } from "@react-native-community/netinfo";
-import { router } from "expo-router";
+import { type Href, router } from "expo-router";
 
-import { localPhone } from "../lib/auth-form";
+import { roleWord } from "../lib/manage";
+import { placeFor } from "../lib/onboarding";
 import {
-  HAS_DEVICE,
+  lock,
   session,
   sync,
+  useLocal,
+  useMemberships,
   usePerson,
   useRelease,
   useShop,
   useSync,
 } from "../lib/runtime";
+import { activeStaff } from "../lib/staff";
 import { confirm } from "../ui/confirm";
 import {
   Banknote,
@@ -18,8 +23,21 @@ import {
   LayoutGrid,
   LogOut,
   ReceiptText,
+  ShieldCheck,
 } from "../ui/icons";
 import { Banner, Body, Row, Screen, SectionTitle } from "../ui/kit";
+
+/** "Up to date", "3 waiting to sync" or "Offline": always in words (UI-SPEC 2.1). */
+function syncLine(
+  online: boolean,
+  state: { error: string | null; running: boolean; waiting: number },
+): string {
+  if (state.waiting > 0)
+    return `${String(state.waiting)} waiting to sync${online ? "" : ". Offline"}`;
+  if (!online || state.error === "OFFLINE") return "Offline";
+  if (state.running) return "Syncing";
+  return state.error ? "Could not sync. Pull down to try again." : "Up to date";
+}
 
 async function signOut(waiting: number) {
   const sure = await confirm({
@@ -34,17 +52,38 @@ async function signOut(waiting: number) {
   if (sure) await session.signOut();
 }
 
-/** "Up to date", "3 waiting to sync" or "Offline": always in words (UI-SPEC 2.1). */
-function syncLine(
-  online: boolean,
-  state: { error: string | null; running: boolean; waiting: number },
-): string {
-  if (state.waiting > 0)
-    return `${String(state.waiting)} waiting to sync${online ? "" : ". Offline"}`;
-  if (!online || state.error === "OFFLINE") return "Offline";
-  if (state.running) return "Syncing";
-  return state.error ? "Could not sync. Pull down to try again." : "Up to date";
-}
+/** What a member may manage, each shown only to a role that holds its permission. */
+const MANAGE: {
+  detail: string;
+  href: Href;
+  permission: Permission;
+  title: string;
+}[] = [
+  {
+    detail: "Invite people, change what they can do, reset a PIN",
+    href: "/manage/staff",
+    permission: "staff.manage",
+    title: "Staff",
+  },
+  {
+    detail: "Approve, rename or remove a phone",
+    href: "/manage/devices",
+    permission: "device.manage",
+    title: "Phones",
+  },
+  {
+    detail: "Add a branch, change one, or close it",
+    href: "/manage/branches",
+    permission: "branch.manage",
+    title: "Branches",
+  },
+  {
+    detail: "Hand the business to someone else",
+    href: "/manage/transfer",
+    permission: "ownership.transfer",
+    title: "Transfer ownership",
+  },
+];
 
 export default function Home() {
   const net = useNetInfo();
@@ -53,9 +92,20 @@ export default function Home() {
   const shop = useShop();
   const state = useSync();
   const person = usePerson();
+  const memberships = useMemberships();
+  const active = useLocal(activeStaff);
+  const { businessId } = placeFor(memberships ?? []);
+  const me = memberships?.find((m) => m.businessId === businessId);
+  // What is shown follows whoever is active on the phone, not who signed in.
+  const role = active?.role ?? me?.role;
+  const sells = role !== undefined && can(role, "sale.create");
+  const manageable = role
+    ? MANAGE.filter((item) => can(role, item.permission))
+    : [];
+
   return (
     <Screen
-      title={shop?.business ?? "Omari"}
+      title={shop?.business ?? me?.name ?? "Omari"}
       {...(shop ? { subtitle: shop.branch } : {})}
       onRefresh={sync}
     >
@@ -75,18 +125,13 @@ export default function Home() {
           }}
         />
       ) : null}
-      {!HAS_DEVICE ? (
-        <Banner
-          tone="info"
-          text="This phone is not set up yet. Run the seed, then restart the bundler."
-        />
-      ) : (
+      <Body muted>{syncLine(online, state)}</Body>
+      {sells ? (
         <>
-          <Body muted>{syncLine(online, state)}</Body>
           <Row
             icon={Banknote}
             title="Sell"
-            detail="Take cash for what you sell"
+            detail="Take cash or mobile money for what you sell"
             onPress={() => {
               router.push("/sell");
             }}
@@ -100,11 +145,43 @@ export default function Home() {
             }}
           />
         </>
-      )}
+      ) : null}
+
+      <SectionTitle>On this phone</SectionTitle>
+      <Body muted>
+        {active
+          ? `${active.name}, ${roleWord(active.role)}`
+          : "Nobody has entered a PIN on this phone yet."}
+      </Body>
+      <Row
+        icon={ShieldCheck}
+        title="Switch staff"
+        detail="Hand this phone to a colleague. They enter their PIN."
+        onPress={lock}
+      />
+
+      {manageable.length > 0 ? <SectionTitle>Manage</SectionTitle> : null}
+      {manageable.map((item) => (
+        <Row
+          key={item.title}
+          title={item.title}
+          detail={item.detail}
+          onPress={() => {
+            router.push(item.href);
+          }}
+        />
+      ))}
+
       <SectionTitle>Account</SectionTitle>
       {person ? (
         <Body muted>{`Signed in as ${localPhone(person.phone)}`}</Body>
       ) : null}
+      <Row
+        title="Change my PIN"
+        onPress={() => {
+          router.push("/manage/pin");
+        }}
+      />
       <Row
         icon={LogOut}
         title="Sign out"

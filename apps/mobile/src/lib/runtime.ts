@@ -1,19 +1,34 @@
-import type { MembershipView, OnboardingView, PersonView } from "@omari/core";
+import type {
+  CurrentDevice,
+  MembershipView,
+  OnboardingView,
+  PersonView,
+} from "@omari/core";
 import NetInfo from "@react-native-community/netinfo";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
 import * as Crypto from "expo-crypto";
+import * as LocalAuthentication from "expo-local-authentication";
 import * as SecureStore from "expo-secure-store";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
-import { createApi } from "./api";
+import { type Api, createApi } from "./api";
 import type { Db } from "./db/db";
 import { openDb } from "./db/expo";
 import { getMeta, setMeta } from "./db/schema";
+import { createManage } from "./manage";
 import { createOnboarding, placeFor } from "./onboarding";
 import { checkRelease, type Release } from "./release";
 import { createSession } from "./session";
+import {
+  listLocalStaff,
+  type PinVerdict,
+  setBiometrics,
+  unlockWithoutPin,
+  unlockWithPin,
+  usesBiometrics,
+} from "./staff";
 import { readShop, type Shop, syncNow, type SyncState } from "./sync";
 
 /** The installed build's version, which is what the stores and the API's minimum speak of. */
@@ -33,16 +48,8 @@ export const API_URL =
 export const PAY_URL =
   process.env.EXPO_PUBLIC_PAY_URL ??
   (bundlerHost ? `http://${bundlerHost}:3000/pay` : "");
-// ponytail: the local seed hands the phone its token through .env. Signing
-// in and activating a phone replace this (build plan 1.1, 1.3).
-const DEVICE_TOKEN = process.env.EXPO_PUBLIC_DEV_DEVICE_TOKEN ?? "";
-export const HAS_DEVICE = DEVICE_TOKEN !== "";
-
-export const api = createApi({
-  appVersion: APP_VERSION,
-  baseUrl: API_URL,
-  ...(HAS_DEVICE ? { token: DEVICE_TOKEN } : {}),
-});
+/** Calls that need nobody signed in: signing in itself, and the version check. */
+const publicApi = createApi({ appVersion: APP_VERSION, baseUrl: API_URL });
 
 interface State {
   /** The application being filled in or waited on; null until read. */
@@ -54,6 +61,13 @@ interface State {
   memberships: MembershipView[] | null;
   /** The server could not be asked and this phone remembers no answer. */
   membershipsUnknown: boolean;
+  /**
+   * What this phone is registered as: undefined until the server, or this
+   * phone's memory, has answered; null when it is not registered.
+   */
+  device: CurrentDevice | null | undefined;
+  /** The counter is shut until someone on this phone gives their PIN. */
+  locked: boolean;
   /** Who is signed in on this phone. */
   person: null | PersonView;
   release: Release;
@@ -65,6 +79,8 @@ interface State {
 
 let state: State = {
   application: null,
+  device: undefined,
+  locked: false,
   memberships: null,
   membershipsUnknown: false,
   person: null,
@@ -97,7 +113,7 @@ async function installationId(): Promise<string> {
 
 /** The person's sign-in, kept in the Android Keystore or iOS Keychain. */
 export const session = createSession({
-  api: createApi({ appVersion: APP_VERSION, baseUrl: API_URL }),
+  api: publicApi,
   installationId,
   onChange: (person) => {
     set({ person });
@@ -112,7 +128,99 @@ export const session = createSession({
   },
 });
 
+/**
+ * Calls as the person signed in on this phone, which is also how the phone
+ * itself is known: it is registered by its install, and whichever member is
+ * signed in acts through it.
+ */
+export const api: Api = {
+  request: (method, path, body) => session.request(method, path, body),
+};
+
 export const onboarding = createOnboarding(session);
+export const manage = createManage(session);
+
+const DEVICE_ITEM = "device";
+
+/**
+ * Asks the server what this phone is registered as. With no network the
+ * last answer stands, so a registered phone keeps opening the counter.
+ */
+export async function refreshDevice(): Promise<void> {
+  const person = session.person();
+  if (!person) return;
+  const db = await openDb();
+  try {
+    const device = await manage.device();
+    await setMeta(
+      db,
+      DEVICE_ITEM,
+      JSON.stringify({ device, personId: person.id }),
+    );
+    if (session.person()?.id === person.id) set({ device });
+  } catch {
+    if (state.device !== undefined) return;
+    try {
+      const stored = JSON.parse((await getMeta(db, DEVICE_ITEM)) ?? "null") as {
+        device: CurrentDevice | null;
+        personId: string;
+      } | null;
+      if (stored?.personId === person.id) set({ device: stored.device });
+    } catch {
+      // Nothing remembered: the phone stays unknown until the server answers.
+    }
+  }
+}
+
+const sha256 = (text: string) =>
+  Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, text);
+
+/** Shuts the counter until someone gives their PIN: to switch staff, or after time away. */
+export function lock(): void {
+  set({ locked: true });
+}
+
+/** Makes a member the active one on this phone, by their PIN, with no network. */
+export async function unlock(
+  staffId: string,
+  pin: string,
+): Promise<PinVerdict> {
+  const verdict = await unlockWithPin(await openDb(), staffId, pin, sha256);
+  if (verdict === "OK") set({ locked: false });
+  else set({});
+  return verdict;
+}
+
+/** Whether this phone can recognise a fingerprint or face, and has one enrolled. */
+export const canUseBiometrics = async (): Promise<boolean> =>
+  (await LocalAuthentication.hasHardwareAsync()) &&
+  (await LocalAuthentication.isEnrolledAsync());
+
+export const prefersBiometrics = async (staffId: string): Promise<boolean> =>
+  usesBiometrics(await openDb(), staffId);
+
+export const chooseBiometrics = async (
+  staffId: string,
+  on: boolean,
+): Promise<void> => setBiometrics(await openDb(), staffId, on);
+
+/**
+ * Makes a member active once the phone itself has recognised them, for a
+ * member who chose that on this phone. False when they did not, or the
+ * phone did not recognise them.
+ */
+export async function unlockByBiometrics(staffId: string): Promise<boolean> {
+  const db = await openDb();
+  if (!(await usesBiometrics(db, staffId))) return false;
+  const { success } = await LocalAuthentication.authenticateAsync({
+    cancelLabel: "Use PIN",
+    promptMessage: "Unlock Omari",
+  });
+  if (!success) return false;
+  await unlockWithoutPin(db, staffId);
+  set({ locked: false });
+  return true;
+}
 
 const MEMBERSHIPS_ITEM = "memberships";
 
@@ -148,6 +256,7 @@ export async function refreshMemberships(): Promise<void> {
     );
     if (session.person()?.id === person.id)
       set({ memberships: list, membershipsUnknown: false });
+    if (placeFor(list).place === "HOME") await refreshDevice();
   } catch {
     if (state.memberships !== null || session.person()?.id !== person.id)
       return;
@@ -185,7 +294,13 @@ let servedPerson: null | string = null;
 function personChanged(person: null | PersonView): void {
   if ((person?.id ?? null) === servedPerson) return;
   servedPerson = person?.id ?? null;
-  set({ application: null, memberships: null, membershipsUnknown: false });
+  set({
+    application: null,
+    device: undefined,
+    locked: false,
+    memberships: null,
+    membershipsUnknown: false,
+  });
   if (person) void refreshMemberships();
 }
 
@@ -199,13 +314,16 @@ export async function boot(): Promise<void> {
     const remembered = await rememberedMemberships(person.id);
     if (remembered && state.memberships === null)
       set({ memberships: remembered, membershipsUnknown: false });
+    if (state.device === undefined) await refreshDevice();
+    // A phone with staff on it opens shut: whoever picks it up gives a PIN.
+    if ((await listLocalStaff(db)).length > 0) set({ locked: true });
   }
   set({ shop: await readShop(db) });
   void sync();
 }
 
 export async function refreshRelease(): Promise<Release> {
-  const release = await checkRelease(await openDb(), api, APP_VERSION);
+  const release = await checkRelease(await openDb(), publicApi, APP_VERSION);
   set({ release });
   return release;
 }
@@ -233,10 +351,15 @@ export function sync(): Promise<void> {
     do {
       set({ sync: { ...state.sync, running: true } });
       const db = await openDb();
-      const result = HAS_DEVICE
-        ? await syncNow(db, api)
-        : { error: "UNAUTHENTICATED", waiting: 0 };
-      await checkRelease(db, api, APP_VERSION).then((release) => {
+      // Only a phone registered and approved has anything to sync.
+      const result =
+        state.device?.status === "ACTIVE"
+          ? await syncNow(db, api)
+          : { error: null, waiting: 0 };
+      // The server refused the phone or the member: ask again where it stands.
+      if (result.error?.startsWith("DEVICE_") || result.error === "FORBIDDEN")
+        await refreshMemberships();
+      await checkRelease(db, publicApi, APP_VERSION).then((release) => {
         set({ release });
       });
       set({ shop: await readShop(db), sync: { ...result, running: false } });
@@ -256,6 +379,8 @@ const useStore = <T>(pick: (state: State) => T): T =>
   useSyncExternalStore(subscribe, () => pick(state));
 
 export const useApplication = () => useStore((s) => s.application);
+export const useDevice = () => useStore((s) => s.device);
+export const useLocked = () => useStore((s) => s.locked);
 export const useMemberships = () => useStore((s) => s.memberships);
 export const useMembershipsUnknown = () =>
   useStore((s) => s.membershipsUnknown);
@@ -284,14 +409,30 @@ export function useLocal<T>(read: (db: Db) => Promise<T>): T | null {
   return value;
 }
 
+/** How long the app may be out of sight before it asks for a PIN again. */
+const LOCK_AFTER_MS = 2 * 60_000;
+
 /**
  * Sync never depends on background work, which phone makers kill: it runs
  * when the app comes to the front, when the network returns, and every five
  * minutes while the app is open (design 5.6).
  */
 export function startSyncTriggers(): () => void {
+  let leftAt: null | number = null;
   const appState = AppState.addEventListener("change", (next) => {
-    if (next !== "active") return;
+    if (next !== "active") {
+      leftAt ??= Date.now();
+      return;
+    }
+    // Put down for a while, the phone shuts: the next person gives a PIN.
+    const away = leftAt === null ? 0 : Date.now() - leftAt;
+    leftAt = null;
+    if (away > LOCK_AFTER_MS)
+      void openDb()
+        .then(listLocalStaff)
+        .then((staff) => {
+          if (staff.length > 0) lock();
+        });
     void sync();
     // A decision on the application may have come while the app was away.
     void refreshMemberships()

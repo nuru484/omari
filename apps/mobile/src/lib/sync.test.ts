@@ -125,6 +125,8 @@ const page = (variants: unknown[], next: string | null = null) => ({
   business: { name: "Adwoa's Provisions" },
   branch: { name: "Main shop" },
   device: { code: "K7" },
+  me: "01900000-0000-7000-8000-00000000000a",
+  staff: [],
   variants,
   next,
 });

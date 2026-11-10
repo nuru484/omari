@@ -1,0 +1,300 @@
+import type { AddressInfo } from "node:net";
+
+import { merchantCode, newId } from "@omari/core";
+import { createHash, randomInt, randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import type { Api } from "../../../../mobile/src/lib/api";
+
+import { createApi } from "../../../../mobile/src/lib/api";
+import { createManage, setupStep } from "../../../../mobile/src/lib/manage";
+import {
+  createOnboarding,
+  placeFor,
+} from "../../../../mobile/src/lib/onboarding";
+import { queuedOps, recordCashSale } from "../../../../mobile/src/lib/sales";
+import { createSession } from "../../../../mobile/src/lib/session";
+import {
+  activeStaff,
+  listLocalStaff,
+  type Sha256,
+  unlockWithPin,
+} from "../../../../mobile/src/lib/staff";
+import { readShop, syncNow } from "../../../../mobile/src/lib/sync";
+import { testDb } from "../../../../mobile/test/node-db";
+import { lastCode, newPhone } from "../../../test/person";
+import { createApp } from "../../app";
+import { appDb, opsDb, withTenant } from "../../platform/db";
+import { mountRoutes } from "../../routes";
+
+/*
+ * Phase 1's exit path with the phones' own code against the real API over
+ * HTTP: an approved owner sets up their phone, adds a cashier who activates
+ * a second phone, and staff switch by PIN.
+ */
+const server = createApp({
+  mount: mountRoutes,
+  ready: () => Promise.resolve(true),
+}).listen(0);
+let baseUrl = "";
+
+beforeAll(() => {
+  baseUrl = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
+});
+afterAll(async () => {
+  server.close();
+  await Promise.all([opsDb.$disconnect(), appDb.$disconnect()]);
+});
+
+const sha256: Sha256 = (text) =>
+  Promise.resolve(createHash("sha256").update(text).digest("hex"));
+
+/** A phone someone has signed up on: its session, local store and clients. */
+async function phone(number = newPhone()) {
+  const ip = `10.${String(randomInt(256))}.${String(randomInt(256))}.${String(randomInt(1, 255))}`;
+  let stored: null | string = null;
+  const installationId = randomUUID();
+  const session = createSession({
+    api: createApi({
+      appVersion: "0.1.0",
+      baseUrl,
+      fetch: (input, init) => {
+        const headers = new Headers(init?.headers);
+        headers.set("X-Forwarded-For", ip);
+        return fetch(input, { ...init, headers });
+      },
+      timeoutMs: 15_000,
+    }),
+    installationId: () => Promise.resolve(installationId),
+    vault: {
+      get: () => Promise.resolve(stored),
+      set: (value) => {
+        stored = value;
+        return Promise.resolve();
+      },
+    },
+  });
+  await session.sendCode(number, "SIGN_UP");
+  await session.signUp({
+    code: lastCode(number),
+    password: "kofi1234",
+    phone: number,
+  });
+  const api: Api = {
+    request: (method, path, body) => session.request(method, path, body),
+  };
+  return {
+    api,
+    db: await testDb(),
+    manage: createManage(session),
+    number,
+    onboarding: createOnboarding(session),
+    personId: session.person()?.id ?? "",
+  };
+}
+
+/** An approved business with one stocked product, owned by whoever holds this phone. */
+async function approvedShop(personId: string) {
+  const businessId = newId();
+  const branchId = newId();
+  const productId = newId();
+  const variantId = newId();
+  await opsDb.$transaction([
+    opsDb.business.create({
+      data: {
+        id: businessId,
+        merchantCode: merchantCode(),
+        name: "Adwoa's Provisions",
+        status: "APPROVED",
+      },
+    }),
+    opsDb.branch.create({
+      data: { businessId, id: branchId, name: "Main shop" },
+    }),
+    opsDb.membership.create({
+      data: { businessId, id: newId(), name: "Adwoa", personId, role: "OWNER" },
+    }),
+    opsDb.product.create({
+      data: { businessId, id: productId, name: "Milo 400g" },
+    }),
+    opsDb.variant.create({
+      data: { businessId, id: variantId, price: 4500n, productId },
+    }),
+    opsDb.stockPosition.create({
+      data: { branchId, businessId, onHand: 20_000n, variantId },
+    }),
+  ]);
+  return { branchId, businessId, variantId };
+}
+
+const sellers = (businessId: string) =>
+  withTenant(businessId, (tx) =>
+    tx.sale.findMany({
+      orderBy: { number: "asc" },
+      select: { number: true, seller: { select: { name: true } } },
+    }),
+  );
+
+describe("an owner and a cashier on their phones", () => {
+  it("the owner sets up a phone, the cashier activates a second one, and staff switch by PIN", async () => {
+    // The owner, already approved, opens the app: PIN first, then this phone.
+    const owner = await phone();
+    const shop = await approvedShop(owner.personId);
+    const basket = [{ quantity: "1000", variantId: shop.variantId }];
+    const mine = async () => {
+      const memberships = await owner.onboarding.memberships();
+      const at = placeFor(memberships);
+      const membership = memberships.find(
+        (m) => m.businessId === at.businessId,
+      );
+      if (!membership) throw new Error("no membership");
+      return { at, membership };
+    };
+
+    const first = await mine();
+    expect(first.at).toEqual({ businessId: shop.businessId, place: "HOME" });
+    expect(setupStep(first.membership, await owner.manage.device())).toBe(
+      "PIN",
+    );
+    await owner.manage.setPin(shop.businessId, "482915");
+    expect(setupStep((await mine()).membership, null)).toBe("PHONE");
+
+    const registered = await owner.manage.registerDevice(shop.businessId, {
+      branchId: shop.branchId,
+      name: "Counter phone",
+    });
+    // The owner's own phone needs nobody's approval.
+    expect(registered.status).toBe("ACTIVE");
+    expect(
+      setupStep((await mine()).membership, await owner.manage.device()),
+    ).toBe("READY");
+
+    // It syncs as the owner's session: no seeded token anywhere.
+    expect(await syncNow(owner.db, owner.api)).toEqual({
+      error: null,
+      waiting: 0,
+    });
+    expect(await readShop(owner.db)).toMatchObject({
+      business: "Adwoa's Provisions",
+      deviceCode: registered.code,
+    });
+    expect(await listLocalStaff(owner.db)).toEqual([
+      {
+        id: first.membership.membershipId,
+        locked: false,
+        name: "Adwoa",
+        role: "OWNER",
+      },
+    ]);
+
+    // The owner invites a cashier, who signs up on a second phone.
+    const cashierNumber = newPhone();
+    await owner.manage.invite(shop.businessId, {
+      allBranches: true,
+      branchIds: [],
+      name: "Kofi",
+      phone: cashierNumber,
+      role: "CASHIER",
+    });
+    const cashier = await phone(cashierNumber);
+    expect(placeFor(await cashier.onboarding.memberships())).toEqual({
+      businessId: null,
+      place: "APPLY",
+    });
+    const [offer] = await cashier.manage.myInvitations();
+    expect(offer).toMatchObject({
+      businessName: "Adwoa's Provisions",
+      role: "CASHIER",
+    });
+    if (!offer) throw new Error("no offer");
+
+    await cashier.manage.acceptInvitation(offer);
+
+    const [joined] = await cashier.onboarding.memberships();
+    if (!joined) throw new Error("not a member");
+    expect(placeFor([joined]).place).toBe("HOME");
+    expect(setupStep(joined, null)).toBe("PIN");
+    await cashier.manage.setPin(shop.businessId, "719203");
+    const waiting = await cashier.manage.registerDevice(shop.businessId, {
+      branchId: shop.branchId,
+      name: "Kofi's phone",
+    });
+    expect(waiting.status).toBe("PENDING");
+    expect(
+      setupStep({ ...joined, hasPin: true }, await cashier.manage.device()),
+    ).toBe("WAITING");
+    // Until it is approved, the second phone gets nothing.
+    expect((await syncNow(cashier.db, cashier.api)).error).toBe(
+      "DEVICE_PENDING",
+    );
+
+    // The owner sees it waiting in Phones, and approves it.
+    const phones = await owner.manage.devices(shop.businessId);
+    expect(phones.map((device) => [device.name, device.status])).toEqual([
+      ["Kofi's phone", "PENDING"],
+      ["Counter phone", "ACTIVE"],
+    ]);
+    await owner.manage.approveDevice(shop.businessId, waiting.id);
+
+    expect(await syncNow(cashier.db, cashier.api)).toEqual({
+      error: null,
+      waiting: 0,
+    });
+    // The cashier's phone holds the cashier, and not the owner above them.
+    expect(
+      (await listLocalStaff(cashier.db)).map((member) => member.name),
+    ).toEqual(["Kofi"]);
+
+    // Each sells on their own phone, with their own PIN and no network needed.
+    expect(
+      await unlockWithPin(cashier.db, joined.membershipId, "719203", sha256),
+    ).toBe("OK");
+    await recordCashSale(cashier.db, waiting.code, basket);
+    expect(
+      await unlockWithPin(
+        owner.db,
+        first.membership.membershipId,
+        "482915",
+        sha256,
+      ),
+    ).toBe("OK");
+    await recordCashSale(owner.db, registered.code, basket);
+
+    // On the owner's shared phone, the cashier takes over by PIN.
+    await syncNow(owner.db, owner.api);
+    expect(
+      (await listLocalStaff(owner.db)).map((member) => member.name),
+    ).toEqual(["Adwoa", "Kofi"]);
+    expect(
+      await unlockWithPin(owner.db, joined.membershipId, "482915", sha256),
+    ).toBe("WRONG");
+    expect((await activeStaff(owner.db))?.name).toBe("Adwoa");
+    expect(
+      await unlockWithPin(owner.db, joined.membershipId, "719203", sha256),
+    ).toBe("OK");
+    await recordCashSale(owner.db, registered.code, basket);
+    expect(await queuedOps(owner.db)).toHaveLength(1);
+
+    await syncNow(owner.db, owner.api);
+    await syncNow(cashier.db, cashier.api);
+
+    // Every sale carries the name of whoever was active when it was made.
+    const made = await sellers(shop.businessId);
+    expect(
+      made.map((sale) => [sale.number.slice(0, 2), sale.seller?.name]).sort(),
+    ).toEqual(
+      [
+        [waiting.code, "Kofi"],
+        [registered.code, "Adwoa"],
+        [registered.code, "Kofi"],
+      ].sort(),
+    );
+
+    // A revoked phone stops working at its next contact.
+    await owner.manage.revokeDevice(shop.businessId, waiting.id);
+    expect((await syncNow(cashier.db, cashier.api)).error).toBe(
+      "DEVICE_REVOKED",
+    );
+    expect(await cashier.manage.device()).toBeNull();
+  });
+});

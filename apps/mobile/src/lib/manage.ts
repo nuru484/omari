@@ -1,0 +1,199 @@
+import type {
+  BranchView,
+  CurrentDevice,
+  DeviceView,
+  InvitationView,
+  MemberRole,
+  MembershipStatus,
+  MembershipView,
+  OtpSent,
+  StaffView,
+} from "@omari/core";
+
+import { formatDate } from "./format";
+import type { Session } from "./session";
+
+export interface BranchInput {
+  digitalAddress: null | string;
+  location: string;
+  name: string;
+}
+
+export interface StaffInput {
+  allBranches: boolean;
+  branchIds: string[];
+  name: string;
+  role: Exclude<MemberRole, "OWNER">;
+}
+
+/** The server's side of a business's staff, branches and phones, as the signed-in member. */
+export function createManage(session: Pick<Session, "request">) {
+  const at = (businessId: string, rest: string) =>
+    `/businesses/${businessId}${rest}`;
+  const get = (path: string) => session.request("GET", path);
+  const post = (path: string, body?: unknown) =>
+    session.request("POST", path, body);
+  const put = (path: string, body: unknown) =>
+    session.request("PUT", path, body);
+
+  /** Follows a list's pages to the end. A business has few of any of these. */
+  async function all<T>(path: string, key: string): Promise<T[]> {
+    const items: T[] = [];
+    let after: null | string = null;
+    do {
+      const page = (await get(after ? `${path}?after=${after}` : path)) as {
+        next?: null | string;
+      } & Record<string, T[]>;
+      items.push(...(page[key] ?? []));
+      after = page.next ?? null;
+    } while (after);
+    return items;
+  }
+
+  return {
+    acceptInvitation: async (offer: InvitationView): Promise<void> => {
+      await post(`/me/invitations/${offer.businessId}/${offer.id}/accept`);
+    },
+    approveDevice: async (businessId: string, deviceId: string) =>
+      (await post(
+        at(businessId, `/devices/${deviceId}/approve`),
+      )) as DeviceView,
+    branches: (businessId: string) =>
+      all<BranchView>(at(businessId, "/branches"), "branches"),
+    cancelInvitation: async (businessId: string, id: string): Promise<void> => {
+      await post(at(businessId, `/invitations/${id}/cancel`));
+    },
+    cancelTransfer: async (businessId: string): Promise<void> => {
+      await post(at(businessId, "/ownership-transfer/cancel"));
+    },
+    closeBranch: async (businessId: string, branchId: string) =>
+      (await post(at(businessId, `/branches/${branchId}/close`))) as BranchView,
+    /** What this phone is registered as, or null when it is not. */
+    async device(): Promise<CurrentDevice | null> {
+      return ((await get("/me/device")) as { device: CurrentDevice | null })
+        .device;
+    },
+    devices: (businessId: string) =>
+      all<DeviceView>(at(businessId, "/devices"), "devices"),
+    invitations: (businessId: string) =>
+      all<InvitationView>(at(businessId, "/invitations"), "invitations"),
+    invite: async (businessId: string, input: { phone: string } & StaffInput) =>
+      (await post(at(businessId, "/invitations"), input)) as InvitationView,
+    myInvitations: () => all<InvitationView>("/me/invitations", "invitations"),
+    registerDevice: async (
+      businessId: string,
+      input: { branchId: string; name: string },
+    ) => (await post(at(businessId, "/devices"), input)) as DeviceView,
+    renameDevice: async (businessId: string, deviceId: string, name: string) =>
+      (await put(at(businessId, `/devices/${deviceId}`), {
+        name,
+      })) as DeviceView,
+    /** Asks for the code a sensitive change needs; `stepUp` returns it. */
+    requestStepUp: async () => (await post("/auth/step-up")) as OtpSent,
+    resetPin: async (
+      businessId: string,
+      membershipId: string,
+    ): Promise<void> => {
+      await post(at(businessId, `/staff/${membershipId}/pin-reset`));
+    },
+    revokeDevice: async (businessId: string, deviceId: string) =>
+      (await post(at(businessId, `/devices/${deviceId}/revoke`))) as DeviceView,
+    saveBranch: async (
+      businessId: string,
+      input: BranchInput,
+      branchId?: string,
+    ) =>
+      (branchId
+        ? await put(at(businessId, `/branches/${branchId}`), input)
+        : await post(at(businessId, "/branches"), input)) as BranchView,
+    setPin: async (businessId: string, pin: string): Promise<void> => {
+      await put(at(businessId, "/pin"), { pin });
+    },
+    setStanding: async (
+      businessId: string,
+      membershipId: string,
+      status: MembershipStatus,
+    ): Promise<void> => {
+      await put(at(businessId, `/staff/${membershipId}/standing`), { status });
+    },
+    staff: (businessId: string) =>
+      all<StaffView>(at(businessId, "/staff"), "staff"),
+    stepUp: async (code: string): Promise<void> => {
+      await post("/auth/step-up/verify", { code });
+    },
+    transferOwnership: async (
+      businessId: string,
+      membershipId: string,
+    ): Promise<void> => {
+      await post(at(businessId, "/ownership-transfer"), { membershipId });
+    },
+    updateStaff: async (
+      businessId: string,
+      membershipId: string,
+      input: StaffInput,
+    ) =>
+      (await put(at(businessId, `/staff/${membershipId}`), input)) as StaffView,
+  };
+}
+
+export type Manage = ReturnType<typeof createManage>;
+
+/** What stands between an approved member and the counter on this phone. */
+export type SetupStep =
+  /** They have no PIN yet. */
+  | "PIN"
+  /** This phone is not registered to a branch of their business. */
+  | "PHONE"
+  /** It is registered and waits for an Owner or Manager. */
+  | "WAITING"
+  | "READY";
+
+/**
+ * The next thing to do before selling on this phone (design 7.3): choose a
+ * PIN, put the phone forward for a branch, wait for it to be approved.
+ */
+export function setupStep(
+  membership: Pick<MembershipView, "businessId" | "hasPin">,
+  device: CurrentDevice | null,
+): SetupStep {
+  if (!membership.hasPin) return "PIN";
+  if (device?.businessId !== membership.businessId) return "PHONE";
+  return device.status === "ACTIVE" ? "READY" : "WAITING";
+}
+
+const ROLE_WORDS: Record<MemberRole, string> = {
+  CASHIER: "Cashier",
+  MANAGER: "Manager",
+  OWNER: "Owner",
+  STOCK_KEEPER: "Stock keeper",
+};
+export const roleWord = (role: MemberRole): string => ROLE_WORDS[role];
+
+/** What a role can do, in plain words, for whoever is choosing one (UI-SPEC 4.1 item 29). */
+const ROLE_MEANS: Record<Exclude<MemberRole, "OWNER">, string> = {
+  CASHIER: "Sells, takes payments and adds customers.",
+  MANAGER:
+    "Runs the branches: stock, reports, returns, staff and phones. Cannot change payouts or branches.",
+  STOCK_KEEPER: "Receives, counts and moves stock. Does not sell.",
+};
+export const roleMeans = (role: Exclude<MemberRole, "OWNER">): string =>
+  ROLE_MEANS[role];
+
+const DEVICE_STATUS: Record<DeviceView["status"], string> = {
+  ACTIVE: "Working",
+  PENDING: "Waiting for approval",
+  REVOKED: "Removed",
+};
+
+/** One line about a phone: its code, its state, and when it was last heard from. */
+export const deviceLine = (device: DeviceView): string =>
+  [
+    `Code ${device.code}`,
+    DEVICE_STATUS[device.status],
+    device.thisPhone ? "This phone" : null,
+    device.status === "ACTIVE" && device.lastSeenAt
+      ? `Last seen ${formatDate(new Date(device.lastSeenAt))}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(". ");

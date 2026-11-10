@@ -1,4 +1,5 @@
 import {
+  type InvitationView,
   localPhone,
   ONBOARDING_STEPS,
   type OnboardingStep,
@@ -6,10 +7,13 @@ import {
 } from "@omari/core";
 import { type Href, router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
+import { View } from "react-native";
 
 import { failureText } from "../../lib/auth-form";
+import { roleWord } from "../../lib/manage";
 import { placeFor, stepSummary, stepTitle } from "../../lib/onboarding";
 import {
+  manage,
   onboarding,
   refreshApplication,
   refreshMemberships,
@@ -30,6 +34,7 @@ import {
   Screen,
   SectionTitle,
 } from "../../ui/kit";
+import { space } from "../../ui/theme";
 
 const ROUTES: Record<OnboardingStep, Href> = {
   BRANCH: "/apply/branch",
@@ -65,6 +70,51 @@ function Account() {
           void signOut();
         }}
       />
+    </>
+  );
+}
+
+/**
+ * The offers of work made to the signed-in person's number (UI-SPEC 4.1
+ * item 31): accepting one makes them a member, and the app moves on to
+ * their PIN and this phone.
+ */
+function Invitations() {
+  const [offers, setOffers] = useState<InvitationView[]>([]);
+  const [failure, setFailure] = useState<string>();
+  const [accepting, setAccepting] = useState<null | string>(null);
+  useEffect(() => {
+    // Offline or failing, there is simply nothing to show yet.
+    manage.myInvitations().then(setOffers, () => undefined);
+  }, []);
+  if (offers.length === 0) return null;
+  return (
+    <>
+      <SectionTitle>You have been invited</SectionTitle>
+      {failure ? <Banner tone="danger" text={failure} /> : null}
+      {offers.map((offer) => (
+        <View key={offer.id} style={{ gap: space.sm }}>
+          <Body>{`${offer.businessName} invites you to work with them as a ${roleWord(offer.role).toLowerCase()}.`}</Body>
+          <Button
+            label={`Join ${offer.businessName}`}
+            busy={accepting === offer.id}
+            onPress={() => {
+              setAccepting(offer.id);
+              setFailure(undefined);
+              manage
+                .acceptInvitation(offer)
+                .then(refreshMemberships)
+                .catch((error: unknown) => {
+                  setFailure(failureText(error));
+                })
+                .finally(() => {
+                  setAccepting(null);
+                });
+            }}
+          />
+        </View>
+      ))}
+      <SectionTitle>Or start your own business</SectionTitle>
     </>
   );
 }
@@ -169,6 +219,7 @@ export default function Application() {
           />
         }
       >
+        <Invitations />
         <Body>
           Before you can sell with Omari, we check who you are and where payouts
           should go. It takes about ten minutes.

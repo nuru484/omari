@@ -220,6 +220,16 @@ export interface DeviceView {
   thisPhone: boolean;
 }
 
+/** What the phone a person is signed in on is registered as. */
+export interface CurrentDevice {
+  branchId: string;
+  businessId: string;
+  code: string;
+  id: string;
+  name: null | string;
+  status: DeviceStatus;
+}
+
 /** A member as a branch's phones know them, to switch staff offline. */
 export interface StaffOnPhone {
   id: string;

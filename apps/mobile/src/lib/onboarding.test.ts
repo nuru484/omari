@@ -10,7 +10,14 @@ import { placeFor, stepSummary } from "./onboarding";
 const member = (
   businessId: string,
   status: MembershipView["status"],
-): MembershipView => ({ businessId, name: businessId, role: "OWNER", status });
+): MembershipView => ({
+  businessId,
+  hasPin: true,
+  membershipId: `m-${businessId}`,
+  name: businessId,
+  role: "OWNER",
+  status,
+});
 
 describe("placeFor", () => {
   it("starts a new application for a person with no business", () => {

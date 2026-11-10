@@ -11,6 +11,7 @@ import {
 
 import type { Db } from "./db/db";
 import { getMeta, setMeta } from "./db/schema";
+import { ACTIVE_STAFF } from "./staff";
 
 export interface Variant {
   id: string;
@@ -82,8 +83,13 @@ export async function draftSale<M extends Method>(
   );
   const counter = Number((await getMeta(db, "sale_counter")) ?? "0") + 1;
   await setMeta(db, "sale_counter", String(counter));
+  // Whoever is active on the phone made the sale (design 6.2). Before
+  // anyone has unlocked it, the sale names nobody and the server takes the
+  // person signed in.
+  const staffId = await getMeta(db, ACTIVE_STAFF);
   return {
     saleId: newId(now.getTime()),
+    ...(staffId ? { staffId } : {}),
     number: `${deviceCode}-${String(counter).padStart(6, "0")}`,
     lines,
     tenders: [{ id: newId(now.getTime()), method, amount: total }],

@@ -7,29 +7,34 @@ import { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { setupStep } from "../lib/manage";
 import { placeFor } from "../lib/onboarding";
 import {
   boot,
   refreshMemberships,
   session,
   startSyncTriggers,
+  useDevice,
+  useLocked,
   useMemberships,
   useMembershipsUnknown,
   usePerson,
 } from "../lib/runtime";
 import { ConfirmHost } from "../ui/confirm";
 import { Banner, Body, Button, Loading, Screen } from "../ui/kit";
+import { Unlock } from "../ui/pin";
 import { FONTS } from "../ui/text";
 import { color } from "../ui/theme";
 import { ToastHost } from "../ui/toast";
 
 type Gate = "booting" | "ready" | { error: string };
 
-// Three sets of screens, and a person sees one of them: the way in for
+// Four sets of screens, and a person sees one of them: the way in for
 // anyone signed out, the application until a business of theirs is approved
-// (design 7.2), and the counter after. A screen that stops being allowed is
-// left at once, so signing in, approval and signing out each move the app
-// by themselves.
+// (design 7.2), setting up their PIN and this phone (design 7.3), and the
+// counter after. A screen that stops being allowed is left at once, so
+// signing in, approval, a phone's approval and signing out each move the
+// app by themselves.
 const SIGNED_OUT = ["welcome", "sign-up", "sign-in", "reset-password"];
 const APPLYING = [
   "apply/index",
@@ -40,7 +45,23 @@ const APPLYING = [
   "apply/documents",
   "apply/wallet",
 ];
-const APPROVED = ["index", "sell", "sales", "pay/[id]", "update"];
+const SETTING_UP = ["setup/index"];
+const COUNTER = [
+  "index",
+  "sell",
+  "sales",
+  "pay/[id]",
+  "update",
+  "manage/staff",
+  "manage/invite",
+  "manage/member",
+  "manage/branches",
+  "manage/branch",
+  "manage/devices",
+  "manage/device",
+  "manage/transfer",
+  "manage/pin",
+];
 
 export default function RootLayout() {
   const [gate, setGate] = useState<Gate>("booting");
@@ -49,7 +70,19 @@ export default function RootLayout() {
   const signedIn = usePerson() !== null;
   const memberships = useMemberships();
   const unknown = useMembershipsUnknown();
-  const place = memberships ? placeFor(memberships).place : null;
+  const device = useDevice();
+  const locked = useLocked();
+  const at = memberships ? placeFor(memberships) : null;
+  const place = at?.place ?? null;
+  const membership = memberships?.find(
+    (candidate) => candidate.businessId === at?.businessId,
+  );
+  // Approved, and this phone's registration is known: is it ready to sell?
+  const ready =
+    place === "HOME" &&
+    membership !== undefined &&
+    device !== undefined &&
+    setupStep(membership, device) === "READY";
 
   useEffect(() => {
     let stop: (() => void) | undefined;
@@ -106,6 +139,9 @@ export default function RootLayout() {
           ) : (
             <Loading label="Opening your business" />
           )
+        ) : signedIn && ready && locked ? (
+          // The counter is shut: whoever holds the phone gives their PIN.
+          <Unlock />
         ) : (
           <Stack
             screenOptions={{
@@ -123,8 +159,13 @@ export default function RootLayout() {
                 <Stack.Screen key={name} name={name} />
               ))}
             </Stack.Protected>
-            <Stack.Protected guard={signedIn && place === "HOME"}>
-              {APPROVED.map((name) => (
+            <Stack.Protected guard={signedIn && place === "HOME" && !ready}>
+              {SETTING_UP.map((name) => (
+                <Stack.Screen key={name} name={name} />
+              ))}
+            </Stack.Protected>
+            <Stack.Protected guard={signedIn && ready}>
+              {COUNTER.map((name) => (
                 <Stack.Screen key={name} name={name} />
               ))}
             </Stack.Protected>
