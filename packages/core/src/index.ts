@@ -50,6 +50,13 @@ export {
   zVerificationCheck,
   zWithReason,
 } from "./console";
+export {
+  type CustomerInput,
+  type CustomerSaved,
+  type CustomerView,
+  zCustomerFilter,
+  zCustomerInput,
+} from "./customers";
 export { AppError, type ErrorCode, ERRORS, isErrorCode } from "./errors";
 export {
   type AppSession,
@@ -223,6 +230,7 @@ export {
   type DigitalSale,
   type DigitalSaleWire,
   type PulledCategory,
+  type PulledCustomer,
   type PulledProduct,
   type PulledStock,
   type PulledUnit,

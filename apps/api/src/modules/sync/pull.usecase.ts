@@ -33,6 +33,7 @@ const ENTITIES = [
   "variants",
   "units",
   "stock",
+  "customers",
 ] as const;
 type Entity = (typeof ENTITIES)[number];
 
@@ -40,13 +41,13 @@ type Entity = (typeof ENTITIES)[number];
  * Where a phone is in its pulling. `from` is the stamp everything after
  * which is wanted (null: everything). `at` is the entity being read and
  * `after` the last row of it sent, by stamp and id. `started` is when this
- * pass began, which the next pass starts a little before. `costs` is
- * whether this pass carries cost.
+ * pass began, which the next pass starts a little before. `access` names
+ * what this pass carries of what only some roles may see.
  */
 interface Cursor {
   after: [stamp: string, id: string] | null;
+  access: string;
   at: number;
-  costs: boolean;
   from: null | string;
   started: string;
 }
@@ -59,7 +60,7 @@ const zCursor = z.strictObject({
     .int()
     .min(0)
     .max(ENTITIES.length - 1),
-  costs: z.boolean(),
+  access: z.string().max(8),
   from: zStamp.nullable(),
   started: zStamp,
 });
@@ -111,6 +112,8 @@ async function read(
      AND (${table}.updated_at, ${table}.${id}) > ($3::timestamptz, $4::uuid)
      ORDER BY ${table}.updated_at, ${table}.${id} LIMIT $5`;
   const sql: Record<Entity, string> = {
+    customers: `SELECT k.id, ${stamp("k")}, k.name, k.phone
+      FROM customer k WHERE ${changed("k")}`,
     categories: `SELECT c.id, ${stamp("c")}, c.name, c.position,
         c.deleted_at IS NOT NULL AS deleted
       FROM category c WHERE ${changed("c")}`,
@@ -143,12 +146,21 @@ async function read(
 
 type Changes = PullPage["changes"];
 
+/** What only some roles may be sent. */
+interface Access {
+  costs: boolean;
+  customers: boolean;
+}
+/** The same, as a cursor carries it: a letter for each thing allowed. */
+const accessKey = (access: Access): string =>
+  `${access.costs ? "c" : ""}${access.customers ? "k" : ""}`;
+
 /** A row as the phone is sent it. Cost only when this pass carries cost. */
 function place(
   changes: Changes,
   entity: Entity,
   row: Record<string, unknown>,
-  costs: boolean,
+  { costs }: Access,
 ): void {
   const text = (key: string) => row[key] as string;
   const or = (key: string) => (row[key] as null | string) ?? null;
@@ -159,6 +171,13 @@ function place(
         id: text("id"),
         name: text("name"),
         position: row.position as number,
+      });
+      break;
+    case "customers":
+      changes.customers.push({
+        id: text("id"),
+        name: text("name"),
+        phone: text("phone"),
       });
       break;
     case "products":
@@ -284,18 +303,23 @@ export async function pull(
       }),
     ];
     const { role, staff } = await staffFor(tx, device);
-    const costs = can(role, "cost.view");
+    const allowed: Access = {
+      costs: can(role, "cost.view"),
+      customers: can(role, "customer.view"),
+    };
+    const access = accessKey(allowed);
     const now = stampOf(new Date());
     const held = report.cursor ? readCursor(report.cursor) : null;
     // A fresh start: no cursor, or one made for a role that saw otherwise.
-    const reset = held?.costs !== costs;
+    const reset = held?.access !== access;
     let cursor: Cursor =
       held && !reset
         ? held
-        : { after: null, at: 0, costs, from: null, started: now };
+        : { access, after: null, at: 0, from: null, started: now };
 
     const changes: Changes = {
       categories: [],
+      customers: [],
       products: [],
       stock: [],
       units: [],
@@ -306,9 +330,13 @@ export async function pull(
     while (cursor.at < ENTITIES.length) {
       const entity = ENTITIES[cursor.at];
       if (!entity) break;
-      const rows = await read(tx, device, entity, cursor, room + 1);
+      // Customers go only to a member who may see them.
+      const rows =
+        entity === "customers" && !allowed.customers
+          ? []
+          : await read(tx, device, entity, cursor, room + 1);
       const page = rows.slice(0, room);
-      for (const row of page) place(changes, entity, row, costs);
+      for (const row of page) place(changes, entity, row, allowed);
       const last = page.at(-1);
       if (rows.length > room && last) {
         cursor = { ...cursor, after: [last.stamp, last.id] };
@@ -321,9 +349,9 @@ export async function pull(
     if (!more)
       // The pass is done. The next begins a little before this one did.
       cursor = {
+        access,
         after: null,
         at: 0,
-        costs,
         from: stampOf(new Date(Date.parse(cursor.started) - OVERLAP_MS)),
         started: now,
       };
@@ -348,7 +376,7 @@ export async function pull(
       },
     });
     return {
-      access: { costs },
+      access: allowed,
       branch,
       business,
       changes,

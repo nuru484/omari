@@ -213,8 +213,8 @@ Where the exit criteria stand (10 Nov 2026): importing 2,000 products takes a fe
 - [~] Property test: same inputs, same totals, under Node and on a device build. Property tests under Node over random baskets: the total is the sum of the rounded lines whatever their order, and a shared discount adds up exactly. The same sums are on the phone's Phone checks screen with their expected answers, to run on the device's own engine. Open: reading that screen on a real phone **(owner walks)**
 
 ### 3.2 Basic customers
-- [ ] `customer` per `(business_id, phone)`, add and search on phone, works offline
-- [ ] Just enough for credit tenders. Depth arrives in Phase 6
+- [~] `customer` per `(business_id, phone)`, add and search on phone, works offline. A customer is a name and a Ghana number, one a number in a business, under an id the phone makes. Adding one saves it on the phone and queues a `customer.upsert` operation in the same local transaction; search by part of a name or of a number reads the phone's own store. When the business already has that number under another id, the server keeps the new id as an alias of the customer already there (`customer_alias`, brought forward from 3.5), tells the phone, and the phone takes the customer's id; a retry hears the same answer, and two phones adding the same number at the same moment still make one customer. Customers are pulled to phones whose signed-in member may see them (not a Stock keeper), and a change of role starts the phone over without them. Online: `GET` and `POST /v1/businesses/<id>/customers`. On the phone: Customers, under Manage. `customers/phone.e2e.test.ts` runs two phones against the API. Open: the walk on a real phone **(owner walks)**
+- [x] Just enough for credit tenders. Depth arrives in Phase 6. No notes, consent, balance or web screen yet: a customer exists so a credit tender can name one (3.3, 3.4)
 
 ### 3.3 Sale screen
 - [ ] Basket: search, barcode, recent items, quantity, selling unit, discount within limit. Draft survives an app kill
@@ -238,7 +238,7 @@ Where the exit criteria stand (10 Nov 2026): importing 2,000 products takes a fe
 - [ ] Needs attention list on phone and web for `REJECTED` and `HELD`
 - [ ] Clock drift rules per design 6.7
 - [ ] Negative stock accepted on sync, flagged `NEGATIVE_ON_SYNC`
-- [ ] Customer de-duplication with `customer_alias`
+- [x] Customer de-duplication with `customer_alias`. Built with 3.2. Sales naming a merged id resolve through `resolveCustomer` once sales name customers (3.4)
 - [ ] Operation upgrade function per schema version, with a test using a frozen v1 payload
 - [ ] Sign-out refused with a non-empty queue. Daily reminder after 24 hours unsynced
 - [ ] Offline window enforcement

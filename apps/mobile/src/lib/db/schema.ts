@@ -78,6 +78,15 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE variants ADD COLUMN reorder_at TEXT;
   ALTER TABLE variants ADD COLUMN average_cost TEXT;
   `,
+  // Customers (design 7.17): one a phone number. One added here with no
+  // network waits in the queue like a sale, and is the same customer when
+  // the server hears of them.
+  `
+  CREATE TABLE customers (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL UNIQUE
+  );
+  CREATE INDEX customers_name ON customers(name COLLATE NOCASE);
+  `,
 ];
 
 export async function migrate(

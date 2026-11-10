@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { testDb } from "../../test/node-db";
 import { type Api, ApiError } from "./api";
+import { addCustomer, searchCustomers } from "./customers";
 import { listSales, listVariants, queuedOps, recordCashSale } from "./sales";
 import { pullChanges, pushQueue, readShop, syncNow } from "./sync";
 
@@ -140,11 +141,12 @@ const page = (
   changes: Partial<PullPage["changes"]>,
   rest: Partial<PullPage> = {},
 ): PullPage => ({
-  access: { costs: false },
+  access: { costs: false, customers: true },
   branch: { name: "Main shop" },
   business: { name: "Adwoa's Provisions" },
   changes: {
     categories: [],
+    customers: [],
     products: [],
     stock: [],
     units: [],
@@ -300,7 +302,9 @@ describe("pullChanges", () => {
     };
     await pullChanges(db, {
       request: () =>
-        Promise.resolve(page(withCost, { access: { costs: true } })),
+        Promise.resolve(
+          page(withCost, { access: { costs: true, customers: true } }),
+        ),
     });
     expect((await cost())?.average_cost).toBe("416667");
 
@@ -329,6 +333,46 @@ describe("pullChanges", () => {
         Promise.resolve(page({ categories: [{ ...category, deleted: true }] })),
     });
     expect(await names()).toEqual([]);
+  });
+
+  it("keeps the server's customers, and lets its customer for a number replace this phone's", async () => {
+    const db = await shopWithSales(0);
+    const mine = await addCustomer(db, { name: "Ama", phone: "0241234567" });
+    const theirs = { id: RICE, name: "Ama Mensah", phone: "+233241234567" };
+    await pullChanges(db, {
+      request: () => Promise.resolve(page({ customers: [theirs] })),
+    });
+    expect(await searchCustomers(db, "")).toEqual([theirs]);
+    expect(mine.id).not.toBe(RICE);
+
+    // A Stock keeper signs in: the customers go, but one still queued stays.
+    const queued = await addCustomer(db, { name: "Kofi", phone: "0559876543" });
+    await pullChanges(db, {
+      request: () =>
+        Promise.resolve(
+          page({}, { access: { costs: false, customers: false }, reset: true }),
+        ),
+    });
+    expect((await searchCustomers(db, "")).map((row) => row.id)).toEqual([
+      queued.id,
+    ]);
+  });
+
+  it("hears that a customer it added was merged, and renames its own", async () => {
+    const db = await shopWithSales(0);
+    const ama = await addCustomer(db, { name: "Ama", phone: "0241234567" });
+    const request = vi.fn<Api["request"]>((_method, _path, body) => {
+      const { ops } = body as { ops: { opId: string }[] };
+      return Promise.resolve({
+        results: ops.map((op) => ({
+          mergedInto: RICE,
+          opId: op.opId,
+          status: "APPLIED",
+        })),
+      });
+    });
+    expect(await pushQueue(db, { request })).toBe(0);
+    expect(await searchCustomers(db, "")).toEqual([{ ...ama, id: RICE }]);
   });
 
   it("ignores an answer that is not a page, and starts over when its cursor is refused", async () => {

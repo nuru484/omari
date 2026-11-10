@@ -75,6 +75,12 @@ const MANAGE: {
     title: "Stock",
   },
   {
+    detail: "The people who buy from you; add one with no internet",
+    href: "/manage/customers",
+    permission: "customer.view",
+    title: "Customers",
+  },
+  {
     detail: "Invite people, change what they can do, reset a PIN",
     href: "/manage/staff",
     permission: "staff.manage",

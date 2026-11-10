@@ -70,7 +70,7 @@ export function checkSaleRecord(
     : "AMOUNT_MISMATCH";
 }
 
-export const SYNC_OP_TYPES = ["sale.record"] as const;
+export const SYNC_OP_TYPES = ["sale.record", "customer.upsert"] as const;
 
 /** One queued operation. The payload is judged per operation, by its type. */
 export const zSyncOp = z.strictObject({
@@ -93,6 +93,11 @@ export type SyncOpStatus = "APPLIED" | "DUPLICATE" | "HELD" | "REJECTED";
 /** The server's decision on one operation. Every status here is final. */
 export interface SyncOpResult {
   code?: ErrorCode;
+  /**
+   * For a customer the business already had under another id (design 7.10):
+   * the id the phone made now stands for this one.
+   */
+  mergedInto?: string;
   opId: string;
   status: SyncOpStatus;
 }
@@ -132,6 +137,11 @@ const zPulledUnit = z.object({
   status: zStatus,
   variantId: zId,
 });
+const zPulledCustomer = z.object({
+  id: zId,
+  name: z.string(),
+  phone: z.string(),
+});
 const zPulledStock = z.object({
   /** Only for a member who may see cost; absent for everyone else. */
   averageCost: zDigits.nullable().optional(),
@@ -148,11 +158,13 @@ const zPulledStock = z.object({
  */
 export const zPullPage = z.object({
   /** What the signed-in member may see. When it changes, the phone starts over. */
-  access: z.object({ costs: z.boolean() }),
+  access: z.object({ costs: z.boolean(), customers: z.boolean() }),
   branch: z.object({ name: z.string() }),
   business: z.object({ name: z.string() }),
   changes: z.object({
     categories: z.array(zPulledCategory),
+    /** Only for a member who may see customers; empty for everyone else. */
+    customers: z.array(zPulledCustomer),
     products: z.array(zPulledProduct),
     stock: z.array(zPulledStock),
     units: z.array(zPulledUnit),
@@ -177,6 +189,7 @@ export const zPullPage = z.object({
 });
 export type PullPage = z.infer<typeof zPullPage>;
 export type PulledCategory = z.infer<typeof zPulledCategory>;
+export type PulledCustomer = z.infer<typeof zPulledCustomer>;
 export type PulledProduct = z.infer<typeof zPulledProduct>;
 export type PulledVariant = z.infer<typeof zPulledVariant>;
 export type PulledUnit = z.infer<typeof zPulledUnit>;

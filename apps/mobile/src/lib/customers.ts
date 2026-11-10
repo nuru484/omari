@@ -1,0 +1,98 @@
+import {
+  type CustomerView,
+  localPhone,
+  newId,
+  zCustomerInput,
+} from "@omari/core";
+
+import type { Db } from "./db/db";
+
+/**
+ * Adds a customer on this phone, online or not (design 7.10): saved here
+ * and queued for the server together, so a customer the cashier added is
+ * never lost. A number the phone already holds is the customer it has:
+ * nobody is added twice. Throws a ZodError for a name or number that does
+ * not read.
+ */
+export async function addCustomer(
+  db: Db,
+  typed: { name: string; phone: string },
+  now: Date = new Date(),
+): Promise<CustomerView> {
+  const input = zCustomerInput.parse({ ...typed, id: newId(now.getTime()) });
+  return db.tx(async () => {
+    const held = await db.get<CustomerView>(
+      "SELECT id, name, phone FROM customers WHERE phone = ?",
+      [input.phone],
+    );
+    if (held) return held;
+    await db.run("INSERT INTO customers (id, name, phone) VALUES (?, ?, ?)", [
+      input.id,
+      input.name,
+      input.phone,
+    ]);
+    await db.run(
+      "INSERT INTO ops (op_id, type, schema_version, occurred_at, payload) VALUES (?, 'customer.upsert', 1, ?, ?)",
+      [newId(now.getTime()), now.toISOString(), JSON.stringify(input)],
+    );
+    return input;
+  });
+}
+
+/**
+ * What the server made of a customer this phone added. Merged into one the
+ * business already had: this phone's row gives way to that id, which the
+ * next pull brings with its name. Refused: the customer was never real.
+ */
+export async function settleCustomer(
+  db: Db,
+  id: string,
+  outcome: { mergedInto: null | string; refused: boolean },
+): Promise<void> {
+  if (outcome.refused) {
+    await db.run("DELETE FROM customers WHERE id = ?", [id]);
+    return;
+  }
+  if (outcome.mergedInto === null) return;
+  // ponytail: sales made on credit to the old id are renamed with it when
+  // the counter takes credit (build plan 3.3).
+  await db.run("UPDATE OR REPLACE customers SET id = ? WHERE id = ?", [
+    outcome.mergedInto,
+    id,
+  ]);
+}
+
+/**
+ * The customers this phone holds that match what was typed: part of a
+ * name, or part of a number however it was written. No network.
+ */
+export async function searchCustomers(
+  db: Db,
+  text: string,
+  limit = 30,
+): Promise<CustomerView[]> {
+  const typed = text.trim();
+  if (typed === "")
+    return db.all<CustomerView>(
+      "SELECT id, name, phone FROM customers ORDER BY name COLLATE NOCASE LIMIT ?",
+      [limit],
+    );
+  const escape = (part: string) =>
+    part.replace(/[\\%_]/g, (char) => `\\${char}`);
+  // 024 123 4567 is kept as +233241234567: the leading 0 is not in it.
+  const digits = typed.replace(/\D/g, "").replace(/^(233|0)/, "");
+  return db.all<CustomerView>(
+    `SELECT id, name, phone FROM customers
+     WHERE name LIKE ? ESCAPE '\\'${digits.length >= 3 ? " OR phone LIKE ?" : ""}
+     ORDER BY name COLLATE NOCASE LIMIT ?`,
+    [
+      `%${escape(typed)}%`,
+      ...(digits.length >= 3 ? [`%${digits}%`] : []),
+      limit,
+    ],
+  );
+}
+
+/** "Ama Mensah, 024 123 4567": a customer in one line. */
+export const customerLine = (customer: CustomerView): string =>
+  `${customer.name}, ${localPhone(customer.phone)}`;

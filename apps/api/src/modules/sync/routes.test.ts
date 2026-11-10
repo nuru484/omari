@@ -405,6 +405,7 @@ describe("GET /v1/sync/pull", () => {
     });
   const none = {
     categories: [],
+    customers: [],
     products: [],
     stock: [],
     units: [],
@@ -416,11 +417,12 @@ describe("GET /v1/sync/pull", () => {
     const got = await page(shop);
     expect(got).toEqual({
       // The demo shop's phone is its owner's.
-      access: { costs: true },
+      access: { costs: true, customers: true },
       branch: { name: "Main shop" },
       business: { name: "Kofi's Cold Store" },
       changes: {
         categories: [],
+        customers: [],
         products: [
           {
             categoryId: null,
@@ -697,7 +699,10 @@ describe("GET /v1/sync/pull", () => {
     const asCashier = await pull(shop, `?cursor=${asOwner.cursor}`).expect(200);
     const body = asCashier.body as PullPage;
     // Its old cursor was made for a role that saw cost: it starts over.
-    expect(body).toMatchObject({ access: { costs: false }, reset: true });
+    expect(body).toMatchObject({
+      access: { costs: false, customers: true },
+      reset: true,
+    });
     expect(body.changes.stock).toEqual([
       { onHand: "20000", reorderAt: null, variantId: shop.variantId },
     ]);
@@ -731,6 +736,36 @@ describe("GET /v1/sync/pull", () => {
     expect(after).toMatchObject({ oldestQueuedAt: null, queueLength: 0 });
   });
 
+  it("sends the business's customers to a member who may see them, and to nobody else", async () => {
+    const shop = await createDemoShop(opsDb);
+    const { businessId } = shop;
+    const id = newId();
+    await ownerDb.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.business_id', ${businessId}, true)`;
+      await tx.customer.create({
+        data: { businessId, id, name: "Ama Mensah", phone: "+233241234567" },
+      });
+    });
+    const asOwner = await page(shop);
+    expect(asOwner.changes.customers).toEqual([
+      { id, name: "Ama Mensah", phone: "+233241234567" },
+    ]);
+
+    // A Stock keeper signs in on the phone: no customers, and a fresh start.
+    await opsDb.membership.update({
+      data: { role: "STOCK_KEEPER" },
+      where: { businessId_id: { businessId, id: shop.membershipId } },
+    });
+    const asKeeper = await pull(shop, `?cursor=${asOwner.cursor}`).expect(200);
+    expect(asKeeper.body).toMatchObject({
+      access: { costs: false, customers: false },
+      changes: { customers: [] },
+      reset: true,
+    });
+    expect(asKeeper.text).not.toContain("Ama Mensah");
+    expect(asKeeper.text).not.toContain("241234567");
+  });
+
   it("never shows another business's products", async () => {
     const [mine] = await Promise.all([
       createDemoShop(opsDb),
@@ -752,9 +787,9 @@ describe("GET /v1/sync/pull", () => {
     await pull(shop, "?cursor=not-a-cursor").expect(400);
     const forged = Buffer.from(
       JSON.stringify({
+        access: "ck",
         after: null,
         at: 99,
-        costs: true,
         from: null,
         started: "x",
       }),

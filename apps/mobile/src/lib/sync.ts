@@ -4,6 +4,7 @@ import { z } from "zod";
 import { type Api, ApiError } from "./api";
 import type { Db } from "./db/db";
 import { getMeta, setMeta } from "./db/schema";
+import { settleCustomer } from "./customers";
 import { countQueued, queuedOps } from "./sales";
 import { saveStaff } from "./staff";
 
@@ -11,6 +12,7 @@ const zResults = z.object({
   results: z.array(
     z.object({
       code: z.string().optional(),
+      mergedInto: z.string().optional(),
       opId: z.string(),
       status: z.enum(["APPLIED", "DUPLICATE", "HELD", "REJECTED"]),
     }),
@@ -40,6 +42,11 @@ export async function pushQueue(db: Db, api: Api): Promise<number> {
       const done = answer.status === "APPLIED" || answer.status === "DUPLICATE";
       await db.tx(async () => {
         await db.run("DELETE FROM ops WHERE op_id = ?", [op.opId]);
+        if (op.type === "customer.upsert")
+          await settleCustomer(db, (op.payload as { id: string }).id, {
+            mergedInto: answer.mergedInto ?? null,
+            refused: !done,
+          });
         if (saleId)
           await db.run(
             "UPDATE sales SET sync = ?, reject_code = ? WHERE id = ?",
@@ -68,10 +75,28 @@ const PULLED = "pulled_once";
 
 /** Keeps one page of changed rows. Every row is an upsert, so a page kept twice does no harm. */
 async function keep(db: Db, page: PullPage): Promise<void> {
-  const { categories, products, stock, units, variants } = page.changes;
-  // A fresh start for a member who may not see cost: none is left behind.
+  const { categories, customers, products, stock, units, variants } =
+    page.changes;
+  // A fresh start for a member who may not see cost, or customers: none
+  // is left behind. A customer still waiting in the queue stays.
   if (page.reset && !page.access.costs)
     await db.run("UPDATE variants SET average_cost = NULL");
+  if (page.reset && !page.access.customers)
+    await db.run(
+      "DELETE FROM customers WHERE id NOT IN (SELECT json_extract(payload, '$.id') FROM ops WHERE type = 'customer.upsert')",
+    );
+  // The server's customer for a number replaces whatever this phone held
+  // for it under another id.
+  for (const row of customers) {
+    await db.run("DELETE FROM customers WHERE phone = ? AND id <> ?", [
+      row.phone,
+      row.id,
+    ]);
+    await db.run(
+      "INSERT INTO customers (id, name, phone) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, phone = excluded.phone",
+      [row.id, row.name, row.phone],
+    );
+  }
   for (const row of categories)
     if (row.deleted)
       await db.run("DELETE FROM categories WHERE id = ?", [row.id]);

@@ -5,6 +5,7 @@ import { auditRoutes } from "./modules/audit";
 import { businessRoutes } from "./modules/businesses";
 import { catalogueRoutes } from "./modules/catalogue";
 import { consoleRoutes } from "./modules/console";
+import { customerRoutes } from "./modules/customers";
 import { deviceRoutes } from "./modules/devices";
 import { identityRoutes } from "./modules/identity";
 import { legalRoutes } from "./modules/legal";
@@ -29,6 +30,7 @@ export function mountRoutes(app: Express): void {
   v1.use(auditRoutes());
   v1.use(catalogueRoutes());
   v1.use(stockRoutes());
+  v1.use(customerRoutes());
   v1.use(verificationRoutes());
   v1.use(staffRoutes());
   v1.use(deviceRoutes());

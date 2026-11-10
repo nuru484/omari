@@ -1042,6 +1042,42 @@ model StockException {
   @@map("stock_exception")
 }
 
+/// A customer of one business: one a phone number (design 7.17). The phone
+/// that adds one makes its id, so adding with no network is safe.
+model Customer {
+  businessId String   @map("business_id") @db.Uuid
+  id         String   @db.Uuid
+  name       String   @db.VarChar(120)
+  /// E.164.
+  phone      String   @db.VarChar(16)
+  /// The member who added them.
+  createdBy  String?  @map("created_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  aliases CustomerAlias[]
+
+  @@id([businessId, id])
+  @@unique([businessId, phone])
+  @@index([businessId, updatedAt, id])
+  @@map("customer")
+}
+
+/// An id a phone made for a customer the business already had under
+/// another (design 7.10). Anything naming it means the customer it points to.
+model CustomerAlias {
+  businessId String   @map("business_id") @db.Uuid
+  aliasId    String   @map("alias_id") @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  customer Customer @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, aliasId])
+  @@index([businessId, customerId])
+  @@map("customer_alias")
+}
+
 /// Once COMPLETED, a sale, its lines and its tenders never change (INV-3).
 model Sale {
   businessId   String     @map("business_id") @db.Uuid

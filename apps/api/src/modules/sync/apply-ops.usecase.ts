@@ -2,12 +2,14 @@ import {
   AppError,
   type ErrorCode,
   type SyncOpResult,
+  zCustomerInput,
   zSaleRecord,
   type zSyncOp,
 } from "@omari/core";
 import type { z } from "zod";
 
 import type { DeviceContext } from "../devices";
+import { saveCustomer } from "../customers";
 import { recordSale, SaleAlreadyRecorded } from "../sales";
 import { isUniqueViolation, type Tx, withTenant } from "../../platform/db";
 
@@ -69,24 +71,87 @@ async function settle(
   return { ...(code ? { code } : {}), opId: op.opId, status };
 }
 
-async function apply(tx: Tx, device: DeviceContext, op: Op): Promise<void> {
-  if (op.type !== "sale.record" || op.schemaVersion !== 1)
+/** What applying an operation told the phone beyond that it was applied. */
+type Told = Pick<SyncOpResult, "mergedInto">;
+
+/** A customer the phone added, as the member signed in on it. */
+async function upsertCustomer(
+  tx: Tx,
+  device: DeviceContext,
+  op: Op,
+): Promise<Told> {
+  const input = zCustomerInput.safeParse(op.payload);
+  if (!input.success)
+    throw new AppError("VALIDATION_FAILED", `customer.upsert ${op.opId}`);
+  const member = await tx.membership.findUniqueOrThrow({
+    select: { role: true },
+    where: {
+      businessId_id: { businessId: device.businessId, id: device.membershipId },
+    },
+  });
+  const { mergedInto } = await saveCustomer(
+    tx,
+    {
+      businessId: device.businessId,
+      membershipId: device.membershipId,
+      personId: device.personId,
+      role: member.role,
+      via: "APP",
+    },
+    input.data,
+  );
+  return mergedInto ? { mergedInto } : {};
+}
+
+async function apply(tx: Tx, device: DeviceContext, op: Op): Promise<Told> {
+  if (op.schemaVersion !== 1)
+    throw new AppError("VALIDATION_FAILED", `unknown operation ${op.type}`);
+  if (op.type === "customer.upsert") return upsertCustomer(tx, device, op);
+  if (op.type !== "sale.record")
     throw new AppError("VALIDATION_FAILED", `unknown operation ${op.type}`);
   const record = zSaleRecord.safeParse(op.payload);
   if (!record.success)
     throw new AppError("VALIDATION_FAILED", `sale.record ${op.opId}`);
   await recordSale(tx, device, record.data, new Date(op.occurredAt));
+  return {};
 }
 
-async function applyOne(device: DeviceContext, op: Op): Promise<SyncOpResult> {
+/**
+ * What a retry of a customer operation must hear again: whether the id the
+ * phone made was merged into a customer already there.
+ */
+async function toldAgain(device: DeviceContext, op: Op): Promise<Told> {
+  if (op.type !== "customer.upsert") return {};
+  const input = zCustomerInput.safeParse(op.payload);
+  if (!input.success) return {};
+  const alias = await withTenant(device.businessId, (tx) =>
+    tx.customerAlias.findUnique({
+      select: { customerId: true },
+      where: {
+        businessId_aliasId: {
+          aliasId: input.data.id,
+          businessId: device.businessId,
+        },
+      },
+    }),
+  );
+  return alias ? { mergedInto: alias.customerId } : {};
+}
+
+async function applyOne(
+  device: DeviceContext,
+  op: Op,
+  again = false,
+): Promise<SyncOpResult> {
   const known = await decided(device, op.opId);
-  if (known) return known;
+  if (known) return { ...known, ...(await toldAgain(device, op)) };
   try {
-    await withTenant(device.businessId, async (tx) => {
-      await apply(tx, device, op);
+    const told = await withTenant(device.businessId, async (tx) => {
+      const said = await apply(tx, device, op);
       await remember(tx, device, op, "APPLIED");
+      return said;
     });
-    return { opId: op.opId, status: "APPLIED" };
+    return { ...told, opId: op.opId, status: "APPLIED" };
   } catch (error) {
     if (error instanceof SaleAlreadyRecorded)
       return settle(device, op, "DUPLICATE");
@@ -95,6 +160,10 @@ async function applyOne(device: DeviceContext, op: Op): Promise<SyncOpResult> {
       // sale number belongs to a different sale.
       const raced = await decided(device, op.opId);
       if (raced) return raced;
+      // Two phones added the same number at the same moment: the second
+      // time round, the other's customer is there to be merged into.
+      if (op.type === "customer.upsert" && !again)
+        return applyOne(device, op, true);
       return settle(device, op, "REJECTED", "CONFLICT");
     }
     if (error instanceof AppError && error.status < 500)
