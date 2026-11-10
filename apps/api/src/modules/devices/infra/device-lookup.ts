@@ -1,8 +1,7 @@
-import { createHash } from "node:crypto";
-
 import type {
   BusinessStatus,
   DeviceStatus,
+  MembershipStatus,
 } from "../../../../generated/prisma/client";
 import { opsDb } from "../../../platform/db";
 
@@ -12,29 +11,46 @@ export interface DeviceRecord {
   businessStatus: BusinessStatus;
   code: string;
   deviceId: string;
+  /** The signed-in person's membership in the phone's business, if any. */
+  member: { id: string; status: MembershipStatus } | null;
+  name: null | string;
   status: DeviceStatus;
 }
 
 /**
- * Finds the phone a bearer token belongs to. The business is not known until
- * the token is read, so this one narrow lookup runs as omari_ops and returns
- * only what scopes the request (design 3.6). Everything after it runs under
- * the business's row-level security.
+ * Finds the live registration of an install. The business is not known
+ * until the install is looked up, so this one narrow read runs as omari_ops
+ * and returns only what scopes the request (design 3.6). Everything after
+ * it runs under the business's row-level security. An install has at most
+ * one registration that is not revoked.
  */
-export async function deviceByToken(
-  token: string,
+export async function deviceByInstallation(
+  installationHash: string,
+  personId: string,
 ): Promise<DeviceRecord | null> {
-  const tokenHash = createHash("sha256").update(token).digest("hex");
-  const device = await opsDb.device.findUnique({
+  const device = await opsDb.device.findFirst({
     select: {
-      branch: { select: { business: { select: { status: true } } } },
+      branch: {
+        select: {
+          business: {
+            select: {
+              memberships: {
+                select: { id: true, status: true },
+                where: { personId },
+              },
+              status: true,
+            },
+          },
+        },
+      },
       branchId: true,
       businessId: true,
       code: true,
       id: true,
+      name: true,
       status: true,
     },
-    where: { tokenHash },
+    where: { installationHash, status: { not: "REVOKED" } },
   });
   if (!device) return null;
   return {
@@ -43,6 +59,8 @@ export async function deviceByToken(
     businessStatus: device.branch.business.status,
     code: device.code,
     deviceId: device.id,
+    member: device.branch.business.memberships[0] ?? null,
+    name: device.name,
     status: device.status,
   };
 }

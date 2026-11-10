@@ -1,13 +1,17 @@
-import { Money, Quantity } from "@omari/core";
+import { localPhone, Money, Quantity, type StaffOnPhone } from "@omari/core";
 
 import type { DeviceContext } from "../devices";
 import { withTenant } from "../../platform/db";
 
 export const PULL_PAGE = 500;
 
+/** How stale a phone's last-seen time may get before a pull refreshes it. */
+const SEEN_EVERY_MS = 10 * 60_000;
+
 /**
- * What a phone needs to sell offline: its shop, its sale-number prefix, and
- * the variants with their price and the branch's stock.
+ * What a phone needs to sell offline: its shop, its sale-number prefix, the
+ * variants with their price and the branch's stock, and the branch's staff
+ * with what checks their PINs, so they can switch with no network.
  */
 // ponytail: a whole-catalogue read paged by id. The change cursor, the
 // 5-minute overlap and tombstones arrive with sync pull proper (Phase 2.4).
@@ -35,11 +39,51 @@ export async function pull(device: DeviceContext, after: string | undefined) {
         ...(after ? { where: { id: { gt: after } } } : {}),
       }),
     ]);
+    // Only who has a PIN can be switched to. A branch has a handful of staff.
+    const members = await tx.membership.findMany({
+      orderBy: { id: "asc" },
+      select: {
+        id: true,
+        name: true,
+        person: { select: { phone: true } },
+        pinSalt: true,
+        pinVerifier: true,
+        role: true,
+      },
+      take: 200,
+      where: {
+        OR: [
+          { allBranches: true },
+          { role: "OWNER" },
+          { branches: { some: { branchId: device.branchId } } },
+        ],
+        pinVerifier: { not: null },
+        status: "ACTIVE",
+      },
+    });
+    const staff: StaffOnPhone[] = members.map((member) => ({
+      id: member.id,
+      name: member.name ?? localPhone(member.person.phone),
+      pinSalt: member.pinSalt ?? "",
+      pinVerifier: member.pinVerifier ?? "",
+      role: member.role,
+    }));
+    const stale = new Date(Date.now() - SEEN_EVERY_MS);
+    await tx.device.updateMany({
+      data: { lastSeenAt: new Date() },
+      where: {
+        id: device.deviceId,
+        OR: [{ lastSeenAt: null }, { lastSeenAt: { lt: stale } }],
+      },
+    });
     const page = variants.slice(0, PULL_PAGE);
     return {
       business,
       branch,
       device: { code: device.code },
+      /** The membership of the person signed in on the phone. */
+      me: device.membershipId,
+      staff,
       variants: page.map((variant) => ({
         id: variant.id,
         name: variant.name

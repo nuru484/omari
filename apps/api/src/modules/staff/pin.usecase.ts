@@ -1,0 +1,75 @@
+import { AppError, canManageRole, pinMaterial } from "@omari/core";
+import { createHash, randomBytes } from "node:crypto";
+
+import { writeAudit } from "../../platform/audit";
+import { withActor } from "../../platform/authz";
+import { readMember, type Session } from "./staff.usecase";
+
+/**
+ * Sets the signed-in member's own PIN for switching staff on a shared phone
+ * (design 6.2). The server keeps a random salt and SHA-256 of salt and PIN,
+ * and the branch's phones hold a copy in their encrypted store to check it
+ * with no network.
+ *
+ * A six-digit PIN cannot be made slow enough to guess to matter: a million
+ * tries breaks any hash a phone can afford. What protects it is where the
+ * verifier lives (the encrypted store, the database) and the five-try
+ * lockout on the phone. The PIN only switches who is active on a phone that
+ * is already registered; it signs nobody in.
+ */
+export const setMyPin = (
+  session: Session,
+  businessId: string,
+  pin: string,
+): Promise<void> =>
+  withActor(session, businessId, "business.view", async (tx, actor) => {
+    const pinSalt = randomBytes(16).toString("hex");
+    await tx.membership.update({
+      data: {
+        pinSalt,
+        pinVerifier: createHash("sha256")
+          .update(pinMaterial(pinSalt, pin))
+          .digest("hex"),
+        updatedAt: new Date(),
+        version: { increment: 1 },
+      },
+      where: { businessId_id: { businessId, id: actor.membershipId } },
+    });
+    await writeAudit(tx, {
+      action: "staff.pin_set",
+      actor: { id: actor.personId, type: "PERSON" },
+      realm: actor.via,
+      resource: { id: actor.membershipId, type: "membership" },
+    });
+  });
+
+/**
+ * Clears a member's forgotten PIN, so they set a new one signed in as
+ * themselves. Until they do, they cannot be switched to on any phone.
+ */
+export const resetPin = (
+  session: Session,
+  businessId: string,
+  membershipId: string,
+): Promise<void> =>
+  withActor(session, businessId, "staff.manage", async (tx, actor) => {
+    const target = await readMember(tx, businessId, membershipId);
+    // An Owner resets anyone's; a Manager only those they manage.
+    if (actor.role !== "OWNER" && !canManageRole(actor.role, target.role))
+      throw new AppError("FORBIDDEN", `cannot reset a ${target.role}'s PIN`);
+    await tx.membership.update({
+      data: {
+        pinSalt: null,
+        pinVerifier: null,
+        updatedAt: new Date(),
+        version: { increment: 1 },
+      },
+      where: { businessId_id: { businessId, id: membershipId } },
+    });
+    await writeAudit(tx, {
+      action: "staff.pin_reset",
+      actor: { id: actor.personId, type: "PERSON" },
+      realm: actor.via,
+      resource: { id: membershipId, type: "membership" },
+    });
+  });

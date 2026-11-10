@@ -325,6 +325,31 @@ enum MemberRole {
   STOCK_KEEPER
 }
 
+enum MembershipStatus {
+  ACTIVE
+  /// Kept on the books, but can do nothing until reinstated.
+  SUSPENDED
+  /// Left the business. The row stays: sales name who made them.
+  REMOVED
+}
+
+enum BranchStatus {
+  OPEN
+  CLOSED
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  CANCELLED
+}
+
+enum TransferStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+
 enum DocumentKind {
   GHANA_CARD_FRONT
   GHANA_CARD_BACK
@@ -347,10 +372,12 @@ model Business {
   version      Int                  @default(1)
   createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  branches         Branch[]
-  memberships      Membership[]
-  verificationCase VerificationCase?
-  settings         BusinessSettings?
+  branches           Branch[]
+  memberships        Membership[]
+  invitations        Invitation[]
+  ownershipTransfers OwnershipTransfer[]
+  verificationCase   VerificationCase?
+  settings           BusinessSettings?
 
   @@map("business")
 }
@@ -359,19 +386,93 @@ model Business {
 /// the migration allows one OWNER per business. A second policy lets a
 /// person read their own rows across businesses (design 3.6).
 model Membership {
-  businessId String     @map("business_id") @db.Uuid
-  id         String     @db.Uuid
-  personId   String     @map("person_id") @db.Uuid
-  role       MemberRole
-  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  businessId  String           @map("business_id") @db.Uuid
+  id          String           @db.Uuid
+  personId    String           @map("person_id") @db.Uuid
+  role        MemberRole
+  status      MembershipStatus @default(ACTIVE)
+  /// What colleagues call them here. Null shows the phone number.
+  name        String?          @db.VarChar(80)
+  /// False limits the member to the branches in membership_branch.
+  allBranches Boolean          @default(true) @map("all_branches")
+  /// The six-digit PIN that switches staff on a shared phone: a random salt
+  /// and SHA-256 of "<salt>:<pin>". Phones of the branch hold a copy in
+  /// their encrypted store to check it offline (design 6.2).
+  pinSalt     String?          @map("pin_salt") @db.Char(32)
+  pinVerifier String?          @map("pin_verifier") @db.Char(64)
+  version     Int              @default(1)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime         @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  person   Person   @relation(fields: [personId], references: [id], onDelete: Restrict)
+  business Business           @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  person   Person             @relation(fields: [personId], references: [id], onDelete: Restrict)
+  branches MembershipBranch[]
+  sales    Sale[]
 
   @@id([businessId, id])
   @@unique([businessId, personId])
   @@index([personId])
   @@map("membership")
+}
+
+/// A branch a member is limited to, when their membership is not for all.
+model MembershipBranch {
+  businessId   String @map("business_id") @db.Uuid
+  membershipId String @map("membership_id") @db.Uuid
+  branchId     String @map("branch_id") @db.Uuid
+
+  membership Membership @relation(fields: [businessId, membershipId], references: [businessId, id], onDelete: Cascade)
+  branch     Branch     @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, membershipId, branchId])
+  @@index([businessId, branchId])
+  @@map("membership_branch")
+}
+
+/// An offer of a role to a phone number. Whoever signs in with that number
+/// may accept it: the code texted at sign-up is the proof. A partial unique
+/// index allows one pending offer per number in a business.
+model Invitation {
+  businessId   String           @map("business_id") @db.Uuid
+  id           String           @db.Uuid
+  phone        String           @db.VarChar(16)
+  name         String           @db.VarChar(80)
+  role         MemberRole
+  allBranches  Boolean          @default(true) @map("all_branches")
+  branchIds    String[]         @default([]) @map("branch_ids") @db.Uuid
+  status       InvitationStatus @default(PENDING)
+  /// The membership that sent it.
+  invitedBy    String           @map("invited_by") @db.Uuid
+  /// As they stood when it was sent: the invited person is not yet a
+  /// member, so cannot read the business or its staff.
+  businessName String           @map("business_name") @db.VarChar(120)
+  inviterName  String           @map("inviter_name") @db.VarChar(80)
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt    DateTime         @map("expires_at") @db.Timestamptz(6)
+  decidedAt    DateTime?        @map("decided_at") @db.Timestamptz(6)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([phone])
+  @@map("invitation")
+}
+
+/// A request to hand a business to another member. An operator confirms it
+/// before the roles change (design 7.3).
+model OwnershipTransfer {
+  businessId       String         @map("business_id") @db.Uuid
+  id               String         @db.Uuid
+  fromMembershipId String         @map("from_membership_id") @db.Uuid
+  toMembershipId   String         @map("to_membership_id") @db.Uuid
+  status           TransferStatus @default(PENDING)
+  requestedAt      DateTime       @default(now()) @map("requested_at") @db.Timestamptz(6)
+  decidedAt        DateTime?      @map("decided_at") @db.Timestamptz(6)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@map("ownership_transfer")
 }
 
 /// A business's application to use Omari: one per business, kept for good.
@@ -452,14 +553,17 @@ model BusinessSettings {
 }
 
 model Branch {
-  businessId     String  @map("business_id") @db.Uuid
-  id             String  @db.Uuid
-  name           String  @db.VarChar(120)
-  location       String? @db.VarChar(200)
+  businessId     String       @map("business_id") @db.Uuid
+  id             String       @db.Uuid
+  name           String       @db.VarChar(120)
+  location       String?      @db.VarChar(200)
   /// GhanaPost digital address, where the owner has one.
-  digitalAddress String? @map("digital_address") @db.VarChar(16)
+  digitalAddress String?      @map("digital_address") @db.VarChar(16)
+  status         BranchStatus @default(OPEN)
+  closedAt       DateTime?    @map("closed_at") @db.Timestamptz(6)
 
-  business       Business        @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  business       Business           @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  members        MembershipBranch[]
   devices        Device[]
   stockPositions StockPosition[]
   stockMovements StockMovement[]
@@ -469,18 +573,29 @@ model Branch {
   @@map("branch")
 }
 
-/// A phone registered to a branch. Its token is stored only as a hash.
+/// A phone registered to a branch (design 7.3). It is known by the hash of
+/// its install id: whichever member is signed in on that install acts
+/// through it. A partial unique index keeps an install to one live
+/// registration, across all businesses.
 model Device {
-  businessId String       @map("business_id") @db.Uuid
-  id         String       @db.Uuid
-  branchId   String       @map("branch_id") @db.Uuid
+  businessId       String       @map("business_id") @db.Uuid
+  id               String       @db.Uuid
+  branchId         String       @map("branch_id") @db.Uuid
   /// Short and unique in the business: the prefix of its sale numbers.
-  code       String       @db.VarChar(4)
-  status     DeviceStatus @default(PENDING)
-  tokenHash  String?      @unique @map("token_hash") @db.Char(64)
-  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  code             String       @db.VarChar(4)
+  status           DeviceStatus @default(PENDING)
+  /// No longer read: phones are known by installation_hash. Dropped in a
+  /// later migration.
+  tokenHash        String?      @unique @map("token_hash") @db.Char(64)
+  installationHash String?      @map("installation_hash") @db.Char(64)
+  name             String?      @db.VarChar(60)
+  /// The membership that registered it.
+  registeredBy     String?      @map("registered_by") @db.Uuid
+  lastSeenAt       DateTime?    @map("last_seen_at") @db.Timestamptz(6)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  branch  Branch   @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  branch  Branch        @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  events  DeviceEvent[]
   sales   Sale[]
   syncOps SyncOp[]
 
@@ -488,6 +603,24 @@ model Device {
   @@unique([businessId, code])
   @@index([businessId, branchId])
   @@map("device")
+}
+
+/// What happened to a phone and who did it. Append-only.
+model DeviceEvent {
+  businessId String   @map("business_id") @db.Uuid
+  id         String   @db.Uuid
+  deviceId   String   @map("device_id") @db.Uuid
+  /// REGISTERED, APPROVED, RENAMED or REVOKED.
+  kind       String   @db.VarChar(20)
+  /// The membership that did it.
+  actorId    String   @map("actor_id") @db.Uuid
+  at         DateTime @default(now()) @db.Timestamptz(6)
+
+  device Device @relation(fields: [businessId, deviceId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, deviceId])
+  @@map("device_event")
 }
 
 model Product {
@@ -591,9 +724,12 @@ model Sale {
   /// 128 random bits in base62: what a QR or payment link carries. Only a
   /// sale that waits for a digital payment has one.
   payToken     String?    @unique @map("pay_token") @db.VarChar(22)
+  /// The member who was active on the phone when the sale was made.
+  createdBy    String?    @map("created_by") @db.Uuid
 
   branch  Branch       @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
   device  Device       @relation(fields: [businessId, deviceId], references: [businessId, id], onDelete: Restrict)
+  seller  Membership?  @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: Restrict)
   lines   SaleLine[]
   tenders SaleTender[]
 
@@ -602,6 +738,7 @@ model Sale {
   @@index([businessId, businessDate])
   @@index([businessId, branchId])
   @@index([businessId, deviceId])
+  @@index([businessId, createdBy])
   @@map("sale")
 }
 

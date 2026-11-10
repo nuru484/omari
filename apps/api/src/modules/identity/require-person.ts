@@ -29,6 +29,8 @@ export function cookieOf(req: Request, name: string): string | undefined {
 export interface PersonSession {
   /** Present for a browser: what its pages send back as X-CSRF-Token. */
   csrfToken?: string;
+  /** Present for the app: names the install, which a phone is registered by. */
+  installationHash?: string;
   personId: string;
   phone: string;
   sessionId: string;
@@ -38,7 +40,8 @@ export interface PersonSession {
 
 const READS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-async function fromBearer(token: string): Promise<null | PersonSession> {
+/** The app session a bearer token belongs to, if it is live. */
+export async function fromBearer(token: string): Promise<null | PersonSession> {
   const claims = await verifyAccessToken(AUDIENCES.MERCHANT, token);
   if (!claims) return null;
   // The token lives 15 minutes; the row is checked so that signing out, a
@@ -46,6 +49,7 @@ async function fromBearer(token: string): Promise<null | PersonSession> {
   const session = await appDb.deviceSession.findUnique({
     select: {
       expiresAt: true,
+      installationHash: true,
       person: { select: { phone: true } },
       personId: true,
       revokedAt: true,
@@ -61,6 +65,7 @@ async function fromBearer(token: string): Promise<null | PersonSession> {
   )
     return null;
   return {
+    installationHash: session.installationHash,
     personId: session.personId,
     phone: session.person.phone,
     sessionId: claims.sessionId,
@@ -123,6 +128,10 @@ export const requirePerson: RequestHandler = async (req, res, next) => {
 /** The person `requirePerson` admitted. */
 export const personOf = (res: Response): PersonSession =>
   res.locals.person as PersonSession;
+
+/** Whether the admitted session confirmed a code in the last five minutes. */
+export const hasSteppedUp = (res: Response): boolean =>
+  isSteppedUp(personOf(res).steppedUpAt, new Date());
 
 /**
  * After `requirePerson`: admits only a session that confirmed a code in the

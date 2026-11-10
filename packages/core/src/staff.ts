@@ -1,0 +1,214 @@
+import { z } from "zod";
+
+import { type MemberRole, zDigitalAddress } from "./onboarding";
+import { zId, zPhone } from "./schemas";
+
+const ALL: readonly MemberRole[] = [
+  "OWNER",
+  "MANAGER",
+  "CASHIER",
+  "STOCK_KEEPER",
+];
+const SELLERS: readonly MemberRole[] = ["OWNER", "MANAGER", "CASHIER"];
+const STOCK: readonly MemberRole[] = ["OWNER", "MANAGER", "STOCK_KEEPER"];
+const MANAGERS: readonly MemberRole[] = ["OWNER", "MANAGER"];
+const OWNER: readonly MemberRole[] = ["OWNER"];
+
+/**
+ * What each fixed role may do (design Appendix A). The server enforces it
+ * in every use case; the phone reads the same table so that what a person
+ * cannot do is absent from their screens, online or not.
+ */
+export const PERMISSIONS = {
+  "bank.authorise": OWNER,
+  "branch.manage": OWNER,
+  "business.close": OWNER,
+  /** Fill in, send and correct the business's application. */
+  "business.onboard": OWNER,
+  /** See the business's branches and one's own place in it. */
+  "business.view": ALL,
+  "campaign.manage": MANAGERS,
+  "catalogue.manage": MANAGERS,
+  "cost.view": MANAGERS,
+  "credit.collect": SELLERS,
+  "credit.give": SELLERS,
+  "credit.write_off": MANAGERS,
+  "customer.create": SELLERS,
+  "customer.export": OWNER,
+  "customer.view": SELLERS,
+  /** A Manager manages Cashiers and Stock keepers only; see `canManageRole`. */
+  "device.manage": MANAGERS,
+  /** Put the phone one is signed in on forward for a branch. */
+  "device.register": ALL,
+  "expense.record": MANAGERS,
+  "ownership.transfer": OWNER,
+  "price.manage": MANAGERS,
+  "profit.view": MANAGERS,
+  "recipe.manage": MANAGERS,
+  "report.view_financial": MANAGERS,
+  /** A Cashier sees their own day and a Stock keeper stock only; reports narrow it. */
+  "report.view_operational": ALL,
+  "sale.approve_override": MANAGERS,
+  "sale.attach_details": SELLERS,
+  "sale.collect_digital": SELLERS,
+  "sale.create": SELLERS,
+  "sale.discount_any": MANAGERS,
+  "sale.discount_within_limit": SELLERS,
+  "sale.return_any": MANAGERS,
+  "sale.return_within_limit": SELLERS,
+  "sale.view_all": MANAGERS,
+  "sale.view_own": SELLERS,
+  "settings.business": OWNER,
+  "settlement.manage": OWNER,
+  "sms_credits.buy": MANAGERS,
+  /** A Manager manages Cashiers and Stock keepers only; see `canManageRole`. */
+  "staff.manage": MANAGERS,
+  "stock.adjust": MANAGERS,
+  "stock.count": STOCK,
+  "stock.receive": STOCK,
+  "stock.view": ALL,
+  "stock.write_off": MANAGERS,
+  "stocktake.post": MANAGERS,
+  "subscription.manage": OWNER,
+  "transfer.create": STOCK,
+  "transfer.receive": STOCK,
+} as const satisfies Record<string, readonly MemberRole[]>;
+
+export type Permission = keyof typeof PERMISSIONS;
+
+export const can = (role: MemberRole, permission: Permission): boolean =>
+  PERMISSIONS[permission].includes(role);
+
+/**
+ * Whether a member may invite, change or remove someone of a role. Nobody
+ * is made or unmade an Owner here: that is ownership transfer. An Owner
+ * manages everyone else; a Manager only Cashiers and Stock keepers.
+ */
+export const canManageRole = (actor: MemberRole, target: MemberRole): boolean =>
+  target !== "OWNER" &&
+  (actor === "OWNER" || (actor === "MANAGER" && target !== "MANAGER"));
+
+export const MEMBERSHIP_STATUSES = ["ACTIVE", "SUSPENDED", "REMOVED"] as const;
+export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
+
+export const DEVICE_STATUSES = ["PENDING", "ACTIVE", "REVOKED"] as const;
+export type DeviceStatus = (typeof DEVICE_STATUSES)[number];
+
+const zName = z.string().trim().min(2).max(120);
+
+export const zBranchInput = z.strictObject({
+  digitalAddress: zDigitalAddress.nullable().optional(),
+  location: z.string().trim().min(2).max(200),
+  name: zName,
+});
+
+const zStaffRole = z.enum(["MANAGER", "CASHIER", "STOCK_KEEPER"]);
+const zPersonName = z.string().trim().min(2).max(80);
+
+export const zInviteStaff = z.strictObject({
+  allBranches: z.boolean(),
+  branchIds: z.array(zId).max(50),
+  name: zPersonName,
+  phone: zPhone,
+  role: zStaffRole,
+});
+
+export const zUpdateStaff = z.strictObject({
+  allBranches: z.boolean(),
+  branchIds: z.array(zId).max(50),
+  name: zPersonName,
+  role: zStaffRole,
+});
+
+/** Whether a scope names a branch when it is not for all of them. */
+export const scopeIsValid = (scope: {
+  allBranches: boolean;
+  branchIds: readonly string[];
+}): boolean => scope.allBranches || scope.branchIds.length > 0;
+
+export const zStaffStanding = z.strictObject({
+  status: z.enum(["ACTIVE", "SUSPENDED", "REMOVED"]),
+});
+
+/** Six digits. Rejected when all one digit or a plain run, which are the first guesses. */
+export const zPin = z
+  .string()
+  .regex(/^\d{6}$/, "A PIN is six digits")
+  .refine(
+    (pin) =>
+      !/^(\d)\1{5}$/.test(pin) && !"01234567890 09876543210".includes(pin),
+    "Choose a PIN that is harder to guess",
+  );
+
+export const zSetPin = z.strictObject({ pin: zPin });
+
+/** What is hashed with SHA-256 to make a PIN's verifier, on the server and on the phone. */
+export const pinMaterial = (salt: string, pin: string): string =>
+  `${salt}:${pin}`;
+
+/** Wrong PINs in a row before a member is locked on a phone (design 6.2). */
+export const PIN_MAX_TRIES = 5;
+
+export const zRegisterDevice = z.strictObject({
+  branchId: zId,
+  name: z.string().trim().min(2).max(60),
+});
+
+export const zRenameDevice = z.strictObject({
+  name: z.string().trim().min(2).max(60),
+});
+
+export const zTransferOwnership = z.strictObject({ membershipId: zId });
+
+export interface BranchView {
+  digitalAddress: null | string;
+  id: string;
+  location: null | string;
+  name: string;
+  status: "CLOSED" | "OPEN";
+}
+
+export interface StaffView {
+  allBranches: boolean;
+  branchIds: string[];
+  hasPin: boolean;
+  id: string;
+  /** What colleagues call them; null shows the phone number. */
+  name: null | string;
+  phone: string;
+  role: MemberRole;
+  status: MembershipStatus;
+}
+
+export interface InvitationView {
+  allBranches: boolean;
+  branchIds: string[];
+  businessId: string;
+  /** The business the offer is from, as the invited person sees it. */
+  businessName: string;
+  expiresAt: string;
+  id: string;
+  name: string;
+  phone: string;
+  role: MemberRole;
+}
+
+export interface DeviceView {
+  branchId: string;
+  code: string;
+  id: string;
+  lastSeenAt: null | string;
+  name: null | string;
+  status: DeviceStatus;
+  /** Whether this is the phone the request came from. */
+  thisPhone: boolean;
+}
+
+/** A member as a branch's phones know them, to switch staff offline. */
+export interface StaffOnPhone {
+  id: string;
+  name: string;
+  pinSalt: string;
+  pinVerifier: string;
+  role: MemberRole;
+}

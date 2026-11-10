@@ -1,11 +1,12 @@
 import { merchantCode, newId, newToken } from "@omari/core";
-import { createHash } from "node:crypto";
+import { createHash, randomInt, randomUUID } from "node:crypto";
 
 import type {
   BusinessStatus,
   DeviceStatus,
 } from "../../generated/prisma/client";
-import type { Db } from "../platform/db";
+import { AUDIENCES, signAccessToken } from "../platform/auth";
+import { appDb, type Db } from "../platform/db";
 
 export const hashToken = (token: string): string =>
   createHash("sha256").update(token).digest("hex");
@@ -14,15 +15,22 @@ export interface DemoShop {
   branchId: string;
   businessId: string;
   deviceId: string;
-  /** The device's bearer token. Only its hash is stored. */
+  /**
+   * The bearer token of the owner's session on the shop's phone: what the
+   * phone sends with every request.
+   */
   deviceToken: string;
+  /** The owner's membership. */
+  membershipId: string;
+  /** The owner. */
+  personId: string;
   variantId: string;
 }
 
 /**
- * A business with a branch, an active phone and one stocked product: what
- * the local seed and the tests stand on until onboarding exists (Phase 1).
- * Runs as omari_ops, which bypasses row-level security.
+ * A business with its owner, a branch, the owner's phone registered to it
+ * and one stocked product: what tests of selling stand on. Runs as
+ * omari_ops, which bypasses row-level security.
  */
 export async function createDemoShop(
   ops: Db,
@@ -38,16 +46,42 @@ export async function createDemoShop(
     product?: string;
   } = {},
 ): Promise<DemoShop> {
+  const sessionId = newId();
+  const personId = newId();
+  const installationHash = hashToken(randomUUID());
   const shop: DemoShop = {
     branchId: newId(),
     businessId: newId(),
     deviceId: newId(),
-    deviceToken: newToken(),
+    // Long enough for any test; a real phone's lasts 15 minutes and is refreshed.
+    deviceToken: await signAccessToken(
+      AUDIENCES.MERCHANT,
+      { sessionId, subject: personId },
+      3600,
+    ),
+    membershipId: newId(),
+    personId,
     variantId: newId(),
   };
   const { businessId, branchId, variantId } = shop;
   const productId = newId();
   const onHand = options.onHand ?? 20_000n;
+  // The owner and their session are identity rows, which the app role
+  // writes; the operator role has no need to.
+  await appDb.person.create({
+    data: {
+      deviceSessions: {
+        create: {
+          expiresAt: new Date(Date.now() + 24 * 3_600_000),
+          id: sessionId,
+          installationHash,
+          refreshHash: hashToken(newToken()),
+        },
+      },
+      id: personId,
+      phone: `+2335${String(randomInt(10 ** 8)).padStart(8, "0")}`,
+    },
+  });
   await ops.$transaction([
     ops.business.create({
       data: {
@@ -60,14 +94,18 @@ export async function createDemoShop(
     ops.branch.create({
       data: { businessId, id: branchId, name: "Main shop" },
     }),
+    ops.membership.create({
+      data: { businessId, id: shop.membershipId, personId, role: "OWNER" },
+    }),
     ops.device.create({
       data: {
         branchId,
         businessId,
         code: options.deviceCode ?? "K7",
         id: shop.deviceId,
+        installationHash,
+        registeredBy: shop.membershipId,
         status: options.deviceStatus ?? "ACTIVE",
-        tokenHash: hashToken(shop.deviceToken),
       },
     }),
     ops.product.create({

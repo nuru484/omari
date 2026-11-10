@@ -1,5 +1,6 @@
 import { zDigitalSale } from "@omari/core";
 import { Router } from "express";
+import { access } from "../../platform/access";
 
 import { deviceOf, requireDevice } from "../devices";
 import { requireCurrentApp } from "../release";
@@ -11,6 +12,7 @@ export function salesRoutes(config: { minimumAppVersion: string }): Router {
   // app new enough to be trusted with one.
   router.post(
     "/sales/digital",
+    access("device"),
     requireDevice,
     requireCurrentApp(config.minimumAppVersion),
     async (req, res) => {

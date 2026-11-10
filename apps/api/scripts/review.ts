@@ -1,5 +1,6 @@
 import { ONBOARDING_STEPS, type OnboardingStep } from "@omari/core";
 
+import { confirmOwnershipTransfer } from "../src/modules/staff";
 import {
   approveApplication,
   rejectApplication,
@@ -15,12 +16,27 @@ import { opsDb } from "../src/platform/db";
  *   npm run review -w @omari/api -- approve
  *   npm run review -w @omari/api -- more SELFIE "The selfie is too dark."
  *   npm run review -w @omari/api -- reject "The card does not match."
+ *   npm run review -w @omari/api -- transfer     confirms the newest request to change a business's owner
  */
 if (process.env.NODE_ENV === "production")
   throw new Error("The review script never runs in production");
 
 const [decision, ...rest] = process.argv.slice(2);
 const say = (text: string) => process.stdout.write(`${text}\n`);
+
+if (decision === "transfer") {
+  const transfer = await opsDb.ownershipTransfer.findFirst({
+    orderBy: { requestedAt: "desc" },
+    select: { business: { select: { name: true } }, businessId: true },
+    where: { status: "PENDING" },
+  });
+  if (transfer) {
+    await confirmOwnershipTransfer({ operatorId: null }, transfer.businessId);
+    say(`Owner changed: ${transfer.business.name}`);
+  } else say("No change of owner is waiting.");
+  await opsDb.$disconnect();
+  process.exit(0);
+}
 
 const business = await opsDb.business.findFirst({
   orderBy: { verificationCase: { submittedAt: "desc" } },

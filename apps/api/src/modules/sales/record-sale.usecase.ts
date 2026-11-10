@@ -5,6 +5,7 @@ import { writeAudit } from "../../platform/audit";
 import type { Tx } from "../../platform/db";
 import { appendEvent } from "../../platform/outbox";
 import { businessDate } from "./domain/business-date";
+import { sellerOf } from "./seller";
 import { deductStock } from "./stock";
 
 /** The sale is already on the server: a retry, or the same sale under another operation. */
@@ -41,6 +42,7 @@ export async function recordSale(
   if (known !== variantIds.length)
     throw new AppError("NOT_FOUND", `a variant of sale ${record.saleId}`);
 
+  const seller = await sellerOf(tx, device, record.staffId);
   const flags = new Set<string>();
   if (occurredAt.getTime() > Date.now() + CLOCK_AHEAD_MS)
     flags.add("CLOCK_AHEAD");
@@ -54,6 +56,7 @@ export async function recordSale(
       businessDate: businessDate(occurredAt),
       businessId,
       completedAt: new Date(),
+      createdBy: seller.membershipId,
       deviceId,
       flags: [...flags],
       id: record.saleId,
@@ -90,9 +93,7 @@ export async function recordSale(
 
   await writeAudit(tx, {
     action: "sale.recorded",
-    // ponytail: the staff member arrives with staff and PINs (Phase 1); until
-    // then the phone is all that is known.
-    actor: { id: null, type: "PERSON" },
+    actor: { id: seller.personId, type: "PERSON" },
     after: {
       flags: [...flags],
       number: record.number,

@@ -9,6 +9,7 @@ import type { DeviceContext } from "../devices";
 import { writeAudit } from "../../platform/audit";
 import { isUniqueViolation, withTenant } from "../../platform/db";
 import { businessDate } from "./domain/business-date";
+import { sellerOf } from "./seller";
 
 /** How long a customer has to start paying (design 7.10). */
 const PAYMENT_WINDOW_MS = 15 * 60_000;
@@ -66,11 +67,13 @@ export async function createDigitalSale(
       if (known !== variantIds.length)
         throw new AppError("NOT_FOUND", `a variant of sale ${record.saleId}`);
 
+      const seller = await sellerOf(tx, device, record.staffId);
       const payToken = newToken();
       const expiresAt = new Date(now.getTime() + PAYMENT_WINDOW_MS);
       await tx.sale.create({
         data: {
           branchId,
+          createdBy: seller.membershipId,
           businessDate: businessDate(now),
           businessId,
           deviceId,
@@ -111,8 +114,7 @@ export async function createDigitalSale(
       });
       await writeAudit(tx, {
         action: "sale.created",
-        // ponytail: the staff member arrives with staff and PINs (Phase 1).
-        actor: { id: null, type: "PERSON" },
+        actor: { id: seller.personId, type: "PERSON" },
         after: { number: record.number, total: record.total.toString() },
         deviceId,
         realm: "APP",

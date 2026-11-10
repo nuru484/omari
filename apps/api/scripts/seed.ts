@@ -1,39 +1,82 @@
-import { Money } from "@omari/core";
-import { readFileSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { Money, newId } from "@omari/core";
 
-import { createDemoShop } from "../src/dev/demo-shop";
 import { opsDb } from "../src/platform/db";
 
 /*
- * Local only. Makes a fresh demo shop with one phone and one stocked product,
- * and hands the phone its token through apps/mobile/.env, which the
- * development build reads. Each run makes a new shop: old ones stay.
+ * Local only. Puts one demo product with opening stock into each open
+ * branch of the business approved most recently, so its phones have
+ * something to sell before the catalogue screens exist (build plan 2.1).
+ * Safe to run again: a branch that already has the product is left alone.
  */
 if (process.env.NODE_ENV === "production")
   throw new Error("The demo seed never runs in production");
 
-const shop = await createDemoShop(opsDb);
-const file = fileURLToPath(new URL("../../mobile/.env", import.meta.url));
-const KEY = "EXPO_PUBLIC_DEV_DEVICE_TOKEN";
-let current = "";
-try {
-  current = readFileSync(file, "utf8");
-} catch {
-  // No .env yet.
-}
-const kept = current
-  .split("\n")
-  .filter((line) => line && !line.startsWith(KEY));
-writeFileSync(file, [...kept, `${KEY}=${shop.deviceToken}`, ""].join("\n"));
+const PRODUCT = "Milo 400g";
+const PRICE = 4500n;
+const OPENING = 20_000n;
+const say = (text: string) => process.stdout.write(`${text}\n`);
 
-process.stdout.write(
-  [
-    "Demo shop ready: Adwoa's Provisions, Main shop, phone K7.",
-    `Product: Milo 400g at ${Money.format(Money.of(4500n))}, 20 in stock.`,
-    `Business id: ${shop.businessId}`,
-    "The phone's token is in apps/mobile/.env. Restart the bundler to pick it up.",
-    "",
-  ].join("\n"),
-);
+const business = await opsDb.business.findFirst({
+  orderBy: { verificationCase: { decidedAt: "desc" } },
+  select: {
+    branches: { select: { id: true, name: true }, where: { status: "OPEN" } },
+    id: true,
+    name: true,
+  },
+  where: { status: "APPROVED" },
+});
+
+if (!business) {
+  say(
+    "No approved business yet. Apply in the app, then: npm run review -w @omari/api -- approve",
+  );
+} else {
+  const businessId = business.id;
+  const existing = await opsDb.variant.findFirst({
+    select: { id: true },
+    where: { businessId, product: { name: PRODUCT } },
+  });
+  const variantId = existing?.id ?? newId();
+  if (!existing) {
+    const productId = newId();
+    await opsDb.$transaction([
+      opsDb.product.create({
+        data: { businessId, id: productId, name: PRODUCT },
+      }),
+      opsDb.variant.create({
+        data: { businessId, id: variantId, price: PRICE, productId },
+      }),
+    ]);
+  }
+  for (const branch of business.branches) {
+    const stocked = await opsDb.stockPosition.count({
+      where: { branchId: branch.id, businessId, variantId },
+    });
+    if (stocked > 0) continue;
+    await opsDb.$transaction([
+      opsDb.stockMovement.create({
+        data: {
+          branchId: branch.id,
+          businessId,
+          id: newId(),
+          occurredAt: new Date(),
+          quantity: OPENING,
+          sourceId: variantId,
+          // One opening per branch: the branch is the line that caused it.
+          sourceLineId: branch.id,
+          sourceType: "opening",
+          type: "OPENING",
+          variantId,
+        },
+      }),
+      opsDb.stockPosition.create({
+        data: { branchId: branch.id, businessId, onHand: OPENING, variantId },
+      }),
+    ]);
+    say(`Stocked ${branch.name} with 20 ${PRODUCT}.`);
+  }
+  say(
+    `${business.name}: ${PRODUCT} at ${Money.format(Money.of(PRICE))}. Pull down on the phone's Home to fetch it.`,
+  );
+}
 await opsDb.$disconnect();

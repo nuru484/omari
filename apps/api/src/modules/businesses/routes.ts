@@ -1,21 +1,88 @@
-import { zBusinessDetails } from "@omari/core";
-import { Router } from "express";
+import { zBranchInput, zBusinessDetails, zId } from "@omari/core";
+import { type Request, Router } from "express";
+import { z } from "zod";
 
+import { access } from "../../platform/access";
 import { personOf, requirePerson } from "../identity";
+import {
+  closeBranch,
+  createBranch,
+  listBranches,
+  updateBranch,
+} from "./branches.usecase";
 import { createBusiness } from "./create-business.usecase";
 import { listMemberships } from "./list-memberships.usecase";
 
+const zBusiness = z.strictObject({ businessId: zId });
+const zBranch = z.strictObject({ branchId: zId, businessId: zId });
+const businessOf = (req: Request) => zBusiness.parse(req.params).businessId;
+
 export function businessRoutes(): Router {
   const router = Router();
+  const branches = "/businesses/:businessId/branches";
 
-  router.get("/me/businesses", requirePerson, async (_req, res) => {
-    res.json({ businesses: await listMemberships(personOf(res).personId) });
-  });
+  router.get(
+    "/me/businesses",
+    access("session"),
+    requirePerson,
+    async (_req, res) => {
+      res.json({ businesses: await listMemberships(personOf(res).personId) });
+    },
+  );
 
-  router.post("/businesses", requirePerson, async (req, res) => {
-    const details = zBusinessDetails.parse(req.body);
-    res.status(201).json(await createBusiness(personOf(res), details));
-  });
+  router.post(
+    "/businesses",
+    access("session"),
+    requirePerson,
+    async (req, res) => {
+      const details = zBusinessDetails.parse(req.body);
+      res.status(201).json(await createBusiness(personOf(res), details));
+    },
+  );
+
+  router.get(
+    branches,
+    access("business.view"),
+    requirePerson,
+    async (req, res) => {
+      res.json({
+        branches: await listBranches(personOf(res), businessOf(req)),
+      });
+    },
+  );
+
+  router.post(
+    branches,
+    access("branch.manage"),
+    requirePerson,
+    async (req, res) => {
+      const input = zBranchInput.parse(req.body);
+      res
+        .status(201)
+        .json(await createBranch(personOf(res), businessOf(req), input));
+    },
+  );
+
+  router.put(
+    `${branches}/:branchId`,
+    access("branch.manage"),
+    requirePerson,
+    async (req, res) => {
+      const { branchId, businessId } = zBranch.parse(req.params);
+      const input = zBranchInput.parse(req.body);
+      res.json(await updateBranch(personOf(res), businessId, branchId, input));
+    },
+  );
+
+  router.post(
+    `${branches}/:branchId/close`,
+    access("branch.manage"),
+    requirePerson,
+    async (req, res) => {
+      const { branchId, businessId } = zBranch.parse(req.params);
+      res.json(await closeBranch(personOf(res), businessId, branchId));
+    },
+  );
 
   return router;
 }

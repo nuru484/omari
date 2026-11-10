@@ -1,5 +1,6 @@
 import { AppError, zId, zPayStart } from "@omari/core";
 import { Router } from "express";
+import { access } from "../../platform/access";
 import { z } from "zod";
 
 import type { RawBodyRequest } from "../../app";
@@ -20,10 +21,10 @@ export function paymentRoutes(): Router {
   const router = Router();
 
   // The payment page: no account, the token is the only key.
-  router.get("/pay/:token", async (req, res) => {
+  router.get("/pay/:token", access("public"), async (req, res) => {
     res.json(await viewByToken(token(req.params.token)));
   });
-  router.post("/pay/:token/attempts", async (req, res) => {
+  router.post("/pay/:token/attempts", access("public"), async (req, res) => {
     const payToken = token(req.params.token);
     res
       .status(202)
@@ -31,13 +32,18 @@ export function paymentRoutes(): Router {
   });
 
   // The cashier's phone, while it waits for the customer.
-  router.get("/sales/:id/payment", requireDevice, async (req, res) => {
-    const saleId = zId.parse(req.params.id);
-    res.json(await viewForBusiness(deviceOf(res).businessId, saleId));
-  });
+  router.get(
+    "/sales/:id/payment",
+    access("device"),
+    requireDevice,
+    async (req, res) => {
+      const saleId = zId.parse(req.params.id);
+      res.json(await viewForBusiness(deviceOf(res).businessId, saleId));
+    },
+  );
 
   // One route a provider. Each checks its own signature scheme.
-  router.post("/webhooks/memory", async (req, res) => {
+  router.post("/webhooks/memory", access("public"), async (req, res) => {
     const { rawBody } = req as RawBodyRequest;
     const signed =
       rawBody !== undefined &&

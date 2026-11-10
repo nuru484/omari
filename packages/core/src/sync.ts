@@ -25,6 +25,11 @@ const saleShape = <M extends "CASH" | "QR">(method: M) =>
     saleId: zId,
     /** <device code>-<counter>, issued offline by the device (design 4.7). */
     number: z.string().regex(/^[A-Z0-9]{1,4}-\d{6}$/),
+    /**
+     * The membership of whoever was active on the phone (design 6.2). Left
+     * out, the sale belongs to the person signed in on it.
+     */
+    staffId: zId.optional(),
     lines: z.array(zSaleLine).min(1).max(200),
     tenders: z
       .array(

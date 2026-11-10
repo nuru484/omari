@@ -1,5 +1,7 @@
 export { checkOtp, issueOtp, otpError } from "./otp";
 export {
+  fromBearer,
+  hasSteppedUp,
   personOf,
   type PersonSession,
   requirePerson,

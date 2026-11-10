@@ -24,6 +24,10 @@ export const ERRORS = {
     message: "Your application is being reviewed. You cannot change it now.",
     status: 409,
   },
+  BRANCH_IN_USE: {
+    message: "This branch still has stock or phones. Move them first.",
+    status: 409,
+  },
   BUSINESS_NOT_APPROVED: {
     message: "Your business is not approved yet.",
     status: 403,
@@ -73,6 +77,10 @@ export const ERRORS = {
     message: "The phone number or password is not right.",
     status: 401,
   },
+  INVITATION_GONE: {
+    message: "This invitation is no longer open. Ask for a new one.",
+    status: 410,
+  },
   NO_ACTIVE_SETTLEMENT_ACCOUNT: {
     message: "This shop cannot take payments right now.",
     status: 409,
@@ -114,6 +122,11 @@ export const ERRORS = {
   },
   REQUEST_IN_PROGRESS: {
     message: "This is still being processed. Try again in a moment.",
+    status: 409,
+  },
+  PHONE_IN_USE: {
+    message:
+      "This phone is set up for another business. Remove it there first.",
     status: 409,
   },
   SALE_EXPIRED: {

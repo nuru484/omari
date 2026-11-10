@@ -1,12 +1,15 @@
 import { type Express, Router } from "express";
 
 import { businessRoutes } from "./modules/businesses";
+import { deviceRoutes } from "./modules/devices";
 import { identityRoutes } from "./modules/identity";
 import { paymentRoutes } from "./modules/payments";
 import { releaseRoutes } from "./modules/release/routes";
 import { salesRoutes } from "./modules/sales";
+import { staffRoutes } from "./modules/staff";
 import { syncRoutes } from "./modules/sync/routes";
 import { verificationRoutes } from "./modules/verification";
+import { assertRoutesDeclared } from "./platform/access";
 import { env } from "./platform/config";
 
 /** Every route the API serves, under /v1 (design 3.8). */
@@ -16,8 +19,12 @@ export function mountRoutes(app: Express): void {
   v1.use(identityRoutes());
   v1.use(businessRoutes());
   v1.use(verificationRoutes());
+  v1.use(staffRoutes());
+  v1.use(deviceRoutes());
   v1.use(syncRoutes());
   v1.use(salesRoutes({ minimumAppVersion: env.MIN_APP_VERSION }));
   v1.use(paymentRoutes());
+  // A route nobody declared access for stops the API from starting.
+  assertRoutesDeclared(v1);
   app.use("/v1", v1);
 }

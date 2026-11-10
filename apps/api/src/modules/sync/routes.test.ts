@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import {
   newId,
   type SaleRecordWire,
@@ -9,7 +10,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { createApp } from "../../app";
 import { createDemoShop, type DemoShop } from "../../dev/demo-shop";
-import { opsDb, withTenant } from "../../platform/db";
+import { appDb, opsDb, withTenant } from "../../platform/db";
 import { mountRoutes } from "../../routes";
 
 // Exercises apply-ops and record-sale through the HTTP boundary.
@@ -18,7 +19,7 @@ const app = createApp({
   ready: () => Promise.resolve(true),
 });
 
-afterAll(() => opsDb.$disconnect());
+afterAll(() => Promise.all([opsDb.$disconnect(), appDb.$disconnect()]));
 
 let counter = 0;
 function saleOp(
@@ -52,6 +53,38 @@ function saleOp(
       ...change,
     },
   };
+}
+
+/** Adds a colleague to the shop, as omari_ops, and returns their membership id. */
+async function addMember(
+  shop: DemoShop,
+  role: "CASHIER" | "MANAGER" | "STOCK_KEEPER",
+  data: {
+    allBranches?: boolean;
+    pinSalt?: string;
+    pinVerifier?: string;
+    status?: "SUSPENDED";
+  } = {},
+): Promise<string> {
+  const id = newId();
+  const personId = newId();
+  await appDb.person.create({
+    data: {
+      id: personId,
+      phone: `+2333${String(randomInt(10 ** 8)).padStart(8, "0")}`,
+    },
+  });
+  await opsDb.membership.create({
+    data: {
+      businessId: shop.businessId,
+      id,
+      name: role.toLowerCase(),
+      personId,
+      role,
+      ...data,
+    },
+  });
+  return id;
 }
 
 const push = (shop: DemoShop, ops: unknown[]) =>
@@ -261,6 +294,55 @@ describe("POST /v1/sync/push", () => {
     await push(pending, [saleOp(pending)]).expect(403);
   });
 
+  it("records the sale against whoever was active on the phone", async () => {
+    const shop = await createDemoShop(opsDb);
+    const cashier = await addMember(shop, "CASHIER");
+    const theirs = saleOp(shop, { staffId: cashier });
+    const unnamed = saleOp(shop);
+
+    const res = await push(shop, [theirs, unnamed]).expect(200);
+
+    const { results } = res.body as { results: { status: string }[] };
+    expect(results.map((result) => result.status)).toEqual([
+      "APPLIED",
+      "APPLIED",
+    ]);
+    const sellers = await withTenant(shop.businessId, (tx) =>
+      tx.sale.findMany({
+        orderBy: { number: "asc" },
+        select: { createdBy: true },
+      }),
+    );
+    // A sale that names nobody belongs to the person signed in on the phone.
+    expect(sellers).toEqual([
+      { createdBy: cashier },
+      { createdBy: shop.membershipId },
+    ]);
+  });
+
+  it("refuses a sale by someone who may not sell here, and moves no stock", async () => {
+    const shop = await createDemoShop(opsDb);
+    const other = await createDemoShop(opsDb);
+    const keeper = await addMember(shop, "STOCK_KEEPER");
+    const suspended = await addMember(shop, "CASHIER", { status: "SUSPENDED" });
+    const elsewhere = await addMember(shop, "CASHIER", { allBranches: false });
+
+    const res = await push(
+      shop,
+      [keeper, suspended, elsewhere, other.membershipId, newId()].map(
+        (staffId) => saleOp(shop, { staffId }),
+      ),
+    ).expect(200);
+
+    expect(res.body.results).toMatchObject(
+      Array.from({ length: 5 }, () => ({
+        code: "FORBIDDEN",
+        status: "REJECTED",
+      })),
+    );
+    expect(await onHand(shop)).toBe(20_000n);
+  });
+
   it("refuses a business that is not approved (INV-15)", async () => {
     const draft = await createDemoShop(opsDb, { businessStatus: "IN_REVIEW" });
     const res = await push(draft, [saleOp(draft)]).expect(403);
@@ -293,6 +375,9 @@ describe("GET /v1/sync/pull", () => {
       business: { name: "Kofi's Cold Store" },
       branch: { name: "Main shop" },
       device: { code: "K7" },
+      me: shop.membershipId,
+      // Nobody has set a PIN yet, so nobody can be switched to.
+      staff: [],
       variants: [
         {
           id: shop.variantId,
@@ -303,6 +388,63 @@ describe("GET /v1/sync/pull", () => {
       ],
       next: null,
     });
+  });
+
+  it("sends the branch's staff who have a PIN, with what checks it, and nobody else", async () => {
+    const shop = await createDemoShop(opsDb);
+    const member = (
+      role: "CASHIER" | "MANAGER" | "STOCK_KEEPER",
+      change: {
+        allBranches?: boolean;
+        pin?: boolean;
+        status?: "SUSPENDED";
+      } = {},
+    ) =>
+      addMember(shop, role, {
+        allBranches: change.allBranches ?? true,
+        ...(change.pin === false
+          ? {}
+          : { pinSalt: "a".repeat(32), pinVerifier: "b".repeat(64) }),
+        ...(change.status ? { status: change.status } : {}),
+      });
+    const cashier = await member("CASHIER");
+    const keeper = await member("STOCK_KEEPER");
+    await member("CASHIER", { pin: false });
+    await member("CASHIER", { status: "SUSPENDED" });
+    // Limited to branches, and this is not one of them.
+    await member("MANAGER", { allBranches: false });
+
+    const res = await pull(shop).expect(200);
+
+    expect(res.body.staff).toEqual([
+      {
+        id: cashier,
+        name: "cashier",
+        pinSalt: "a".repeat(32),
+        pinVerifier: "b".repeat(64),
+        role: "CASHIER",
+      },
+      {
+        id: keeper,
+        name: "stock_keeper",
+        pinSalt: "a".repeat(32),
+        pinVerifier: "b".repeat(64),
+        role: "STOCK_KEEPER",
+      },
+    ]);
+  });
+
+  it("notes when the phone was last seen", async () => {
+    const shop = await createDemoShop(opsDb);
+
+    await pull(shop).expect(200);
+
+    const device = await opsDb.device.findFirstOrThrow({
+      where: { id: shop.deviceId },
+    });
+    expect(Date.now() - (device.lastSeenAt?.getTime() ?? 0)).toBeLessThan(
+      60_000,
+    );
   });
 
   it("never shows another business's products", async () => {
