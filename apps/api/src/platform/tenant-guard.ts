@@ -4,7 +4,12 @@ import type { Db } from "./db";
  * Tables whose business_id may be null, for rows that belong to no business.
  * They still need forced row-level security and a policy.
  */
-const PLATFORM_ROWS_ALLOWED = new Set(["audit_event", "outbox_event"]);
+const PLATFORM_ROWS_ALLOWED = new Set([
+  "audit_event",
+  "outbox_event",
+  // A dial has no business until its shop code is entered (design 7.14).
+  "ussd_session",
+]);
 
 interface TenantTable {
   forced: boolean;

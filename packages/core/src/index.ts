@@ -141,6 +141,7 @@ export {
   type PayView,
   type SalePaymentView,
   type ShopPayView,
+  type UssdDial,
   zPayStart,
   zShopPay,
 } from "./payments";

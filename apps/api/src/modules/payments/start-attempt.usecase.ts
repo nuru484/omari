@@ -73,7 +73,7 @@ export async function guardPrompts(
 export async function startAttempt(
   payToken: string,
   payer: { msisdn: string; network: PayerNetwork; optIn?: boolean | undefined },
-  channel: "QR_DYNAMIC" | "QR_STATIC" = "QR_DYNAMIC",
+  channel: "QR_DYNAMIC" | "QR_STATIC" | "USSD" = "QR_DYNAMIC",
 ): Promise<PayView> {
   const provider = collectionProvider();
   const { businessId, saleId } = await scopeOfToken(payToken);
@@ -100,6 +100,13 @@ export async function startAttempt(
     const destination = await activeDestination(tx, businessId);
     const id = newId();
     const amount = payment.sale.tender.amount;
+    // The waiting tender is paid by whichever way the customer is using
+    // now: the same sale may be tried on the page and then dialled.
+    const method = channel === "USSD" ? "USSD" : "QR";
+    await tx.saleTender.updateMany({
+      data: { method },
+      where: { id: payment.sale.tender.id, method: { not: method } },
+    });
     const created = {
       amount,
       business: business.name,

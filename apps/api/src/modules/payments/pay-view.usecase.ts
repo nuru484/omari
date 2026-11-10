@@ -1,5 +1,11 @@
-import { AppError, type PayView, type SalePaymentView } from "@omari/core";
+import {
+  AppError,
+  type PayView,
+  type SalePaymentView,
+  type UssdDial,
+} from "@omari/core";
 
+import { env } from "../../platform/config";
 import { type Tx, withTenant } from "../../platform/db";
 import { type PayableSale, payableSale, saleByPayToken } from "../sales";
 import { payState } from "./domain/pay-state";
@@ -59,11 +65,28 @@ export async function viewByToken(payToken: string): Promise<PayView> {
  * sale's code and when it stops waiting, and what to hand back when it was
  * not paid. Scoped to the phone's business.
  */
+/** How the business is paid by USSD, when a code is in service. */
+export async function dialOf(
+  tx: Tx,
+  businessId: string,
+): Promise<null | UssdDial> {
+  if (!env.USSD_DIAL_CODE) return null;
+  const business = await tx.business.findFirstOrThrow({
+    select: { merchantCode: true },
+    where: { id: businessId },
+  });
+  return { dial: env.USSD_DIAL_CODE, shopCode: business.merchantCode };
+}
+
 export async function viewForBusiness(
   businessId: string,
   saleId: string,
 ): Promise<SalePaymentView> {
-  const payment = await withTenant(businessId, (tx) => readPayment(tx, saleId));
+  const found = await withTenant(businessId, async (tx) => ({
+    payment: await readPayment(tx, saleId),
+    ussd: await dialOf(tx, businessId),
+  }));
+  const { payment, ussd } = found;
   if (!payment) throw new AppError("NOT_FOUND", `sale ${saleId}`);
   const { sale, view } = payment;
   return {
@@ -77,5 +100,6 @@ export async function viewForBusiness(
       method: tender.method,
     })),
     saleCode: sale.saleCode,
+    ussd,
   };
 }

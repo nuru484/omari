@@ -15,6 +15,7 @@ import { salesRoutes } from "./modules/sales";
 import { staffRoutes } from "./modules/staff";
 import { stockRoutes } from "./modules/stock";
 import { syncRoutes } from "./modules/sync/routes";
+import { ussdRoutes } from "./modules/ussd";
 import { verificationRoutes } from "./modules/verification";
 import { assertRoutesDeclared } from "./platform/access";
 import { env } from "./platform/config";
@@ -38,6 +39,7 @@ export function mountRoutes(app: Express): void {
   v1.use(syncRoutes());
   v1.use(salesRoutes({ minimumAppVersion: env.MIN_APP_VERSION }));
   v1.use(paymentRoutes());
+  v1.use(ussdRoutes());
   // A route nobody declared access for stops the API from starting.
   assertRoutesDeclared(v1);
   app.use("/v1", v1);

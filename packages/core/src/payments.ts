@@ -36,12 +36,24 @@ export interface ShopPayView {
   minAmount: string;
 }
 
+/**
+ * How a customer with no smartphone pays the business: the code to dial,
+ * and the shop code to type. Absent where no USSD code is in service.
+ */
+export interface UssdDial {
+  /** Such as *920*77#. */
+  dial: string;
+  /** The business's seven digits. */
+  shopCode: string;
+}
+
 /** A branch's own QR, as its staff see it. */
 export interface PayCodeView {
   branchId: string;
   branchName: string;
   /** The business, as the sticker names it. */
   businessName: string;
+  ussd: null | UssdDial;
   /** The path its QR opens on the web: /shop/<token>. */
   path: string;
   /** Printed small on the sticker, to tell which one is on the wall. */
@@ -85,4 +97,5 @@ export interface SalePaymentView extends PayView {
   expiresAt: null | string;
   /** Six digits the customer can pay the sale by. */
   saleCode: null | string;
+  ussd: null | UssdDial;
 }

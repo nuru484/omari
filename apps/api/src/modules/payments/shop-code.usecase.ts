@@ -5,6 +5,7 @@ import {
   type PayCodeView,
   type PayerNetwork,
   type ShopPayView,
+  type UssdDial,
 } from "@omari/core";
 import { randomInt } from "node:crypto";
 
@@ -16,6 +17,7 @@ import { opsDb, type Tx, withTenant } from "../../platform/db";
 import { currentContext } from "../../platform/logging";
 import { setting } from "../../platform/settings";
 import { createCustomerSale } from "../sales";
+import { dialOf } from "./pay-view.usecase";
 import { guardPrompts, startAttempt } from "./start-attempt.usecase";
 
 /*
@@ -41,19 +43,23 @@ const newSerial = () =>
     () => SERIAL_ALPHABET[randomInt(SERIAL_ALPHABET.length)],
   ).join("");
 
-const toView = (code: {
-  branch: { business: { name: string }; name: string };
-  branchId: string;
-  createdAt: Date;
-  serial: string;
-  token: string;
-}): PayCodeView => ({
+const toView = (
+  code: {
+    branch: { business: { name: string }; name: string };
+    branchId: string;
+    createdAt: Date;
+    serial: string;
+    token: string;
+  },
+  ussd: null | UssdDial,
+): PayCodeView => ({
   branchId: code.branchId,
   branchName: code.branch.name,
   businessName: code.branch.business.name,
   path: `/shop/${code.token}`,
   serial: code.serial,
   since: code.createdAt.toISOString(),
+  ussd,
 });
 
 const CODE = {
@@ -75,7 +81,8 @@ async function codeOf(
     select: CODE,
     where: { branchId, businessId, status: "ACTIVE" },
   });
-  if (found) return toView(found);
+  const ussd = await dialOf(tx, businessId);
+  if (found) return toView(found, ussd);
   const branch = await tx.branch.findFirst({
     select: { status: true },
     where: { businessId, id: branchId },
@@ -95,6 +102,7 @@ async function codeOf(
       },
       select: CODE,
     }),
+    ussd,
   );
 }
 
@@ -179,6 +187,71 @@ export async function shopView(token: string): Promise<ShopPayView> {
   };
 }
 
+/** The least and the most, in pesewas, a customer may pay a shop in one go by typing an amount. */
+export async function shopAmountLimits(): Promise<{
+  least: bigint;
+  most: bigint;
+}> {
+  return {
+    least: MIN_PESEWAS,
+    most: BigInt(await setting("pay.shop_code_max_cedis")) * 100n,
+  };
+}
+
+/**
+ * Makes the sale behind an amount a customer typed for a branch, on the
+ * shop's QR page or on USSD: an amount within the limits, at a business
+ * with a wallet in use, and no more of them from one branch in ten minutes
+ * than the platform allows. Nothing is charged here.
+ */
+export async function openCustomerSale(
+  businessId: string,
+  branchId: string,
+  amount: bigint,
+): Promise<{ payToken: string; saleId: string }> {
+  const { least, most } = await shopAmountLimits();
+  if (amount < least || amount > most)
+    throw new AppError("VALIDATION_FAILED", "amount outside what is taken");
+  const recent = await opsDb.sale.count({
+    where: {
+      branchId,
+      businessId,
+      occurredAt: { gte: new Date(Date.now() - TEN_MINUTES_MS) },
+      source: "CUSTOMER_INITIATED",
+    },
+  });
+  if (recent >= (await setting("pay.prompts_per_10_minutes.shop_code")))
+    throw new AppError("PAYMENT_RATE_LIMITED", `branch ${branchId}`);
+
+  const [waitMinutes, capMinutes] = [
+    await setting("sale.digital_expiry_minutes"),
+    await setting("sale.digital_hard_cap_minutes"),
+  ];
+  return withTenant(businessId, async (tx) => {
+    // INV-15: only an approved business, at an open branch, takes a payment.
+    const branch = await tx.branch.findFirst({
+      select: { business: { select: { status: true } }, status: true },
+      where: { businessId, id: branchId },
+    });
+    const wallet = await tx.settlementAccount.count({
+      where: { businessId, status: "ACTIVE" },
+    });
+    if (
+      branch?.status !== "OPEN" ||
+      branch.business.status !== "APPROVED" ||
+      wallet === 0
+    )
+      throw new AppError("NO_ACTIVE_SETTLEMENT_ACCOUNT", `shop ${businessId}`);
+    return createCustomerSale(tx, {
+      amount,
+      branchId,
+      businessId,
+      capMinutes,
+      waitMinutes,
+    });
+  });
+}
+
 /**
  * A customer pays a shop from its QR: the amount they typed becomes a sale
  * of that amount and a payment is started on it at once. Returns the pay
@@ -198,47 +271,12 @@ export async function payShop(
   },
 ): Promise<{ payToken: string }> {
   const code = await shopOf(token);
-  const { branchId, businessId } = code;
-  // INV-15: only an approved business, at an open branch, takes a payment.
-  if (
-    code.branch.business.status !== "APPROVED" ||
-    code.branch.status !== "OPEN"
-  )
-    throw new AppError("NO_ACTIVE_SETTLEMENT_ACCOUNT", `shop ${businessId}`);
-  const max = BigInt(await setting("pay.shop_code_max_cedis")) * 100n;
-  if (input.amount < MIN_PESEWAS || input.amount > max)
-    throw new AppError("VALIDATION_FAILED", "amount outside what a QR takes");
-
   await guardPrompts(null, input.msisdn, currentContext()?.ip ?? null);
-  const recent = await opsDb.sale.count({
-    where: {
-      branchId,
-      businessId,
-      occurredAt: { gte: new Date(Date.now() - TEN_MINUTES_MS) },
-      source: "CUSTOMER_INITIATED",
-    },
-  });
-  if (recent >= (await setting("pay.prompts_per_10_minutes.shop_code")))
-    throw new AppError("PAYMENT_RATE_LIMITED", `shop code of ${branchId}`);
-
-  const [waitMinutes, capMinutes] = [
-    await setting("sale.digital_expiry_minutes"),
-    await setting("sale.digital_hard_cap_minutes"),
-  ];
-  const { payToken } = await withTenant(businessId, async (tx) => {
-    const wallet = await tx.settlementAccount.count({
-      where: { businessId, status: "ACTIVE" },
-    });
-    if (wallet === 0)
-      throw new AppError("NO_ACTIVE_SETTLEMENT_ACCOUNT", `shop ${businessId}`);
-    return createCustomerSale(tx, {
-      amount: input.amount,
-      branchId,
-      businessId,
-      capMinutes,
-      waitMinutes,
-    });
-  });
+  const { payToken } = await openCustomerSale(
+    code.businessId,
+    code.branchId,
+    input.amount,
+  );
   await startAttempt(
     payToken,
     { msisdn: input.msisdn, network: input.network, optIn: input.optIn },

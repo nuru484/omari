@@ -11,6 +11,7 @@ const code: PayCodeView = {
   path: "/shop/0123456789abcdefghijkl",
   serial: "K7M2PQ",
   since: "2026-11-10T10:00:00.000Z",
+  ussd: null,
 };
 
 describe("the shop's QR on a phone", () => {

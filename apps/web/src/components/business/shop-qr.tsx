@@ -95,6 +95,19 @@ export function ShopQr({
               Pay with mobile money. Type the amount, then approve on your
               phone.
             </p>
+            {code.data.ussd ? (
+              <p className="type-body">
+                No smartphone? Dial{" "}
+                <span className="font-semibold whitespace-nowrap">
+                  {code.data.ussd.dial}
+                </span>{" "}
+                and enter shop code{" "}
+                <span className="font-semibold whitespace-nowrap">
+                  {code.data.ussd.shopCode}
+                </span>
+                .
+              </p>
+            ) : null}
             <p className="type-help">
               Secured by Omari. Code{" "}
               <span className="type-identifier">{code.data.serial}</span>

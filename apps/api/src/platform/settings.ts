@@ -76,6 +76,20 @@ export const SETTINGS = {
     max: 100_000,
     min: 10,
   },
+  "ussd.charge_delay_seconds": {
+    default: 5,
+    description:
+      "Seconds between a USSD session ending and its payment prompt being sent.",
+    max: 60,
+    min: 0,
+  },
+  "ussd.wrong_codes_per_hour": {
+    default: 10,
+    description:
+      "Wrong shop or sale codes one number may type on USSD in an hour.",
+    max: 1000,
+    min: 3,
+  },
   "sale.digital_expiry_minutes": {
     default: 15,
     description:

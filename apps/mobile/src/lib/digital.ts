@@ -177,6 +177,10 @@ const zView = z.object({
   saleCode: z.string().nullable().default(null),
   saleTotal: z.string().default("0"),
   state: z.enum(["PAYABLE", "WAITING", "PAID", "FAILED", "EXPIRED"]),
+  ussd: z
+    .object({ dial: z.string(), shopCode: z.string() })
+    .nullable()
+    .default(null),
 });
 
 /**

@@ -49,6 +49,11 @@ const Env = z.object({
   SENTRY_DSN: optional(z.url()),
   /** Where private files are kept on this machine, relative to the API. */
   STORAGE_DIR: z.string().min(1).default(".storage"),
+  /**
+   * The shared USSD code customers dial, such as *920*77#, once a gateway
+   * serves one. Unset, no screen or sticker mentions USSD.
+   */
+  USSD_DIAL_CODE: optional(z.string().regex(/^\*\d{2,4}(\*\d{1,4})*#$/)),
   /** Proxy hops in front of the API, so req.ip is the client's address. */
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
 });

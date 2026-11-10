@@ -10,6 +10,7 @@ import {
   sweepAttempts,
 } from "./modules/payments";
 import { checkLedger } from "./modules/stock";
+import { dispatchUssdCharges } from "./modules/ussd";
 import { appDb, opsDb } from "./platform/db";
 import { sweepIdempotency } from "./platform/idempotency";
 import {
@@ -41,6 +42,8 @@ const workers = [
       // asked about.
       sales: await expireSales(),
     }),
+    // Sends the payment prompts of USSD sessions that have closed.
+    "ussd-dispatch": () => dispatchUssdCharges(),
     // Starts wallets whose wait is over, and retires the ones they replaced.
     "settlement-accounts": async () => ({
       ...(await activateDue()),
@@ -55,6 +58,13 @@ await writeSchedules([
     every: 15_000,
     id: "payment-sweep",
     job: "payment-sweep",
+    queue: "maintenance",
+  },
+  // Short, so a customer who said yes is not left looking at a quiet phone.
+  {
+    every: 3_000,
+    id: "ussd-dispatch",
+    job: "ussd-dispatch",
     queue: "maintenance",
   },
   {

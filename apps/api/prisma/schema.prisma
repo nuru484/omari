@@ -1675,3 +1675,56 @@ model SyncOp {
   @@index([businessId, deviceId, seq])
   @@map("sync_op")
 }
+
+/// Where a customer is in the USSD menu, and what became of the session.
+enum UssdState {
+  SHOP
+  MENU
+  BRANCH
+  SALE_CODE
+  AMOUNT
+  CONFIRM
+  OPT_IN
+  /// The customer said yes: the charge waits to be sent once the session
+  /// has closed.
+  CONFIRMED
+  DISPATCHED
+  ENDED
+}
+
+/// One dial of the shared USSD code (design 7.14). The handler keeps
+/// nothing in memory: each callback reads the session, takes one step and
+/// writes it back. The platform's own rows, like the outbox: the business
+/// is not known until a shop code is entered, so the handler works as the
+/// platform role, and row-level security keeps every tenant out.
+model UssdSession {
+  id               String       @id @db.Uuid
+  gateway          String       @db.VarChar(20)
+  /// The gateway's own id for the session.
+  gatewaySessionId String       @map("gateway_session_id") @db.VarChar(120)
+  /// The dialler, as the authenticated gateway callback gave it: never typed.
+  msisdn           String       @db.VarChar(15)
+  network          PayerNetwork
+  state            UssdState    @default(SHOP)
+  businessId       String?      @map("business_id") @db.Uuid
+  branchId         String?      @map("branch_id") @db.Uuid
+  saleId           String?      @map("sale_id") @db.Uuid
+  /// Pesewas the customer agreed to pay.
+  amount           BigInt?
+  optIn            Boolean      @default(false) @map("opt_in")
+  /// Wrong shop or sale codes typed in this session.
+  wrongCodes       Int          @default(0) @map("wrong_codes")
+  /// Why the session ended without a charge, or why the charge was not sent.
+  endReason        String?      @map("end_reason") @db.VarChar(60)
+  /// When the charge may be sent: after the session has closed.
+  dispatchAt       DateTime?    @map("dispatch_at") @db.Timestamptz(6)
+  dispatchedAt     DateTime?    @map("dispatched_at") @db.Timestamptz(6)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([gateway, gatewaySessionId])
+  @@unique([businessId, id])
+  @@index([msisdn, createdAt])
+  @@index([state, dispatchAt])
+  @@map("ussd_session")
+}

@@ -67,6 +67,9 @@ export default function ShopQrScreen() {
         approves it with their mobile money PIN. Print the same code from Omari
         on the web to stick at your counter.
       </Body>
+      {code.ussd ? (
+        <Body>{`No smartphone? They dial ${code.ussd.dial}, enter shop code ${code.ussd.shopCode}, choose 2, then the amount.`}</Body>
+      ) : null}
 
       <SectionTitle>Paid, waiting for details</SectionTitle>
       {unexplained.length === 0 ? (

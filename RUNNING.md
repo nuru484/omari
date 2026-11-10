@@ -139,6 +139,8 @@ The phone runs a development build: the app with its native parts (SQLCipher, Se
 
    The number scripts the test provider: one ending `00` declines, `01` is refused at once, `02` never answers (the page keeps checking and offers no second charge). Without a second phone, open `http://localhost:3000/pay/<token>` in a browser; the token is in the `sale` table's `pay_token` column.
 
+   To pay by USSD with no gateway, dial from the command line while the API runs: `npm run ussd -w @omari/api -- 0241234567 MTN`. It shows each screen and sends what you type (the shop code is the business's merchant code; the sale code is on the phone's waiting screen). The prompt is sent by the worker a few seconds after the session ends (`npm run start:worker -w @omari/api`). Set `USSD_DIAL_CODE` in `apps/api/.env` to see the dial instructions on the phone and the sticker.
+
 To see the update gate: set `MIN_APP_VERSION=9.0.0` in `apps/api/.env`, restart the API, pull down on Home. The banner appears and stays through airplane mode. Sell then explains that mobile money needs an update, and cash still works. Set it back to `0.0.0` and pull again to clear it.
 
 Tests cover `src/lib` only, on Node's SQLite. Screens and native modules are walked on the phone.

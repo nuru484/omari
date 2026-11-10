@@ -15,6 +15,7 @@
     "review": "tsx --env-file-if-exists=.env scripts/review.ts",
     "operator": "tsx --env-file-if-exists=.env scripts/operator.ts",
     "legal": "tsx --env-file-if-exists=.env scripts/legal.ts",
+    "ussd": "tsx --env-file-if-exists=.env scripts/ussd.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "postinstall": "prisma generate"

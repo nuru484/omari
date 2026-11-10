@@ -1,6 +1,9 @@
 export { expireSales } from "./expire-sales.usecase";
+export { readPayment } from "./pay-view.usecase";
 export { reprocessEvents } from "./receive-event.usecase";
 export { paymentRoutes } from "./routes";
+export { openCustomerSale, shopAmountLimits } from "./shop-code.usecase";
+export { guardPrompts, startAttempt } from "./start-attempt.usecase";
 export { sweepAttempts } from "./sweep.usecase";
 export {
   activateDue,

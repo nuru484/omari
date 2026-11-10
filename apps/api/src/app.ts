@@ -31,9 +31,13 @@ export function createApp({ mount, ready }: AppOptions): Express {
   app.use(
     express.json({
       limit: "100kb",
-      // A provider signs the bytes it sent, so webhooks keep them (design 7.11).
+      // A provider or a USSD gateway signs the bytes it sent, so their
+      // routes keep them (design 7.11, 7.14).
       verify: (req, _res, body) => {
-        if (req.url?.startsWith("/v1/webhooks/"))
+        if (
+          req.url?.startsWith("/v1/webhooks/") ||
+          req.url?.startsWith("/v1/ussd/")
+        )
           (req as RawBodyRequest).rawBody = body;
       },
     }),

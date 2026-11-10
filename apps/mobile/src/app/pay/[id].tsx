@@ -213,6 +213,10 @@ export default function Pay() {
                 ? "The customer is approving on their phone."
                 : "Waiting for the customer. Ask them to scan this code with their phone camera."}
             </Body>
+            {/* UI-SPEC item 118: a customer with no smartphone dials instead. */}
+            {state !== "WAITING" && view?.ussd && view.saleCode ? (
+              <Body>{`No smartphone? They dial ${view.ussd.dial}, enter shop code ${view.ussd.shopCode}, choose 1, then sale code ${view.saleCode}.`}</Body>
+            ) : null}
             {view?.expiresAt ? (
               <Body
                 muted

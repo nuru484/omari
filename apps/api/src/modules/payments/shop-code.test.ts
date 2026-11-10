@@ -17,6 +17,8 @@ import { createDemoShop, type DemoShop } from "../../dev/demo-shop";
 import { appDb, opsDb, withTenant } from "../../platform/db";
 import { mountRoutes } from "../../routes";
 import { settleCharge } from "./infra/memory-provider";
+import { openCustomerSale } from "./shop-code.usecase";
+import { startAttempt } from "./start-attempt.usecase";
 
 // Three payments from one sticker and three prompts to one number in ten
 // minutes here, so the limits can be met; the shared database has them wide.
@@ -91,6 +93,11 @@ describe("a branch's own code", () => {
     const first = await codeOf(shop);
     expect(first.serial).toMatch(/^[2-9A-HJ-NP-Z]{6}$/);
     expect(first.path).toMatch(/^\/shop\/[\w-]{20,}$/);
+    // How a customer with no smartphone pays the same shop.
+    const { merchantCode } = await opsDb.business.findUniqueOrThrow({
+      where: { id: shop.businessId },
+    });
+    expect(first.ussd).toEqual({ dial: "*920*77#", shopCode: merchantCode });
     expect(await codeOf(shop)).toEqual(first);
     const atCounter = await ownerOf(shop).get("/pay-code").expect(200);
     expect(atCounter.body).toEqual(first);
@@ -307,5 +314,68 @@ describe("what a sticker on a wall may not do", () => {
     const fourth = await pay(second, { amount: "500", msisdn });
     expect(fourth.status).toBe(429);
     expect(await customerSales(two.businessId)).toHaveLength(1);
+  });
+});
+
+describe("a payment dialled on USSD", () => {
+  it("leaves a USSD tender, confirmed by the provider, and shows as one to staff", async () => {
+    const shop = await createDemoShop(opsDb);
+    const { payToken, saleId } = await openCustomerSale(
+      shop.businessId,
+      shop.branchId,
+      2500n,
+    );
+    const tender = () =>
+      withTenant(shop.businessId, (tx) =>
+        tx.saleTender.findFirstOrThrow({ where: { saleId } }),
+      );
+    const settle = async (outcome: "failed" | "succeeded") => {
+      const attempt = await withTenant(shop.businessId, (tx) =>
+        tx.paymentAttempt.findFirstOrThrow({
+          orderBy: { initiatedAt: "desc" },
+          where: { tender: { saleId } },
+        }),
+      );
+      const event = settleCharge(SECRET, attempt.requestReference, outcome);
+      await request(app)
+        .post("/v1/webhooks/memory")
+        .set("Content-Type", "application/json")
+        .set("X-Omari-Signature", event.signature)
+        .send(event.body)
+        .expect(200);
+      return attempt;
+    };
+    const from = {
+      msisdn: `+23324${payer().slice(3)}`,
+      network: "MTN" as const,
+    };
+
+    // Tried on the page first, declined, then dialled: the tender follows.
+    await startAttempt(payToken, from, "QR_STATIC");
+    expect((await tender()).method).toBe("QR");
+    await settle("failed");
+    await startAttempt(payToken, from, "USSD");
+    expect(await tender()).toMatchObject({ method: "USSD", status: "PENDING" });
+    expect((await settle("succeeded")).channel).toBe("USSD");
+    expect(await tender()).toMatchObject({
+      evidenceClass: "PROVIDER_VERIFIED",
+      method: "USSD",
+      status: "CONFIRMED",
+    });
+
+    const waiting = await ownerOf(shop).get("/sales/unexplained").expect(200);
+    expect((waiting.body as { sales: SaleRow[] }).sales).toMatchObject([
+      { byCustomer: true, id: saleId, methods: ["USSD"], total: "2500" },
+    ]);
+    // Once paid, how it was paid never changes (INV-9).
+    await expect(
+      withTenant(shop.businessId, async (tx) => {
+        const { id } = await tender();
+        return tx.saleTender.update({
+          data: { method: "QR" },
+          where: { businessId_id: { businessId: shop.businessId, id } },
+        });
+      }),
+    ).rejects.toThrow();
   });
 });
