@@ -1,13 +1,28 @@
-import { AppError, zId, zPayStart } from "@omari/core";
+import {
+  AppError,
+  zId,
+  zPayStart,
+  zWalletEntry,
+  zWalletVerify,
+} from "@omari/core";
 import { Router } from "express";
 import { access } from "../../platform/access";
 import { z } from "zod";
 
 import type { RawBodyRequest } from "../../app";
 import { deviceOf, requireDevice } from "../devices";
+import { personOf, requirePerson, requireStepUp } from "../identity";
 import { viewByToken, viewForBusiness } from "./pay-view.usecase";
 import { receiveEvent } from "./receive-event.usecase";
+import {
+  cancelWalletChange,
+  confirmWalletChange,
+  requestWalletChange,
+  walletView,
+} from "./settlement.usecase";
 import { startAttempt } from "./start-attempt.usecase";
+
+const zBusiness = z.strictObject({ businessId: zId });
 
 // 128 bits in base62 (design 4.7). Anything else is not a token.
 const zToken = z.string().regex(/^[0-9A-Za-z]{22}$/);
@@ -51,5 +66,47 @@ export function paymentRoutes(): Router {
     if (!signed) throw new AppError("UNAUTHENTICATED", "bad event signature");
     res.json({ received: true });
   });
+  // Where the business is paid out (design 7.12): the owner's alone.
+  const wallet = "/businesses/:businessId/wallet";
+  const OWNER = access("settings.business");
+  router.get(wallet, OWNER, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    res.json(await walletView(personOf(res), businessId));
+  });
+  // Changing it is the most valuable thing to steal here: a fresh code to
+  // the owner's own number comes first, then one to the new wallet's.
+  router.post(
+    `${wallet}/change`,
+    OWNER,
+    requirePerson,
+    requireStepUp,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      const entry = zWalletEntry.parse(req.body);
+      res
+        .status(202)
+        .json(await requestWalletChange(personOf(res), businessId, entry));
+    },
+  );
+  router.post(
+    `${wallet}/change/confirm`,
+    OWNER,
+    requirePerson,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      const { code } = zWalletVerify.parse(req.body);
+      res.json(await confirmWalletChange(personOf(res), businessId, code));
+    },
+  );
+  router.post(
+    `${wallet}/change/cancel`,
+    OWNER,
+    requirePerson,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      res.json(await cancelWalletChange(personOf(res), businessId));
+    },
+  );
+
   return router;
 }

@@ -9,6 +9,8 @@ import {
 import { writeAudit } from "../../platform/audit";
 import { hashToken } from "../../platform/auth";
 import { withActor } from "../../platform/authz";
+import { reportError } from "../../platform/logging";
+import { resolveWallet } from "../payments";
 import { checkOtp, issueOtp, otpError } from "../identity";
 import { changeStep, readApplication, type Session } from "./application";
 
@@ -18,9 +20,8 @@ import { changeStep, readApplication, type Session } from "./application";
  * changed wallet is unconfirmed until its own code comes back. Asking again
  * with the same number sends a fresh code.
  *
- * ponytail: the provider's name check and the settlement account with its
- * payee arrive with payments (build plan 4.1); until then the wallet lives
- * on the application.
+ * The wallet lives on the application until the business is approved,
+ * when it becomes its first settlement account (design 7.12).
  */
 export async function setWallet(
   session: Session,
@@ -54,12 +55,33 @@ export async function setWallet(
   });
 }
 
-/** Confirms the wallet with the code texted to its number. */
+/**
+ * Confirms the wallet with the code texted to its number. The provider is
+ * asked what name the network holds for the wallet, where it can say, so
+ * whoever reviews the application can compare it with the Ghana Card.
+ */
 export async function verifyWallet(
   session: Session,
   businessId: string,
   code: string,
 ): Promise<OnboardingView> {
+  const wallet = await withActor(
+    session,
+    businessId,
+    "business.onboard",
+    async (tx) => (await readApplication(tx, businessId)).wallet,
+  );
+  // Outside any transaction, like every call to a provider. No answer is
+  // not a refusal: the reviewer is told the name could not be asked for.
+  const name = wallet
+    ? await resolveWallet(wallet).then(
+        (found) => ({ asked: true, name: found.accountName }),
+        (error: unknown) => {
+          reportError(error, { businessId }, "wallet name check failed");
+          return { asked: false, name: null };
+        },
+      )
+    : { asked: false, name: null };
   const result = await withActor(
     session,
     businessId,
@@ -83,6 +105,19 @@ export async function verifyWallet(
           id: newId(),
           kind: "WALLET_OTP",
           passed: true,
+        },
+      });
+      await tx.verificationCheck.create({
+        data: {
+          businessId,
+          detail: name.name
+            ? `The network holds this wallet in the name ${name.name}.`
+            : name.asked
+              ? "The network gave no name for this wallet."
+              : "The provider could not be asked for the wallet's name.",
+          id: newId(),
+          kind: "WALLET_NAME",
+          passed: name.name !== null,
         },
       });
       await writeAudit(tx, {

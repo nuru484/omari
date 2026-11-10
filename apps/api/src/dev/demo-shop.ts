@@ -110,6 +110,20 @@ export async function createDemoShop(
     ops.membership.create({
       data: { businessId, id: shop.membershipId, personId, role: "OWNER" },
     }),
+    // The wallet payouts go to, already in use, so the shop takes mobile
+    // money: the memory provider needs no real payee behind the code.
+    ops.settlementAccount.create({
+      data: {
+        activatedAt: new Date(),
+        businessId,
+        id: newId(),
+        msisdn: `+23324${String(randomInt(10 ** 7)).padStart(7, "0")}`,
+        network: "MTN",
+        provider: "memory",
+        providerPayeeCode: `mem_payee_demo_${businessId.slice(0, 8)}`,
+        status: "ACTIVE",
+      },
+    }),
     ops.device.create({
       data: {
         branchId,

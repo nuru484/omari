@@ -486,6 +486,7 @@ model Business {
   ownershipTransfers OwnershipTransfer[]
   verificationCase   VerificationCase?
   settings           BusinessSettings?
+  settlementAccounts SettlementAccount[]
 
   @@map("business")
 }
@@ -1372,6 +1373,79 @@ model SaleOverride {
   @@map("sale_override")
 }
 
+enum SettlementStatus {
+  PENDING_CODE
+  PENDING_REVIEW
+  COOLING
+  ACTIVE
+  RETIRING
+  RETIRED
+  REJECTED
+  CANCELLED
+}
+
+enum SettlementCheckKind {
+  OTP
+  NAME_CHECK
+  OPERATOR_REVIEW
+}
+
+/// Where a business's money is paid out (design 7.12): one row a verified
+/// wallet, mapped to one payee at the provider. Neither is ever edited
+/// (INV-8): changing the wallet makes a new row and a new payee. Triggers
+/// in the migration hold the wallet, the payee and the moves between
+/// states; partial unique indexes allow one ACTIVE and one change in
+/// flight a business.
+model SettlementAccount {
+  businessId        String           @map("business_id") @db.Uuid
+  id                String           @db.Uuid
+  network           PayerNetwork
+  msisdn            String           @db.VarChar(16)
+  /// The name the provider holds for the wallet, when it gave one.
+  accountName       String?          @map("account_name") @db.VarChar(120)
+  status            SettlementStatus
+  provider          String           @db.VarChar(20)
+  /// The provider's payee for this wallet: set once, on the way to ACTIVE.
+  providerPayeeCode String?          @map("provider_payee_code") @db.VarChar(80)
+  /// The owner who asked for it; null for the wallet a business applied with.
+  requestedBy       String?          @map("requested_by") @db.Uuid
+  /// The operator who approved or rejected it.
+  reviewedBy        String?          @map("reviewed_by") @db.Uuid
+  reviewNote        String?          @map("review_note") @db.VarChar(300)
+  codeConfirmedAt   DateTime?        @map("code_confirmed_at") @db.Timestamptz(6)
+  /// When its cooling period ends and payments may start going to it.
+  activatesAt       DateTime?        @map("activates_at") @db.Timestamptz(6)
+  activatedAt       DateTime?        @map("activated_at") @db.Timestamptz(6)
+  retiredAt         DateTime?        @map("retired_at") @db.Timestamptz(6)
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  business Business                 @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  checks   SettlementAccountCheck[]
+  attempts PaymentAttempt[]
+
+  @@id([businessId, id])
+  @@index([businessId, status])
+  @@index([status, activatesAt])
+  @@map("settlement_account")
+}
+
+/// What was checked about a wallet before money was sent to it.
+model SettlementAccountCheck {
+  businessId String              @map("business_id") @db.Uuid
+  id         String              @db.Uuid
+  accountId  String              @map("account_id") @db.Uuid
+  kind       SettlementCheckKind
+  passed     Boolean
+  detail     String              @db.VarChar(300)
+  createdAt  DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  account SettlementAccount @relation(fields: [businessId, accountId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, accountId])
+  @@map("settlement_account_check")
+}
+
 /// One try at collecting a digital tender. A partial unique index in the
 /// migration allows one live attempt per tender (INV-6).
 model PaymentAttempt {
@@ -1393,10 +1467,17 @@ model PaymentAttempt {
   confirmedVia     ConfirmedVia?        @map("confirmed_via")
   version          Int                  @default(1)
 
-  tender SaleTender @relation(fields: [businessId, tenderId], references: [businessId, id], onDelete: Restrict)
+  /// Where the money goes, fixed when the attempt is made and never
+  /// changed (INV-8): a later change of wallet cannot redirect it.
+  settlementAccountId String? @map("settlement_account_id") @db.Uuid
+  providerPayeeCode   String? @map("provider_payee_code") @db.VarChar(80)
+
+  tender            SaleTender         @relation(fields: [businessId, tenderId], references: [businessId, id], onDelete: Restrict)
+  settlementAccount SettlementAccount? @relation(fields: [businessId, settlementAccountId], references: [businessId, id], onDelete: Restrict)
 
   @@id([businessId, id])
   @@index([businessId, tenderId])
+  @@index([businessId, settlementAccountId])
   @@map("payment_attempt")
 }
 

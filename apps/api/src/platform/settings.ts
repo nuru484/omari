@@ -49,6 +49,13 @@ export const SETTINGS = {
     max: 20,
     min: 3,
   },
+  "wallet.cooling_hours": {
+    default: 24,
+    description:
+      "Hours an approved change of payout wallet waits before payments go to the new wallet.",
+    max: 168,
+    min: 1,
+  },
 } as const satisfies Record<
   string,
   { default: number; description: string; max: number; min: number }

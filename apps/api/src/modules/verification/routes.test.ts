@@ -482,10 +482,15 @@ describe("the payout wallet", () => {
     expect(body.missing).not.toContain("WALLET");
     expect(
       await opsDb.verificationCheck.findMany({
+        orderBy: { kind: "desc" },
         select: { kind: true, passed: true },
         where: { businessId: who.businessId },
       }),
-    ).toEqual([{ kind: "WALLET_OTP", passed: true }]);
+      // The code came back, and the network said whose wallet it is.
+    ).toEqual([
+      { kind: "WALLET_OTP", passed: true },
+      { kind: "WALLET_NAME", passed: true },
+    ]);
   });
 
   it("does not accept the owner's sign-up code for the wallet", async () => {
@@ -656,12 +661,24 @@ describe("the reviewer's decisions", () => {
       select: { type: true },
       where: { businessId: who.businessId },
     });
+    // Approved, the wallet it applied with starts taking payouts at once.
     expect(events.map((event) => event.type)).toEqual([
       "business.submitted",
       "business.in_review",
       "business.approved",
+      "settlement_account.activated",
     ]);
-    expect((await audits(who.businessId)).at(-1)).toMatchObject({
+    expect(
+      await opsDb.settlementAccount.findMany({
+        select: { status: true },
+        where: { businessId: who.businessId },
+      }),
+    ).toEqual([{ status: "ACTIVE" }]);
+    expect(
+      (await audits(who.businessId)).find(
+        (entry) => entry.action === "business.approved",
+      ),
+    ).toMatchObject({
       action: "business.approved",
       actorType: "OPERATOR",
       after: { status: "APPROVED" },

@@ -195,6 +195,20 @@ export {
   zSummaryFilter,
 } from "./sales-view";
 export {
+  canSettlementMove,
+  maskWallet,
+  SETTLEMENT_IN_FLIGHT,
+  SETTLEMENT_STATUSES,
+  SETTLEMENT_TRANSITIONS,
+  type SettlementAccountView,
+  type SettlementStatus,
+  settlementWord,
+  type WalletCaseView,
+  type WalletQueueRow,
+  type WalletView,
+  zWalletDecision,
+} from "./settlement";
+export {
   canStillReturn,
   checkRefunds,
   REFUND_METHODS,

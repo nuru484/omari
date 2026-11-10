@@ -186,9 +186,11 @@ const checkLabel = (kind: string) =>
   CHECKS.find((check) => check.kind === kind)?.label ??
   (kind === "WALLET_OTP"
     ? "The code texted to the wallet came back"
-    : kind === "OWNER_OTHER_BUSINESSES"
-      ? "The owner owns no other business on Omari"
-      : kind);
+    : kind === "WALLET_NAME"
+      ? "The network's name for the wallet"
+      : kind === "OWNER_OTHER_BUSINESSES"
+        ? "The owner owns no other business on Omari"
+        : kind);
 
 const STEP_WORDS: Record<OnboardingStep, string> = {
   BRANCH: "First branch",

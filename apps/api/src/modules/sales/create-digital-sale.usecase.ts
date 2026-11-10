@@ -60,6 +60,17 @@ export async function createDigitalSale(
         };
       }
 
+      // No wallet in use, no digital sale: there is nowhere for the money
+      // to go (design 7.12). Cash still works.
+      const wallet = await tx.settlementAccount.count({
+        where: { businessId, status: "ACTIVE" },
+      });
+      if (wallet === 0)
+        throw new AppError(
+          "NO_ACTIVE_SETTLEMENT_ACCOUNT",
+          `sale ${record.saleId}`,
+        );
+
       const variantIds = [...new Set(record.lines.map((l) => l.variantId))];
       const known = await tx.variant.count({
         where: { id: { in: variantIds } },

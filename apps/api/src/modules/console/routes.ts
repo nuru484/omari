@@ -10,6 +10,7 @@ import {
   zOperatorSetup,
   zRequestInformation,
   zVerificationCheck,
+  zWalletDecision,
   zWithReason,
 } from "@omari/core";
 import { type CookieOptions, type Request, Router } from "express";
@@ -34,6 +35,7 @@ import {
 } from "./operators.usecase";
 import { listLegal, publishLegal, readLegal } from "./legal.usecase";
 import { browseAudit, changeSetting, listSettings } from "./platform.usecase";
+import { decideWalletChange, walletCase, walletQueue } from "./wallets.usecase";
 import {
   CONSOLE_COOKIE,
   consoleCookieOf,
@@ -91,6 +93,11 @@ const zAuditFilter = z.strictObject({
   businessId: zId.optional(),
 });
 const zSetting = z.strictObject({ value: z.number() });
+const zWalletPage = z.strictObject({
+  afterAccount: zId.optional(),
+  afterTime: z.iso.datetime().optional(),
+});
+const zWalletChange = z.strictObject({ accountId: zId, businessId: zId });
 
 const businessOf = (req: Request) => zBusiness.parse(req.params).businessId;
 /** Drops keys left undefined, so an optional filter is simply absent. */
@@ -164,6 +171,41 @@ export function consoleRoutes(): Router {
             : undefined,
         ),
       );
+    },
+  );
+
+  // Wallet changes waiting for a person (design 7.12).
+  const WALLETS = access("wallet.review");
+  router.get("/console/wallets", WALLETS, requireOperator, async (req, res) => {
+    const page = zWalletPage.parse(req.query);
+    res.json(
+      await walletQueue(
+        operatorOf(res),
+        page.afterAccount && page.afterTime
+          ? { accountId: page.afterAccount, since: page.afterTime }
+          : undefined,
+      ),
+    );
+  });
+  const walletChange = "/console/wallets/:businessId/:accountId";
+  router.get(walletChange, WALLETS, requireOperator, async (req, res) => {
+    const { accountId, businessId } = zWalletChange.parse(req.params);
+    res.json(await walletCase(operatorOf(res), businessId, accountId));
+  });
+  router.post(
+    `${walletChange}/decision`,
+    WALLETS,
+    requireOperator,
+    async (req, res) => {
+      const { accountId, businessId } = zWalletChange.parse(req.params);
+      const decision = zWalletDecision.parse(req.body);
+      await decideWalletChange(
+        operatorOf(res),
+        businessId,
+        accountId,
+        decision,
+      );
+      res.status(204).end();
     },
   );
 

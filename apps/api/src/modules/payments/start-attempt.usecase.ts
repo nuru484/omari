@@ -6,6 +6,7 @@ import { reportError } from "../../platform/logging";
 import { readBusiness } from "../businesses";
 import { charge, PROVIDER } from "./infra/memory-provider";
 import { readPayment, scopeOfToken } from "./pay-view.usecase";
+import { activeDestination } from "./settlement.usecase";
 
 /**
  * Starts one payment for a sale (design 7.11). The attempt is committed
@@ -37,6 +38,8 @@ export async function startAttempt(
     if (state === "WAITING") throw new AppError("ATTEMPT_IN_PROGRESS");
     if (state === "EXPIRED") throw new AppError("SALE_EXPIRED");
     if (state === "PAID") throw new AppError("SALE_NOT_PAYABLE");
+    // Where this money goes is fixed here, for good (INV-8).
+    const destination = await activeDestination(tx, businessId);
     const id = newId();
     const created = {
       amount: payment.sale.tender.amount,
@@ -51,7 +54,9 @@ export async function startAttempt(
         payerMsisdn: payer.msisdn,
         payerNetwork: payer.network,
         provider: PROVIDER,
+        providerPayeeCode: destination.providerPayeeCode,
         requestReference: created.reference,
+        settlementAccountId: destination.id,
         tenderId: payment.sale.tender.id,
       },
     });

@@ -9,8 +9,10 @@ import type { Prisma } from "../../../generated/prisma/client";
 
 import { writeAudit } from "../../platform/audit";
 import { type Db, opsDb, type Tx } from "../../platform/db";
+import { reportError } from "../../platform/logging";
 import { appendEvent } from "../../platform/outbox";
 import { moveBusiness } from "../businesses";
+import { activateDue, openFirstAccount } from "../payments";
 
 /** The operator deciding; null only for the local review script. */
 export interface Reviewer {
@@ -37,6 +39,8 @@ async function decide(
     await tx.$executeRaw`SELECT set_config('app.business_id', ${businessId}, true)`;
     const from = await moveBusiness(tx, businessId, to);
     await tx.verificationCase.update({ data: change, where: { businessId } });
+    // An approved business is paid out to the wallet it applied with.
+    if (to === "APPROVED") await openFirstAccount(tx, businessId);
     const type = `business.${to.toLowerCase()}`;
     await appendEvent(tx, {
       aggregateId: businessId,
@@ -63,16 +67,25 @@ export const startReview = (
   db: Db = opsDb,
 ): Promise<void> => decide(db, reviewer, businessId, "IN_REVIEW", {});
 
-/** Approves an application: the business may now be set up to sell. */
-export const approveApplication = (
+/**
+ * Approves an application: the business may now be set up to sell. Its
+ * wallet's payee is made at the provider straight after; if the provider
+ * does not answer, the worker tries again, and until it has, the business
+ * sells for cash and takes no digital payment.
+ */
+export async function approveApplication(
   reviewer: Reviewer,
   businessId: string,
   db: Db = opsDb,
-): Promise<void> =>
-  decide(db, reviewer, businessId, "APPROVED", {
+): Promise<void> {
+  await decide(db, reviewer, businessId, "APPROVED", {
     decidedAt: new Date(),
     reviewNote: null,
   });
+  await activateDue(new Date(), { businessId }).catch((error: unknown) => {
+    reportError(error, { businessId }, "first wallet not started");
+  });
+}
 
 /** Sends an application back with a message, reopening only the steps named. */
 export async function requestMoreInformation(

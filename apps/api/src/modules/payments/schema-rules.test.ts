@@ -37,6 +37,10 @@ async function tenderedShop() {
       },
     });
   });
+  // Every attempt says where its money goes (INV-8).
+  const wallet = await opsDb.settlementAccount.findFirstOrThrow({
+    where: { businessId: shop.businessId, status: "ACTIVE" },
+  });
   const attempt = (tx: Tx, status: "PENDING" | "SUCCEEDED" = "PENDING") => {
     const id = newId();
     return tx.paymentAttempt.create({
@@ -48,7 +52,9 @@ async function tenderedShop() {
         payerMsisdn: "+233241234567",
         payerNetwork: "MTN",
         provider: "memory",
+        providerPayeeCode: wallet.providerPayeeCode,
         requestReference: `omr_${id}`,
+        settlementAccountId: wallet.id,
         status,
         tenderId,
       },
