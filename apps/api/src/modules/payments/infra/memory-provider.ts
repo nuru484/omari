@@ -242,6 +242,8 @@ export function memoryProvider(secret: string): CollectionProvider {
       });
     },
 
+    ephemeral: true,
+
     key: PROVIDER,
 
     // eslint-disable-next-line @typescript-eslint/require-await -- nothing to wait for in memory

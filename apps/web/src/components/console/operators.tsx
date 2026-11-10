@@ -52,6 +52,7 @@ const PERMISSION_WORDS: Record<OperatorPermission, string> = {
   "merchant.read": "Open a business's record",
   "merchant.suspend": "Suspend and reinstate a business",
   "operator.manage": "Manage operators and roles",
+  "payment.reconcile": "Run reconciliation and read its findings",
   "payment.resolve": "Resolve payment exceptions",
   "plan.manage": "Change plans and prices",
   "refund.initiate": "Start a provider refund",

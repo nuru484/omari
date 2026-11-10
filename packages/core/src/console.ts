@@ -18,6 +18,8 @@ export const OPERATOR_PERMISSIONS = [
   "merchant.read",
   "merchant.suspend",
   "operator.manage",
+  /** See reconciliation runs and what they found, and start one. */
+  "payment.reconcile",
   "payment.resolve",
   "plan.manage",
   "refund.initiate",

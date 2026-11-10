@@ -99,3 +99,77 @@ export interface SalePaymentView extends PayView {
   saleCode: null | string;
   ussd: null | UssdDial;
 }
+
+/** What one reconciliation run read and did (design 7.15). */
+export interface ReconciliationCounts {
+  /** Payments moved on by what the provider's records say. */
+  applied: number;
+  /** Exceptions raised for a person. */
+  exceptions: number;
+  /** Payments whose payout is short, missing or late. */
+  mismatched: number;
+  /** Provider payments or payouts Omari knows nothing of. */
+  orphans: number;
+  /** Payments marked paid out. */
+  settled: number;
+  /** Payouts read from the provider. */
+  settlements: number;
+  /** Payments read from the provider. */
+  transactions: number;
+}
+
+export const RECONCILIATION_FINDINGS = [
+  "APPLIED_SUCCESS",
+  "APPLIED_FAILURE",
+  "AMOUNT_MISMATCH",
+  "ORPHAN_PROVIDER_TXN",
+  "UNRESOLVED_PENDING",
+  "PAYOUT_MATCHED",
+  "PAYOUT_SHORT",
+  "SETTLEMENT_MISMATCH",
+  "PAYOUT_UNKNOWN",
+  "PAYOUT_OVER",
+] as const;
+export type ReconciliationFinding = (typeof RECONCILIATION_FINDINGS)[number];
+
+const FINDING_WORDS: Record<ReconciliationFinding, string> = {
+  AMOUNT_MISMATCH: "Amount differs from what was asked",
+  APPLIED_FAILURE: "Marked failed from the provider's records",
+  APPLIED_SUCCESS: "Marked paid from the provider's records",
+  ORPHAN_PROVIDER_TXN: "Provider payment Omari has no record of",
+  PAYOUT_MATCHED: "Payout matched",
+  PAYOUT_OVER: "Payout more than expected",
+  PAYOUT_SHORT: "Payout less than expected",
+  PAYOUT_UNKNOWN: "Payout Omari cannot place",
+  SETTLEMENT_MISMATCH: "Payment not paid out in full",
+  UNRESOLVED_PENDING: "Payment unanswered too long",
+};
+export const findingWord = (finding: string): string =>
+  (FINDING_WORDS as Record<string, string | undefined>)[finding] ?? finding;
+
+/** A reconciliation run, as the console lists it. */
+export interface ReconciliationRunView {
+  counts: ReconciliationCounts;
+  error: null | string;
+  finishedAt: null | string;
+  id: string;
+  provider: string;
+  startedAt: string;
+  /** The operator who asked for it, or null for the nightly run. */
+  startedBy: null | string;
+  status: "COMPLETED" | "FAILED" | "RUNNING";
+  trigger: "ON_DEMAND" | "SCHEDULED";
+  windowFrom: string;
+  windowTo: string;
+}
+
+/** One thing a run found or did. */
+export interface ReconciliationItemView {
+  /** The business it concerns, when one is known. */
+  business: null | string;
+  /** Amounts in pesewas as strings, and the like. */
+  detail: Record<string, unknown>;
+  finding: string;
+  id: string;
+  reference: string;
+}

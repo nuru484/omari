@@ -6,6 +6,7 @@ import { LegalVersions } from "./legal";
 import { Operators, Roles } from "./operators";
 import { ConsoleGate } from "./shell";
 import { VerificationCase, VerificationQueue } from "./verification";
+import { ReconciliationRunRecord, ReconciliationRuns } from "./reconciliation";
 import { WalletCase, WalletQueue } from "./wallets";
 
 /*
@@ -23,6 +24,12 @@ export const WalletQueuePage = () => (
 );
 export const WalletCasePage = () => (
   <ConsoleGate>{() => <WalletCase />}</ConsoleGate>
+);
+export const ReconciliationPage = () => (
+  <ConsoleGate>{() => <ReconciliationRuns />}</ConsoleGate>
+);
+export const ReconciliationRunPage = () => (
+  <ConsoleGate>{() => <ReconciliationRunRecord />}</ConsoleGate>
 );
 export const BusinessesPage = () => (
   <ConsoleGate>{() => <BusinessList />}</ConsoleGate>

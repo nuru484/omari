@@ -5,6 +5,7 @@ import { sweepIdentity } from "./modules/identity";
 import {
   activateDue,
   expireSales,
+  reconcileNightly,
   reprocessEvents,
   retireFinished,
   sweepAttempts,
@@ -42,6 +43,8 @@ const workers = [
       // asked about.
       sales: await expireSales(),
     }),
+    // Omari's payments against the provider's own records and payouts.
+    reconciliation: () => reconcileNightly(),
     // Sends the payment prompts of USSD sessions that have closed.
     "ussd-dispatch": () => dispatchUssdCharges(),
     // Starts wallets whose wait is over, and retires the ones they replaced.
@@ -81,6 +84,12 @@ await writeSchedules([
   },
   // ponytail: every 24 hours from when the worker starts; pinned to the
   // small hours of Accra with a cron pattern at deployment (build plan 9.0).
+  {
+    every: 86_400_000,
+    id: "reconciliation",
+    job: "reconciliation",
+    queue: "maintenance",
+  },
   {
     every: 86_400_000,
     id: "ledger-check",

@@ -1,6 +1,9 @@
 import { newId } from "@omari/core";
 
-import type { Prisma } from "../../../generated/prisma/client";
+import type {
+  PaymentExceptionKind,
+  Prisma,
+} from "../../../generated/prisma/client";
 
 import { writeAudit } from "../../platform/audit";
 import { type Tx } from "../../platform/db";
@@ -19,25 +22,36 @@ export interface Reported {
 }
 
 /**
- * Keeps a payment that did not end the way a payment should for a person
- * (INV-12, INV-13): once an attempt and kind, so saying a thing twice
- * raises it once.
+ * Keeps something about a payment for a person to put right (INV-12,
+ * INV-13, design 7.15). Raised once: once an attempt and kind, or, where
+ * no attempt of ours is involved, once a kind and the provider's own
+ * reference in `detail.reference`. Returns whether it was raised now.
  */
-async function raise(
+export async function raiseException(
   tx: Tx,
   found: {
-    attemptId: string;
+    attemptId: null | string;
     businessId: string;
     detail: Prisma.InputJsonObject;
-    kind: ExceptionKind;
-    saleId: string;
+    kind: PaymentExceptionKind;
+    saleId: null | string;
   },
-): Promise<void> {
+): Promise<boolean> {
   const { attemptId, businessId, kind } = found;
+  const reference = found.detail.reference;
+  if (!attemptId && typeof reference !== "string")
+    throw new Error("an exception with no attempt needs detail.reference");
   const already = await tx.paymentException.count({
-    where: { attemptId, businessId, kind },
+    where: attemptId
+      ? { attemptId, businessId, kind }
+      : {
+          attemptId: null,
+          businessId,
+          detail: { equals: reference as string, path: ["reference"] },
+          kind,
+        },
   });
-  if (already > 0) return;
+  if (already > 0) return false;
   const id = newId();
   await tx.paymentException.create({
     data: {
@@ -63,6 +77,7 @@ async function raise(
     type: "payment.exception_raised",
   });
   alert("payment exception raised", { attemptId, businessId, kind });
+  return true;
 }
 
 /**
@@ -140,7 +155,7 @@ export async function applySignal(
     saleId: attempt.sale_id,
   };
   if (decision.exception && signal.kind === "succeeded") {
-    await raise(tx, {
+    await raiseException(tx, {
       ...about,
       detail: {
         asked: attempt.amount.toString(),
@@ -162,7 +177,7 @@ export async function applySignal(
   });
   const kind =
     sale.status === "COMPLETED" ? "DUPLICATE_PAYMENT" : "LATE_SUCCESS";
-  await raise(tx, {
+  await raiseException(tx, {
     ...about,
     detail: { amount: attempt.amount.toString(), saleStatus: sale.status },
     kind,

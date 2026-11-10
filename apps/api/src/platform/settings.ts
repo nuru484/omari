@@ -90,6 +90,27 @@ export const SETTINGS = {
     max: 1000,
     min: 3,
   },
+  "recon.settlement_due_days": {
+    default: 2,
+    description:
+      "Days after a payment is confirmed by which its payout should have arrived.",
+    max: 30,
+    min: 1,
+  },
+  "recon.unresolved_hours": {
+    default: 24,
+    description:
+      "Hours a payment may stay unanswered before a person is asked to look.",
+    max: 720,
+    min: 1,
+  },
+  "recon.window_days": {
+    default: 7,
+    description:
+      "Days of the provider's records each reconciliation run reads again.",
+    max: 60,
+    min: 1,
+  },
   "sale.digital_expiry_minutes": {
     default: 15,
     description:

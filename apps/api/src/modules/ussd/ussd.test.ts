@@ -39,8 +39,11 @@ const SECRET = process.env.MEMORY_PROVIDER_SECRET ?? "";
 
 afterAll(() => Promise.all([opsDb.$disconnect(), appDb.$disconnect()]));
 
-/** A number nobody else in this database dials from. */
-const dialler = () => `+23324${String(randomInt(10_000_000)).padStart(7, "0")}`;
+/**
+ * A number nobody else in this database dials from. It ends 67: the memory
+ * provider scripts some endings (01 is refused, 02 is lost), never this one.
+ */
+const dialler = () => `+23324${String(randomInt(100_000)).padStart(5, "0")}67`;
 
 interface Reply {
   end: boolean;

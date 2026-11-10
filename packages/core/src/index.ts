@@ -144,6 +144,12 @@ export {
   type UssdDial,
   zPayStart,
   zShopPay,
+  findingWord,
+  RECONCILIATION_FINDINGS,
+  type ReconciliationCounts,
+  type ReconciliationFinding,
+  type ReconciliationItemView,
+  type ReconciliationRunView,
 } from "./payments";
 export {
   checkSaleRecord2,

@@ -35,6 +35,11 @@ import {
 } from "./operators.usecase";
 import { listLegal, publishLegal, readLegal } from "./legal.usecase";
 import { browseAudit, changeSetting, listSettings } from "./platform.usecase";
+import {
+  reconciliationRun,
+  reconciliationRuns,
+  runReconciliation,
+} from "./reconciliation.usecase";
 import { decideWalletChange, walletCase, walletQueue } from "./wallets.usecase";
 import {
   CONSOLE_COOKIE,
@@ -208,6 +213,21 @@ export function consoleRoutes(): Router {
       res.status(204).end();
     },
   );
+
+  // Omari's payments against the provider's records (design 7.15).
+  const RECONCILE = access("payment.reconcile");
+  const runs = "/console/reconciliation";
+  router.get(runs, RECONCILE, requireOperator, async (req, res) => {
+    const { after } = zPage.parse(req.query);
+    res.json(await reconciliationRuns(operatorOf(res), after));
+  });
+  router.post(runs, RECONCILE, requireOperator, async (_req, res) => {
+    res.status(201).json(await runReconciliation(operatorOf(res)));
+  });
+  router.get(`${runs}/:id`, RECONCILE, requireOperator, async (req, res) => {
+    const { id } = zTarget.parse(req.params);
+    res.json(await reconciliationRun(operatorOf(res), id));
+  });
 
   const cases = "/console/verification/:businessId";
   router.get(cases, REVIEW, requireOperator, async (req, res) => {

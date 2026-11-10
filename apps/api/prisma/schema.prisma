@@ -1496,6 +1496,7 @@ model SettlementAccount {
   business Business                 @relation(fields: [businessId], references: [id], onDelete: Restrict)
   checks   SettlementAccountCheck[]
   attempts PaymentAttempt[]
+  batches  SettlementBatch[]
 
   @@id([businessId, id])
   @@index([businessId, status])
@@ -1564,8 +1565,14 @@ model PaymentAttempt {
   settlementAccountId String?   @map("settlement_account_id") @db.Uuid
   providerPayeeCode   String?   @map("provider_payee_code") @db.VarChar(80)
 
+  /// Whether the provider has paid this out to the merchant's wallet:
+  /// payment and payout are two facts, never one (design 7.15).
+  settlementStatus AttemptSettlement @default(UNSETTLED) @map("settlement_status")
+  settledAt        DateTime?         @map("settled_at") @db.Timestamptz(6)
+
   tender            SaleTender         @relation(fields: [businessId, tenderId], references: [businessId, id], onDelete: Restrict)
   exceptions        PaymentException[]
+  settlementItem    SettlementItem?
   settlementAccount SettlementAccount? @relation(fields: [businessId, settlementAccountId], references: [businessId, id], onDelete: Restrict)
 
   @@id([businessId, id])
@@ -1727,4 +1734,107 @@ model UssdSession {
   @@index([msisdn, createdAt])
   @@index([state, dispatchAt])
   @@map("ussd_session")
+}
+
+enum AttemptSettlement {
+  UNSETTLED
+  SETTLED
+  /// Paid by the customer, and the payout is short or late: finance looks.
+  MISMATCH
+}
+
+/// One payout a provider made to a merchant's wallet (design 7.11): what
+/// it paid, and what the payments it names should have come to.
+model SettlementBatch {
+  businessId          String   @map("business_id") @db.Uuid
+  id                  String   @db.Uuid
+  provider            String   @db.VarChar(20)
+  /// The provider's own id for the payout: a payout is imported once.
+  providerBatchId     String   @map("provider_batch_id") @db.VarChar(120)
+  settlementAccountId String   @map("settlement_account_id") @db.Uuid
+  /// Pesewas the provider paid.
+  amount              BigInt
+  /// Pesewas the payments it names come to, after both fees.
+  expected            BigInt
+  paidAt              DateTime @map("paid_at") @db.Timestamptz(6)
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  settlementAccount SettlementAccount @relation(fields: [businessId, settlementAccountId], references: [businessId, id], onDelete: Restrict)
+  items             SettlementItem[]
+
+  @@id([businessId, id])
+  @@unique([provider, providerBatchId])
+  @@index([businessId, paidAt])
+  @@map("settlement_batch")
+}
+
+/// A payment a payout covered. A payment is paid out once.
+model SettlementItem {
+  businessId String @map("business_id") @db.Uuid
+  id         String @db.Uuid
+  batchId    String @map("batch_id") @db.Uuid
+  attemptId  String @map("attempt_id") @db.Uuid
+  /// Pesewas of the payout counted for this payment: its net amount.
+  amount     BigInt
+
+  batch   SettlementBatch @relation(fields: [businessId, batchId], references: [businessId, id], onDelete: Restrict)
+  attempt PaymentAttempt  @relation(fields: [businessId, attemptId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@unique([businessId, attemptId])
+  @@index([businessId, batchId])
+  @@map("settlement_item")
+}
+
+enum ReconciliationTrigger {
+  SCHEDULED
+  ON_DEMAND
+}
+
+enum ReconciliationStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+/// One comparison of Omari's payments with a provider's own records
+/// (design 7.15). The platform's own: it reads across every business.
+model ReconciliationRun {
+  id         String                @id @db.Uuid
+  provider   String                @db.VarChar(20)
+  trigger    ReconciliationTrigger
+  /// The operator who asked for it, for a run on demand.
+  startedBy  String?               @map("started_by") @db.Uuid
+  windowFrom DateTime              @map("window_from") @db.Timestamptz(6)
+  windowTo   DateTime              @map("window_to") @db.Timestamptz(6)
+  status     ReconciliationStatus  @default(RUNNING)
+  /// How many of each thing it read and found.
+  counts     Json                  @default("{}")
+  error      String?               @db.VarChar(300)
+  startedAt  DateTime              @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt DateTime?             @map("finished_at") @db.Timestamptz(6)
+
+  items ReconciliationItem[]
+
+  @@index([startedAt])
+  @@map("reconciliation_run")
+}
+
+/// One thing a run found or did. `shop` is the business it concerns, when
+/// one is known: a provider's record can name a payee that is nobody's.
+model ReconciliationItem {
+  id        String   @id @db.Uuid
+  runId     String   @map("run_id") @db.Uuid
+  finding   String   @db.VarChar(40)
+  /// Our reference for the payment, or the provider's id for a payout.
+  reference String   @db.VarChar(120)
+  shop      String?  @db.Uuid
+  attemptId String?  @map("attempt_id") @db.Uuid
+  detail    Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  run ReconciliationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, id])
+  @@map("reconciliation_item")
 }

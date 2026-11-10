@@ -120,7 +120,9 @@ export async function createDemoShop(
         msisdn: `+23324${String(randomInt(10 ** 7)).padStart(7, "0")}`,
         network: "MTN",
         provider: "memory",
-        providerPayeeCode: `mem_payee_demo_${businessId.slice(0, 8)}`,
+        // The whole id: a payee is one wallet's, and reconciliation finds
+        // the business by it.
+        providerPayeeCode: `mem_payee_demo_${businessId.replaceAll("-", "")}`,
         status: "ACTIVE",
       },
     }),

@@ -500,10 +500,10 @@ export async function activateDue(
 class Cancelled extends Error {}
 
 /**
- * Retires each replaced account once no payment is still on its way to it.
- *
- * ponytail: "on its way" is a live attempt until settlement exists; from
- * build plan 4.8 it is an attempt not yet settled, as the design says.
+ * Retires each replaced account once no money is still on its way to it
+ * (design 7.12): no payment waiting on the customer or the provider, and
+ * none paid that the provider has not yet paid out. A payee with money
+ * still to come stays as it is.
  */
 export async function retireFinished(
   now: Date = new Date(),
@@ -513,7 +513,14 @@ export async function retireFinished(
     select: { businessId: true, id: true },
     take: 500,
     where: {
-      attempts: { none: { status: { in: ["CREATED", "PENDING", "UNKNOWN"] } } },
+      attempts: {
+        none: {
+          OR: [
+            { status: { in: ["CREATED", "PENDING", "UNKNOWN"] } },
+            { settlementStatus: { not: "SETTLED" }, status: "SUCCEEDED" },
+          ],
+        },
+      },
       status: "RETIRING",
       ...(only ? { businessId: only.businessId } : {}),
     },

@@ -13,6 +13,8 @@ import type {
   OperatorPermission,
   PayerNetwork,
   VerificationCheckKind,
+  ReconciliationItemView,
+  ReconciliationRunView,
   WalletCaseView,
   WalletQueueRow,
 } from "@omari/core";
@@ -168,6 +170,7 @@ const query = (values: Record<string, string | undefined>) => {
 const tagged = apiSlice.enhanceEndpoints({
   addTagTypes: [
     "Wallets",
+    "Reconciliation",
     "Queue",
     "Case",
     "ConsoleBusinesses",
@@ -399,6 +402,24 @@ export const consoleApi = tagged.injectEndpoints({
       query: ({ accountId, businessId, ...body }) =>
         post(`/console/wallets/${businessId}/${accountId}/decision`, body),
     }),
+    reconciliationRun: build.query<
+      { items: ReconciliationItemView[]; run: ReconciliationRunView },
+      string
+    >({
+      providesTags: ["Reconciliation"],
+      query: (runId) => `/console/reconciliation/${runId}`,
+    }),
+    reconciliationRuns: build.query<
+      { next: null | string; runs: ReconciliationRunView[] },
+      string | undefined
+    >({
+      providesTags: ["Reconciliation"],
+      query: (after) => `/console/reconciliation${query({ after })}`,
+    }),
+    runReconciliation: build.mutation<ReconciliationRunView, void>({
+      invalidatesTags: ["Reconciliation"],
+      query: () => post("/console/reconciliation"),
+    }),
     walletCase: build.query<
       WalletCaseView,
       { accountId: string; businessId: string }
@@ -424,6 +445,9 @@ export const consoleApi = tagged.injectEndpoints({
 /* eslint-enable @typescript-eslint/no-invalid-void-type */
 
 export const {
+  useReconciliationRunQuery,
+  useReconciliationRunsQuery,
+  useRunReconciliationMutation,
   useDecideWalletMutation,
   useWalletCaseQuery,
   useWalletQueueQuery,

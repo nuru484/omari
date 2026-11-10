@@ -99,6 +99,11 @@ export interface CollectionProvider {
     msisdn: string;
     network: PayerNetwork;
   }): Promise<{ payeeCode: string }>;
+  /**
+   * Set when the provider's records live only in the process that made the
+   * charges: a run anywhere else would find nothing and call it missing.
+   */
+  readonly ephemeral?: true;
   fetchStatus(reference: string): Promise<StatusResult>;
   readonly key: ProviderKey;
   listSettlements(range: DateRange): AsyncIterable<ProviderSettlement>;

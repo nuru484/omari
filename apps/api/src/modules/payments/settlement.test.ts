@@ -27,7 +27,8 @@ import { appDb, opsDb, withTenant } from "../../platform/db";
 import { sentSms } from "../../platform/sms";
 import { mountRoutes } from "../../routes";
 import { approveApplication } from "../verification";
-import { signedEvent } from "./infra/memory-provider";
+import { recordSettlement, signedEvent } from "./infra/memory-provider";
+import { reconcile } from "./reconcile.usecase";
 import { activateDue, retireFinished } from "./settlement.usecase";
 
 /*
@@ -403,6 +404,15 @@ describe("changing the payout wallet (S13)", () => {
       settlementAccountId: first.id,
       status: "SUCCEEDED",
     });
+    // Paid, and the provider still holds the money for the old wallet: the
+    // payee stays until it has paid out.
+    expect(await retireFinished(later, shop)).toBe(0);
+    recordSettlement({
+      amountMinor: settled.netAmount ?? settled.amount,
+      payeeCode: first.providerPayeeCode ?? "",
+      references: [settled.requestReference],
+    });
+    await reconcile({ only: shop, trigger: "SCHEDULED" });
     expect(await retireFinished(later, shop)).toBe(1);
     expect((await accounts(shop)).map((row) => row.status)).toEqual([
       "RETIRED",

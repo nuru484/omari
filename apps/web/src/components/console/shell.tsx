@@ -38,6 +38,11 @@ const SECTIONS: {
     label: "Businesses",
     permission: "merchant.read",
   },
+  {
+    href: "/console/reconciliation",
+    label: "Reconciliation",
+    permission: "payment.reconcile",
+  },
   { href: "/console/audit", label: "Audit", permission: "audit.read" },
   {
     href: "/console/settings",
