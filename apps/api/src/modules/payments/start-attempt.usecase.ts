@@ -9,14 +9,53 @@ import {
 
 import type { ChargeResult } from "./domain/provider";
 
-import { isUniqueViolation, withTenant } from "../../platform/db";
-import { reportError } from "../../platform/logging";
+import { isUniqueViolation, opsDb, withTenant } from "../../platform/db";
+import { currentContext, reportError } from "../../platform/logging";
 import { setting } from "../../platform/settings";
 import { readBusiness } from "../businesses";
 import { waitForPayment } from "../sales";
 import { collectionProvider, notifyUrl } from "./infra/providers";
 import { readPayment, scopeOfToken } from "./pay-view.usecase";
 import { activeDestination } from "./settlement.usecase";
+
+const TEN_MINUTES_MS = 10 * 60_000;
+
+/**
+ * Refuses a payment try past the limits (design 7.13): so many prompts to
+ * one number, from one address, on one sale, in ten minutes. A static code
+ * on a counter, or a link passed around, must not become a way to bombard
+ * a stranger's phone with prompts. The counts run across every business,
+ * since the stranger's phone does not care whose shop it was.
+ *
+ * ponytail: a hard refusal for ten minutes. The challenge the design puts
+ * in front of the limit needs a captcha service and its keys (9.0).
+ */
+async function guardPrompts(
+  saleId: string,
+  msisdn: string,
+  ip: null | string,
+): Promise<void> {
+  const since = { gte: new Date(Date.now() - TEN_MINUTES_MS) };
+  const [toNumber, fromAddress, onSale] = [
+    await opsDb.paymentAttempt.count({
+      where: { initiatedAt: since, payerMsisdn: msisdn },
+    }),
+    ip
+      ? await opsDb.paymentAttempt.count({
+          where: { clientIp: ip, initiatedAt: since },
+        })
+      : 0,
+    await opsDb.paymentAttempt.count({
+      where: { initiatedAt: since, tender: { saleId } },
+    }),
+  ];
+  if (
+    toNumber >= (await setting("pay.prompts_per_10_minutes.number")) ||
+    fromAddress >= (await setting("pay.prompts_per_10_minutes.address")) ||
+    onSale >= (await setting("pay.prompts_per_10_minutes.sale"))
+  )
+    throw new AppError("PAYMENT_RATE_LIMITED", `sale ${saleId}`);
+}
 
 /**
  * Starts one payment for a sale (design 7.11). The attempt is committed
@@ -25,16 +64,17 @@ import { activeDestination } from "./settlement.usecase";
  * PENDING, refused is FAILED, and no answer is UNKNOWN, which is never
  * retried with a second charge (S4).
  *
- * ponytail: no limit per number, address or token yet (build plan 4.5).
- * The memory provider prompts nobody; a real provider must not go live
- * without them.
+ * Before anything, the limits of `guardPrompts`: a payment page is open to
+ * the world, and each try sends a prompt to somebody's phone.
  */
 export async function startAttempt(
   payToken: string,
-  payer: { msisdn: string; network: PayerNetwork },
+  payer: { msisdn: string; network: PayerNetwork; optIn?: boolean | undefined },
 ): Promise<PayView> {
   const provider = collectionProvider();
   const { businessId, saleId } = await scopeOfToken(payToken);
+  const ip = currentContext()?.ip ?? null;
+  await guardPrompts(saleId, payer.msisdn, ip);
   // Omari's fee is worked out now and kept on the attempt: a later change
   // of rate does not reach back (D16).
   const feeRate = await setting("fee.platform_basis_points");
@@ -69,7 +109,9 @@ export async function startAttempt(
         amount: created.amount,
         businessId,
         channel: "QR_DYNAMIC",
+        clientIp: ip,
         id,
+        marketingOptIn: payer.optIn === true,
         // The sweep asks the provider about it from here on, until it is final.
         nextCheckAt: new Date(Date.now() + 30_000),
         payerMsisdn: payer.msisdn,

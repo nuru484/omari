@@ -186,7 +186,7 @@ describe("POST /v1/sales/digital", () => {
 });
 
 describe("the payment page's API", () => {
-  it("shows the business, the amount and that the sale can be paid, and nothing else", async () => {
+  it("shows the business, the amount, what is being bought and that it can be paid, and nothing else", async () => {
     const shop = await createDemoShop(opsDb, { name: "Ama's Provisions" });
     const sale = digitalSale(shop);
     const created = await create(shop, sale).expect(201);
@@ -194,10 +194,15 @@ describe("the payment page's API", () => {
 
     const response = await view(payToken).expect(200);
 
+    // No ids, no customer, no cost, no seller: what the paying customer
+    // can see on the counter anyway.
     expect(response.body).toEqual({
       amount: "9000",
       business: "Ama's Provisions",
+      items: [{ count: "2000", lineTotal: "9000", name: "Milo 400g" }],
       number: sale.number,
+      receiptPath: null,
+      saleTotal: "9000",
       state: "PAYABLE",
     });
   });

@@ -167,8 +167,15 @@ const zView = z.object({
       }),
     )
     .default([]),
+  items: z
+    .array(
+      z.object({ count: z.string(), lineTotal: z.string(), name: z.string() }),
+    )
+    .default([]),
   number: z.string(),
+  receiptPath: z.string().nullable().default(null),
   saleCode: z.string().nullable().default(null),
+  saleTotal: z.string().default("0"),
   state: z.enum(["PAYABLE", "WAITING", "PAID", "FAILED", "EXPIRED"]),
 });
 

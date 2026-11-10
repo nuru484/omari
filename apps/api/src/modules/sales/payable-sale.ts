@@ -20,18 +20,24 @@ export async function saleByPayToken(
 export interface PayableSale {
   business: string;
   expiresAt: Date | null;
-  number: string;
   saleId: string;
   /**
    * What the cashier was handed for a sale that then was not paid: the
    * other tenders of a sale that expired or was cancelled.
    */
   giveBack: { amount: bigint; method: "CASH" | "CREDIT" | "EXTERNAL" }[];
+  /** What is being bought, as the cashier rang it up. */
+  lines: { count: bigint; lineTotal: bigint; name: string }[];
+  number: string;
+  /** The token of the sale's receipt, once it has one. */
+  receiptToken: null | string;
   /** Six digits the customer can pay the sale by. */
   saleCode: null | string;
   status: SaleStatus;
   /** The sale's one digital tender. */
   tender: { amount: bigint; id: string };
+  /** The whole sale, in pesewas. */
+  total: bigint;
 }
 
 export async function payableSale(
@@ -42,9 +48,15 @@ export async function payableSale(
     select: {
       branch: { select: { business: { select: { name: true } } } },
       expiresAt: true,
+      lines: {
+        orderBy: { id: "asc" },
+        select: { count: true, lineTotal: true, nameSnapshot: true },
+      },
       number: true,
+      receipt: { select: { token: true } },
       saleCode: true,
       status: true,
+      total: true,
       tenders: {
         orderBy: { id: "asc" },
         select: { amount: true, id: true, method: true, status: true },
@@ -67,10 +79,17 @@ export async function payableSale(
         ? [{ amount: one.amount, method: one.method }]
         : [],
     ),
+    lines: sale.lines.map((line) => ({
+      count: line.count,
+      lineTotal: line.lineTotal,
+      name: line.nameSnapshot,
+    })),
     number: sale.number,
+    receiptToken: sale.receipt?.token ?? null,
     saleCode: sale.saleCode,
     saleId,
     status: sale.status,
     tender: { amount: tender.amount, id: tender.id },
+    total: sale.total,
   };
 }

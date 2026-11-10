@@ -76,7 +76,10 @@ describe("a phone taking a mobile money payment", () => {
     expect(shown).toEqual({
       amount: "9000",
       business: "Adwoa's Provisions",
+      items: [{ count: "2000", lineTotal: "9000", name: "Milo 400g" }],
       number: sale.number,
+      receiptPath: null,
+      saleTotal: "9000",
       state: "PAYABLE",
     });
     const started = await fetch(`${page}/attempts`, {

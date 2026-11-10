@@ -1510,6 +1510,11 @@ model PaymentAttempt {
   confirmedVia     ConfirmedVia?        @map("confirmed_via")
   version          Int                  @default(1)
 
+  /// The address the payment was started from, for the limits that stop a
+  /// QR being used to send prompts to a stranger's phone (design 7.13).
+  clientIp            String?   @map("client_ip") @db.VarChar(45)
+  /// The customer ticked the box to hear from this business (design 7.18).
+  marketingOptIn      Boolean   @default(false) @map("marketing_opt_in")
   /// When the provider is asked about it next, while nothing is final, and
   /// how often it has been asked: the wait grows with each (design 7.11).
   nextCheckAt         DateTime? @map("next_check_at") @db.Timestamptz(6)

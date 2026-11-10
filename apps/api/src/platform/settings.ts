@@ -42,6 +42,26 @@ export const SETTINGS = {
     max: 20,
     min: 3,
   },
+  "pay.prompts_per_10_minutes.address": {
+    default: 10,
+    description:
+      "Payment prompts one internet address may start in 10 minutes, across every shop.",
+    max: 5000,
+    min: 3,
+  },
+  "pay.prompts_per_10_minutes.number": {
+    default: 3,
+    description:
+      "Payment prompts sent to one mobile money number in 10 minutes, across every shop.",
+    max: 1000,
+    min: 1,
+  },
+  "pay.prompts_per_10_minutes.sale": {
+    default: 5,
+    description: "Payment tries on one sale in 10 minutes.",
+    max: 100,
+    min: 2,
+  },
   "sale.digital_expiry_minutes": {
     default: 15,
     description:

@@ -299,11 +299,11 @@ Where the exit criteria stand (10 Nov 2026): importing 2,000 products takes a fe
 - [~] Mixed tender: cash part abandoned on expiry, with a clear message. Every tender of a digital sale waits with it and stands only once the payment is confirmed, when credit is charged and the receipt made. Not paid, they are abandoned, and the cashier's screen says what to give back. Any basket can now be paid by QR from the phone, with what was already taken beside it. Open: the phone walk **(owner walks)**
 
 ### 4.5 Payment page
-- [ ] `(pay)` route, under 100 KB of JavaScript, plain form posts, meta refresh fallback
-- [ ] Sale view: verified business name, amount, items. Number and network entry, unticked opt-in, submit
-- [ ] Waiting, success with receipt, failure with retry. A paid token opens the receipt
-- [ ] Per-network instructions for a missed prompt, from Phase 0 facts
-- [ ] Rate limits per number, IP and token. Challenge on threshold
+- [x] `(pay)` route, under 100 KB of JavaScript, plain form posts, meta refresh fallback. Measured on the production build, the page as a React page loaded 542 KB of script (166 KB compressed), so, as the design says for that case, `/pay/<token>` and `/r/<token>` are now plain HTML from route handlers (`apps/web/src/lib/pay-html.ts`): one request of about 5 KB with its styles in the page and no script at all. The form posts as plain HTML and the waiting page reloads itself by a meta refresh. Walked in a browser at five widths through decline, retry, paid and receipt
+- [x] Sale view: verified business name, amount, items. Number and network entry, unticked opt-in, submit. The page lists what is being bought and, when part was paid at the counter, says what is paid here of the whole. The opt-in names the business, is never ticked for the customer, and is kept on the attempt (`marketing_opt_in`) for the consent record of 6.2
+- [x] Waiting, success with receipt, failure with retry. A paid token opens the receipt. A paid page leads to the sale's receipt, which a digital sale gets when it completes
+- [~] Per-network instructions for a missed prompt, from Phase 0 facts. The waiting page says where a missed prompt is found: MTN's approvals menu as widely published, other networks in general words. Open: the exact wording per network is VERIFY until the client's account answers design 8.2 item 10 **(owner, client)**
+- [~] Rate limits per number, IP and token. Challenge on threshold. Refused with `PAYMENT_RATE_LIMITED` past three prompts to one number, ten from one address, or five tries on one sale, in ten minutes, counted across every business (platform settings `pay.prompts_per_10_minutes.*`). The web server passes the customer's own address on to the API. Open: the challenge in front of the limit needs a captcha service and its keys (9.0); until then the limit is a hard refusal
 
 ### 4.6 Static QR
 - [ ] `static_pay_code` per branch, printable sticker from web, rotate

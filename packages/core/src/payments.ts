@@ -10,6 +10,11 @@ export type PayerNetwork = (typeof PAYER_NETWORKS)[number];
 export const zPayStart = z.strictObject({
   msisdn: zPhone,
   network: z.enum(PAYER_NETWORKS),
+  /**
+   * The customer ticked the box to hear from this business by SMS. Never
+   * ticked for them (design 7.18).
+   */
+  optIn: z.boolean().optional(),
 });
 
 /**
@@ -21,10 +26,16 @@ export type PayState = "PAYABLE" | "WAITING" | "PAID" | "FAILED" | "EXPIRED";
 
 /** All the payment page may know of a sale: no lines, no customer, no ids. */
 export interface PayView {
-  /** Pesewas, as a string of digits. */
+  /** Pesewas to pay here, as a string of digits. */
   amount: string;
   business: string;
+  /** What is being bought, as the cashier rang it up. Empty for an amount alone. */
+  items: { count: string; lineTotal: string; name: string }[];
   number: string;
+  /** Once paid: the path of the sale's receipt. */
+  receiptPath: null | string;
+  /** The whole sale in pesewas, when some of it was paid another way. */
+  saleTotal: string;
   state: PayState;
 }
 

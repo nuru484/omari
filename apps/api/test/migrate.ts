@@ -27,4 +27,16 @@ export default function setup(project: TestProject): void {
      SELECT gen_random_uuid(), 'TERMS', '${TEST_TERMS}', '# Terms for tests'
      WHERE NOT EXISTS (SELECT 1 FROM legal_document WHERE kind = 'TERMS');`,
   );
+  // Every test file pays from the same few scripted numbers into one
+  // database, far more often than a person would: the payment page's
+  // limits are set as wide as they go here. The limits themselves are
+  // tested with the real figures, read without touching this table.
+  prisma(
+    ["db", "execute", "--stdin"],
+    `INSERT INTO platform_setting (key, value, updated_at) VALUES
+       ('pay.prompts_per_10_minutes.address', '5000', now()),
+       ('pay.prompts_per_10_minutes.number', '1000', now()),
+       ('pay.prompts_per_10_minutes.sale', '100', now())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;`,
+  );
 }

@@ -22,7 +22,18 @@ export async function readPayment(
     view: {
       amount: sale.tender.amount.toString(),
       business: sale.business,
+      items: sale.lines.map((line) => ({
+        count: line.count.toString(),
+        lineTotal: line.lineTotal.toString(),
+        name: line.name,
+      })),
       number: sale.number,
+      // A paid sale's page leads to its receipt (design 7.13).
+      receiptPath:
+        sale.status === "COMPLETED" && sale.receiptToken
+          ? `/r/${sale.receiptToken}`
+          : null,
+      saleTotal: sale.total.toString(),
       state: payState(sale, last?.status ?? null, now),
     },
   };

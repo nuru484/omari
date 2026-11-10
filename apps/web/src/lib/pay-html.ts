@@ -1,0 +1,277 @@
+import {
+  type ErrorCode,
+  ERRORS,
+  methodWord,
+  Money,
+  PAYER_NETWORKS,
+  type PayerNetwork,
+  type PayView,
+  Quantity,
+  type SaleReceiptView,
+} from "@omari/core";
+
+/*
+ * The pages a customer sees (UI-SPEC 2.4, design 7.13): paying a sale, and
+ * its receipt. Plain HTML built on the server, with their few styles in the
+ * page and no script at all, so they open in a second on a slow phone and
+ * on an old browser. The application's own runtime is several times the
+ * 100 KB these pages are allowed, which is why they are not React pages.
+ *
+ * Everything shown is escaped here, once, by `e`.
+ */
+
+const e = (text: string): string =>
+  text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+
+const money = (wire: string) => Money.format(Money.fromWire(wire));
+const count = (wire: string) => Quantity.format(Quantity.fromWire(wire));
+
+const NETWORK_NAME: Record<PayerNetwork, string> = {
+  AT: "AT",
+  MTN: "MTN",
+  TELECEL: "Telecel",
+};
+
+/** The catalogue speaks to the cashier; here the customer is reading. */
+const REFUSAL: Partial<Record<ErrorCode, string>> = {
+  PAYMENT_RATE_LIMITED:
+    "Too many tries from here or to this number. Wait ten minutes, or pay the shop another way.",
+  PROVIDER_UNAVAILABLE:
+    "Mobile money is not working right now. Try again soon, or pay the shop another way.",
+};
+
+/** How often the waiting page asks again by itself. */
+export const REFRESH_SECONDS = 3;
+
+// Light only, the system's own font, one column. Colours are the kit's.
+const CSS = `
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#f4f6f8;color:#0f1729;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:420px;min-height:100vh;min-height:100dvh;margin:0 auto;padding:32px 16px;display:flex;flex-direction:column}
+.grow{flex:1}
+h1{margin:4px 0 0;font-size:24px;line-height:1.25;overflow-wrap:anywhere}
+h2{margin:0;font-size:16px;line-height:1.4}
+p{margin:0}
+.help{font-size:13px;color:#55606e}
+.amount{margin-top:24px;font-size:36px;font-weight:700;line-height:1.15}
+.id{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+.verified{margin-top:6px;font-size:14px;font-weight:600;color:#067647}
+.box{margin-top:24px;padding:16px;border:1px solid #dce1e7;border-radius:8px;background:#fff}
+.box.wait{border-color:#b54708;background:#fef0c7}
+.box.paid{padding:32px 20px;border:0;background:#067647;color:#fff;text-align:center}
+.box.paid h2{font-size:30px}
+.box p{margin-top:8px}
+.alert{padding:12px 16px;border:1px solid #b42318;border-radius:8px;background:#fee4e2;color:#b42318}
+ul{margin:8px 0 0;padding:0;list-style:none}
+li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;border-bottom:1px solid #dce1e7}
+li span:first-child{min-width:0;overflow-wrap:anywhere}
+li span:last-child{flex:none;font-weight:600}
+li small{display:block;font-size:13px;color:#55606e}
+form{margin-top:24px;display:flex;flex-direction:column;gap:20px}
+label,legend{font-weight:600}
+fieldset{margin:0;padding:0;border:0;min-width:0}
+input[type=tel]{display:block;width:100%;height:48px;margin-top:6px;padding:0 14px;border:1px solid #8a94a3;border-radius:6px;background:#fff;color:inherit;font:inherit}
+input[type=tel]:focus-visible{outline:2px solid #27348b;outline-offset:0}
+input[aria-invalid=true]{border:2px solid #b42318}
+.error{margin-top:6px;font-size:14px;color:#b42318}
+.networks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+.networks label{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 8px;border:1px solid #8a94a3;border-radius:6px;background:#fff;cursor:pointer}
+.networks label:has(:checked){border:2px solid #27348b;background:#e8eaf7}
+.check{display:flex;align-items:flex-start;gap:10px;font-weight:400}
+.check input{flex:none;width:20px;height:20px;margin:2px 0 0}
+button,.button{display:flex;align-items:center;justify-content:center;height:48px;padding:0 16px;border:0;border-radius:6px;background:#27348b;color:#fff;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
+button:hover,.button:hover{background:#1f2a73}
+button:focus-visible,.button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #27348b;outline-offset:2px}
+.box.paid .button{margin-top:16px;background:#fff;color:#067647}
+a{color:inherit}
+.link{display:inline-flex;align-items:center;min-height:44px;margin-top:4px;font-weight:600}
+details{margin-top:12px}
+summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+.center{text-align:center}
+.foot{margin-top:40px}
+`.replaceAll("\n", "");
+
+/** A whole page: the document around a body, with what makes it refresh by itself. */
+function page(options: {
+  body: string;
+  /** Reloads this path after a few seconds, with or without scripts. */
+  refresh?: string;
+  title: string;
+}): string {
+  return `<!doctype html><html lang="en-GH"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="light">${
+    options.refresh
+      ? `<meta http-equiv="refresh" content="${String(REFRESH_SECONDS)};url=${e(options.refresh)}">`
+      : ""
+  }<title>${e(options.title)}</title><style>${CSS}</style></head><body><main><div class="grow">${options.body}</div><p class="help center foot">Secured by Omari</p></main></body></html>`;
+}
+
+/** What is being bought: each line, and how the amount here relates to the whole sale. */
+function items(view: PayView): string {
+  if (view.items.length === 0) return "";
+  const part =
+    view.saleTotal !== view.amount
+      ? `<p class="help" style="margin-top:8px">You pay ${e(money(view.amount))} here, of a sale of ${e(money(view.saleTotal))}. The rest is paid at the counter.</p>`
+      : "";
+  return `<section style="margin-top:24px"><h2>What you are buying</h2><ul>${view.items
+    .map(
+      (line) =>
+        `<li><span>${e(count(line.count))} x ${e(line.name)}</span><span>${e(money(line.lineTotal))}</span></li>`,
+    )
+    .join("")}</ul>${part}</section>`;
+}
+
+/*
+ * Where a missed prompt is found on each network. VERIFY the wording on
+ * the client's account (design 8.2, item 10): only what is widely
+ * published is stated, and the rest stays general.
+ */
+const MISSED_PROMPT = `<details><summary>No prompt on your phone?</summary><p>Keep this page open. On MTN, dial *170#, choose My Wallet, then My Approvals. On another network, open its mobile money menu and look for a payment waiting to be approved.</p><p>If nothing is there after a minute, tap Check again. You are not charged unless you approve.</p></details>`;
+
+/**
+ * The payment page: who is being paid, how much, and one thing to do.
+ * Every state is the server's, so reloading shows the same thing. `error`
+ * is why the last submit was refused, if it was.
+ */
+export function payPage(
+  token: string,
+  view: PayView,
+  error: ErrorCode | null = null,
+): string {
+  const amount = e(money(view.amount));
+  const path = `/pay/${e(token)}`;
+  const canPay = view.state === "PAYABLE" || view.state === "FAILED";
+  const badNumber = canPay && error === "VALIDATION_FAILED";
+  const refusal =
+    canPay && error && !badNumber
+      ? (REFUSAL[error] ?? ERRORS[error].message)
+      : view.state === "FAILED" && !badNumber
+        ? "That payment did not go through. You can try again."
+        : null;
+
+  const head = `<header><p class="help">${
+    view.state === "PAID"
+      ? "You paid"
+      : view.state === "EXPIRED"
+        ? "Payment to"
+        : "You are paying"
+  }</p><h1>${e(view.business)}</h1><p class="verified">Verified business</p></header>`;
+
+  let body: string;
+  if (view.state === "PAID")
+    body = `<section class="box paid"><h2>Paid</h2><p class="amount" style="margin-top:8px">${amount}</p><p>Sale <span class="id">${e(view.number)}</span></p>${
+      view.receiptPath
+        ? `<a class="button" href="${e(view.receiptPath)}">See your receipt</a>`
+        : ""
+    }</section><p style="margin-top:20px">The shop has been told. You can close this page.</p>`;
+  else {
+    body = `<p class="amount">${amount}</p><p class="help" style="margin-top:4px">Sale <span class="id">${e(view.number)}</span></p>`;
+    if (view.state === "WAITING")
+      body += `<section class="box wait"><h2>Approve on your phone</h2><p>A request for ${amount} is on its way to your phone. Approve it there with your PIN.</p><p>This page checks every few seconds. Keep it open.</p><a class="link" href="${path}">Check again</a>${MISSED_PROMPT}</section>`;
+    if (view.state === "EXPIRED")
+      body += `<section class="box"><h2>This sale has expired</h2><p>Nothing was paid here. Ask the shop for a new QR code.</p></section>`;
+    if (view.state !== "EXPIRED") body += items(view);
+    if (canPay)
+      body += `<form method="post" action="${path}/submit">${
+        refusal ? `<p class="alert" role="alert">${e(refusal)}</p>` : ""
+      }<div><label for="msisdn">Your mobile money number</label><input id="msisdn" name="msisdn" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" placeholder="024 123 4567"${
+        badNumber ? ' aria-invalid="true" aria-describedby="msisdn-error"' : ""
+      }>${
+        badNumber
+          ? '<p class="error" id="msisdn-error">Enter a Ghana mobile money number, like 024 123 4567.</p>'
+          : ""
+      }</div><fieldset><legend>Network</legend><div class="networks">${PAYER_NETWORKS.map(
+        (network) =>
+          `<label><input type="radio" name="network" value="${network}" required> ${NETWORK_NAME[network]}</label>`,
+      ).join(
+        "",
+      )}</div></fieldset><label class="check"><input type="checkbox" name="optIn" value="1"><span>Send me offers from ${e(view.business)} by SMS. You can stop at any time.</span></label><button type="submit">Pay ${amount}</button></form>`;
+  }
+
+  const foot =
+    (view.state === "PAID" || view.state === "EXPIRED"
+      ? ""
+      : '<p class="help center" style="margin-top:20px">Omari will never ask for your MoMo PIN.</p>') +
+    '<p class="help center" style="margin-top:12px"><a href="/privacy">How Omari uses your number</a></p>';
+
+  return page({
+    body: head + body + foot,
+    ...(view.state === "WAITING" ? { refresh: `/pay/${token}` } : {}),
+    title: view.state === "PAID" ? "Paid" : "Pay with Omari",
+  });
+}
+
+const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+const two = (n: number) => String(n).padStart(2, "0");
+/** "9 Nov 2026, 14:05" in Ghana's time, which is the world's own. */
+const when = (iso: string) => {
+  const at = new Date(iso);
+  return `${String(at.getUTCDate())} ${MONTHS[at.getUTCMonth()] ?? ""} ${String(at.getUTCFullYear())}, ${two(at.getUTCHours())}:${two(at.getUTCMinutes())}`;
+};
+
+/**
+ * A sale's receipt, for whoever holds its link (design 7.19): the shop,
+ * what was bought and how it was paid. Nothing of who bought.
+ */
+export function receiptPage(receipt: SaleReceiptView): string {
+  const lines =
+    receipt.lines.length > 0
+      ? `<section style="margin-top:24px"><h2>What you bought</h2><ul>${receipt.lines
+          .map(
+            (line) =>
+              `<li><span>${e(count(line.count))} x ${e(line.name)}</span><span>${e(money(line.lineTotal))}</span></li>`,
+          )
+          .join("")}</ul></section>`
+      : "";
+  const paid =
+    receipt.tenders.length === 0
+      ? '<p style="margin-top:8px">There was nothing to pay.</p>'
+      : `<ul>${receipt.tenders
+          .map(
+            (tender) =>
+              `<li><span>${e(methodWord(tender.method))}<small>${
+                tender.verified
+                  ? "Confirmed by the mobile money provider"
+                  : "Recorded by the shop"
+              }</small></span><span>${e(money(tender.amount))}</span></li>`,
+          )
+          .join("")}</ul>`;
+  return page({
+    body: `<header><p class="help">Receipt from</p><h1>${e(receipt.business)}</h1><p class="help" style="margin-top:4px;overflow-wrap:anywhere">${e(receipt.branch)}</p></header><p class="amount">${e(money(receipt.total))}</p><p class="help" style="margin-top:4px">Sale <span class="id">${e(receipt.number)}</span>, ${e(when(receipt.occurredAt))}</p>${lines}<section style="margin-top:24px"><h2>How it was paid</h2>${paid}</section><p class="help" style="margin-top:24px">Keep this link: it is your receipt. For anything about this sale, show it to the shop.</p>`,
+    title: "Your receipt",
+  });
+}
+
+/** A link that opens nothing: said plainly, with what to do. */
+export function notFoundPage(kind: "pay" | "receipt"): string {
+  return page({
+    body:
+      kind === "pay"
+        ? '<h1>This payment link does not work</h1><p style="margin-top:12px">It may be typed wrongly, or the sale may be closed. Ask the shop for a new link or QR code.</p>'
+        : '<h1>This receipt link does not work</h1><p style="margin-top:12px">It may be typed wrongly, or the shop\'s phone may not have sent the sale yet. Try again in a little while, or ask the shop.</p>',
+    title: kind === "pay" ? "Pay with Omari" : "Your receipt",
+  });
+}
+
+/** The page could not be read: the customer is told to try again, never left with a blank. */
+export function troublePage(retry: string): string {
+  return page({
+    body: `<h1>We could not load this page</h1><p style="margin-top:12px">Nothing was charged by opening it. Check your connection and try again.</p><a class="link" href="${e(retry)}">Try again</a>`,
+    title: "Omari",
+  });
+}
+
+/** An HTML answer that is never kept by a browser or anything between. */
+export const htmlResponse = (html: string, status = 200): Response =>
+  new Response(html, {
+    headers: {
+      "Cache-Control": "no-store",
+      "Content-Type": "text/html; charset=utf-8",
+    },
+    status,
+  });

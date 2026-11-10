@@ -92,8 +92,8 @@ npm run web                              # web on :3000
 | -------------- | ----------- | --------------------------------------------------------------------------- |
 | `/app`         | `(owner)`   | Owner and manager web. `/app/kit` is the kit reference, never in production |
 | `/console`     | `(console)` | Operator console                                                            |
-| `/pay/<token>` | `(pay)`     | Payment page: light only, no custom font, works with scripts blocked        |
-| `/r/<token>`   | `(pay)`     | A sale's receipt, for whoever holds its link                                |
+| `/pay/<token>` | `(pay)`     | Payment page: plain HTML from a route handler, no script, light only        |
+| `/r/<token>`   | `(pay)`     | A sale's receipt, for whoever holds its link: plain HTML, like the pay page |
 | `/`            | `(legal)`   | Landing, and later terms and privacy                                        |
 
 Each group has its own root layout, so moving between groups is a full page load. The browser calls `/api/v1/...` on its own host and Next forwards it to `API_INTERNAL_URL`. `src/proxy.ts` sets a per-request CSP nonce, so every page renders on request. Before a push that touches the web, run `npx next build` in `apps/web` once: the gate does not build.
