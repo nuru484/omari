@@ -68,11 +68,12 @@ function Summary({
     ["Sales", String(day.sales)],
     ["Taken", money(day.total)],
     ["Discount given", money(day.discount)],
+    ["Returned", money(day.returned.amount)],
     ["To look at", String(day.flagged)],
   ] as const;
   return (
     <section aria-label="The day in figures" className="grid gap-3">
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-y py-3 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-y py-3 sm:grid-cols-5">
         {figures.map(([label, value]) => (
           <div key={label} className="min-w-0">
             <dt className="type-help">{label}</dt>

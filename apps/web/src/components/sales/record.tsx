@@ -1,20 +1,25 @@
 "use client";
 
 import {
+  can,
+  canStillReturn,
   Cost,
   flagWord,
   type MembershipView,
   methodWord,
   Quantity,
+  refundWord,
+  returnReasonWord,
   type SaleView,
 } from "@omari/core";
+import { useState } from "react";
 
 import { ListState, when } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
 import { useBranch } from "@/components/stock/shared";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { ButtonLink } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -26,6 +31,7 @@ import {
 import { useSaleQuery } from "@/redux/sales-api";
 
 import { statusWord } from "./register";
+import { ReturnDialog } from "./return";
 
 const count = (wire: string) => Quantity.format(Quantity.fromWire(wire));
 
@@ -51,6 +57,9 @@ function Lines({ sale }: { sale: SaleView }) {
             <p className="type-help [overflow-wrap:anywhere]">
               {count(line.count)} at {money(line.unitPrice)}
               {line.discount !== "0" ? `, ${money(line.discount)} off` : ""}
+              {line.returned !== "0"
+                ? `, ${count(line.returned)} came back`
+                : ""}
               {costs ? `, cost ${costEach(line.costSnapshot)} a base unit` : ""}
             </p>
           </li>
@@ -75,6 +84,11 @@ function Lines({ sale }: { sale: SaleView }) {
               </TableCell>
               <TableCell className="whitespace-nowrap">
                 {count(line.count)}
+                {line.returned !== "0" ? (
+                  <span className="type-help block">
+                    {count(line.returned)} came back
+                  </span>
+                ) : null}
               </TableCell>
               <TableCell className="whitespace-nowrap">
                 {money(line.unitPrice)}
@@ -119,6 +133,9 @@ export function SaleRecord({
   const { name } = useBranch(me, "");
   const found = useSaleQuery({ businessId, saleId });
   const sale = found.data;
+  const [returning, setReturning] = useState(false);
+  const returns =
+    can(me.role, "sale.return_within_limit") && me.status === "APPROVED";
   return (
     <section className="grid gap-4">
       <p className="type-help">
@@ -226,6 +243,78 @@ export function SaleRecord({
               arrived. Recorded is the shop's own word.
             </p>
           </div>
+          {sale.returns.length > 0 || (returns && canStillReturn(sale)) ? (
+            <div className="grid gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 sm:max-w-xl">
+                <h2 className="type-section-title">Returns</h2>
+                {returns && canStillReturn(sale) ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setReturning(true);
+                    }}
+                  >
+                    Take a return
+                  </Button>
+                ) : null}
+              </div>
+              {sale.returns.length === 0 ? (
+                <p className="type-help">Nothing has come back.</p>
+              ) : (
+                <ul className="grid gap-3 sm:max-w-xl">
+                  {sale.returns.map((back) => (
+                    <li key={back.id} className="grid gap-1 border-b pb-3">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="type-body min-w-0 font-semibold">
+                          {returnReasonWord(back.reason)}
+                        </span>
+                        <span className="type-body flex-none font-semibold">
+                          {money(back.total)}
+                        </span>
+                      </div>
+                      <p className="type-help [overflow-wrap:anywhere]">
+                        {when(back.at)}
+                        {back.by ? `, by ${back.by}` : ""}
+                      </p>
+                      {back.lines.map((line) => (
+                        <p
+                          key={line.saleLineId}
+                          className="type-body [overflow-wrap:anywhere]"
+                        >
+                          {count(line.count)} x {line.name},{" "}
+                          {line.restocked ? "back in stock" : "damaged"}
+                        </p>
+                      ))}
+                      <p className="type-help [overflow-wrap:anywhere]">
+                        {back.refunds.length === 0
+                          ? "Nothing to give back."
+                          : back.refunds
+                              .map(
+                                (refund) =>
+                                  `${refundWord(refund.method)}: ${money(refund.amount)}`,
+                              )
+                              .join(". ")}
+                      </p>
+                      {back.note ? (
+                        <p className="type-help [overflow-wrap:anywhere]">
+                          {back.note}
+                        </p>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : null}
+          {returning ? (
+            <ReturnDialog
+              businessId={businessId}
+              sale={sale}
+              onClose={() => {
+                setReturning(false);
+              }}
+            />
+          ) : null}
           {sale.receiptPath ? (
             <p>
               <ButtonLink

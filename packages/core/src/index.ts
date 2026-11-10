@@ -190,6 +190,27 @@ export {
   zSalesFilter,
   zSummaryFilter,
 } from "./sales-view";
+export {
+  canStillReturn,
+  checkRefunds,
+  REFUND_METHODS,
+  type RefundMethod,
+  type RefundRoom,
+  refundWord,
+  RETURN_REASONS,
+  type ReturnableLine,
+  returnableCount,
+  type ReturnInput,
+  type ReturnInputWire,
+  returnNeedsApproval,
+  type ReturnReason,
+  returnReasonWord,
+  returnValue,
+  type ReturnView,
+  returnWorth,
+  splitRefund,
+  zReturnInput,
+} from "./returns";
 export { zId, zMoney, zPhone, zQuantity } from "./schemas";
 export { isVersionBelow, zAppVersion } from "./versions";
 export {

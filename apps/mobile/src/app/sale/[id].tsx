@@ -21,8 +21,7 @@ const cedis = (wire: string) => Money.format(Money.fromWire(wire));
 /**
  * UI-SPEC 4.3 item 104: one sale this phone made, from what the phone
  * keeps: what was sold, how it was paid, for whom and by whom.
- *
- * ponytail: the return action joins with returns (build plan 3.6).
+ * A sale the server has can be returned from here, with the internet.
  */
 export default function SaleRecord() {
   const { id = "" } = useLocalSearchParams<{ id?: string }>();
@@ -100,6 +99,15 @@ export default function SaleRecord() {
           <SectionTitle>Customer</SectionTitle>
           <Body>{customer}</Body>
         </>
+      ) : null}
+      {sale.sync === "synced" && sale.payState === null ? (
+        <Button
+          label="Return items"
+          tone="secondary"
+          onPress={() => {
+            router.push(`/sale/return?id=${sale.id}`);
+          }}
+        />
       ) : null}
       {token ? (
         <Button

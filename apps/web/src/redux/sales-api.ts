@@ -1,6 +1,8 @@
 import type {
   AttentionRow,
   DaySummary,
+  ReturnInputWire,
+  ReturnView,
   SaleRow,
   SaleView,
   TenderMethod,
@@ -9,7 +11,7 @@ import type {
 import { apiSlice } from "./api-slice";
 
 const tagged = apiSlice.enhanceEndpoints({
-  addTagTypes: ["Sales", "Attention"],
+  addTagTypes: ["Sales", "Attention", "Stock", "Movements"],
 });
 
 const at = (businessId: string, rest: string) =>
@@ -49,6 +51,18 @@ export const salesApi = tagged.injectEndpoints({
         url: `/businesses/${businessId}/sync/attention/${opId}`,
       }),
     }),
+    returnSale: build.mutation<
+      ReturnView,
+      { body: ReturnInputWire; businessId: string; saleId: string }
+    >({
+      // What is restocked moves stock too.
+      invalidatesTags: ["Sales", "Stock", "Movements"],
+      query: ({ body, businessId, saleId }) => ({
+        body,
+        method: "POST",
+        url: at(businessId, `/${saleId}/returns`),
+      }),
+    }),
     sale: build.query<SaleView, { businessId: string; saleId: string }>({
       providesTags: ["Sales"],
       query: ({ businessId, saleId }) => at(businessId, `/${saleId}`),
@@ -80,6 +94,7 @@ export const salesApi = tagged.injectEndpoints({
 
 export const {
   useAttentionQuery,
+  useReturnSaleMutation,
   useReviewOpMutation,
   useSaleQuery,
   useSalesQuery,

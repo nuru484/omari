@@ -890,7 +890,11 @@ describe("INVARIANT: one business cannot reach another's application", () => {
         ),
       ).toBe(true);
     }
-    expect(JSON.stringify(seen)).not.toContain(b.businessId);
+    // Settings hold an amount of money, which JSON cannot write by itself.
+    const text = JSON.stringify(seen, (_key, value: unknown) =>
+      typeof value === "bigint" ? value.toString() : value,
+    );
+    expect(text).not.toContain(b.businessId);
   });
 
   it("shows nothing at all with no business or person set", async () => {

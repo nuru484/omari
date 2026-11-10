@@ -12,9 +12,12 @@ import {
 
 import type { Prisma } from "../../../generated/prisma/client";
 
+import type { DeviceContext } from "../devices";
+
 import { type Actor, authorize, withActor } from "../../platform/authz";
-import { opsDb, withTenant } from "../../platform/db";
+import { opsDb, type Tx, withTenant } from "../../platform/db";
 import { businessDate } from "./domain/business-date";
+import { refundRoom, returnsOf } from "./return-sale.usecase";
 
 interface Session {
   personId: string;
@@ -110,52 +113,90 @@ export const listSales = (
     };
   });
 
+/** One sale, whole, as found by `where`. What it cost is included only when asked. */
+async function saleWhole(
+  tx: Tx,
+  where: Prisma.SaleWhereInput & { businessId: string },
+  costs: boolean,
+): Promise<SaleView> {
+  const sale = await tx.sale.findFirst({
+    select: {
+      ...ROW,
+      lines: {
+        include: { returned: { select: { count: true } } },
+        orderBy: { id: "asc" },
+      },
+      note: true,
+      receipt: { select: { token: true } },
+      tenders: { orderBy: { id: "asc" } },
+    },
+    where,
+  });
+  if (!sale) throw new AppError("NOT_FOUND", "no such sale");
+  const room = await refundRoom(tx, where.businessId, sale);
+  return {
+    ...toRow(sale),
+    lines: sale.lines.map((line) => ({
+      count: line.count.toString(),
+      discount: line.discount.toString(),
+      id: line.id,
+      lineTotal: line.lineTotal.toString(),
+      name: line.nameSnapshot,
+      returned: line.returned
+        .reduce((sum, part) => sum + part.count, 0n)
+        .toString(),
+      unitPrice: line.unitPrice.toString(),
+      ...(costs ? { costSnapshot: line.costSnapshot?.toString() ?? null } : {}),
+    })),
+    note: sale.note,
+    receiptPath: sale.receipt ? `/r/${sale.receipt.token}` : null,
+    refundRoom: {
+      credit: room.credit.toString(),
+      paid: room.paid.toString(),
+    },
+    returns: await returnsOf(tx, where.businessId, sale.id),
+    tenders: sale.tenders.map((tender) => ({
+      amount: tender.amount.toString(),
+      id: tender.id,
+      method: tender.method,
+      reference: tender.reference,
+      status: tender.status,
+      verified:
+        tender.evidenceClass === "PROVIDER_VERIFIED" &&
+        tender.status === "CONFIRMED",
+    })),
+  };
+}
+
 /** One sale, whole. What it cost goes only to who may see cost. */
 export const getSale = (
   session: Session,
   businessId: string,
   saleId: string,
 ): Promise<SaleView> =>
-  withActor(session, businessId, "sale.view_own", async (tx, actor) => {
-    const sale = await tx.sale.findFirst({
-      select: {
-        ...ROW,
-        lines: { orderBy: { id: "asc" } },
-        note: true,
-        receipt: { select: { token: true } },
-        tenders: { orderBy: { id: "asc" } },
-      },
-      where: { ...within(actor, undefined), id: saleId },
-    });
-    if (!sale) throw new AppError("NOT_FOUND", "no such sale");
-    const costs = can(actor.role, "cost.view");
-    return {
-      ...toRow(sale),
-      lines: sale.lines.map((line) => ({
-        count: line.count.toString(),
-        discount: line.discount.toString(),
-        id: line.id,
-        lineTotal: line.lineTotal.toString(),
-        name: line.nameSnapshot,
-        unitPrice: line.unitPrice.toString(),
-        ...(costs
-          ? { costSnapshot: line.costSnapshot?.toString() ?? null }
-          : {}),
-      })),
-      note: sale.note,
-      receiptPath: sale.receipt ? `/r/${sale.receipt.token}` : null,
-      tenders: sale.tenders.map((tender) => ({
-        amount: tender.amount.toString(),
-        id: tender.id,
-        method: tender.method,
-        reference: tender.reference,
-        status: tender.status,
-        verified:
-          tender.evidenceClass === "PROVIDER_VERIFIED" &&
-          tender.status === "CONFIRMED",
-      })),
-    };
-  });
+  withActor(session, businessId, "sale.view_own", (tx, actor) =>
+    saleWhole(
+      tx,
+      { ...within(actor, undefined), id: saleId },
+      can(actor.role, "cost.view"),
+    ),
+  );
+
+/**
+ * A sale of the phone's own branch, for the counter: whoever is there
+ * takes a return, whoever made the sale. Never with cost.
+ */
+export const saleAtCounter = (
+  device: DeviceContext,
+  saleId: string,
+): Promise<SaleView> =>
+  withTenant(device.businessId, (tx) =>
+    saleWhole(
+      tx,
+      { branchId: device.branchId, businessId: device.businessId, id: saleId },
+      false,
+    ),
+  );
 
 /**
  * A day's completed sales at a glance: how many, how much, how it was
@@ -174,7 +215,8 @@ export const daySummary = (
       businessDate: day,
       status: "COMPLETED" as const,
     };
-    const [sales, flagged, tenders, discount] = [
+    const nextDay = new Date(day.getTime() + 24 * 60 * 60_000);
+    const [sales, flagged, tenders, discount, returned] = [
       await tx.sale.aggregate({ _count: true, _sum: { total: true }, where }),
       await tx.sale.count({
         where: { ...where, NOT: { flags: { isEmpty: true } } },
@@ -189,6 +231,16 @@ export const daySummary = (
       await tx.saleLine.aggregate({
         _sum: { discount: true },
         where: { businessId, sale: where },
+      }),
+      // Returns count on the day they were made, whenever the sale was.
+      await tx.saleReturn.aggregate({
+        _count: true,
+        _sum: { total: true },
+        where: {
+          businessId,
+          createdAt: { gte: day, lt: nextDay },
+          sale: within(actor, filter.branchId),
+        },
       }),
     ];
     return {
@@ -207,6 +259,10 @@ export const daySummary = (
       date: day.toISOString().slice(0, 10),
       discount: (discount._sum.discount ?? 0n).toString(),
       flagged,
+      returned: {
+        amount: (returned._sum.total ?? 0n).toString(),
+        returns: returned._count,
+      },
       sales: sales._count,
       total: (sales._sum.total ?? 0n).toString(),
     };

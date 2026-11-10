@@ -2,6 +2,7 @@ import {
   zDigitalSale,
   zId,
   zOverrideRequest,
+  zReturnInput,
   zSalesFilter,
   zSummaryFilter,
 } from "@omari/core";
@@ -20,10 +21,15 @@ import {
   getSale,
   listSales,
   receiptByToken,
+  saleAtCounter,
 } from "./read-sales.usecase";
+import { returnAtCounter, returnByMember } from "./return-sale.usecase";
 
 const zBusiness = z.strictObject({ businessId: zId });
 const zSale = z.strictObject({ businessId: zId, saleId: zId });
+const zCounterSale = z.strictObject({ saleId: zId });
+/** A return from a phone also says who was active on it. */
+const zCounterReturn = zReturnInput.extend({ staffId: zId.optional() });
 const zReceipt = z.strictObject({
   token: z.string().regex(/^[0-9A-Za-z]{22}$/),
 });
@@ -59,6 +65,30 @@ export function salesRoutes(config: { minimumAppVersion: string }): Router {
     },
   );
 
+  // The counter reads a sale of its own branch to take a return of it,
+  // as whoever is active on the phone.
+  router.get(
+    "/sales/:saleId",
+    access("device"),
+    requireDevice,
+    async (req, res) => {
+      const { saleId } = zCounterSale.parse(req.params);
+      res.json(await saleAtCounter(deviceOf(res), saleId));
+    },
+  );
+  router.post(
+    "/sales/:saleId/returns",
+    access("device"),
+    requireDevice,
+    async (req, res) => {
+      const { saleId } = zCounterSale.parse(req.params);
+      const { staffId, ...input } = zCounterReturn.parse(req.body);
+      res
+        .status(201)
+        .json(await returnAtCounter(deviceOf(res), saleId, input, staffId));
+    },
+  );
+
   const sales = "/businesses/:businessId/sales";
   const VIEW = access("sale.view_own");
   router.get(sales, VIEW, requirePerson, async (req, res) => {
@@ -78,6 +108,19 @@ export function salesRoutes(config: { minimumAppVersion: string }): Router {
     const { businessId, saleId } = zSale.parse(req.params);
     res.json(await getSale(personOf(res), businessId, saleId));
   });
+
+  router.post(
+    `${sales}/:saleId/returns`,
+    access("sale.return_within_limit"),
+    requirePerson,
+    async (req, res) => {
+      const { businessId, saleId } = zSale.parse(req.params);
+      const input = zReturnInput.parse(req.body);
+      res
+        .status(201)
+        .json(await returnByMember(personOf(res), businessId, saleId, input));
+    },
+  );
 
   // A receipt is public by its random token (design 7.19).
   router.get("/receipts/:token", access("public"), async (req, res) => {

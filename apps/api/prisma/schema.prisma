@@ -516,6 +516,7 @@ model Membership {
   person   Person             @relation(fields: [personId], references: [id], onDelete: Restrict)
   branches MembershipBranch[]
   sales    Sale[]
+  returns  SaleReturn[]       @relation("ReturnCreator")
   syncOps  SyncOp[]           @relation("SyncOpMember")
   reviewed SyncOp[]           @relation("SyncOpReviewer")
 
@@ -655,6 +656,10 @@ model BusinessSettings {
   businessId        String   @id @map("business_id") @db.Uuid
   /// How long a phone may sell without reaching the server (design 6.2).
   offlineWindowDays Int      @default(7) @map("offline_window_days")
+  /// How long after a sale a seller may take it back alone, and up to what
+  /// value in pesewas; past either, a manager approves (design 6.4).
+  returnWindowDays  Int      @default(7) @map("return_window_days")
+  returnLimit       BigInt   @default(20000) @map("return_limit")
   /// The most a seller may take off a line without a manager, in
   /// hundredths of a percent (design 6.4): 500 is 5%.
   discountLimitBp   Int      @default(500) @map("discount_limit_bp")
@@ -1130,6 +1135,7 @@ model Sale {
   receipt  Receipt?
   lines    SaleLine[]
   tenders  SaleTender[]
+  returns  SaleReturn[]
 
   @@id([businessId, id])
   @@unique([businessId, number])
@@ -1164,8 +1170,9 @@ model SaleLine {
   /// product that is not counted.
   costSnapshot  BigInt? @map("cost_snapshot")
 
-  sale    Sale    @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)
-  variant Variant @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict)
+  sale     Sale             @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)
+  variant  Variant          @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict)
+  returned SaleReturnLine[]
 
   @@id([businessId, id])
   @@index([businessId, saleId])
@@ -1220,6 +1227,89 @@ model CreditEntry {
   @@id([businessId, id])
   @@index([businessId, customerId, occurredAt])
   @@map("credit_entry")
+}
+
+enum ReturnReason {
+  DAMAGED
+  WRONG_ITEM
+  CHANGED_MIND
+  MISTAKE
+  OTHER
+}
+
+enum RefundMethod {
+  CASH
+  MOMO_SENT
+  CREDIT_REDUCTION
+}
+
+/// Goods that came back (design 7.16). A return points at lines of a sale
+/// and never changes the sale (INV-3): it is written once, and a mistake
+/// in a return is not edited either.
+model SaleReturn {
+  businessId String       @map("business_id") @db.Uuid
+  id         String       @db.Uuid
+  saleId     String       @map("sale_id") @db.Uuid
+  branchId   String       @map("branch_id") @db.Uuid
+  reason     ReturnReason
+  note       String?      @db.VarChar(300)
+  /// Pesewas given back in all: the sum of the lines, and of the refunds.
+  total      BigInt
+  /// The member who recorded it.
+  createdBy  String       @map("created_by") @db.Uuid
+  /// The manager whose PIN allowed it, where one was needed.
+  approvedBy String?      @map("approved_by") @db.Uuid
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  sale    Sale             @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)
+  creator Membership       @relation("ReturnCreator", fields: [businessId, createdBy], references: [businessId, id], onDelete: Restrict)
+  lines   SaleReturnLine[]
+  refunds Refund[]
+
+  @@id([businessId, id])
+  @@index([businessId, saleId])
+  @@index([businessId, createdAt])
+  @@map("sale_return")
+}
+
+model SaleReturnLine {
+  businessId   String  @map("business_id") @db.Uuid
+  id           String  @db.Uuid
+  returnId     String  @map("return_id") @db.Uuid
+  saleLineId   String  @map("sale_line_id") @db.Uuid
+  /// Thousandths of the selling unit that came back.
+  count        BigInt
+  /// The same in the base unit: what goes back on the shelf when restocked.
+  baseQuantity BigInt  @map("base_quantity")
+  /// Pesewas: this part's share of what the line cost.
+  amount       BigInt
+  /// False for goods that came back damaged: no stock moves.
+  restocked    Boolean
+
+  return   SaleReturn @relation(fields: [businessId, returnId], references: [businessId, id], onDelete: Restrict)
+  saleLine SaleLine   @relation(fields: [businessId, saleLineId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, returnId])
+  @@index([businessId, saleLineId])
+  @@map("sale_return_line")
+}
+
+/// Money given back for a return (design 7.16, A3). The merchant gives it,
+/// so it is always the merchant's word.
+model Refund {
+  businessId    String        @map("business_id") @db.Uuid
+  id            String        @db.Uuid
+  returnId      String        @map("return_id") @db.Uuid
+  method        RefundMethod
+  amount        BigInt
+  evidenceClass EvidenceClass @default(MERCHANT_REPORTED) @map("evidence_class")
+
+  return SaleReturn @relation(fields: [businessId, returnId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, returnId])
+  @@map("refund")
 }
 
 /// The page a customer can open for their sale (design 7.19): found by a

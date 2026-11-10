@@ -29,6 +29,10 @@ export const ERRORS = {
     message: "A payment is already in progress. Wait for it to finish.",
     status: 409,
   },
+  APPROVAL_REQUIRED: {
+    message: "A manager must approve this with their PIN.",
+    status: 403,
+  },
   APPLICATION_INCOMPLETE: {
     message: "Finish every step before you send your application.",
     status: 422,
@@ -151,6 +155,10 @@ export const ERRORS = {
   RATE_LIMITED: {
     message: "Too many tries. Wait a few minutes and try again.",
     status: 429,
+  },
+  RETURN_EXCEEDS_SALE: {
+    message: "More is being returned than is left of this sale.",
+    status: 409,
   },
   REQUEST_IN_PROGRESS: {
     message: "This is still being processed. Try again in a moment.",

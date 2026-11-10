@@ -244,10 +244,11 @@ Where the exit criteria stand (10 Nov 2026): importing 2,000 products takes a fe
 - [~] Offline window enforcement. The business's window (7 days until settings can change it) travels with each pull; past it the counter stops, `completeSale` refuses, and one sync starts it again. Everything held is kept. Open: the phone walk **(owner walks)**
 
 ### 3.6 Returns
-- [ ] `sale_return`, lines, restock or damaged, `refund` record with method
-- [ ] Cannot exceed sold less returned. Window and limit per role
-- [ ] Mistake correction as a full return with a reason
-- [ ] Credit balance reduction when returning a credit sale
+- [x] `sale_return`, lines, restock or damaged, `refund` record with method. Migration `20261110001700_returns`. A return is new rows beside the sale, written once; the sale never changes (INV-3). What is restocked goes back through the ledger as a `RETURN` movement at what it cost when sold; what came back damaged moves no stock. A refund is cash, mobile money the shop sends, or less owed on credit, and is always `MERCHANT_REPORTED`, held by a check constraint. `POST /v1/businesses/<id>/sales/<saleId>/returns` for the web and `POST /v1/sales/<saleId>/returns` for a counter phone, as whoever is active on it; sent twice, a return is recorded once
+- [x] Cannot exceed sold less returned. Window and limit per role. The use case takes the sale's lock and a trigger on `sale_return_line` holds the rule in the database, so two returns racing for the last piece make one. Each part is worth its share of what the line cost, as the difference of two rounded running totals, so every return of a line adds up to the line exactly (`returnValue` in `packages/core/src/returns.ts`). A seller returns alone within the business's window and limit (`return_window_days` 7, `return_limit` GHS 200.00 until settings can change them); past either, a manager's PIN approves it through the same override as a discount, or a manager records it
+- [x] Mistake correction as a full return with a reason. Reason `MISTAKE`; a sale that was an amount alone comes back whole, once
+- [x] Credit balance reduction when returning a credit sale. What the sale still has on credit comes off first (`splitRefund`), as a `RETURN` entry in the credit book; no more comes off credit than the sale put on it, and no more is handed back in money than was paid
+- [~] Screens. Web: Take a return on the sale record, with returns listed under the sale and the day's figures showing what was returned; walked at five widths. Phone: Return items from a synced sale, online, with the manager's PIN asked for when the server requires it. Open: the phone walk **(owner walks)**. S12 runs with a cash original in `return-sale.test.ts`; the verified original joins with Phase 4
 
 ### 3.7 Attach details
 - [ ] `sale_detail_attachment`: lines must total the sale, movements at the original date, original money untouched

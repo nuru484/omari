@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 
-import { newId } from "@omari/core";
+import { newId, Quantity } from "@omari/core";
 import { createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -16,6 +16,11 @@ import {
 } from "../../../../mobile/src/lib/counter";
 import { addCustomer } from "../../../../mobile/src/lib/customers";
 import { setupStep } from "../../../../mobile/src/lib/manage";
+import {
+  returnOf,
+  saleForReturn,
+  sendReturn,
+} from "../../../../mobile/src/lib/returns";
 import { placeFor } from "../../../../mobile/src/lib/onboarding";
 import { queuedOps, recordCashSale } from "../../../../mobile/src/lib/sales";
 import {
@@ -316,6 +321,49 @@ describe("an owner and a cashier on their phones", () => {
     });
     // The phone's own figure agrees with the server's after the pull.
     expect((await searchLocal(owner.db, "milo"))[0]?.onHand).toBe("17000");
+
+    // One comes back: the phone reads what can still be returned from the
+    // server, and the refund comes off what Ama owes before any cash.
+    const held = await saleForReturn(owner.api, sale.id);
+    expect(held.lines[0]).toMatchObject({ count: "3000", returned: "0" });
+    const line = held.lines[0]?.id ?? "";
+    const back = returnOf(
+      held,
+      [{ count: Quantity.of(1000n), restock: true, saleLineId: line }],
+      {
+        id: newId(),
+        method: "CASH",
+        note: "",
+        overrideId: null,
+        reason: "CHANGED_MIND",
+      },
+    );
+    // A third of GHS 133.00 is 44.33: 33.00 off the credit, 11.33 in cash.
+    expect(
+      back.refunds.map((refund) => [refund.method, refund.amount]),
+    ).toEqual([
+      ["CREDIT_REDUCTION", "3300"],
+      ["CASH", "1133"],
+    ]);
+    expect(await sendReturn(owner.db, owner.api, sale.id, back)).toMatchObject({
+      by: "Adwoa",
+      total: "4433",
+    });
+    // Sent again after a lost answer, it is still one return.
+    await sendReturn(owner.db, owner.api, sale.id, back);
+    expect((await saleForReturn(owner.api, sale.id)).lines[0]?.returned).toBe(
+      "1000",
+    );
+    await syncNow(owner.db, owner.api);
+    expect((await searchLocal(owner.db, "milo"))[0]?.onHand).toBe("18000");
+    expect(
+      await withTenant(shop.businessId, (tx) =>
+        tx.customer.findFirst({
+          select: { balance: true },
+          where: { id: ama.id },
+        }),
+      ),
+    ).toEqual({ balance: 0n });
 
     // A manager's PIN approves a discount while online; a wrong one does not.
     expect(await askOverride(owner.db, owner.api, "482915")).toMatchObject({

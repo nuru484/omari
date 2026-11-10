@@ -207,6 +207,7 @@ describe("reading sales", () => {
         id: record.lines[0]?.id,
         lineTotal: "9000",
         name: "Milo 400g, piece",
+        returned: "0",
         unitPrice: "4500",
       },
     ]);
@@ -256,6 +257,7 @@ describe("reading sales", () => {
       date: new Date().toISOString().slice(0, 10),
       discount: "1000",
       flagged: 1,
+      returned: { amount: "0", returns: 0 },
       sales: 3,
       total: "26000",
     });

@@ -6,6 +6,7 @@ import {
   type TenderMethod,
   type TenderStatus,
 } from "./sale-rules";
+import type { ReturnView } from "./returns";
 import { zId } from "./schemas";
 import { zPin } from "./staff";
 
@@ -63,6 +64,8 @@ export interface SaleLineView {
   id: string;
   lineTotal: string;
   name: string;
+  /** How many have come back so far, in thousandths of the unit. */
+  returned: string;
   unitPrice: string;
 }
 
@@ -82,11 +85,17 @@ export interface SaleView extends SaleRow {
   note: null | string;
   /** The path of its receipt page, to share with the customer. */
   receiptPath: null | string;
+  /** What can still be given back of each kind: off credit, and in money. */
+  refundRoom: { credit: string; paid: string };
+  /** What has come back, oldest first. */
+  returns: ReturnView[];
   tenders: SaleTenderView[];
 }
 
 /** A day's sales at a glance. Amounts in pesewas. */
 export interface DaySummary {
+  /** Returns recorded that day, whenever their sales were made. */
+  returned: { amount: string; returns: number };
   /** Per way of paying: how many sales used it, and how much it took. */
   byMethod: { amount: string; method: TenderMethod; sales: number }[];
   date: string;
