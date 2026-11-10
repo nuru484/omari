@@ -11,6 +11,14 @@ import { EditProduct, NewProduct } from "@/components/catalogue/product-form";
 import { ProductRecord } from "@/components/catalogue/product-record";
 import { ProductRegister } from "@/components/catalogue/product-register";
 
+import { Movements } from "@/components/stock/movements";
+import { StockOverview } from "@/components/stock/overview";
+import {
+  ReceiptRecord,
+  Receipts,
+  ReceiveStock,
+} from "@/components/stock/receipts";
+
 import { AuditTrail } from "./audit-trail";
 import { BranchRegister } from "./branch-register";
 import { BusinessShell, tabsFor } from "./business-shell";
@@ -91,6 +99,47 @@ export function CategoriesPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <Categories me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function StockPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <StockOverview me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function MovementsPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <Movements me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function ReceiptsPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <Receipts me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function ReceiveStockPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <ReceiveStock me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function ReceiptPage() {
+  const { receiptId } = useParams<{ receiptId: string }>();
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <ReceiptRecord me={me} receiptId={receiptId} />}
     </BusinessShell>
   );
 }

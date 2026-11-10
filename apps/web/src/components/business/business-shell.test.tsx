@@ -17,6 +17,7 @@ describe("the tabs of a business", () => {
   it("show an Owner and a Manager staff, branches and phones, and the Owner the audit trail", () => {
     expect(labels("OWNER")).toEqual([
       "Products",
+      "Stock",
       "Staff",
       "Branches",
       "Phones",
@@ -24,6 +25,7 @@ describe("the tabs of a business", () => {
     ]);
     expect(labels("MANAGER")).toEqual([
       "Products",
+      "Stock",
       "Staff",
       "Branches",
       "Phones",
@@ -31,7 +33,7 @@ describe("the tabs of a business", () => {
   });
 
   it("show a Cashier and a Stock keeper only what they may see", () => {
-    expect(labels("CASHIER")).toEqual(["Products", "Branches"]);
-    expect(labels("STOCK_KEEPER")).toEqual(["Products", "Branches"]);
+    expect(labels("CASHIER")).toEqual(["Products", "Stock", "Branches"]);
+    expect(labels("STOCK_KEEPER")).toEqual(["Products", "Stock", "Branches"]);
   });
 });
