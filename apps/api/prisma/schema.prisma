@@ -867,12 +867,15 @@ model SellingUnitPrice {
 
 /// On hand equals the sum of the variant's movements at the branch (INV-4).
 model StockPosition {
-  businessId String   @map("business_id") @db.Uuid
-  branchId   String   @map("branch_id") @db.Uuid
-  variantId  String   @map("variant_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  branchId    String   @map("branch_id") @db.Uuid
+  variantId   String   @map("variant_id") @db.Uuid
   /// Thousandths of the base unit. May go negative: a sale is never refused for stock the shelf says is there.
-  onHand     BigInt   @default(0) @map("on_hand")
-  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  onHand      BigInt   @default(0) @map("on_hand")
+  /// What one base unit cost on average, in thousandths of a pesewa (design
+  /// 7.5). Null until a cost is known.
+  averageCost BigInt?  @map("average_cost")
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   branch  Branch  @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
   variant Variant @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict)
@@ -891,6 +894,9 @@ model StockMovement {
   type         MovementType
   /// Signed thousandths of the base unit.
   quantity     BigInt
+  /// What one base unit cost when it came in, in thousandths of a pesewa.
+  /// Null where no cost was given, or for a movement that brings none.
+  unitCost     BigInt?      @map("unit_cost")
   sourceType   String       @map("source_type") @db.VarChar(40)
   sourceId     String       @map("source_id") @db.Uuid
   /// The line that caused it, or the source itself where there is no line.

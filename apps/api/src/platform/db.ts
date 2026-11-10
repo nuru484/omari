@@ -25,13 +25,18 @@ export function withTenant<T>(
   businessId: string,
   work: (tx: Tx) => Promise<T>,
   db: Db = appDb,
+  /** For the rare use case that writes thousands of rows at once. */
+  timeoutMs?: number,
 ): Promise<T> {
   if (!UUID.test(businessId))
     throw new Error(`Not a business id: ${businessId}`);
-  return db.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT set_config('app.business_id', ${businessId}, true)`;
-    return work(tx);
-  });
+  return db.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.business_id', ${businessId}, true)`;
+      return work(tx);
+    },
+    timeoutMs === undefined ? {} : { timeout: timeoutMs },
+  );
 }
 
 /**

@@ -1,4 +1,4 @@
-export { Money, Quantity } from "./amounts";
+export { Cost, Money, Quantity } from "./amounts";
 export {
   BASE_FACTOR,
   CATALOGUE_STATUSES,

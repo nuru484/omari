@@ -116,11 +116,18 @@ export function withActor<T>(
   businessId: string,
   permission: Permission,
   work: (tx: Tx, actor: Actor) => Promise<T>,
+  /** A longer limit for a use case that writes thousands of rows at once. */
+  timeoutMs?: number,
 ): Promise<T> {
-  return withTenant(businessId, async (tx) => {
-    await tx.$executeRaw`SELECT set_config('app.person_id', ${session.personId}, true)`;
-    const actor = await actorIn(tx, session, businessId);
-    authorize(actor, permission, { businessId });
-    return work(tx, actor);
-  });
+  return withTenant(
+    businessId,
+    async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.person_id', ${session.personId}, true)`;
+      const actor = await actorIn(tx, session, businessId);
+      authorize(actor, permission, { businessId });
+      return work(tx, actor);
+    },
+    undefined,
+    timeoutMs,
+  );
 }

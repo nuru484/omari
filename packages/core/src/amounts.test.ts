@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { Money, Quantity } from "./amounts";
+import { Cost, Money, Quantity } from "./amounts";
 
 const INT64_MIN = -(2n ** 63n);
 const INT64_MAX = 2n ** 63n - 1n;
@@ -172,4 +172,24 @@ describe("Quantity", () => {
       expect(() => Quantity.parse(text)).toThrow(/quantity/i);
     },
   );
+});
+
+describe("Cost", () => {
+  it("keeps the fractions of a pesewa that an average needs", () => {
+    expect(Cost.parse("4.16667")).toBe(416_667n);
+    expect(Cost.parse("100")).toBe(10_000_000n);
+    expect(Cost.format(Cost.parse("4.16667"))).toBe("GHS 4.17");
+    expect(Cost.toWire(Cost.fromWire("416667"))).toBe("416667");
+    expect(() => Cost.parse("4.166667")).toThrow();
+  });
+
+  it("values a quantity to the pesewa, half up", () => {
+    // 24 pieces at 4.16667 each: 100.00008, which is GHS 100.00.
+    expect(Cost.value(Cost.parse("4.16667"), Quantity.parse("24"))).toBe(
+      10_000n,
+    );
+    expect(Cost.value(Cost.parse("0.005"), Quantity.parse("1"))).toBe(1n);
+    expect(Cost.value(Cost.parse("0.00499"), Quantity.parse("1"))).toBe(0n);
+    expect(Cost.value(Cost.parse("2.50"), Quantity.parse("0.5"))).toBe(125n);
+  });
 });

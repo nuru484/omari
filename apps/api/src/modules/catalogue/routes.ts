@@ -21,6 +21,8 @@ import {
   removeCategory,
   renameCategory,
 } from "./categories.usecase";
+import { commitImport, previewImport } from "./import/import.usecase";
+import { IMPORT_TEMPLATE } from "./import/read-import";
 import {
   MAX_IMAGE_BYTES,
   removeProductImage,
@@ -42,6 +44,9 @@ const zImage = z.strictObject({
   businessId: zId,
   file: z.string().regex(/^[0-9A-Za-z]{22}\.webp$/),
 });
+/** Two megabytes holds a sheet of 5,000 products with room to spare. */
+const MAX_SHEET_BYTES = 2 * 1024 * 1024;
+const zImportQuery = z.strictObject({ branchId: zId.optional() });
 const zBranchPricePath = z.strictObject({
   branchId: zId,
   businessId: zId,
@@ -207,6 +212,39 @@ export function catalogueRoutes(): Router {
         .send(bytes);
     },
   );
+
+  // The sheet a merchant starts from (UI-SPEC 4.2 item 81).
+  router.get(
+    `${base}/imports/products/template`,
+    MANAGE,
+    requirePerson,
+    (_req, res) => {
+      res
+        .type("text/csv")
+        .attachment("omari-products.csv")
+        .send(IMPORT_TEMPLATE);
+    },
+  );
+
+  // The body is the sheet itself, as text. A preview changes nothing; the
+  // import reads the same sheet again and writes what the preview promised.
+  const sheet = express.text({ limit: MAX_SHEET_BYTES, type: () => true });
+  for (const [path, run] of [
+    ["/imports/products/preview", previewImport],
+    ["/imports/products", commitImport],
+  ] as const)
+    router.post(
+      `${base}${path}`,
+      MANAGE,
+      requirePerson,
+      sheet,
+      async (req, res) => {
+        const { businessId } = zBusiness.parse(req.params);
+        const { branchId } = zImportQuery.parse(req.query);
+        const csv = typeof req.body === "string" ? req.body : "";
+        res.json(await run(personOf(res), businessId, csv, branchId));
+      },
+    );
 
   router.get(
     `${base}/products/:productId/prices`,

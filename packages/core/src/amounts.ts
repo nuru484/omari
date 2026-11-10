@@ -7,6 +7,13 @@ export type Money = bigint & { readonly [unit]: "pesewa" };
 /** Thousandths of a base unit, so 0.25 kg is 250. On the wire, a string of digits. */
 export type Quantity = bigint & { readonly [unit]: "thousandth" };
 
+/**
+ * What one base unit cost to buy, in thousandths of a pesewa, so the
+ * average of many receipts keeps its fractions (design 7.5). A carton of
+ * 24 at GHS 100.00 costs 416,667 a piece. On the wire, a string of digits.
+ */
+export type Cost = bigint & { readonly [unit]: "millipesewa" };
+
 const INT64_MIN = -(2n ** 63n);
 const INT64_MAX = 2n ** 63n - 1n;
 const WIRE = /^(0|-?[1-9]\d*)$/;
@@ -64,6 +71,7 @@ function divideRounded(n: bigint, d: bigint): bigint {
 
 const money = scaled<Money>("money amount", 2);
 const quantity = scaled<Quantity>("quantity", 3);
+const cost = scaled<Cost>("cost", 5);
 
 export const Money = {
   of: money.of,
@@ -89,4 +97,18 @@ export const Quantity = {
   parse: quantity.parse,
   /** "1,234", "1.5", "0.25": no trailing zeros. */
   format: (value: Quantity): string => quantity.digits(value, false),
+};
+
+export const Cost = {
+  of: cost.of,
+  fromWire: cost.fromWire,
+  toWire: cost.toWire,
+  /** Reads cedis a person typed, such as "4.16667". Never rounds. */
+  parse: cost.parse,
+  /** "GHS 4.17": what one base unit cost, to the pesewa. */
+  format: (value: Cost): string =>
+    Money.format(money.of(divideRounded(value, 1000n))),
+  /** What a quantity is worth at this cost, to the pesewa. */
+  value: (each: Cost, qty: Quantity): Money =>
+    money.of(divideRounded(each * qty, 1_000_000n)),
 };
