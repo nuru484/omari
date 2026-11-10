@@ -111,7 +111,7 @@ export function staffRoutes(): Router {
     requirePerson,
     async (req, res) => {
       const { pin } = zSetPin.parse(req.body);
-      await setMyPin(personOf(res), businessOf(req), pin);
+      await setMyPin(steppedOf(res), businessOf(req), pin);
       res.status(204).end();
     },
   );

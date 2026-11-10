@@ -26,6 +26,7 @@ import {
   ShieldCheck,
 } from "../ui/icons";
 import { Banner, Body, Row, Screen, SectionTitle } from "../ui/kit";
+import { useActsAsSelf } from "../ui/manage";
 
 /** "Up to date", "3 waiting to sync" or "Offline": always in words (UI-SPEC 2.1). */
 function syncLine(
@@ -99,9 +100,12 @@ export default function Home() {
   // What is shown follows whoever is active on the phone, not who signed in.
   const role = active?.role ?? me?.role;
   const sells = role !== undefined && can(role, "sale.create");
-  const manageable = role
-    ? MANAGE.filter((item) => can(role, item.permission))
-    : [];
+  // The server acts for whoever is signed in. A colleague who took the phone
+  // over by their own PIN sells, and is offered nothing that would act as
+  // the signed-in person: no managing, no PIN change, no signing out.
+  const self = useActsAsSelf();
+  const manageable =
+    self && me ? MANAGE.filter((item) => can(me.role, item.permission)) : [];
 
   return (
     <Screen
@@ -174,21 +178,32 @@ export default function Home() {
 
       <SectionTitle>Account</SectionTitle>
       {person ? (
-        <Body muted>{`Signed in as ${localPhone(person.phone)}`}</Body>
+        <Body
+          muted
+        >{`This phone is signed in as ${localPhone(person.phone)}`}</Body>
       ) : null}
-      <Row
-        title="Change my PIN"
-        onPress={() => {
-          router.push("/manage/pin");
-        }}
-      />
-      <Row
-        icon={LogOut}
-        title="Sign out"
-        onPress={() => {
-          void signOut(state.waiting);
-        }}
-      />
+      {self ? (
+        <>
+          <Row
+            title="Change my PIN"
+            onPress={() => {
+              router.push("/manage/pin");
+            }}
+          />
+          <Row
+            icon={LogOut}
+            title="Sign out"
+            onPress={() => {
+              void signOut(state.waiting);
+            }}
+          />
+        </>
+      ) : (
+        <Body muted>
+          Managing the business and signing out are for the person signed in.
+          Switch staff to hand the phone back to them.
+        </Body>
+      )}
       {__DEV__ ? (
         <>
           <SectionTitle>Build tools</SectionTitle>

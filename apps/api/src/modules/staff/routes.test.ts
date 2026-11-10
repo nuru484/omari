@@ -512,6 +512,46 @@ describe("the staff PIN", () => {
     ).toBe(true);
   });
 
+  it("replaces a PIN only after a fresh code, so a colleague holding the phone cannot", async () => {
+    const shop = await shopWithOwner(app);
+    const verifier = async () =>
+      (
+        await opsDb.membership.findUniqueOrThrow({
+          where: {
+            businessId_id: {
+              businessId: shop.businessId,
+              id: shop.owner.membershipId,
+            },
+          },
+        })
+      ).pinVerifier;
+    // The first PIN is free to choose.
+    await shop.owner.as.put(`${shop.path}/pin`, { pin: "482915" }).expect(204);
+    const first = await verifier();
+
+    const refused = await shop.owner.as
+      .put(`${shop.path}/pin`, { pin: "719203" })
+      .expect(403);
+
+    expect(code(refused)).toBe("STEP_UP_REQUIRED");
+    expect(await verifier()).toBe(first);
+
+    await stepUp(shop.owner);
+    await shop.owner.as.put(`${shop.path}/pin`, { pin: "719203" }).expect(204);
+    expect(await verifier()).not.toBe(first);
+  });
+
+  it("is free to choose again after a manager reset it", async () => {
+    const shop = await shopWithOwner(app);
+    const cashier = await shop.join("CASHIER");
+    await cashier.as.put(`${shop.path}/pin`, { pin: "482915" }).expect(204);
+    await shop.owner.as
+      .post(`${shop.path}/staff/${cashier.membershipId}/pin-reset`)
+      .expect(204);
+
+    await cashier.as.put(`${shop.path}/pin`, { pin: "719203" }).expect(204);
+  });
+
   it.each(["111111", "123456", "12345", "abcdef"])(
     "refuses the PIN %s",
     async (pin) => {

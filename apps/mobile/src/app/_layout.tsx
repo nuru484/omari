@@ -22,6 +22,7 @@ import {
 } from "../lib/runtime";
 import { ConfirmHost } from "../ui/confirm";
 import { Banner, Body, Button, Loading, Screen } from "../ui/kit";
+import { useActsAsSelf } from "../ui/manage";
 import { Unlock } from "../ui/pin";
 import { FONTS } from "../ui/text";
 import { color } from "../ui/theme";
@@ -46,12 +47,11 @@ const APPLYING = [
   "apply/wallet",
 ];
 const SETTING_UP = ["setup/index"];
-const COUNTER = [
-  "index",
-  "sell",
-  "sales",
-  "pay/[id]",
-  "update",
+const COUNTER = ["index", "sell", "sales", "pay/[id]", "update"];
+// The server acts for whoever is signed in, so these open only while that
+// person is the one active on the phone: a colleague who took it over by
+// their own PIN sells, and manages nothing.
+const MANAGING = [
   "manage/staff",
   "manage/invite",
   "manage/member",
@@ -72,6 +72,7 @@ export default function RootLayout() {
   const unknown = useMembershipsUnknown();
   const device = useDevice();
   const locked = useLocked();
+  const self = useActsAsSelf();
   const at = memberships ? placeFor(memberships) : null;
   const place = at?.place ?? null;
   const membership = memberships?.find(
@@ -166,6 +167,11 @@ export default function RootLayout() {
             </Stack.Protected>
             <Stack.Protected guard={signedIn && ready}>
               {COUNTER.map((name) => (
+                <Stack.Screen key={name} name={name} />
+              ))}
+            </Stack.Protected>
+            <Stack.Protected guard={signedIn && ready && self}>
+              {MANAGING.map((name) => (
                 <Stack.Screen key={name} name={name} />
               ))}
             </Stack.Protected>

@@ -18,13 +18,24 @@ import { readMember, type Session, withinBranches } from "./staff.usecase";
  * pull), kept in its encrypted store, with a five-try lockout on screen.
  * The PIN only switches who is active on a phone that is already
  * registered; it signs nobody in.
+ *
+ * A first PIN is free to choose. Replacing one needs a fresh code texted to
+ * the member's own number: on a shared phone the session belongs to whoever
+ * signed in, and a colleague who took the phone over by their own PIN must
+ * not be able to give the signed-in member a new one and become them.
  */
 export const setMyPin = (
-  session: Session,
+  session: { steppedUp: boolean } & Session,
   businessId: string,
   pin: string,
 ): Promise<void> =>
   withActor(session, businessId, "business.view", async (tx, actor) => {
+    const current = await tx.membership.findUniqueOrThrow({
+      select: { pinVerifier: true },
+      where: { businessId_id: { businessId, id: actor.membershipId } },
+    });
+    if (current.pinVerifier !== null && !session.steppedUp)
+      throw new AppError("STEP_UP_REQUIRED");
     const pinSalt = randomBytes(16).toString("hex");
     await tx.membership.update({
       data: {
