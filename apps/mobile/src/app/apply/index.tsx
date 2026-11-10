@@ -1,0 +1,242 @@
+import {
+  localPhone,
+  ONBOARDING_STEPS,
+  type OnboardingStep,
+  type OnboardingView,
+} from "@omari/core";
+import { type Href, router } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+
+import { failureText } from "../../lib/auth-form";
+import { placeFor, stepSummary, stepTitle } from "../../lib/onboarding";
+import {
+  onboarding,
+  refreshApplication,
+  refreshMemberships,
+  session,
+  useApplication,
+  useMemberships,
+  usePerson,
+} from "../../lib/runtime";
+import { Agree, useSave } from "../../ui/apply";
+import { confirm } from "../../ui/confirm";
+import { Circle, CircleCheck, LogOut } from "../../ui/icons";
+import {
+  Banner,
+  Body,
+  Button,
+  Loading,
+  Row,
+  Screen,
+  SectionTitle,
+} from "../../ui/kit";
+
+const ROUTES: Record<OnboardingStep, Href> = {
+  BRANCH: "/apply/branch",
+  DETAILS: "/apply/details",
+  DOCUMENTS: "/apply/documents",
+  GHANA_CARD: "/apply/ghana-card",
+  SELFIE: "/apply/selfie",
+  WALLET: "/apply/wallet",
+};
+
+async function signOut() {
+  const sure = await confirm({
+    title: "Sign out of Omari?",
+    body: "Your answers are saved. Sign in again to carry on.",
+    confirm: "Sign out",
+    cancel: "Stay signed in",
+  });
+  if (sure) await session.signOut();
+}
+
+function Account() {
+  const person = usePerson();
+  return (
+    <>
+      <SectionTitle>Account</SectionTitle>
+      {person ? (
+        <Body muted>{`Signed in as ${localPhone(person.phone)}`}</Body>
+      ) : null}
+      <Row
+        icon={LogOut}
+        title="Sign out"
+        onPress={() => {
+          void signOut();
+        }}
+      />
+    </>
+  );
+}
+
+/** The steps of a draft, or the ones a reviewer reopened, and the way to send it. */
+function Steps({ view }: { view: OnboardingView }) {
+  const [agreed, setAgreed] = useState(false);
+  const { busy, failure, save } = useSave();
+  const asked = view.business.status === "NEEDS_INFO";
+  const done = ONBOARDING_STEPS.length - view.missing.length;
+  const blocked =
+    view.missing.length > 0
+      ? "Finish every step first."
+      : agreed
+        ? undefined
+        : "Agree to the terms first.";
+  return (
+    <>
+      {failure ? <Banner tone="danger" text={failure} /> : null}
+      {asked ? (
+        <Banner
+          tone="warning"
+          text={view.reviewNote ?? "We need a little more from you."}
+        />
+      ) : (
+        <Body>
+          {`${String(done)} of ${String(ONBOARDING_STEPS.length)} steps done. Your answers are saved as you go, so you can finish later.`}
+        </Body>
+      )}
+      {view.editable.map((step) => (
+        <Row
+          key={step}
+          icon={view.missing.includes(step) ? Circle : CircleCheck}
+          title={stepTitle(step)}
+          detail={stepSummary(step, view, localPhone) ?? "Not done yet"}
+          onPress={() => {
+            router.push(ROUTES[step]);
+          }}
+        />
+      ))}
+      {asked ? (
+        <Body muted>The rest of your application stays as you sent it.</Body>
+      ) : null}
+      <Agree
+        checked={agreed}
+        onChange={setAgreed}
+        label="I agree to Omari's terms and privacy notice."
+      />
+      <Button
+        label={asked ? "Send again" : "Send for review"}
+        busy={busy}
+        disabledReason={blocked}
+        onPress={() => {
+          void save(
+            () => onboarding.submit(view.business.id),
+            () => undefined,
+          );
+        }}
+      />
+    </>
+  );
+}
+
+/**
+ * The application (UI-SPEC 4.1, items 21 to 24): its steps while it can be
+ * changed, then where it stands. Approval opens the counter by itself.
+ */
+export default function Application() {
+  const memberships = useMemberships();
+  const view = useApplication();
+  const { businessId } = placeFor(memberships ?? []);
+  const [problem, setProblem] = useState<string>();
+
+  const reload = useCallback(
+    () =>
+      refreshMemberships()
+        .then(refreshApplication)
+        .then(
+          () => {
+            setProblem(undefined);
+          },
+          (error: unknown) => {
+            setProblem(failureText(error));
+          },
+        ),
+    [],
+  );
+  useEffect(() => {
+    void reload();
+  }, [businessId, reload]);
+
+  if (businessId === null)
+    return (
+      <Screen
+        title="Set up your business"
+        footer={
+          <Button
+            label="Start"
+            onPress={() => {
+              router.push("/apply/details");
+            }}
+          />
+        }
+      >
+        <Body>
+          Before you can sell with Omari, we check who you are and where payouts
+          should go. It takes about ten minutes.
+        </Body>
+        <Body>
+          Have your Ghana Card with you, and the phone of your mobile money
+          wallet.
+        </Body>
+        <Account />
+      </Screen>
+    );
+
+  if (view?.business.id !== businessId)
+    return problem ? (
+      <Screen title="Your application" onRefresh={reload}>
+        <Banner
+          tone="danger"
+          text={problem}
+          actionLabel="Try again"
+          onAction={() => {
+            void reload();
+          }}
+        />
+        <Account />
+      </Screen>
+    ) : (
+      <Loading label="Opening your application" />
+    );
+
+  const { status } = view.business;
+  return (
+    <Screen
+      title={view.business.name}
+      subtitle="Your application"
+      onRefresh={reload}
+    >
+      {problem ? <Banner tone="danger" text={problem} /> : null}
+      {status === "DRAFT" || status === "NEEDS_INFO" ? (
+        <Steps view={view} />
+      ) : status === "REJECTED" ? (
+        <>
+          <Banner tone="danger" text="Your business was not approved." />
+          {view.reviewNote ? <Body>{view.reviewNote}</Body> : null}
+          <Body muted>
+            If this can be put right, you can apply again with the correct
+            details.
+          </Body>
+          <Button
+            label="Start a new application"
+            onPress={() => {
+              router.push("/apply/details?fresh=1");
+            }}
+          />
+        </>
+      ) : (
+        <>
+          <Banner tone="info" text="Your application is being reviewed." />
+          <Body>
+            We check your details and documents. We aim to decide within one
+            working day.
+          </Body>
+          <Body muted>
+            Pull down to check for a decision. You cannot change your answers
+            while we review them.
+          </Body>
+        </>
+      )}
+      <Account />
+    </Screen>
+  );
+}

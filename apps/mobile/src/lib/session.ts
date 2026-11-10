@@ -6,7 +6,7 @@ import type {
   SignInResult,
 } from "@omari/core";
 
-import { type Api, ApiError } from "./api";
+import { type Api, ApiError, type Method } from "./api";
 
 /** Where the session is kept: SecureStore on the phone, memory in tests. */
 export interface Vault {
@@ -22,11 +22,7 @@ export interface Session {
   /** The person signed in on this phone, or null. */
   person(): null | PersonView;
   /** A call as the signed-in person, with a fresh access token. */
-  request(
-    method: "GET" | "POST",
-    path: string,
-    body?: unknown,
-  ): Promise<unknown>;
+  request(method: Method, path: string, body?: unknown): Promise<unknown>;
   resetPassword(input: {
     code: string;
     password: string;

@@ -40,6 +40,17 @@ export default () => ({
     ["expo-sqlite", { useSQLCipher: true }],
     "expo-secure-store",
     [
+      "expo-image-picker",
+      {
+        cameraPermission:
+          "Omari uses the camera to photograph your Ghana Card, your face and your business documents when you apply.",
+        photosPermission:
+          "Omari lets you choose a photo of a document you have already taken.",
+        // Photos only: no video is ever recorded.
+        microphonePermission: false,
+      },
+    ],
+    [
       "expo-build-properties",
       {
         android: {

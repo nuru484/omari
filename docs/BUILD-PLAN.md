@@ -123,13 +123,14 @@ This applies to **every** item in this plan. An item is not done until all of it
 - [x] **INVARIANT:** realms cannot cross, by token audience. Test each direction. A console-audience token is refused by the merchant API and the reverse, and each merchant credential is refused where another is expected. The console's own sessions arrive with 1.4
 
 ### 1.2 Business and verification
-- [ ] `business`, `verification_case`, documents, checks, settings
-- [ ] Onboarding flow on phone: details, branch, Ghana Card, business documents, wallet, submit
-- [ ] Private upload to R2, sniffing, size limits, scanner adapter
-- [ ] Field-level encryption for the Ghana Card number
-- [ ] State machine per design 4.6, one test per legal and illegal transition
-- [ ] App locked to onboarding, status, help and deletion until approved
-- [ ] **INVARIANT (INV-15):** an unapproved business cannot create a sale or payment, through the API or sync
+- [x] `business`, `verification_case`, documents, checks, settings. Also `membership`, with the owner's row and one owner per business by partial unique index; invitations, branch scope and the rest of staff are 1.3. `business_settings` holds the offline window; settings are added with the features that read them. `POST /v1/businesses` starts a draft (one draft per person at a time), `GET /v1/me/businesses` lists a person's businesses through a second, person-scoped policy
+- [~] Onboarding flow on phone: details, branch, Ghana Card, business documents, wallet, submit. Built and tested (10 Nov 2026): the application's list with what each step holds, the six step screens, photos by camera or gallery shrunk to about a quarter megabyte before upload, terms and send, and the reviewed, more-information and not-approved states (UI-SPEC 4.1 items 14 to 24). `verification/phone.e2e.test.ts` runs the phone's code through the whole path. The wallet is confirmed by a code texted to its number and lives on the application; the provider's name check and `settlement_account` are 4.1. The selfie uses the phone's own camera screen, so it has no guide frame. Help content and support contacts are the client's to supply. Terms are accepted against a draft version until 1.5 supplies the text. Open: the walk on a real phone **(owner walks)**
+- [~] Private upload to R2, sniffing, size limits, scanner adapter. Files are typed by their first bytes (JPEG and PNG for photos, PDF for a certificate only), capped at 5 MB and ten uploads per kind, and kept under random names with replaced ones retained. Storage is this machine's disk behind `putPrivate` and `getPrivate`; the R2 bucket and presigned links are 9.0. The scanner port recognises only the EICAR test file until a real scanner is wired in 9.1
+- [x] Field-level encryption for the Ghana Card number: AES-256-GCM under `FIELD_ENCRYPTION_KEY`, bound to the business id, versioned for key rotation, masked to its owner and absent from the audit trail
+- [x] State machine per design 4.6, one test per legal and illegal transition: the table in `packages/core`, a database trigger that refuses every other move for every role, and all 64 pairs tested at both
+- [x] App locked to onboarding, status, help and deletion until approved. The phone shows the application screens until a business of the person's is approved, then the counter, and remembers the last answer so an approved shop opens offline. Help and account deletion arrive with their content (above) and with 1.5
+- [x] **INVARIANT (INV-15):** an unapproved business cannot create a sale or payment, through the API or sync. Tested for every status but APPROVED on sync push and on digital sale creation, and for a business suspended after a sale was made on payment start
+- [x] The reviewer's decisions (start review, approve, ask for more on named steps, decline) as use cases, each with its event and audit entry. The console that calls them is 1.4; until then `npm run review -w @omari/api` decides the latest application locally
 
 ### 1.3 Staff, branches and devices
 - [ ] Branch management, with close rules

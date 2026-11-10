@@ -1,4 +1,4 @@
-import type { PersonView } from "@omari/core";
+import type { MembershipView, OnboardingView, PersonView } from "@omari/core";
 import NetInfo from "@react-native-community/netinfo";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
@@ -10,6 +10,8 @@ import { AppState } from "react-native";
 import { createApi } from "./api";
 import type { Db } from "./db/db";
 import { openDb } from "./db/expo";
+import { getMeta, setMeta } from "./db/schema";
+import { createOnboarding, placeFor } from "./onboarding";
 import { checkRelease, type Release } from "./release";
 import { createSession } from "./session";
 import { readShop, type Shop, syncNow, type SyncState } from "./sync";
@@ -43,6 +45,15 @@ export const api = createApi({
 });
 
 interface State {
+  /** The application being filled in or waited on; null until read. */
+  application: null | OnboardingView;
+  /**
+   * The businesses the signed-in person belongs to: null until the server,
+   * or what this phone last heard from it, has answered.
+   */
+  memberships: MembershipView[] | null;
+  /** The server could not be asked and this phone remembers no answer. */
+  membershipsUnknown: boolean;
   /** Who is signed in on this phone. */
   person: null | PersonView;
   release: Release;
@@ -53,6 +64,9 @@ interface State {
 }
 
 let state: State = {
+  application: null,
+  memberships: null,
+  membershipsUnknown: false,
   person: null,
   release: { minimumAppVersion: null, updateRequired: false },
   shop: null,
@@ -87,6 +101,7 @@ export const session = createSession({
   installationId,
   onChange: (person) => {
     set({ person });
+    personChanged(person);
   },
   vault: {
     get: () => SecureStore.getItemAsync(SESSION_ITEM),
@@ -97,10 +112,94 @@ export const session = createSession({
   },
 });
 
+export const onboarding = createOnboarding(session);
+
+const MEMBERSHIPS_ITEM = "memberships";
+
+/** What this phone last heard of a person's businesses, so the gate holds offline. */
+async function rememberedMemberships(
+  personId: string,
+): Promise<MembershipView[] | null> {
+  try {
+    const stored = JSON.parse(
+      (await getMeta(await openDb(), MEMBERSHIPS_ITEM)) ?? "null",
+    ) as { list: MembershipView[]; personId: string } | null;
+    return stored?.personId === personId ? stored.list : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Asks the server which businesses the person belongs to, which decides
+ * between the application and the counter. With no network the last answer
+ * stands: an approved shop keeps selling, and nothing is assumed approved
+ * that the server never said was.
+ */
+export async function refreshMemberships(): Promise<void> {
+  const person = session.person();
+  if (!person) return;
+  try {
+    const list = await onboarding.memberships();
+    await setMeta(
+      await openDb(),
+      MEMBERSHIPS_ITEM,
+      JSON.stringify({ list, personId: person.id }),
+    );
+    if (session.person()?.id === person.id)
+      set({ memberships: list, membershipsUnknown: false });
+  } catch {
+    if (state.memberships !== null || session.person()?.id !== person.id)
+      return;
+    const remembered = await rememberedMemberships(person.id);
+    set(
+      remembered
+        ? { memberships: remembered, membershipsUnknown: false }
+        : { membershipsUnknown: true },
+    );
+  }
+}
+
+/** Reads the application of the business the person is applying with, if there is one. */
+export async function refreshApplication(): Promise<void> {
+  const { businessId, place } = placeFor(state.memberships ?? []);
+  if (place !== "APPLY" || businessId === null) {
+    set({ application: null });
+    return;
+  }
+  setApplication(await onboarding.view(businessId));
+}
+
+/**
+ * Takes the application as the server just returned it. A change of status
+ * is also a change of where the app opens, so the memberships are read again.
+ */
+export function setApplication(application: OnboardingView): void {
+  const before = state.application?.business.status;
+  set({ application });
+  if (before !== application.business.status) void refreshMemberships();
+}
+
+let servedPerson: null | string = null;
+/** Signing in reads the person's businesses; signing out forgets them. */
+function personChanged(person: null | PersonView): void {
+  if ((person?.id ?? null) === servedPerson) return;
+  servedPerson = person?.id ?? null;
+  set({ application: null, memberships: null, membershipsUnknown: false });
+  if (person) void refreshMemberships();
+}
+
 /** Opens the local store, then starts a first sync without waiting for it. */
 export async function boot(): Promise<void> {
   await session.load();
   const db = await openDb();
+  const person = session.person();
+  if (person) {
+    // What the phone last heard first, so opening the app never waits on the network.
+    const remembered = await rememberedMemberships(person.id);
+    if (remembered && state.memberships === null)
+      set({ memberships: remembered, membershipsUnknown: false });
+  }
   set({ shop: await readShop(db) });
   void sync();
 }
@@ -156,6 +255,10 @@ export function localChanged() {
 const useStore = <T>(pick: (state: State) => T): T =>
   useSyncExternalStore(subscribe, () => pick(state));
 
+export const useApplication = () => useStore((s) => s.application);
+export const useMemberships = () => useStore((s) => s.memberships);
+export const useMembershipsUnknown = () =>
+  useStore((s) => s.membershipsUnknown);
 export const usePerson = () => useStore((s) => s.person);
 export const useRelease = () => useStore((s) => s.release);
 export const useShop = () => useStore((s) => s.shop);
@@ -188,7 +291,12 @@ export function useLocal<T>(read: (db: Db) => Promise<T>): T | null {
  */
 export function startSyncTriggers(): () => void {
   const appState = AppState.addEventListener("change", (next) => {
-    if (next === "active") void sync();
+    if (next !== "active") return;
+    void sync();
+    // A decision on the application may have come while the app was away.
+    void refreshMemberships()
+      .then(refreshApplication)
+      .catch(() => undefined);
   });
   let wasOnline: boolean | null = null;
   const net = NetInfo.addEventListener((info) => {

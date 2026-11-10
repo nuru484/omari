@@ -18,9 +18,12 @@ export class ApiError extends Error {
   }
 }
 
+export type Method = "GET" | "POST" | "PUT";
+
 export interface Api {
+  /** `body` is sent as JSON, or as the file itself when it is a Blob. */
   request(
-    method: "GET" | "POST",
+    method: Method,
     path: string,
     body?: unknown,
     /** A bearer token for this call, in place of the client's own. */
@@ -43,6 +46,7 @@ export function createApi(options: {
   return {
     async request(method, path, body, token = options.token) {
       if (!base) throw new ApiError(0, "OFFLINE", OFFLINE);
+      const file = typeof Blob !== "undefined" && body instanceof Blob;
       const controller = new AbortController();
       const timer = setTimeout(() => {
         controller.abort();
@@ -58,9 +62,15 @@ export function createApi(options: {
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
             ...(body === undefined
               ? {}
-              : { "Content-Type": "application/json" }),
+              : {
+                  "Content-Type": file
+                    ? body.type || "application/octet-stream"
+                    : "application/json",
+                }),
           },
-          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+          ...(body === undefined
+            ? {}
+            : { body: file ? body : JSON.stringify(body) }),
         });
         text = await response.text();
       } catch {
