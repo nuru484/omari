@@ -4,6 +4,7 @@ import { z } from "zod";
 import { type Api, ApiError } from "./api";
 import type { Db } from "./db/db";
 import { getMeta, setMeta } from "./db/schema";
+import { DISCOUNT_LIMIT } from "./counter";
 import { settleCustomer } from "./customers";
 import { countQueued, queuedOps } from "./sales";
 import { saveStaff } from "./staff";
@@ -70,8 +71,6 @@ export interface Shop {
 }
 
 const CURSOR = "pull_cursor";
-/** The most a seller may take off a line alone, as the business set it. */
-export const DISCOUNT_LIMIT = "discount_limit_bp";
 /** Set once a whole pass has been kept: the phone holds its catalogue. */
 const PULLED = "pulled_once";
 

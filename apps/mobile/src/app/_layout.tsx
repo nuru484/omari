@@ -51,7 +51,21 @@ const APPLYING = [
 // the person signed in (a colleague on their PIN manages nothing).
 const ACCOUNT = ["account", "legal"];
 const SETTING_UP = ["setup/index"];
-const COUNTER = ["index", "sell", "sales", "pay/[id]", "update"];
+const COUNTER = [
+  "index",
+  "sell/index",
+  "sell/scan",
+  "sell/basket",
+  "sell/line",
+  "sell/quick",
+  "sell/customer",
+  "sell/pay",
+  "sell/done",
+  "sales",
+  "sale/[id]",
+  "pay/[id]",
+  "update",
+];
 // The server acts for whoever is signed in, so these open only while that
 // person is the one active on the phone: a colleague who took it over by
 // their own PIN sells, and manages nothing.

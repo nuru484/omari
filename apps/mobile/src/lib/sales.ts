@@ -30,7 +30,11 @@ export interface LocalSale {
   payState: PayState | null;
   /** What the sale's QR carries. Null for cash. */
   payToken: string | null;
+  /** What the receipt's link ends in. Null for a sale made before receipts. */
+  receiptToken: string | null;
   rejectCode: string | null;
+  /** Who made it, as this phone knows them. */
+  seller: string | null;
   /** waiting: on this phone only. synced: the server has it. rejected: a person must look. */
   sync: "waiting" | "synced" | "rejected";
   total: string;
@@ -135,7 +139,9 @@ export async function saveSale(
     occurredAt,
     payState: digital ? "PAYABLE" : null,
     payToken: digital?.payToken ?? null,
+    receiptToken: null,
     rejectCode: null,
+    seller: null,
     sync: digital ? "synced" : "waiting",
     total: record.total,
   };
@@ -209,11 +215,13 @@ export async function listSales(
     occurred_at: string;
     pay_state: PayState | null;
     pay_token: string | null;
+    receipt_token: string | null;
     reject_code: string | null;
+    seller: string | null;
     sync: LocalSale["sync"];
     total: string;
   }>(
-    "SELECT * FROM sales WHERE ? IS NULL OR id = ? ORDER BY occurred_at DESC, number DESC LIMIT ?",
+    "SELECT s.*, m.name AS seller FROM sales s LEFT JOIN staff m ON m.id = s.staff_id WHERE ? IS NULL OR s.id = ? ORDER BY s.occurred_at DESC, s.number DESC LIMIT ?",
     [id, id, limit],
   );
   return rows.map((row) => ({
@@ -222,7 +230,9 @@ export async function listSales(
     occurredAt: row.occurred_at,
     payState: row.pay_state,
     payToken: row.pay_token,
+    receiptToken: row.receipt_token,
     rejectCode: row.reject_code,
+    seller: row.seller,
     sync: row.sync,
     total: row.total,
   }));

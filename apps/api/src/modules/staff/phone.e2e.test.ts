@@ -7,6 +7,17 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Api } from "../../../../mobile/src/lib/api";
 
 import { createApi } from "../../../../mobile/src/lib/api";
+import { searchLocal } from "../../../../mobile/src/lib/catalogue-local";
+import {
+  addItem,
+  askOverride,
+  changeLine,
+  completeSale,
+  draftTotals,
+  emptyDraft,
+  writeDraft,
+} from "../../../../mobile/src/lib/counter";
+import { addCustomer } from "../../../../mobile/src/lib/customers";
 import { createManage, setupStep } from "../../../../mobile/src/lib/manage";
 import {
   createOnboarding,
@@ -333,5 +344,76 @@ describe("an owner and a cashier on their phones", () => {
       "DEVICE_REVOKED",
     );
     expect(await cashier.manage.device()).toBeNull();
+  });
+
+  it("sells at the counter with no network: a discount, part on credit, and a receipt to share", async () => {
+    const owner = await phone();
+    const shop = await approvedShop(owner.personId);
+    await owner.manage.setPin(shop.businessId, "482915");
+    const device = await owner.manage.registerDevice(shop.businessId, {
+      branchId: shop.branchId,
+      name: "Counter phone",
+    });
+    await syncNow(owner.db, owner.api);
+
+    // With no network: three Milo, two cedis off, to a customer added here.
+    const [milo] = await searchLocal(owner.db, "milo");
+    if (!milo) throw new Error("the phone holds no Milo");
+    const ama = await addCustomer(owner.db, {
+      name: "Ama Mensah",
+      phone: newPhone(),
+    });
+    let draft = addItem(emptyDraft(), milo);
+    draft = changeLine(draft, draft.lines[0]?.id ?? "", {
+      count: "3000",
+      discount: "200",
+    });
+    draft = { ...draft, customerId: ama.id };
+    expect(draftTotals(draft).total).toBe(13_300n);
+    await writeDraft(owner.db, draft);
+    const sale = await completeSale(owner.db, device.code, [
+      { amount: "10000", id: newId(), method: "CASH", reference: null },
+      { amount: "3300", id: newId(), method: "CREDIT", reference: null },
+    ]);
+    expect((await searchLocal(owner.db, "milo"))[0]?.onHand).toBe("17000");
+
+    // The receipt's link was made on the phone; it opens once the sale is in.
+    const receipt = () =>
+      fetch(`${baseUrl}/v1/receipts/${sale.receiptToken ?? ""}`);
+    expect((await receipt()).status).toBe(404);
+    expect(await syncNow(owner.db, owner.api)).toMatchObject({
+      error: null,
+      waiting: 0,
+    });
+    const shown = await receipt();
+    expect(shown.status).toBe(200);
+    expect(await shown.json()).toMatchObject({
+      lines: [{ count: "3000", lineTotal: "13300", name: "Milo 400g, piece" }],
+      number: sale.number,
+      total: "13300",
+    });
+
+    const kept = await withTenant(shop.businessId, async (tx) => ({
+      customer: await tx.customer.findFirst({
+        select: { balance: true, name: true },
+        where: { id: ama.id },
+      }),
+      stock: await tx.stockPosition.findFirst({
+        select: { onHand: true },
+        where: { variantId: shop.variantId },
+      }),
+    }));
+    expect(kept).toEqual({
+      customer: { balance: 3300n, name: "Ama Mensah" },
+      stock: { onHand: 17_000n },
+    });
+    // The phone's own figure agrees with the server's after the pull.
+    expect((await searchLocal(owner.db, "milo"))[0]?.onHand).toBe("17000");
+
+    // A manager's PIN approves a discount while online; a wrong one does not.
+    expect(await askOverride(owner.db, owner.api, "482915")).toMatchObject({
+      by: "Adwoa",
+    });
+    await expect(askOverride(owner.db, owner.api, "000000")).rejects.toThrow();
   });
 });

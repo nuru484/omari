@@ -5,6 +5,7 @@ import {
   zCustomerInput,
 } from "@omari/core";
 
+import { readDraft, writeDraft } from "./counter";
 import type { Db } from "./db/db";
 
 /**
@@ -54,12 +55,19 @@ export async function settleCustomer(
     return;
   }
   if (outcome.mergedInto === null) return;
-  // ponytail: sales made on credit to the old id are renamed with it when
-  // the counter takes credit (build plan 3.3).
   await db.run("UPDATE OR REPLACE customers SET id = ? WHERE id = ?", [
     outcome.mergedInto,
     id,
   ]);
+  // Sales this phone made to the old id are that customer's too. The
+  // server reads the old id as the new one in what is still queued.
+  await db.run("UPDATE sales SET customer_id = ? WHERE customer_id = ?", [
+    outcome.mergedInto,
+    id,
+  ]);
+  const draft = await readDraft(db);
+  if (draft.customerId === id)
+    await writeDraft(db, { ...draft, customerId: outcome.mergedInto });
 }
 
 /**

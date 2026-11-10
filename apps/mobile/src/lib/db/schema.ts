@@ -87,6 +87,16 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX customers_name ON customers(name COLLATE NOCASE);
   `,
+  // Sales by selling unit, with discounts, a customer and any mix of ways
+  // to pay (design 7.9). The record is the sale exactly as it was queued
+  // for the server, so the phone can show it whole with no network. A line
+  // remembers its unit, which is what recent items are read from.
+  `
+  ALTER TABLE sales ADD COLUMN record TEXT;
+  ALTER TABLE sales ADD COLUMN receipt_token TEXT;
+  ALTER TABLE sales ADD COLUMN customer_id TEXT;
+  ALTER TABLE sale_lines ADD COLUMN unit_id TEXT;
+  `,
 ];
 
 export async function migrate(

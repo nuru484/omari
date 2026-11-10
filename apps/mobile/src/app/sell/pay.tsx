@@ -1,0 +1,369 @@
+import { type CounterTender, methodWord, Money, newId } from "@omari/core";
+import { useNetInfo } from "@react-native-community/netinfo";
+import { router } from "expo-router";
+import { useState } from "react";
+import { StyleSheet, View } from "react-native";
+
+import { ApiError } from "../../lib/api";
+import { failureCode, failureText } from "../../lib/auth-form";
+import {
+  askOverride,
+  cashGiven,
+  clearDraft,
+  completeSale,
+  type Counter,
+  digitalBasket,
+  type DraftTender,
+  readCounter,
+  stillDue,
+  typedMoney,
+} from "../../lib/counter";
+import { customerLine } from "../../lib/customers";
+import { createDigitalSale } from "../../lib/digital";
+import {
+  api,
+  changeDraft,
+  local,
+  localChanged,
+  sync,
+  useLocal,
+  useRelease,
+  useShop,
+} from "../../lib/runtime";
+import { Banknote, QrCode } from "../../ui/icons";
+import {
+  Banner,
+  Button,
+  Field,
+  Loading,
+  MoneyLine,
+  Row,
+  Screen,
+  SectionTitle,
+} from "../../ui/kit";
+import { PinField } from "../../ui/pin";
+import { Text } from "../../ui/text";
+import { color, font, space } from "../../ui/theme";
+import { toast } from "../../ui/toast";
+
+/** The server takes at most this many payments on one sale. */
+const MOST_TENDERS = 5;
+
+/**
+ * UI-SPEC 4.3 items 94 to 99: how the sale is paid. One press pays it all
+ * by cash; a smaller amount typed first takes part, and the rest is asked
+ * for again, so cash, credit and a transfer mix in any order. A discount
+ * over the seller's limit waits for a manager's PIN while online, and is
+ * marked for them when there is no network.
+ */
+export default function Pay() {
+  const counter = useLocal(readCounter);
+  const mobileMoney = useLocal(async (db) => ({
+    basket: await digitalBasket(db, (await readCounter(db)).draft),
+  }));
+  if (counter === null || mobileMoney === null)
+    return <Loading label="Opening the payment" />;
+  return <Paying counter={counter} qrBasket={mobileMoney.basket} />;
+}
+
+function Paying({
+  counter,
+  qrBasket,
+}: {
+  counter: Counter;
+  qrBasket: Awaited<ReturnType<typeof digitalBasket>>;
+}) {
+  const shop = useShop();
+  const online = useNetInfo().isConnected !== false;
+  const { updateRequired } = useRelease();
+  const { customer, draft, totals } = counter;
+  const [tenders, setTenders] = useState<DraftTender[]>([]);
+  const [amount, setAmount] = useState("");
+  const [reference, setReference] = useState("");
+  const [pin, setPin] = useState("");
+  const [pinProblem, setPinProblem] = useState<string>();
+  const [problem, setProblem] = useState<string>();
+  const [busy, setBusy] = useState<"approve" | "qr" | "sale" | null>(null);
+
+  const due = stillDue(totals.total, tenders);
+  const waitsForManager =
+    counter.needsApproval && draft.override === null && online;
+  const blocked = waitsForManager
+    ? "A manager approves the discount first."
+    : busy
+      ? ""
+      : undefined;
+
+  const finish = (paid: DraftTender[], change: Money) => {
+    if (!shop) return;
+    setBusy("sale");
+    local((db) => completeSale(db, shop.deviceCode, paid))
+      .then(
+        (sale) => {
+          localChanged();
+          void sync();
+          router.dismissTo("/sell");
+          router.push(
+            `/sell/done?id=${sale.id}&change=${Money.toWire(change)}`,
+          );
+        },
+        () => {
+          toast(
+            "Could not record the sale. Nothing was saved. Try again.",
+            "error",
+          );
+        },
+      )
+      .finally(() => {
+        setBusy(null);
+      });
+  };
+
+  const take = (method: CounterTender) => {
+    const typed = amount.trim() === "" ? due : typedMoney(amount);
+    if (typed === null || typed <= 0n) {
+      setProblem("Enter an amount, such as 20 or 12.50.");
+      return;
+    }
+    if (method !== "CASH" && typed > due) {
+      setProblem(`No more than what is due, ${Money.format(due)}.`);
+      return;
+    }
+    if (method === "CREDIT" && !customer) {
+      setProblem("Choose a customer first: credit is always someone's.");
+      return;
+    }
+    if (tenders.length >= MOST_TENDERS) {
+      setProblem("A sale takes up to five payments. Remove one to change it.");
+      return;
+    }
+    const { change, taken } = cashGiven(typed, due);
+    const next = [
+      ...tenders,
+      {
+        amount: Money.toWire(taken),
+        id: newId(),
+        method,
+        reference: method === "EXTERNAL" ? reference.trim() || null : null,
+      },
+    ];
+    setProblem(undefined);
+    setAmount("");
+    if (taken < due) {
+      setTenders(next);
+      return;
+    }
+    finish(next, change);
+  };
+
+  const approve = (typed: string) => {
+    setBusy("approve");
+    setPinProblem(undefined);
+    local((db) => askOverride(db, api, typed))
+      .then(
+        (given) =>
+          changeDraft((current) => ({
+            ...current,
+            override: { by: given.by, id: given.overrideId },
+          })),
+        (error: unknown) => {
+          setPinProblem(
+            failureCode(error) === "FORBIDDEN"
+              ? "That is not the PIN of a manager at this branch."
+              : failureText(error),
+          );
+        },
+      )
+      .finally(() => {
+        setPin("");
+        setBusy(null);
+      });
+  };
+
+  /** A digital sale needs the server: it exists there before the QR shows. */
+  const takeQr = () => {
+    if (!shop || !qrBasket) return;
+    setBusy("qr");
+    local(async (db) => {
+      const sale = await createDigitalSale(db, api, shop.deviceCode, qrBasket);
+      await clearDraft(db);
+      return sale;
+    })
+      .then(
+        (sale) => {
+          localChanged();
+          router.dismissTo("/sell");
+          router.push(`/pay/${sale.id}`);
+        },
+        (error: unknown) => {
+          toast(
+            error instanceof ApiError
+              ? error.message
+              : "Could not start the payment. Nothing was saved. Try again.",
+            "error",
+          );
+        },
+      )
+      .finally(() => {
+        setBusy(null);
+      });
+  };
+
+  return (
+    <Screen
+      title="Payment"
+      {...(counter.seller ? { subtitle: counter.seller } : {})}
+      onBack={() => {
+        router.back();
+      }}
+    >
+      <View style={s.due} accessibilityLiveRegion="polite">
+        <Text style={s.dueLabel}>
+          {tenders.length === 0 ? "To pay" : "Still to pay"}
+        </Text>
+        <Text style={s.dueAmount}>{Money.format(due)}</Text>
+      </View>
+      {draft.kind === "AMOUNT_ONLY" ? (
+        <MoneyLine
+          label={draft.note.trim() || "Quick sale, no items"}
+          amount={Money.format(totals.total)}
+        />
+      ) : totals.discount > 0n ? (
+        <MoneyLine
+          label="Discount given"
+          amount={`-${Money.format(totals.discount)}`}
+        />
+      ) : null}
+
+      {counter.needsApproval ? (
+        draft.override ? (
+          <Banner text={`Discount approved by ${draft.override.by}.`} />
+        ) : online ? (
+          <>
+            <Banner
+              tone="warning"
+              text="This discount is over what you may give alone. A manager or the owner types their PIN to approve it."
+            />
+            <PinField
+              label="Manager's PIN"
+              value={pin}
+              onChange={setPin}
+              onFull={approve}
+              error={pinProblem}
+            />
+          </>
+        ) : (
+          <Banner
+            tone="offline"
+            text="No internet, so a manager cannot approve this discount now. The sale will be marked for them to look at."
+          />
+        )
+      ) : null}
+
+      {tenders.map((tender) => (
+        <Row
+          key={tender.id}
+          title={`${methodWord(tender.method)}: ${Money.format(Money.fromWire(tender.amount))}`}
+          detail="Tap to remove"
+          onPress={() => {
+            setTenders((held) => held.filter((one) => one.id !== tender.id));
+          }}
+        />
+      ))}
+
+      {totals.total === 0n ? (
+        <Button
+          label="Record the sale"
+          busy={busy === "sale"}
+          disabledReason={blocked}
+          onPress={() => {
+            finish([], Money.of(0n));
+          }}
+        />
+      ) : (
+        <>
+          <Field
+            label="Amount (GHS)"
+            value={amount}
+            onChangeText={(text) => {
+              setAmount(text);
+              setProblem(undefined);
+            }}
+            placeholder={Money.format(due)}
+            error={problem}
+            help="Leave empty to take all that is due. For cash, type what you were handed to see the change."
+            keyboardType="decimal-pad"
+            maxLength={12}
+          />
+          <Button
+            icon={Banknote}
+            label="Cash"
+            busy={busy === "sale"}
+            disabledReason={blocked}
+            onPress={() => {
+              take("CASH");
+            }}
+          />
+          <Button
+            label="On credit"
+            tone="secondary"
+            disabledReason={blocked}
+            onPress={() => {
+              take("CREDIT");
+            }}
+          />
+          <Row
+            title={customer ? customerLine(customer) : "Walk-in"}
+            detail={
+              customer
+                ? "The customer on this sale"
+                : "Choose who buys on credit"
+            }
+            onPress={() => {
+              router.push("/sell/customer");
+            }}
+          />
+          <SectionTitle>Paid outside Omari</SectionTitle>
+          <Field
+            label="Where the money went (optional)"
+            value={reference}
+            onChangeText={setReference}
+            help="Such as MoMo 024 123 4567 or a bank transfer. Omari cannot check it, so it counts as Recorded."
+            maxLength={80}
+          />
+          <Button
+            label="Direct MoMo or transfer"
+            tone="secondary"
+            disabledReason={blocked}
+            onPress={() => {
+              take("EXTERNAL");
+            }}
+          />
+          <SectionTitle>Mobile money through Omari</SectionTitle>
+          <Button
+            icon={QrCode}
+            label="Mobile money by QR"
+            tone="secondary"
+            busy={busy === "qr"}
+            disabledReason={
+              updateRequired
+                ? "Update Omari to take mobile money."
+                : !online
+                  ? "Mobile money needs the internet. Cash still works."
+                  : !qrBasket || tenders.length > 0
+                    ? "For now, QR takes whole items at their own price, with no discount, customer or part payment."
+                    : blocked
+            }
+            onPress={takeQr}
+          />
+        </>
+      )}
+    </Screen>
+  );
+}
+
+const s = StyleSheet.create({
+  due: { alignItems: "center", gap: space.xs, paddingVertical: space.lg },
+  dueAmount: { color: color.text, fontSize: font.hero, fontWeight: "700" },
+  dueLabel: { color: color.muted, fontSize: font.body },
+});

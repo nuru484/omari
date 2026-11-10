@@ -9,6 +9,7 @@ export interface LocalItem {
   /** Thousandths of the base unit one of the unit holds. */
   factor: string;
   name: string;
+  /** The server's last figure less what this phone has sold and not yet synced. */
   onHand: string;
   /** Pesewas at this branch. */
   price: string;
@@ -20,8 +21,12 @@ export interface LocalItem {
 
 const ITEM = `
   SELECT u.id AS unitId, u.name AS unit, u.factor, u.price, u.barcode,
-         v.id AS variantId, v.name, v.base_unit AS baseUnit, v.on_hand AS onHand,
-         p.id AS productId
+         v.id AS variantId, v.name, v.base_unit AS baseUnit, p.id AS productId,
+         CAST(CAST(v.on_hand AS INTEGER) - COALESCE((
+           SELECT SUM(CAST(l.quantity AS INTEGER)) FROM sale_lines l
+           JOIN sales s ON s.id = l.sale_id
+           WHERE s.sync = 'waiting' AND l.variant_id = v.id
+         ), 0) AS TEXT) AS onHand
   FROM units u
   JOIN variants v ON v.id = u.variant_id
   JOIN products p ON p.id = v.product_id
@@ -67,3 +72,32 @@ export async function searchLocal(
     [...like, limit],
   );
 }
+
+/** Every unit a variant is sold in, smallest first: the choices for "Sold as". */
+export const unitsOf = (db: Db, variantId: string): Promise<LocalItem[]> =>
+  db.all<LocalItem>(
+    `${ITEM} AND v.id = ? ORDER BY CAST(u.factor AS INTEGER), u.id`,
+    [variantId],
+  );
+
+/** What this phone sold last, newest first, each as the unit it was sold in. */
+export const recentItems = (db: Db, limit = 12): Promise<LocalItem[]> =>
+  db.all<LocalItem>(
+    `${ITEM} AND u.id IN (SELECT unit_id FROM sale_lines)
+     ORDER BY (SELECT MAX(l.rowid) FROM sale_lines l WHERE l.unit_id = u.id) DESC
+     LIMIT ?`,
+    [limit],
+  );
+
+/** What the phone holds by name, each as the smallest unit it is sold in: the shelf before anything is typed. */
+export const browseLocal = (db: Db, limit = 60): Promise<LocalItem[]> =>
+  db.all<LocalItem>(
+    `${ITEM}
+      AND u.id = (
+        SELECT s.id FROM units s
+        WHERE s.variant_id = v.id AND s.status = 'ACTIVE'
+        ORDER BY CAST(s.factor AS INTEGER), s.id LIMIT 1
+      )
+    ORDER BY v.name COLLATE NOCASE LIMIT ?`,
+    [limit],
+  );

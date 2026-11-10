@@ -11,13 +11,14 @@ import * as Crypto from "expo-crypto";
 import * as LocalAuthentication from "expo-local-authentication";
 import * as SecureStore from "expo-secure-store";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { AppState } from "react-native";
+import { AppState, Share } from "react-native";
 
 import { type Api, createApi } from "./api";
 import type { Db } from "./db/db";
 import { openDb } from "./db/expo";
 import { getMeta, setMeta } from "./db/schema";
 import { createCatalogue } from "./catalogue";
+import { type SaleDraft, updateDraft } from "./counter";
 import { createStock } from "./stock";
 import { createManage } from "./manage";
 import { createOnboarding, placeFor } from "./onboarding";
@@ -50,6 +51,14 @@ export const API_URL =
 export const PAY_URL =
   process.env.EXPO_PUBLIC_PAY_URL ??
   (bundlerHost ? `http://${bundlerHost}:3000/pay` : "");
+/** Where a sale's receipt opens for the customer: the web app's /r/<token>. */
+export const RECEIPT_URL =
+  process.env.EXPO_PUBLIC_RECEIPT_URL ?? PAY_URL.replace(/\/pay$/, "/r");
+/** Hands a receipt's link to whatever the customer uses: SMS, WhatsApp, anything. */
+export const shareReceipt = (number: string, token: string) =>
+  Share.share({
+    message: `Your receipt for sale ${number}: ${RECEIPT_URL}/${token}`,
+  }).catch(() => undefined);
 /** Calls that need nobody signed in: signing in itself, and the version check. */
 const publicApi = createApi({ appVersion: APP_VERSION, baseUrl: API_URL });
 
@@ -379,6 +388,11 @@ export const local = async <T>(read: (db: Db) => Promise<T>): Promise<T> =>
   read(await openDb());
 
 /** Tells screens the local store changed, after a sale. */
+/** Changes the sale being made at the counter, and tells every screen showing it. */
+export const changeDraft = (
+  change: (draft: SaleDraft) => SaleDraft,
+): Promise<void> => local((db) => updateDraft(db, change)).then(localChanged);
+
 export function localChanged() {
   set({});
 }
