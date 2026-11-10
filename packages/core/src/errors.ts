@@ -8,6 +8,19 @@ export const ERRORS = {
     message: "Update Omari to keep taking payments.",
     status: 426,
   },
+  ALREADY_INVITED: {
+    message:
+      "This number already has an invitation. Take it back first, or wait for them to join.",
+    status: 409,
+  },
+  ALREADY_MEMBER: {
+    message: "This person already works here.",
+    status: 409,
+  },
+  ALREADY_REQUESTED: {
+    message: "A request to change the owner is already waiting.",
+    status: 409,
+  },
   AMOUNT_MISMATCH: {
     message: "The amount does not match. Check it and try again.",
     status: 422,

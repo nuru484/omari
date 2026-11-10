@@ -20,6 +20,7 @@ import { appDb, opsDb } from "../../platform/db";
 import { sentSms } from "../../platform/sms";
 import { mountRoutes } from "../../routes";
 import { confirmOwnershipTransfer } from "./index";
+import { shortName } from "./invitations.usecase";
 
 const app = createApp({
   mount: mountRoutes,
@@ -240,12 +241,33 @@ describe("inviting staff", () => {
       .post(`${shop.path}/invitations`, invite(phone))
       .expect(201);
 
-    await shop.owner.as
-      .post(`${shop.path}/invitations`, invite(phone))
-      .expect(409);
-    await shop.owner.as
-      .post(`${shop.path}/invitations`, invite(cashier.phone))
-      .expect(409);
+    expect(
+      code(
+        await shop.owner.as
+          .post(`${shop.path}/invitations`, invite(phone))
+          .expect(409),
+      ),
+    ).toBe("ALREADY_INVITED");
+    expect(
+      code(
+        await shop.owner.as
+          .post(`${shop.path}/invitations`, invite(cashier.phone))
+          .expect(409),
+      ),
+    ).toBe("ALREADY_MEMBER");
+  });
+
+  it("cuts a long business name between words for the text message", () => {
+    expect(shortName("Adwoa's Provisions")).toBe("Adwoa's Provisions");
+    expect(
+      shortName(
+        "Adwoa and Daughters Provisions and General Merchandise Enterprise, Makola",
+      ),
+    ).toBe("Adwoa and Daughters Provisions and");
+    expect(shortName("Kofi & Sons Electricals, Kaneshie Market Road")).toBe(
+      "Kofi & Sons Electricals, Kaneshie Market",
+    );
+    expect(shortName("A".repeat(60))).toBe("A".repeat(40));
   });
 });
 

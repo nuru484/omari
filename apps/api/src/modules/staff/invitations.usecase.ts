@@ -24,6 +24,15 @@ const ROLE_WORDS: Record<MemberRole, string> = {
   STOCK_KEEPER: "stock keeper",
 };
 
+/** A business name short enough for one text message, cut between words. */
+export function shortName(name: string, max = 40): string {
+  if (name.length <= max) return name;
+  const space = name.slice(0, max + 1).lastIndexOf(" ");
+  // One long word has nowhere to be cut but at the limit.
+  const kept = space > 0 ? name.slice(0, space) : name.slice(0, max);
+  return kept.replace(/[\s,.;:&-]+$/, "");
+}
+
 const VIEW = {
   allBranches: true,
   branchIds: true,
@@ -80,7 +89,7 @@ export async function inviteStaff(
           status: { not: "REMOVED" },
         },
       });
-      if (here > 0) throw new AppError("CONFLICT", "already a member");
+      if (here > 0) throw new AppError("ALREADY_MEMBER");
       const [business, inviter] = [
         await tx.business.findUniqueOrThrow({
           select: { name: true },
@@ -117,12 +126,11 @@ export async function inviteStaff(
       return created;
     },
   ).catch((error: unknown) => {
-    if (isUniqueViolation(error))
-      throw new AppError("CONFLICT", "an invitation is already open");
+    if (isUniqueViolation(error)) throw new AppError("ALREADY_INVITED");
     throw error;
   });
   await sendSms({
-    text: `${invitation.businessName.slice(0, 40)} invites you to work with them on Omari as a ${ROLE_WORDS[invitation.role]}. Get the Omari app and sign up with this number.`,
+    text: `${shortName(invitation.businessName)} invites you to work with them on Omari as a ${ROLE_WORDS[invitation.role]}. Get the Omari app and sign up with this number.`,
     to: invitation.phone,
   });
   return toView(invitation);
@@ -211,7 +219,7 @@ export function acceptInvitation(
       where: { businessId_personId: { businessId, personId } },
     });
     if (existing && existing.status !== "REMOVED")
-      throw new AppError("CONFLICT", "already a member");
+      throw new AppError("ALREADY_MEMBER");
     const membershipId = existing?.id ?? newId();
     const standing = {
       allBranches: offer.allBranches,

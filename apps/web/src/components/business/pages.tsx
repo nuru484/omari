@@ -1,0 +1,50 @@
+"use client";
+
+import { useParams, useRouter } from "next/navigation";
+import { useEffect } from "react";
+
+import { useMembershipsQuery } from "@/redux/business-api";
+
+import { BranchRegister } from "./branch-register";
+import { BusinessShell, tabsFor } from "./business-shell";
+import { DeviceRegister } from "./device-register";
+import { StaffRegister } from "./staff-register";
+
+const useBusinessId = () => useParams<{ businessId: string }>().businessId;
+
+export function StaffPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <StaffRegister me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function BranchesPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <BranchRegister me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function DevicesPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <DeviceRegister me={me} />}
+    </BusinessShell>
+  );
+}
+
+/** A business's own address opens the first page its member may see. */
+export function BusinessHome() {
+  const businessId = useBusinessId();
+  const router = useRouter();
+  const memberships = useMembershipsQuery();
+  const me = memberships.data?.find((m) => m.businessId === businessId);
+  const first = me ? tabsFor(me)[0]?.href : undefined;
+  useEffect(() => {
+    if (first) router.replace(`/app/b/${businessId}/${first}`);
+  }, [businessId, first, router]);
+  return <BusinessShell businessId={businessId}>{() => null}</BusinessShell>;
+}

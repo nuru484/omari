@@ -51,8 +51,7 @@ export function requestOwnershipTransfer(
       return { transferId };
     },
   ).catch((error: unknown) => {
-    if (isUniqueViolation(error))
-      throw new AppError("CONFLICT", "a transfer is already open");
+    if (isUniqueViolation(error)) throw new AppError("ALREADY_REQUESTED");
     throw error;
   });
 }
