@@ -70,6 +70,10 @@ export const ERRORS = {
     status: 422,
   },
   FORBIDDEN: { message: "You do not have permission to do this.", status: 403 },
+  CUSTOMER_REQUIRED: {
+    message: "Choose the customer who is buying on credit.",
+    status: 422,
+  },
   CSRF_FAILED: {
     message: "This page is out of date. Refresh it and try again.",
     status: 403,

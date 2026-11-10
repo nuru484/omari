@@ -5,8 +5,11 @@ import {
   Money,
   newId,
   newToken,
+  percentOf,
   Quantity,
+  saleAmounts,
   saleCode,
+  spreadDiscount,
   zId,
   zMoney,
   zPhone,
@@ -59,6 +62,38 @@ export function coreChecks(): Check[] {
     ),
     check("Quantity", "1,234.5", () =>
       Quantity.format(Quantity.parse("1234.500")),
+    ),
+    // The same basket the server's tests add up: a discounted line, a
+    // quarter kilo that rounds, and three cartons of 24.
+    check("A basket's total", "GHS 3,125.12 from 73.25 base units", () => {
+      const sale = saleAmounts([
+        {
+          count: Quantity.parse("1"),
+          discount: Money.parse("5"),
+          factor: Quantity.parse("1"),
+          unitPrice: Money.parse("20"),
+        },
+        {
+          count: Quantity.parse("0.25"),
+          discount: Money.parse("0"),
+          factor: Quantity.parse("1"),
+          unitPrice: Money.parse("0.50"),
+        },
+        {
+          count: Quantity.parse("3"),
+          discount: percentOf(Money.parse("3150"), 127),
+          factor: Quantity.parse("24"),
+          unitPrice: Money.parse("1050"),
+        },
+      ]);
+      const base = sale.lines.reduce((sum, row) => sum + row.baseQuantity, 0n);
+      return `${Money.format(sale.total)} from ${Quantity.format(Quantity.of(base))} base units`;
+    }),
+    check("A discount shared over lines", "334,333,333", () =>
+      spreadDiscount(
+        [Money.parse("30"), Money.parse("30"), Money.parse("30")],
+        Money.parse("10"),
+      ).join(","),
     ),
     check("Money refuses a float on the wire", "refused", () =>
       zMoney.safeParse("12.5").success ? "accepted" : "refused",

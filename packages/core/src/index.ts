@@ -133,6 +133,32 @@ export {
   type PayView,
   zPayStart,
 } from "./payments";
+export {
+  canSaleMove,
+  canTenderMove,
+  checkTenders,
+  countWords,
+  discountNeedsApproval,
+  evidenceOf,
+  firstTenderStatus,
+  isDigital,
+  leftToPay,
+  lineAmounts,
+  type LineAmounts,
+  type LineInput,
+  percentOf,
+  SALE_STATUSES,
+  SALE_TRANSITIONS,
+  saleAmounts,
+  type SaleAmounts,
+  type SaleStatus,
+  spreadDiscount,
+  TENDER_METHODS,
+  TENDER_STATUSES,
+  TENDER_TRANSITIONS,
+  type TenderMethod,
+  type TenderStatus,
+} from "./sale-rules";
 export { zId, zMoney, zPhone, zQuantity } from "./schemas";
 export { isVersionBelow, zAppVersion } from "./versions";
 export {

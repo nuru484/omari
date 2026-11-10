@@ -207,10 +207,10 @@ Where the exit criteria stand (10 Nov 2026): importing 2,000 products takes a fe
 **Source gate, in part:** "Test simultaneous sales, reservation expiry, stock adjustments and refund handling."
 
 ### 3.1 Sale rules in `packages/core`
-- [ ] Line, discount, tax and total calculation, half-up per line. No tax rules yet beyond a zero default
-- [ ] Unit conversion to base quantity
-- [ ] Sale and tender state machines
-- [ ] Property test: same inputs, same totals, under Node and on a device build
+- [x] Line, discount, tax and total calculation, half-up per line. No tax rules yet beyond a zero default. In `sale-rules.ts`: a line is a count of a selling unit at a price less a discount in pesewas; rounding happens once, on the line, and a sale's total is the sum of its rounded lines. A whole-sale discount is shared over the lines to the pesewa by `spreadDiscount`. Tax is a field that is always nothing until 5.5. `discountNeedsApproval` says when a role's discount is over the business's limit, and `checkTenders` that the tenders pay the total exactly, mix at most one digital tender, and name a customer for credit
+- [x] Unit conversion to base quantity. `toBaseQuantity` (with the stock ledger, 2.3); a line's amounts carry what leaves stock
+- [x] Sale and tender state machines. The tables of design 4.6, tested pair by pair, with the evidence class each tender method can ever have (INV-9)
+- [~] Property test: same inputs, same totals, under Node and on a device build. Property tests under Node over random baskets: the total is the sum of the rounded lines whatever their order, and a shared discount adds up exactly. The same sums are on the phone's Phone checks screen with their expected answers, to run on the device's own engine. Open: reading that screen on a real phone **(owner walks)**
 
 ### 3.2 Basic customers
 - [ ] `customer` per `(business_id, phone)`, add and search on phone, works offline
