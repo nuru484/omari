@@ -49,6 +49,7 @@ const cashOp = (shop: DemoShop) => ({
     tenders: [{ amount: "4500", id: newId(), method: "CASH" }],
     total: "4500",
   },
+  schemaVersion: 1,
   seq: counter,
   type: "sale.record",
 });
@@ -67,17 +68,27 @@ const codeFor = (status: BusinessStatus) =>
 
 describe("INV-15: a business that is not approved makes no sale and takes no payment", () => {
   it.each(NOT_APPROVED)(
-    "refuses a %s business's cash sale through sync",
+    "makes no sale of a %s business's cash sale through sync",
     async (businessStatus) => {
       const shop = await createDemoShop(opsDb, { businessStatus });
+      const answer = await asPhone(shop, "/sync/push").send({
+        ops: [cashOp(shop)],
+      });
 
-      const refused = await asPhone(shop, "/sync/push")
-        .send({ ops: [cashOp(shop)] })
-        .expect(403);
-
-      expect((refused.body as { code: string }).code).toBe(
-        codeFor(businessStatus),
-      );
+      // A suspended business sold before it was suspended, perhaps: what
+      // its phones send is kept for a person, and no sale is made of it
+      // (design 7.10). Any other standing is refused at the door.
+      if (businessStatus === "SUSPENDED") {
+        expect(answer.status).toBe(200);
+        expect(answer.body).toMatchObject({
+          results: [{ code: "BUSINESS_SUSPENDED", status: "HELD" }],
+        });
+      } else {
+        expect(answer.status).toBe(403);
+        expect((answer.body as { code: string }).code).toBe(
+          codeFor(businessStatus),
+        );
+      }
       expect(await sales(shop)).toBe(0);
     },
   );

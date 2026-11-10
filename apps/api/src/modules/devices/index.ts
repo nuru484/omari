@@ -1,2 +1,9 @@
-export { type DeviceContext, deviceOf, requireDevice } from "./require-device";
+export {
+  admitPush,
+  type DeviceContext,
+  deviceOf,
+  holdOf,
+  type HoldReason,
+  requireDevice,
+} from "./require-device";
 export { deviceRoutes } from "./routes";

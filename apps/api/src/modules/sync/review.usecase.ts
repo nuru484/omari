@@ -1,0 +1,191 @@
+import {
+  AppError,
+  type AttentionRow,
+  localPhone,
+  type zOpReview,
+} from "@omari/core";
+import { z } from "zod";
+
+import { writeAudit } from "../../platform/audit";
+import { authorize, requireApproved, withActor } from "../../platform/authz";
+import { SaleAlreadyRecorded } from "../sales";
+import { applyOp, OperationUnknown } from "./apply-ops.usecase";
+
+interface Session {
+  personId: string;
+  via: "APP" | "WEB";
+}
+
+/** Reviewing what a phone sent is a manager's approval of what a seller could not do alone. */
+const REVIEW = "sale.approve_override";
+
+// What an operation is about, read from whatever shape it came in: a held
+// one may be of a version this server does not know.
+const zAbout = z.looseObject({
+  name: z.string().optional(),
+  number: z.string().optional(),
+  total: z.string().regex(/^\d+$/).optional(),
+});
+
+/**
+ * The operations waiting for a person (design 7.10), newest first, 50 at a
+ * time: held ones to accept or reject, and rejected ones nobody has seen.
+ * A manager of some branches sees those branches' phones.
+ */
+export const listAttention = (
+  session: Session,
+  businessId: string,
+  filter: { after?: string },
+): Promise<{ next: null | string; ops: AttentionRow[] }> =>
+  withActor(session, businessId, REVIEW, async (tx, actor) => {
+    const rows = await tx.syncOp.findMany({
+      orderBy: { opId: "desc" },
+      select: {
+        code: true,
+        device: { select: { code: true, name: true } },
+        member: {
+          select: { name: true, person: { select: { phone: true } } },
+        },
+        occurredAt: true,
+        opId: true,
+        payload: true,
+        receivedAt: true,
+        status: true,
+        type: true,
+      },
+      take: 51,
+      where: {
+        businessId,
+        reviewedAt: null,
+        status: { in: ["HELD", "REJECTED"] },
+        ...(actor.branches === "ALL"
+          ? {}
+          : { device: { branchId: { in: [...actor.branches] } } }),
+        ...(filter.after ? { opId: { lt: filter.after } } : {}),
+      },
+    });
+    const page = rows.slice(0, 50);
+    return {
+      next: rows.length > 50 ? (page.at(-1)?.opId ?? null) : null,
+      ops: page.map((row) => {
+        const about = zAbout.safeParse(row.payload);
+        return {
+          about: about.success
+            ? (about.data.number ?? about.data.name ?? null)
+            : null,
+          amount: about.success ? (about.data.total ?? null) : null,
+          code: row.code,
+          device: row.device.name
+            ? `${row.device.code}, ${row.device.name}`
+            : row.device.code,
+          member: row.member
+            ? (row.member.name ?? localPhone(row.member.person.phone))
+            : null,
+          occurredAt: row.occurredAt?.toISOString() ?? null,
+          opId: row.opId,
+          receivedAt: row.receivedAt.toISOString(),
+          status: row.status === "HELD" ? "HELD" : "REJECTED",
+          type: row.type,
+        };
+      }),
+    };
+  });
+
+/**
+ * A manager's decision on one operation. Accepting a held one applies it
+ * exactly as the phone sent it, under the member who made it, in the same
+ * transaction as the decision: if it cannot be applied the reviewer hears
+ * why and it stays held. Rejecting one needs the reason. A rejected one
+ * can only be dismissed. Each decision is made once and audited.
+ */
+export const reviewOp = (
+  session: Session,
+  businessId: string,
+  opId: string,
+  input: z.output<typeof zOpReview>,
+): Promise<{ status: "APPLIED" | "DUPLICATE" | "REJECTED" }> =>
+  withActor(session, businessId, REVIEW, async (tx, actor) => {
+    requireApproved(actor);
+    const op = await tx.syncOp.findFirst({
+      include: { device: true, member: { select: { personId: true } } },
+      where: { businessId, opId },
+    });
+    if (!op) throw new AppError("NOT_FOUND", "no such operation");
+    authorize(actor, REVIEW, { branchId: op.device.branchId, businessId });
+    const held = op.status === "HELD";
+    if (
+      op.reviewedAt ||
+      (input.action === "DISMISS" ? op.status !== "REJECTED" : !held)
+    )
+      throw new AppError("CONFLICT", "that operation is already decided");
+    if (input.action === "REJECT" && !input.note)
+      throw new AppError("VALIDATION_FAILED", "a rejection says why");
+
+    let status: "APPLIED" | "DUPLICATE" | "REJECTED" = "REJECTED";
+    if (input.action === "ACCEPT") {
+      if (!op.membershipId || !op.member || !op.occurredAt || !op.schemaVersion)
+        throw new AppError("CONFLICT", "nothing was kept to apply");
+      status = "APPLIED";
+      try {
+        await applyOp(
+          tx,
+          {
+            branchId: op.device.branchId,
+            businessId,
+            code: op.device.code,
+            deviceId: op.deviceId,
+            membershipId: op.membershipId,
+            personId: op.member.personId,
+          },
+          {
+            occurredAt: op.occurredAt.toISOString(),
+            opId,
+            payload: op.payload,
+            schemaVersion: op.schemaVersion,
+            seq: op.seq,
+            type: op.type,
+          },
+          true,
+        );
+      } catch (error) {
+        // The sale reached the server another way: there is nothing to add.
+        if (!(error instanceof SaleAlreadyRecorded)) {
+          // Still not understood: it stays held, and the reviewer hears why.
+          if (error instanceof OperationUnknown)
+            throw new AppError("OPERATION_UNKNOWN", `operation ${opId}`);
+          throw error;
+        }
+        status = "DUPLICATE";
+      }
+    }
+    // The guard in the database lets one decision through: a second
+    // reviewer at the same moment changes no row.
+    const { count } = await tx.syncOp.updateMany({
+      data: {
+        reviewedAt: new Date(),
+        reviewedBy: actor.membershipId,
+        reviewNote: input.note,
+        status,
+      },
+      where: { businessId, opId, reviewedAt: null, status: op.status },
+    });
+    if (count !== 1)
+      throw new AppError("CONFLICT", "that operation is already decided");
+    await writeAudit(tx, {
+      action:
+        input.action === "ACCEPT"
+          ? "sync.op_accepted"
+          : input.action === "REJECT"
+            ? "sync.op_rejected"
+            : "sync.op_dismissed",
+      actor: { id: actor.personId, type: "PERSON" },
+      after: { status, type: op.type },
+      before: { code: op.code, status: op.status },
+      businessId,
+      deviceId: op.deviceId,
+      realm: actor.via,
+      ...(input.note ? { reason: input.note } : {}),
+      resource: { id: opId, type: "sync_op" },
+    });
+    return { status };
+  });

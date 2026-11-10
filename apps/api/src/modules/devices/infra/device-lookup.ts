@@ -27,8 +27,15 @@ export interface DeviceRecord {
 export async function deviceByInstallation(
   installationHash: string,
   personId: string,
+  /**
+   * Also finds a registration that was revoked, the newest first, when no
+   * live one exists: what a revoked phone still holds is heard, and held.
+   */
+  revokedToo = false,
 ): Promise<DeviceRecord | null> {
   const device = await opsDb.device.findFirst({
+    // ACTIVE and PENDING sort before REVOKED, so a live one wins.
+    orderBy: [{ status: "asc" }, { createdAt: "desc" }],
     select: {
       branch: {
         select: {
@@ -50,7 +57,10 @@ export async function deviceByInstallation(
       name: true,
       status: true,
     },
-    where: { installationHash, status: { not: "REVOKED" } },
+    where: {
+      installationHash,
+      ...(revokedToo ? {} : { status: { not: "REVOKED" } }),
+    },
   });
   if (!device) return null;
   return {

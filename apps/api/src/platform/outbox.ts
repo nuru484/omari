@@ -191,7 +191,10 @@ export async function checkOutboxLag(
     select: { occurredAt: true },
     where: { dispatchedAt: null },
   });
-  const lagMs = oldest ? now.getTime() - oldest.occurredAt.getTime() : 0;
+  // An event written a moment after `now` was read is not behind at all.
+  const lagMs = oldest
+    ? Math.max(0, now.getTime() - oldest.occurredAt.getTime())
+    : 0;
   if (lagMs > 5 * 60_000) alert("outbox lagging", { lagMs });
   return lagMs;
 }

@@ -1,8 +1,16 @@
-import type { DaySummary, SaleRow, SaleView, TenderMethod } from "@omari/core";
+import type {
+  AttentionRow,
+  DaySummary,
+  SaleRow,
+  SaleView,
+  TenderMethod,
+} from "@omari/core";
 
 import { apiSlice } from "./api-slice";
 
-const tagged = apiSlice.enhanceEndpoints({ addTagTypes: ["Sales"] });
+const tagged = apiSlice.enhanceEndpoints({
+  addTagTypes: ["Sales", "Attention"],
+});
 
 const at = (businessId: string, rest: string) =>
   `/businesses/${businessId}/sales${rest}`;
@@ -16,6 +24,31 @@ const query = (values: Record<string, string | undefined>) => {
 
 export const salesApi = tagged.injectEndpoints({
   endpoints: (build) => ({
+    attention: build.query<
+      { next: null | string; ops: AttentionRow[] },
+      { after?: string; businessId: string }
+    >({
+      providesTags: ["Attention"],
+      query: ({ after, businessId }) =>
+        `/businesses/${businessId}/sync/attention${query({ after })}`,
+    }),
+    reviewOp: build.mutation<
+      { status: "APPLIED" | "DUPLICATE" | "REJECTED" },
+      {
+        action: "ACCEPT" | "DISMISS" | "REJECT";
+        businessId: string;
+        note: null | string;
+        opId: string;
+      }
+    >({
+      // An accepted sale joins the register, and stock moves with it.
+      invalidatesTags: ["Attention", "Sales"],
+      query: ({ businessId, opId, ...body }) => ({
+        body,
+        method: "POST",
+        url: `/businesses/${businessId}/sync/attention/${opId}`,
+      }),
+    }),
     sale: build.query<SaleView, { businessId: string; saleId: string }>({
       providesTags: ["Sales"],
       query: ({ businessId, saleId }) => at(businessId, `/${saleId}`),
@@ -45,4 +78,10 @@ export const salesApi = tagged.injectEndpoints({
   }),
 });
 
-export const { useSaleQuery, useSalesQuery, useSaleSummaryQuery } = salesApi;
+export const {
+  useAttentionQuery,
+  useReviewOpMutation,
+  useSaleQuery,
+  useSalesQuery,
+  useSaleSummaryQuery,
+} = salesApi;

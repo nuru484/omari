@@ -81,6 +81,27 @@ export const emptyDraft = (): SaleDraft => ({
 const DRAFT = "sale_draft";
 /** The most a seller may take off a line alone, as the business set it: kept by each pull. */
 export const DISCOUNT_LIMIT = "discount_limit_bp";
+/** How many days the phone may sell without reaching the server: kept by each pull. */
+export const OFFLINE_WINDOW = "offline_window_days";
+/** When the phone last finished a whole sync. */
+export const LAST_SYNC = "last_sync_at";
+
+const DAY_MS = 24 * 60 * 60_000;
+
+/**
+ * Whether selling has stopped because the phone has been out of reach of
+ * the server longer than the business allows (design 6.2). What it holds
+ * is kept; one sync starts it selling again.
+ */
+export async function sellingStopped(
+  db: Db,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const last = await getMeta(db, LAST_SYNC);
+  if (!last) return false;
+  const days = Number((await getMeta(db, OFFLINE_WINDOW)) ?? "7");
+  return now.getTime() - new Date(last).getTime() > days * DAY_MS;
+}
 
 /** The sale being made on this phone, as it was left. */
 export async function readDraft(db: Db): Promise<SaleDraft> {
@@ -252,6 +273,8 @@ export async function completeSale(
   now: Date = new Date(),
 ): Promise<LocalSale> {
   return db.tx(async () => {
+    if (await sellingStopped(db, now))
+      throw new Error("OFFLINE_WINDOW_EXCEEDED");
     const draft = await readDraft(db);
     const totals = draftTotals(draft);
     const basket = draft.kind === "BASKET";
@@ -372,6 +395,8 @@ export interface Counter {
   needsApproval: boolean;
   /** Who is selling, as the phone knows them. */
   seller: null | string;
+  /** Selling has stopped until the phone reaches the server again. */
+  stopped: boolean;
   totals: DraftTotals;
 }
 
@@ -397,6 +422,7 @@ export async function readCounter(db: Db): Promise<Counter> {
       ? approvalNeeded(draft, staff.role, Number(limit ?? "500"))
       : false,
     seller: staff?.name ?? null,
+    stopped: await sellingStopped(db),
     totals: draftTotals(draft),
   };
 }

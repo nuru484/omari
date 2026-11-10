@@ -304,7 +304,7 @@ export async function pull(
     ];
     const { role, staff } = await staffFor(tx, device);
     const settings = await tx.businessSettings.findUnique({
-      select: { discountLimitBp: true },
+      select: { discountLimitBp: true, offlineWindowDays: true },
       where: { businessId: device.businessId },
     });
     const allowed: Access = {
@@ -389,7 +389,10 @@ export async function pull(
       me: device.membershipId,
       more,
       reset,
-      settings: { discountLimitBp: settings?.discountLimitBp ?? 500 },
+      settings: {
+        discountLimitBp: settings?.discountLimitBp ?? 500,
+        offlineWindowDays: settings?.offlineWindowDays ?? 7,
+      },
       staff,
     };
   });

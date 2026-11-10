@@ -53,6 +53,60 @@ export const requireDevice: RequestHandler = async (req, res, next) => {
   next();
 };
 
+/** Why a phone's operations are kept for a person instead of applied (design 7.10). */
+export type HoldReason = "BUSINESS_SUSPENDED" | "DEVICE_REVOKED" | "FORBIDDEN";
+
+/**
+ * Admits a phone to push what it holds. Unlike every other device route,
+ * a phone that was revoked, a member since suspended and a suspended
+ * business are let in: what they sold before is not thrown away, it is
+ * held for a manager to accept or reject. Nothing is applied for them.
+ */
+export const admitPush: RequestHandler = async (req, res, next) => {
+  const [scheme, token] = (req.get("authorization") ?? "").split(" ");
+  const session = scheme === "Bearer" && token ? await fromBearer(token) : null;
+  if (!session?.installationHash) throw new AppError("UNAUTHENTICATED");
+  const device = await deviceByInstallation(
+    session.installationHash,
+    session.personId,
+    true,
+  );
+  if (!device) throw new AppError("DEVICE_REVOKED", "never registered");
+  if (device.status === "PENDING") throw new AppError("DEVICE_PENDING");
+  // Whoever is signed in must at least belong to the business: an
+  // operation is always somebody's.
+  if (!device.member)
+    throw new AppError("FORBIDDEN", "not a member of the business");
+  if (
+    device.businessStatus !== "APPROVED" &&
+    device.businessStatus !== "SUSPENDED"
+  )
+    throw new AppError("BUSINESS_NOT_APPROVED");
+  const hold: HoldReason | null =
+    device.status === "REVOKED"
+      ? "DEVICE_REVOKED"
+      : device.businessStatus === "SUSPENDED"
+        ? "BUSINESS_SUSPENDED"
+        : device.member.status !== "ACTIVE"
+          ? "FORBIDDEN"
+          : null;
+  const context: DeviceContext = {
+    branchId: device.branchId,
+    businessId: device.businessId,
+    code: device.code,
+    deviceId: device.deviceId,
+    membershipId: device.member.id,
+    personId: session.personId,
+  };
+  res.locals.device = context;
+  res.locals.hold = hold;
+  next();
+};
+
+/** Why `admitPush` let the phone in only to hold what it sends, or null. */
+export const holdOf = (res: Response): HoldReason | null =>
+  (res.locals.hold as HoldReason | null | undefined) ?? null;
+
 /** The device `requireDevice` admitted. */
 export const deviceOf = (res: Response): DeviceContext =>
   res.locals.device as DeviceContext;

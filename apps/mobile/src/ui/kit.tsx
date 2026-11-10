@@ -367,6 +367,12 @@ const STATUS = {
     icon: CloudOff,
     word: "Waiting to sync",
   },
+  held: {
+    bg: color.waitingSoft,
+    fg: color.waiting,
+    icon: Clock,
+    word: "With a manager",
+  },
 } as const;
 export type Status = keyof typeof STATUS;
 

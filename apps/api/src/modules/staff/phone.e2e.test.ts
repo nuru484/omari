@@ -1,12 +1,9 @@
 import type { AddressInfo } from "node:net";
 
 import { newId } from "@omari/core";
-import { createHash, randomInt, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { Api } from "../../../../mobile/src/lib/api";
-
-import { createApi } from "../../../../mobile/src/lib/api";
 import { searchLocal } from "../../../../mobile/src/lib/catalogue-local";
 import {
   addItem,
@@ -18,13 +15,9 @@ import {
   writeDraft,
 } from "../../../../mobile/src/lib/counter";
 import { addCustomer } from "../../../../mobile/src/lib/customers";
-import { createManage, setupStep } from "../../../../mobile/src/lib/manage";
-import {
-  createOnboarding,
-  placeFor,
-} from "../../../../mobile/src/lib/onboarding";
+import { setupStep } from "../../../../mobile/src/lib/manage";
+import { placeFor } from "../../../../mobile/src/lib/onboarding";
 import { queuedOps, recordCashSale } from "../../../../mobile/src/lib/sales";
-import { createSession } from "../../../../mobile/src/lib/session";
 import {
   activeStaff,
   listLocalStaff,
@@ -32,10 +25,9 @@ import {
   unlockWithPin,
 } from "../../../../mobile/src/lib/staff";
 import { readShop, syncNow } from "../../../../mobile/src/lib/sync";
-import { testDb } from "../../../../mobile/test/node-db";
-import { lastCode, newPhone } from "../../../test/person";
+import { newPhone } from "../../../test/person";
+import { approvedShop, phoneAt } from "../../../test/phones";
 import { createApp } from "../../app";
-import { freeMerchantCode } from "../../dev/demo-shop";
 import { appDb, opsDb, withTenant } from "../../platform/db";
 import { mountRoutes } from "../../routes";
 
@@ -61,92 +53,7 @@ afterAll(async () => {
 const sha256: Sha256 = (text) =>
   Promise.resolve(createHash("sha256").update(text).digest("hex"));
 
-/** A phone someone has signed up on: its session, local store and clients. */
-async function phone(number = newPhone()) {
-  const ip = `10.${String(randomInt(256))}.${String(randomInt(256))}.${String(randomInt(1, 255))}`;
-  let stored: null | string = null;
-  const installationId = randomUUID();
-  const session = createSession({
-    api: createApi({
-      appVersion: "0.1.0",
-      baseUrl,
-      fetch: (input, init) => {
-        const headers = new Headers(init?.headers);
-        headers.set("X-Forwarded-For", ip);
-        return fetch(input, { ...init, headers });
-      },
-      timeoutMs: 15_000,
-    }),
-    installationId: () => Promise.resolve(installationId),
-    vault: {
-      get: () => Promise.resolve(stored),
-      set: (value) => {
-        stored = value;
-        return Promise.resolve();
-      },
-    },
-  });
-  await session.sendCode(number, "SIGN_UP");
-  await session.signUp({
-    code: lastCode(number),
-    password: "kofi1234",
-    phone: number,
-  });
-  const api: Api = {
-    request: (method, path, body) => session.request(method, path, body),
-  };
-  return {
-    api,
-    db: await testDb(),
-    manage: createManage(session),
-    number,
-    onboarding: createOnboarding(session),
-    personId: session.person()?.id ?? "",
-  };
-}
-
-/** An approved business with one stocked product, owned by whoever holds this phone. */
-async function approvedShop(personId: string) {
-  const businessId = newId();
-  const branchId = newId();
-  const productId = newId();
-  const variantId = newId();
-  await opsDb.$transaction([
-    opsDb.business.create({
-      data: {
-        id: businessId,
-        merchantCode: await freeMerchantCode(opsDb),
-        name: "Adwoa's Provisions",
-        status: "APPROVED",
-      },
-    }),
-    opsDb.branch.create({
-      data: { businessId, id: branchId, name: "Main shop" },
-    }),
-    opsDb.membership.create({
-      data: { businessId, id: newId(), name: "Adwoa", personId, role: "OWNER" },
-    }),
-    opsDb.product.create({
-      data: { businessId, id: productId, name: "Milo 400g" },
-    }),
-    opsDb.variant.create({ data: { businessId, id: variantId, productId } }),
-    // What the phone is sent a price from: a unit of one piece.
-    opsDb.sellingUnit.create({
-      data: {
-        businessId,
-        factor: 1000n,
-        id: variantId,
-        name: "piece",
-        price: 4500n,
-        variantId,
-      },
-    }),
-    opsDb.stockPosition.create({
-      data: { branchId, businessId, onHand: 20_000n, variantId },
-    }),
-  ]);
-  return { branchId, businessId, variantId };
-}
+const phone = (number?: string) => phoneAt(baseUrl, number);
 
 const sellers = (businessId: string) =>
   withTenant(businessId, (tx) =>

@@ -11,6 +11,7 @@ import { EditProduct, NewProduct } from "@/components/catalogue/product-form";
 import { ProductRecord } from "@/components/catalogue/product-record";
 import { ProductRegister } from "@/components/catalogue/product-register";
 
+import { NeedsAttention } from "@/components/sales/attention";
 import { SaleRecord } from "@/components/sales/record";
 import { SalesRegister } from "@/components/sales/register";
 import { Movements } from "@/components/stock/movements";
@@ -109,6 +110,14 @@ export function SalesPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <SalesRegister me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function AttentionPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <NeedsAttention me={me} />}
     </BusinessShell>
   );
 }

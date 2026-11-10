@@ -88,11 +88,13 @@ function Paying({
   const due = stillDue(totals.total, tenders);
   const waitsForManager =
     counter.needsApproval && draft.override === null && online;
-  const blocked = waitsForManager
-    ? "A manager approves the discount first."
-    : busy
-      ? ""
-      : undefined;
+  const blocked = counter.stopped
+    ? "Connect to the internet to keep selling."
+    : waitsForManager
+      ? "A manager approves the discount first."
+      : busy
+        ? ""
+        : undefined;
 
   const finish = (paid: DraftTender[], change: Money) => {
     if (!shop) return;
@@ -107,9 +109,12 @@ function Paying({
             `/sell/done?id=${sale.id}&change=${Money.toWire(change)}`,
           );
         },
-        () => {
+        (error: unknown) => {
           toast(
-            "Could not record the sale. Nothing was saved. Try again.",
+            error instanceof Error &&
+              error.message === "OFFLINE_WINDOW_EXCEEDED"
+              ? "This phone has been offline too long. Connect to the internet to keep selling. Nothing was saved."
+              : "Could not record the sale. Nothing was saved. Try again.",
             "error",
           );
         },

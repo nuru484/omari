@@ -102,6 +102,42 @@ export interface SyncOpResult {
   status: SyncOpStatus;
 }
 
+/**
+ * What a manager decides about an operation the server could not simply
+ * apply (design 7.10). A held one is accepted, which applies it as it was
+ * sent, or rejected with the reason. A rejected one is dismissed once
+ * someone has seen it.
+ */
+export const zOpReview = z.strictObject({
+  action: z.enum(["ACCEPT", "REJECT", "DISMISS"]),
+  note: z
+    .string()
+    .transform((text) => text.replace(/\s+/g, " ").trim())
+    .pipe(z.string().max(300))
+    .nullable(),
+});
+
+export const zAttentionFilter = z.strictObject({ after: zId.optional() });
+
+/** An operation waiting for a person: held for a decision, or rejected and not yet seen. */
+export interface AttentionRow {
+  /** Why: the code the phone was told. */
+  code: null | string;
+  /** The phone it came from, by its code and name. */
+  device: string;
+  /** Who was signed in on the phone when it was sent. */
+  member: null | string;
+  /** A sale's number, or a customer's name: what the operation is about. */
+  about: null | string;
+  /** A sale's total in pesewas. */
+  amount: null | string;
+  occurredAt: null | string;
+  opId: string;
+  receivedAt: string;
+  status: "HELD" | "REJECTED";
+  type: string;
+}
+
 const zDigits = z.string().regex(/^-?\d+$/);
 const zStatus = z.enum(["ACTIVE", "ARCHIVED"]);
 
@@ -181,6 +217,8 @@ export const zPullPage = z.object({
   settings: z.object({
     /** The most a seller may take off a line alone, in hundredths of a percent. */
     discountLimitBp: z.number().int(),
+    /** How many days the phone may sell without reaching the server (design 6.2). */
+    offlineWindowDays: z.number().int().positive(),
   }),
   staff: z.array(
     z.object({

@@ -4,7 +4,23 @@ import { describe, expect, it, vi } from "vitest";
 import { testDb } from "../../test/node-db";
 import { type Api, ApiError } from "./api";
 import { addCustomer, searchCustomers } from "./customers";
-import { listSales, listVariants, queuedOps, recordCashSale } from "./sales";
+import { searchLocal } from "./catalogue-local";
+import {
+  addItem,
+  completeSale,
+  emptyDraft,
+  readDraft,
+  sellingStopped,
+  writeDraft,
+} from "./counter";
+import {
+  attentionSales,
+  listSales,
+  listVariants,
+  queuedOps,
+  recordCashSale,
+  unsyncedTooLong,
+} from "./sales";
 import { pullChanges, pushQueue, readShop, syncNow } from "./sync";
 
 const MILO = "01900000-0000-7000-8000-000000000001";
@@ -158,7 +174,7 @@ const page = (
   me: ME,
   more: false,
   reset: false,
-  settings: { discountLimitBp: 500 },
+  settings: { discountLimitBp: 500, offlineWindowDays: 7 },
   staff: [],
   ...rest,
 });
@@ -431,6 +447,116 @@ describe("syncNow", () => {
     });
     expect(calls).toEqual(["/sync/push", "/sync/pull"]);
     expect((await listVariants(db))[0]?.onHand).toBe("19000");
+  });
+
+  it("keeps a held sale as held, with why, and stops asking the server about it", async () => {
+    const db = await shopWithSales(1);
+    const { api } = serverAnswering(() => ({
+      code: "FORBIDDEN",
+      status: "HELD",
+    }));
+    expect(await pushQueue(db, api)).toBe(0);
+    expect(await listSales(db)).toMatchObject([
+      { rejectCode: "FORBIDDEN", sync: "held" },
+    ]);
+    expect((await attentionSales(db)).map((sale) => sale.sync)).toEqual([
+      "held",
+    ]);
+  });
+
+  it("forgets the business once revoked, but only after handing over all it held", async () => {
+    const revoked = () =>
+      Promise.reject(new ApiError(403, "DEVICE_REVOKED", "Revoked"));
+    // The push cannot get through: nothing is wiped while a sale waits.
+    const stuck = await shopWithSales(2);
+    expect(await syncNow(stuck, { request: revoked })).toMatchObject({
+      error: "DEVICE_REVOKED",
+      waiting: 2,
+    });
+    expect(await listSales(stuck)).toHaveLength(2);
+
+    // The server takes the sales to hold them, then refuses the pull.
+    const db = await shopWithSales(2);
+    const api: Api = {
+      request: (_method, path, body) =>
+        path === "/sync/push"
+          ? Promise.resolve({
+              results: (body as { ops: { opId: string }[] }).ops.map((op) => ({
+                code: "DEVICE_REVOKED",
+                opId: op.opId,
+                status: "HELD",
+              })),
+            })
+          : revoked(),
+    };
+    expect(await syncNow(db, api)).toMatchObject({
+      error: "DEVICE_REVOKED",
+      waiting: 0,
+    });
+    expect(await listSales(db)).toEqual([]);
+    expect(await listVariants(db)).toEqual([]);
+    expect(await readShop(db)).toBeNull();
+    // A sale number this install used is never issued again.
+    await db.run(
+      "INSERT INTO variants (id, name, price, on_hand) VALUES (?, 'Milo 400g', '4500', '20000')",
+      [MILO],
+    );
+    const next = await recordCashSale(
+      db,
+      "K7",
+      [{ variantId: MILO, quantity: "1000" }],
+      at,
+    );
+    expect(next.number).toBe("K7-000003");
+  });
+
+  it("stops selling past the offline window, keeps what it holds, and starts again after a sync", async () => {
+    const db = await testDb();
+    const DAY = 24 * 60 * 60_000;
+    const api: Api = {
+      request: (_method, path) =>
+        Promise.resolve(
+          path === "/sync/push"
+            ? { results: [] }
+            : page(milo(), {
+                settings: { discountLimitBp: 500, offlineWindowDays: 3 },
+              }),
+        ),
+    };
+    await syncNow(db, api, at);
+    const later = (ms: number) => new Date(at.getTime() + ms);
+    expect(await sellingStopped(db, later(3 * DAY))).toBe(false);
+    expect(await sellingStopped(db, later(3 * DAY + 60_000))).toBe(true);
+
+    const [item] = await searchLocal(db, "milo");
+    if (!item) throw new Error("no Milo pulled");
+    await writeDraft(db, addItem(emptyDraft(), item));
+    const cash = [
+      { amount: "4700", id: MILO, method: "CASH" as const, reference: null },
+    ];
+    await expect(completeSale(db, "K7", cash, later(4 * DAY))).rejects.toThrow(
+      "OFFLINE_WINDOW_EXCEEDED",
+    );
+    // Nothing was sold, and the basket is still there.
+    expect(await listSales(db)).toEqual([]);
+    expect((await readDraft(db)).lines).toHaveLength(1);
+
+    await syncNow(db, api, later(4 * DAY));
+    expect(await sellingStopped(db, later(4 * DAY))).toBe(false);
+    await completeSale(db, "K7", cash, later(4 * DAY));
+    expect(await listSales(db)).toHaveLength(1);
+  });
+
+  it("says when sales have waited on the phone for more than a day", async () => {
+    const db = await shopWithSales(1);
+    const HOUR = 60 * 60_000;
+    expect(await unsyncedTooLong(db, new Date(at.getTime() + 23 * HOUR))).toBe(
+      false,
+    );
+    expect(await unsyncedTooLong(db, new Date(at.getTime() + 25 * HOUR))).toBe(
+      true,
+    );
+    expect(await unsyncedTooLong(await testDb(), at)).toBe(false);
   });
 
   it("reports offline and how many sales wait, without throwing", async () => {

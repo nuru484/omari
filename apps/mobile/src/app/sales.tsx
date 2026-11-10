@@ -128,6 +128,7 @@ export default function Sales() {
               {sale.sync === "rejected" ? (
                 <StatusBadge status="attention" />
               ) : null}
+              {sale.sync === "held" ? <StatusBadge status="held" /> : null}
             </SaleRow>
           );
         })

@@ -55,6 +55,11 @@ export default function SaleRecord() {
           tone="danger"
           text={`The server did not take this sale (${sale.rejectCode ?? "no reason given"}). Show it to your manager.`}
         />
+      ) : sale.sync === "held" ? (
+        <Banner
+          tone="warning"
+          text="The server is keeping this sale for a manager to accept. Ask them to open Needs attention on the web."
+        />
       ) : sale.sync === "waiting" ? (
         <StatusBadge status="unsynced" />
       ) : null}

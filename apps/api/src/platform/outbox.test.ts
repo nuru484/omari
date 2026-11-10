@@ -145,7 +145,8 @@ describe("relayOutbox", () => {
 
 describe("checkOutboxLag", () => {
   it("measures the oldest event still waiting", async () => {
-    expect(await checkOutboxLag(opsDb)).toBe(0);
+    // Other test files append events while this runs, so "nothing is
+    // waiting" cannot be asked of a shared database: only this event can.
     const occurredAt = new Date(Date.now() - 6 * 60_000);
     await withTenant(a, (tx) =>
       appendEvent(tx, event(`test.${newId()}`), occurredAt),

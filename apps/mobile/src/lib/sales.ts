@@ -35,8 +35,11 @@ export interface LocalSale {
   rejectCode: string | null;
   /** Who made it, as this phone knows them. */
   seller: string | null;
-  /** waiting: on this phone only. synced: the server has it. rejected: a person must look. */
-  sync: "waiting" | "synced" | "rejected";
+  /**
+   * waiting: on this phone only. synced: the server has it. held: the
+   * server keeps it for a manager to accept. rejected: a person must look.
+   */
+  sync: "held" | "rejected" | "synced" | "waiting";
   total: string;
 }
 
@@ -193,6 +196,35 @@ export async function queuedOps(db: Db, limit = 100): Promise<SyncOpWire[]> {
     payload: JSON.parse(row.payload) as unknown,
   }));
 }
+
+/** When the oldest operation still on this phone was made, or null with nothing waiting. */
+export async function oldestQueued(db: Db): Promise<null | string> {
+  const row = await db.get<{ occurred_at: string }>(
+    "SELECT occurred_at FROM ops ORDER BY seq LIMIT 1",
+  );
+  return row?.occurred_at ?? null;
+}
+
+/** How long anything may wait on a phone before the phone says so (design 7.10). */
+const REMIND_AFTER_MS = 24 * 60 * 60_000;
+
+/** Whether sales made more than a day ago are still only on this phone. */
+export async function unsyncedTooLong(
+  db: Db,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const oldest = await oldestQueued(db);
+  return (
+    oldest !== null &&
+    now.getTime() - new Date(oldest).getTime() > REMIND_AFTER_MS
+  );
+}
+
+/** The sales a person must look at: held for a manager, or refused by the server. Newest first. */
+export const attentionSales = async (db: Db): Promise<LocalSale[]> =>
+  (await listSales(db, 500)).filter(
+    (sale) => sale.sync === "held" || sale.sync === "rejected",
+  );
 
 export async function countQueued(db: Db): Promise<number> {
   const row = await db.get<{ n: number }>("SELECT count(*) AS n FROM ops");

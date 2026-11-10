@@ -32,6 +32,7 @@ import {
   unlockWithPin,
   usesBiometrics,
 } from "./staff";
+import { countQueued } from "./sales";
 import { readShop, type Shop, syncNow, type SyncState } from "./sync";
 
 /** The installed build's version, which is what the stores and the API's minimum speak of. */
@@ -364,9 +365,11 @@ export function sync(): Promise<void> {
     do {
       set({ sync: { ...state.sync, running: true } });
       const db = await openDb();
-      // Only a phone registered and approved has anything to sync.
+      // Only a phone registered and approved has anything to sync, unless
+      // it still holds sales: a phone revoked since hands those over to be
+      // held for a manager, whatever its standing (design 7.10).
       const result =
-        state.device?.status === "ACTIVE"
+        state.device?.status === "ACTIVE" || (await countQueued(db)) > 0
           ? await syncNow(db, api)
           : { error: null, ready: state.sync.ready, waiting: 0 };
       // The server refused the phone or the member: ask again where it stands.

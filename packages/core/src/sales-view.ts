@@ -43,7 +43,7 @@ export const zSummaryFilter = z.strictObject({
 export interface SaleRow {
   branchId: string;
   customer: null | string;
-  /** What a person should look at: "NEGATIVE_STOCK", "DISCOUNT_UNAPPROVED", "CLOCK_AHEAD". */
+  /** What a person should look at: "NEGATIVE_STOCK", "DISCOUNT_UNAPPROVED", "CLOCK_AHEAD", "CLOCK_BEHIND". */
   flags: string[];
   id: string;
   kind: "AMOUNT_ONLY" | "BASKET";
@@ -109,6 +109,7 @@ export interface SaleReceiptView {
 
 const FLAG_WORDS: Record<string, string> = {
   CLOCK_AHEAD: "The phone's clock was ahead",
+  CLOCK_BEHIND: "Sold long before the phone sent it",
   DISCOUNT_UNAPPROVED: "Discount over the limit, not approved",
   NEGATIVE_STOCK: "Sold more than the book held",
 };

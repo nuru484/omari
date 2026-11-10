@@ -231,17 +231,17 @@ Where the exit criteria stand (10 Nov 2026): importing 2,000 products takes a fe
 - [~] Sales list and detail on phone and web. Daily summary. API: `GET /v1/businesses/<id>/sales` (by day, branch, way of paying, or only those to look at), `/sales/summary` and `/sales/<saleId>`; a seller reads their own sales, a manager the branch's, and cost shows only to roles that may see it. Web: Sales, with the day's figures above the register, and the sale record; walked at five widths. Phone: Sales lists what this phone sold, today first with the day's total and a seller filter, and each sale opens whole from the phone's own store. Decided: the phone shows its own sales only, and the per-staff split of a day and a staff filter on the web join with reports (7.3). Open: the phone walk **(owner walks)**
 
 ### 3.5 Sync push
-- [ ] Local queue: `op_id`, `seq`, schema version, staff id, `occurred_at`
-- [ ] `POST /v1/sync/push`: per-operation transaction and status, in `seq` order
-- [ ] `sync_op` records, `DUPLICATE` on replay returning the original result
-- [ ] `HELD` for revoked devices and suspended staff or businesses, with a review screen
-- [ ] Needs attention list on phone and web for `REJECTED` and `HELD`
-- [ ] Clock drift rules per design 6.7
-- [ ] Negative stock accepted on sync, flagged `NEGATIVE_ON_SYNC`
+- [x] Local queue: `op_id`, `seq`, schema version, staff id, `occurred_at`. The phone's `ops` table; whoever was active is inside each sale's payload
+- [x] `POST /v1/sync/push`: per-operation transaction and status, in `seq` order
+- [x] `sync_op` records, `DUPLICATE` on replay returning the original result. `sync/offline.e2e.test.ts` loses the answer to every first push and each sale still lands once
+- [~] `HELD` for revoked devices and suspended staff or businesses, with a review screen. Push alone admits a revoked phone, a member since suspended and a suspended business (`admitPush`): nothing is applied, and each operation is kept as `HELD` with what the phone sent (migration `20261110001600_held_operations`). A sale made under a suspended colleague's PIN on a good phone is held the same way, and so is an operation of a kind or version the server does not know (`OPERATION_UNKNOWN`): never dropped. A manager accepts, which applies it exactly as sent, at its own time, under who made it, or rejects with the reason; each decision is made once, audited, and guarded by a trigger so an applied operation never changes. Reviewing uses `sale.approve_override`. A revoked phone that has handed over all it held wipes its store, keeping only its sale counter (S21). Web: Needs attention, under Sales; walked at five widths. Open: a suspended business's own held operations wait until it is restored, since nothing can be changed while suspended; an operator review screen is not built
+- [~] Needs attention list on phone and web for `REJECTED` and `HELD`. Rejected operations keep what was sent and stay on the web list until someone marks them seen. `GET` and `POST /v1/businesses/<id>/sync/attention`. On the phone: Sync, from Home, with what waits and since when, the last sync, Sync now, and each held or rejected sale with what to do. Open: the phone walk **(owner walks)**
+- [x] Clock drift rules per design 6.7. A sale dated more than 10 minutes ahead is flagged `CLOCK_AHEAD`, one dated further back than the offline window `CLOCK_BEHIND`; both keep the phone's time and are reported on the day the server heard of them
+- [x] Negative stock accepted on sync, flagged `NEGATIVE_ON_SYNC`. Built with the ledger (2.3) under the name `NEGATIVE_STOCK`: the stock exception and the sale's flag. S9 runs in `offline.e2e.test.ts`
 - [x] Customer de-duplication with `customer_alias`. Built with 3.2. Sales naming a merged id resolve through `resolveCustomer` once sales name customers (3.4)
-- [ ] Operation upgrade function per schema version, with a test using a frozen v1 payload
-- [ ] Sign-out refused with a non-empty queue. Daily reminder after 24 hours unsynced
-- [ ] Offline window enforcement
+- [x] Operation upgrade function per schema version, with a test using a frozen v1 payload. `upgradeSaleRecord`; the frozen payload is in `sync/routes.test.ts`
+- [~] Sign-out refused with a non-empty queue. Daily reminder after 24 hours unsynced. Sign out syncs first and is refused while anything still waits. Home shows a standing warning once the oldest waiting sale is a day old. Decided: an in-app warning, not a system notification, until the app sends notifications (Phase 6). Open: the phone walk **(owner walks)**
+- [~] Offline window enforcement. The business's window (7 days until settings can change it) travels with each pull; past it the counter stops, `completeSale` refuses, and one sync starts it again. Everything held is kept. Open: the phone walk **(owner walks)**
 
 ### 3.6 Returns
 - [ ] `sale_return`, lines, restock or damaged, `refund` record with method

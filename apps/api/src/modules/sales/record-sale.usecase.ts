@@ -25,8 +25,9 @@ import { sellerOf } from "./seller";
 /** The sale is already on the server: a retry, or the same sale under another operation. */
 export class SaleAlreadyRecorded extends Error {}
 
-/** How far ahead of the server a phone's clock may run before the sale is flagged. */
-const CLOCK_AHEAD_MS = 5 * 60_000;
+/** How far ahead of the server a phone's clock may run before the sale is flagged (design 6.7). */
+const CLOCK_AHEAD_MS = 10 * 60_000;
+const DAY_MS = 24 * 60 * 60_000;
 
 /**
  * Whether a manager approved this sale's discounts (design 6.4). The
@@ -78,6 +79,8 @@ export async function completeSale(
   device: DeviceContext,
   record: SaleRecord2,
   occurredAt: Date,
+  /** A manager accepted this sale after it was held: its seller is taken as they were. */
+  vouched = false,
 ): Promise<void> {
   const { branchId, businessId, deviceId } = device;
   const mismatch = checkSaleRecord2(record);
@@ -107,24 +110,34 @@ export async function completeSale(
       throw new AppError("NOT_FOUND", `a unit of sale ${record.saleId}`);
   }
 
-  const seller = await sellerOf(tx, device, record.staffId);
+  const seller = await sellerOf(tx, device, record.staffId, vouched);
   const customerId = record.customerId
     ? await resolveCustomer(tx, businessId, record.customerId)
     : null;
   if (record.customerId && !customerId)
     throw new AppError("NOT_FOUND", `the customer of sale ${record.saleId}`);
 
+  const settings = await tx.businessSettings.findUnique({
+    select: { discountLimitBp: true, offlineWindowDays: true },
+    where: { businessId },
+  });
+  // A phone's clock is wrong often enough to plan for (design 6.7): a sale
+  // dated ahead of now, or further back than a phone may stay offline, is
+  // flagged, and counts on the day the server heard of it.
+  const received = new Date();
   const flags = new Set<string>();
-  if (occurredAt.getTime() > Date.now() + CLOCK_AHEAD_MS)
+  if (occurredAt.getTime() > received.getTime() + CLOCK_AHEAD_MS)
     flags.add("CLOCK_AHEAD");
+  else if (
+    occurredAt.getTime() <
+    received.getTime() - (settings?.offlineWindowDays ?? 7) * DAY_MS
+  )
+    flags.add("CLOCK_BEHIND");
+  const reportedAt = flags.size > 0 ? received : occurredAt;
   const lines = record.lines.map((line) => ({
     ...line,
     amounts: lineAmounts(line),
   }));
-  const settings = await tx.businessSettings.findUnique({
-    select: { discountLimitBp: true },
-    where: { businessId },
-  });
   const over = lines.some((line) =>
     discountNeedsApproval(
       seller.role,
@@ -164,9 +177,9 @@ export async function completeSale(
   await tx.sale.create({
     data: {
       branchId,
-      businessDate: businessDate(occurredAt),
+      businessDate: businessDate(reportedAt),
       businessId,
-      completedAt: new Date(),
+      completedAt: received,
       createdBy: seller.membershipId,
       customerId,
       deviceId,
@@ -279,5 +292,6 @@ export const recordSale = (
   device: DeviceContext,
   record: SaleRecord,
   occurredAt: Date,
+  vouched = false,
 ): Promise<void> =>
-  completeSale(tx, device, upgradeSaleRecord(record), occurredAt);
+  completeSale(tx, device, upgradeSaleRecord(record), occurredAt, vouched);

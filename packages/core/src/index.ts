@@ -252,6 +252,7 @@ export {
 export {
   checkSaleRecord,
   type DigitalSale,
+  type AttentionRow,
   type DigitalSaleWire,
   type PulledCategory,
   type PulledCustomer,
@@ -266,8 +267,10 @@ export {
   type SyncOpResult,
   type SyncOpStatus,
   type SyncOpWire,
+  zAttentionFilter,
   zDigitalSale,
   zHeartbeat,
+  zOpReview,
   zPullPage,
   zSaleRecord,
   zSyncOp,

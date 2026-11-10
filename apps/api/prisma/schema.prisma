@@ -516,6 +516,8 @@ model Membership {
   person   Person             @relation(fields: [personId], references: [id], onDelete: Restrict)
   branches MembershipBranch[]
   sales    Sale[]
+  syncOps  SyncOp[]           @relation("SyncOpMember")
+  reviewed SyncOp[]           @relation("SyncOpReviewer")
 
   @@id([businessId, id])
   @@unique([businessId, personId])
@@ -1308,17 +1310,31 @@ model ProviderEvent {
 /// What the server decided about each operation a phone pushed. The op id
 /// makes a retried push safe.
 model SyncOp {
-  businessId String       @map("business_id") @db.Uuid
-  opId       String       @map("op_id") @db.Uuid
-  deviceId   String       @map("device_id") @db.Uuid
-  seq        Int
-  type       String       @db.VarChar(40)
-  status     SyncOpStatus
+  businessId    String       @map("business_id") @db.Uuid
+  opId          String       @map("op_id") @db.Uuid
+  deviceId      String       @map("device_id") @db.Uuid
+  seq           Int
+  type          String       @db.VarChar(40)
+  status        SyncOpStatus
   /// The error code for a REJECTED or HELD operation.
-  code       String?      @db.VarChar(60)
-  receivedAt DateTime     @default(now()) @map("received_at") @db.Timestamptz(6)
+  code          String?      @db.VarChar(60)
+  receivedAt    DateTime     @default(now()) @map("received_at") @db.Timestamptz(6)
+  /// Kept for an operation that was not applied (HELD or REJECTED), so a
+  /// person can see what it was and a held one can be applied as it was
+  /// sent (design 7.10). Null for one that was applied.
+  payload       Json?
+  schemaVersion Int?         @map("schema_version")
+  occurredAt    DateTime?    @map("occurred_at") @db.Timestamptz(6)
+  /// Who was signed in on the phone when it was sent.
+  membershipId  String?      @map("membership_id") @db.Uuid
+  /// The manager who accepted, rejected or dismissed it, when, and why.
+  reviewedBy    String?      @map("reviewed_by") @db.Uuid
+  reviewedAt    DateTime?    @map("reviewed_at") @db.Timestamptz(6)
+  reviewNote    String?      @map("review_note") @db.VarChar(300)
 
-  device Device @relation(fields: [businessId, deviceId], references: [businessId, id], onDelete: Restrict)
+  device   Device      @relation(fields: [businessId, deviceId], references: [businessId, id], onDelete: Restrict)
+  member   Membership? @relation("SyncOpMember", fields: [businessId, membershipId], references: [businessId, id], onDelete: Restrict)
+  reviewer Membership? @relation("SyncOpReviewer", fields: [businessId, reviewedBy], references: [businessId, id], onDelete: Restrict)
 
   @@id([businessId, opId])
   @@index([businessId, deviceId, seq])

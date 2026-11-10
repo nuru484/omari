@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  can,
   flagWord,
   type MembershipView,
   methodWord,
@@ -10,13 +11,14 @@ import {
   type TenderMethod,
 } from "@omari/core";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useId, useState } from "react";
 
 import { ListState, Pager, when } from "@/components/business/shared";
 import { money, NativeSelect } from "@/components/catalogue/shared";
 import { BranchSelect, useBranch } from "@/components/stock/shared";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -116,7 +118,9 @@ export function SalesRegister({ me }: { me: MembershipView }) {
   const { name, open } = useBranch(me, picked);
   const [date, setDate] = useState(today);
   const [method, setMethod] = useState<"" | TenderMethod>("");
-  const [flagged, setFlagged] = useState(false);
+  // "Sales to look at" on Needs attention opens the register already narrowed.
+  const asked = useSearchParams().get("flagged") === "1";
+  const [flagged, setFlagged] = useState(asked);
   const [after, setAfter] = useState<string>();
   const found = useSalesQuery({
     businessId,
@@ -139,7 +143,14 @@ export function SalesRegister({ me }: { me: MembershipView }) {
   return (
     <section className="grid gap-4">
       <div className="grid gap-1">
-        <h1 className="type-page-title">Sales</h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="type-page-title">Sales</h1>
+          {can(me.role, "sale.approve_override") ? (
+            <ButtonLink variant="outline" href={`${base}/attention`}>
+              Needs attention
+            </ButtonLink>
+          ) : null}
+        </div>
         <p className="type-help max-w-prose">
           Every sale your phones have sent, newest first. A sale still on a
           phone with no internet appears once that phone syncs.

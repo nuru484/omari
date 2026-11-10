@@ -112,6 +112,11 @@ export const ERRORS = {
   },
   NAME_TAKEN: { message: "That name is already used.", status: 409 },
   NOT_FOUND: { message: "We could not find that.", status: 404 },
+  OPERATION_UNKNOWN: {
+    message:
+      "This was sent by a version of the app the server does not know yet, so it cannot be recorded. It stays held.",
+    status: 422,
+  },
   OFFLINE_WINDOW_EXCEEDED: {
     message:
       "This phone has been offline too long. Connect to the internet to keep selling.",

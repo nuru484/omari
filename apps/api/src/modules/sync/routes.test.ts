@@ -226,9 +226,10 @@ describe("POST /v1/sync/push", () => {
       code: "VALIDATION_FAILED",
       status: "REJECTED",
     });
+    // A kind of operation the server has never heard of is kept, not refused.
     expect(answer(unknown.opId)).toMatchObject({
-      code: "VALIDATION_FAILED",
-      status: "REJECTED",
+      code: "OPERATION_UNKNOWN",
+      status: "HELD",
     });
     expect(await onHand(shop)).toBe(18_000n);
   });
@@ -282,7 +283,7 @@ describe("POST /v1/sync/push", () => {
     expect(await onHand(shop)).toBe(18_000n);
   });
 
-  it("refuses a request with no token, an unknown token, or a revoked phone", async () => {
+  it("refuses a request with no token, an unknown token, or a phone not yet approved", async () => {
     const shop = await createDemoShop(opsDb);
     const body = { ops: [saleOp(shop)] };
     const none = await request(app)
@@ -295,11 +296,111 @@ describe("POST /v1/sync/push", () => {
       .set("Authorization", "Bearer not-a-real-token")
       .send(body)
       .expect(401);
-    const revoked = await createDemoShop(opsDb, { deviceStatus: "REVOKED" });
-    const res = await push(revoked, [saleOp(revoked)]).expect(403);
-    expect(res.body.code).toBe("DEVICE_REVOKED");
     const pending = await createDemoShop(opsDb, { deviceStatus: "PENDING" });
     await push(pending, [saleOp(pending)]).expect(403);
+  });
+
+  it("holds what a revoked phone sends for a manager, and applies none of it", async () => {
+    const revoked = await createDemoShop(opsDb, { deviceStatus: "REVOKED" });
+    const op = saleOp(revoked);
+    const res = await push(revoked, [op]).expect(200);
+    expect(res.body.results).toEqual([
+      { code: "DEVICE_REVOKED", opId: op.opId, status: "HELD" },
+    ]);
+    expect(await onHand(revoked)).toBe(20_000n);
+    // Sent again, it hears the same answer and is kept once.
+    expect((await push(revoked, [op]).expect(200)).body.results).toEqual([
+      { code: "DEVICE_REVOKED", opId: op.opId, status: "HELD" },
+    ]);
+    const kept = await withTenant(revoked.businessId, (tx) =>
+      tx.syncOp.findMany({ where: { opId: op.opId } }),
+    );
+    expect(kept).toMatchObject([
+      {
+        membershipId: revoked.membershipId,
+        payload: { number: op.payload.number, total: "9000" },
+        schemaVersion: 1,
+        status: "HELD",
+      },
+    ]);
+    // Everything else stays shut to it.
+    const pull = await request(app)
+      .get("/v1/sync/pull")
+      .set("Authorization", `Bearer ${revoked.deviceToken}`)
+      .expect(403);
+    expect(pull.body.code).toBe("DEVICE_REVOKED");
+  });
+
+  it("accepts a sale as the first release of the app sent it, to the letter", async () => {
+    const shop = await createDemoShop(opsDb);
+    // Frozen: this is the version 1 payload, byte for byte but for its ids.
+    const frozen = JSON.parse(
+      `{"opId":"${newId()}","seq":1,"type":"sale.record","schemaVersion":1,` +
+        `"occurredAt":"${new Date().toISOString()}","payload":{"saleId":"${newId()}",` +
+        `"number":"K7-900001","lines":[{"id":"${newId()}","variantId":"${shop.variantId}",` +
+        `"name":"Milo 400g","quantity":"3000","unitPrice":"4500","lineTotal":"13500"}],` +
+        `"tenders":[{"id":"${newId()}","method":"CASH","amount":"13500"}],"total":"13500"}}`,
+    ) as unknown;
+    const res = await push(shop, [frozen]).expect(200);
+    expect(res.body.results).toMatchObject([{ status: "APPLIED" }]);
+    expect(await onHand(shop)).toBe(17_000n);
+    const sale = await withTenant(shop.businessId, (tx) =>
+      tx.sale.findFirstOrThrow({ include: { lines: true, tenders: true } }),
+    );
+    expect(sale).toMatchObject({
+      kind: "BASKET",
+      lines: [{ count: 3000n, discount: 0n, factor: 1000n, lineTotal: 13500n }],
+      number: "K7-900001",
+      tenders: [{ amount: 13500n, method: "CASH" }],
+      total: 13500n,
+    });
+  });
+
+  it("holds an operation of a version it does not know, and never drops it", async () => {
+    const shop = await createDemoShop(opsDb);
+    const future = { ...saleOp(shop), schemaVersion: 99 };
+    const unheard = { ...saleOp(shop), type: "stocktake.count" };
+    const res = await push(shop, [future, unheard]).expect(200);
+    expect(res.body.results).toMatchObject([
+      { code: "OPERATION_UNKNOWN", status: "HELD" },
+      { code: "OPERATION_UNKNOWN", status: "HELD" },
+    ]);
+    expect(await onHand(shop)).toBe(20_000n);
+  });
+
+  it("flags a sale dated ahead of now or long before, and counts it on the day it arrived", async () => {
+    const shop = await createDemoShop(opsDb);
+    const MINUTE = 60_000;
+    const DAY = 24 * 60 * MINUTE;
+    const at = (ms: number) => ({
+      ...saleOp(shop),
+      occurredAt: new Date(Date.now() + ms).toISOString(),
+    });
+    const ops = [at(11 * MINUTE), at(9 * MINUTE), at(-8 * DAY), at(-6 * DAY)];
+    await push(shop, ops).expect(200);
+    const sales = await withTenant(shop.businessId, (tx) =>
+      tx.sale.findMany({
+        orderBy: { number: "asc" },
+        select: { businessDate: true, flags: true, occurredAt: true },
+      }),
+    );
+    const day = (date: Date) => date.toISOString().slice(0, 10);
+    const today = day(new Date());
+    expect(sales.map((sale) => sale.flags)).toEqual([
+      ["CLOCK_AHEAD"],
+      [],
+      ["CLOCK_BEHIND"],
+      [],
+    ]);
+    // A wrong clock does not choose the day a sale is reported on.
+    expect(day(sales[0]?.businessDate ?? new Date(0))).toBe(today);
+    expect(day(sales[2]?.businessDate ?? new Date(0))).toBe(today);
+    // A phone a few days offline is believed.
+    expect(day(sales[3]?.businessDate ?? new Date(0))).toBe(
+      day(new Date(Date.now() - 6 * DAY)),
+    );
+    // What the phone said is kept either way.
+    expect(sales[2]?.occurredAt.toISOString()).toBe(ops[2]?.occurredAt);
   });
 
   it("records the sale against whoever was active on the phone", async () => {
@@ -328,7 +429,7 @@ describe("POST /v1/sync/push", () => {
     ]);
   });
 
-  it("refuses a sale by someone who may not sell here, and moves no stock", async () => {
+  it("refuses a sale by someone who may not sell here, holds one by someone suspended, and moves no stock", async () => {
     const shop = await createDemoShop(opsDb);
     const other = await createDemoShop(opsDb);
     const keeper = await addMember(shop, "STOCK_KEEPER");
@@ -342,25 +443,35 @@ describe("POST /v1/sync/push", () => {
       ),
     ).expect(200);
 
-    expect(res.body.results).toMatchObject(
-      Array.from({ length: 5 }, () => ({
-        code: "FORBIDDEN",
-        status: "REJECTED",
-      })),
-    );
+    // Someone suspended did sell: a manager decides what to make of it.
+    expect(
+      (res.body.results as SyncOpResult[]).map((result) => [
+        result.status,
+        result.code,
+      ]),
+    ).toEqual([
+      ["REJECTED", "FORBIDDEN"],
+      ["HELD", "FORBIDDEN"],
+      ["REJECTED", "FORBIDDEN"],
+      ["REJECTED", "FORBIDDEN"],
+      ["REJECTED", "FORBIDDEN"],
+    ]);
     expect(await onHand(shop)).toBe(20_000n);
   });
 
-  it("refuses a business that is not approved (INV-15)", async () => {
+  it("refuses a business that is not approved (INV-15), and holds a suspended one's sales", async () => {
     const draft = await createDemoShop(opsDb, { businessStatus: "IN_REVIEW" });
     const res = await push(draft, [saleOp(draft)]).expect(403);
     expect(res.body.code).toBe("BUSINESS_NOT_APPROVED");
     const suspended = await createDemoShop(opsDb, {
       businessStatus: "SUSPENDED",
     });
-    const held = await push(suspended, [saleOp(suspended)]).expect(403);
-    expect(held.body.code).toBe("BUSINESS_SUSPENDED");
+    const held = await push(suspended, [saleOp(suspended)]).expect(200);
+    expect(held.body.results).toMatchObject([
+      { code: "BUSINESS_SUSPENDED", status: "HELD" },
+    ]);
     expect(await onHand(draft)).toBe(20_000n);
+    expect(await onHand(suspended)).toBe(20_000n);
   });
 
   it("refuses a body that is not a batch", async () => {
@@ -467,7 +578,7 @@ describe("GET /v1/sync/pull", () => {
       me: shop.membershipId,
       more: false,
       reset: true,
-      settings: { discountLimitBp: 500 },
+      settings: { discountLimitBp: 500, offlineWindowDays: 7 },
       // Nobody has set a PIN yet, so nobody can be switched to.
       staff: [],
     });

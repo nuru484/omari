@@ -15,6 +15,7 @@ import { addItem, changeLine, readCounter } from "../../lib/counter";
 import { changeDraft, local, sync, useLocal } from "../../lib/runtime";
 import { Banknote, Camera } from "../../ui/icons";
 import {
+  Banner,
   Button,
   Empty,
   Field,
@@ -141,7 +142,11 @@ export default function Sell() {
                 : `Charge ${Money.format(totals.total)}`
             }
             disabledReason={
-              lines.length === 0 ? "Tap an item to add it." : undefined
+              counter.stopped
+                ? "Connect to the internet to keep selling."
+                : lines.length === 0
+                  ? "Tap an item to add it."
+                  : undefined
             }
             onPress={() => {
               void changeDraft((current) => ({
@@ -172,6 +177,12 @@ export default function Sell() {
         </View>
       }
     >
+      {counter.stopped ? (
+        <Banner
+          tone="warning"
+          text="This phone has been offline too long, so selling has stopped. Connect to the internet and pull down to sync. Everything on this phone is kept."
+        />
+      ) : null}
       <Field
         label="Find an item"
         value={text}

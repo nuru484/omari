@@ -116,7 +116,7 @@ describe("a phone selling for cash", () => {
     });
   });
 
-  it("a phone whose token is revoked keeps its sales and says why", async () => {
+  it("a revoked phone hands its sales over to be held, and says why it stopped", async () => {
     const shop = await createDemoShop(opsDb);
     const phone = await testDb();
     const api = createApi({
@@ -134,9 +134,24 @@ describe("a phone selling for cash", () => {
       data: { status: "REVOKED" },
       where: { id: shop.deviceId },
     });
+    // The sale left the phone: the server holds it for a manager (S21).
     expect(await syncNow(phone, api)).toMatchObject({
       error: "DEVICE_REVOKED",
-      waiting: 1,
+      waiting: 0,
     });
+    // Having handed everything over, the phone keeps none of the business.
+    expect(await listSales(phone)).toEqual([]);
+    expect(await listVariants(phone)).toEqual([]);
+    expect(
+      await withTenant(shop.businessId, (tx) =>
+        tx.syncOp.findMany({ select: { code: true, status: true } }),
+      ),
+    ).toEqual([{ code: "DEVICE_REVOKED", status: "HELD" }]);
+    const position = await withTenant(shop.businessId, (tx) =>
+      tx.stockPosition.findFirstOrThrow({
+        where: { variantId: shop.variantId },
+      }),
+    );
+    expect(position.onHand).toBe(20_000n);
   });
 });

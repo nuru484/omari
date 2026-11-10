@@ -4,7 +4,7 @@ import { z } from "zod";
 import { type Api, ApiError } from "./api";
 import type { Db } from "./db/db";
 import { getMeta, setMeta } from "./db/schema";
-import { DISCOUNT_LIMIT } from "./counter";
+import { DISCOUNT_LIMIT, LAST_SYNC, OFFLINE_WINDOW } from "./counter";
 import { settleCustomer } from "./customers";
 import { countQueued, queuedOps } from "./sales";
 import { saveStaff } from "./staff";
@@ -52,7 +52,9 @@ export async function pushQueue(db: Db, api: Api): Promise<number> {
           await db.run(
             "UPDATE sales SET sync = ?, reject_code = ? WHERE id = ?",
             [
-              done ? "synced" : "rejected",
+              // Held is final for the phone too: the sale is with the
+              // server now, waiting for a manager to accept it.
+              done ? "synced" : answer.status === "HELD" ? "held" : "rejected",
               done ? null : (answer.code ?? "INTERNAL"),
               saleId,
             ],
@@ -62,6 +64,29 @@ export async function pushQueue(db: Db, api: Api): Promise<number> {
     // No answer for anything sent: stop rather than send the same batch forever.
     if (settled === 0) return countQueued(db);
   }
+}
+
+/**
+ * Forgets the business: its catalogue, customers, staff and sales, and
+ * where the last sync stood. The sale counter is kept, so a number this
+ * install has used is never issued again.
+ */
+export async function wipeStore(db: Db): Promise<void> {
+  await db.tx(async () => {
+    for (const table of [
+      "sale_lines",
+      "sales",
+      "ops",
+      "units",
+      "variants",
+      "products",
+      "categories",
+      "customers",
+      "staff",
+    ])
+      await db.exec(`DELETE FROM ${table}`);
+    await db.exec("DELETE FROM meta WHERE key <> 'sale_counter'");
+  });
 }
 
 export interface Shop {
@@ -197,6 +222,11 @@ export async function pullChanges(db: Db, api: Api): Promise<void> {
       };
       await setMeta(db, "shop", JSON.stringify(shop));
       await setMeta(db, DISCOUNT_LIMIT, String(page.settings.discountLimitBp));
+      await setMeta(
+        db,
+        OFFLINE_WINDOW,
+        String(page.settings.offlineWindowDays),
+      );
       await saveStaff(db, page.me, page.staff);
       await keep(db, page);
       await setMeta(db, CURSOR, page.cursor);
@@ -224,11 +254,17 @@ export interface SyncState {
  * One round: push first, so the stock pulled afterwards already counts this
  * phone's sales. Never throws: offline is a normal state.
  */
-export async function syncNow(db: Db, api: Api): Promise<SyncState> {
+export async function syncNow(
+  db: Db,
+  api: Api,
+  now: Date = new Date(),
+): Promise<SyncState> {
   let error: string | null = null;
   try {
     await pushQueue(db, api);
     await pullChanges(db, api);
+    // The offline window is counted from here (design 6.2).
+    await setMeta(db, LAST_SYNC, now.toISOString());
   } catch (caught) {
     error =
       caught instanceof ApiError &&
@@ -236,6 +272,11 @@ export async function syncNow(db: Db, api: Api): Promise<SyncState> {
         ? caught.code
         : "INTERNAL";
   }
+  // A revoked phone that has handed over everything it held keeps none of
+  // the business's data (design 7.10, S21). While anything still waits,
+  // nothing is wiped: an accepted sale is never lost.
+  if (error === "DEVICE_REVOKED" && (await countQueued(db)) === 0)
+    await wipeStore(db);
   return {
     error,
     ready: (await getMeta(db, PULLED)) !== null,

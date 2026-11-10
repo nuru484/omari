@@ -17,6 +17,21 @@ export function lastCode(phone: string): string {
   return code;
 }
 
+/**
+ * Asks for a sign-up code for a number nobody has. The test database is
+ * never emptied, so now and then a random number is somebody's already,
+ * and sign-up texts those no code: another number is drawn.
+ */
+export async function freshPhone(
+  ask: (phone: string) => Promise<unknown>,
+): Promise<string> {
+  for (let tries = 0; ; tries++) {
+    const phone = newPhone();
+    await ask(phone);
+    if (sentSms.some((sms) => sms.to === phone) || tries === 4) return phone;
+  }
+}
+
 export const wrongCode = (code: string): string =>
   code === "000000" ? "000001" : "000000";
 
@@ -49,12 +64,13 @@ export function caller(app: Express, headers: Record<string, string> = {}) {
 
 /** A person signed up through the API, on one phone. */
 export async function signedUp(app: Express): Promise<TestPerson> {
-  const phone = newPhone();
   const installationId = randomUUID();
   const anyone = caller(app);
-  await anyone
-    .post("/auth/otp", { installationId, phone, purpose: "SIGN_UP" })
-    .expect(202);
+  const phone = await freshPhone((number) =>
+    anyone
+      .post("/auth/otp", { installationId, phone: number, purpose: "SIGN_UP" })
+      .expect(202),
+  );
   const response = await anyone
     .post("/auth/sign-up", {
       code: lastCode(phone),

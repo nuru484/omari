@@ -5,6 +5,7 @@ import { type Href, router } from "expo-router";
 import { roleWord } from "../lib/manage";
 import { placeFor } from "../lib/onboarding";
 import {
+  local,
   lock,
   session,
   sync,
@@ -26,7 +27,12 @@ import {
   ReceiptText,
   ShieldCheck,
 } from "../ui/icons";
-import { listVariants } from "../lib/sales";
+import {
+  attentionSales,
+  countQueued,
+  listVariants,
+  unsyncedTooLong,
+} from "../lib/sales";
 import { Banner, Body, Row, Screen, SectionTitle } from "../ui/kit";
 import { useActsAsSelf } from "../ui/manage";
 
@@ -42,13 +48,25 @@ function syncLine(
   return state.error ? "Could not sync. Pull down to try again." : "Up to date";
 }
 
-async function signOut(waiting: number) {
+/**
+ * Signing out is refused while anything waits on this phone (design 7.10):
+ * a sale the cashier saw complete must reach the server first.
+ */
+async function signOut() {
+  await sync();
+  const waiting = await local(countQueued);
+  if (waiting > 0) {
+    await confirm({
+      title: "Sync before you sign out",
+      body: `${String(waiting)} ${waiting === 1 ? "sale is" : "sales are"} still only on this phone. Connect to the internet and let Omari sync, then sign out.`,
+      confirm: "OK",
+      cancel: "Close",
+    });
+    return;
+  }
   const sure = await confirm({
     title: "Sign out of Omari?",
-    body:
-      waiting > 0
-        ? `${String(waiting)} sales on this phone are still waiting to sync. They are kept and sync after you sign in again.`
-        : "You will need your phone number and password to sign in again.",
+    body: "You will need your phone number and password to sign in again.",
     confirm: "Sign out",
     cancel: "Stay signed in",
   });
@@ -128,6 +146,8 @@ export default function Home() {
     self && me ? MANAGE.filter((item) => can(me.role, item.permission)) : [];
   // Nothing to sell yet: whoever may add products is shown how.
   const held = useLocal(listVariants);
+  const late = useLocal(unsyncedTooLong);
+  const toLookAt = useLocal(attentionSales)?.length ?? 0;
   const starting =
     held?.length === 0 &&
     manageable.some((item) => item.permission === "catalogue.manage");
@@ -161,7 +181,28 @@ export default function Home() {
           }}
         />
       ) : null}
-      <Body muted>{syncLine(online, state)}</Body>
+      {/* Uninstalling cannot be stopped, so the phone says it plainly (design 7.10). */}
+      {late ? (
+        <Banner
+          tone="warning"
+          text="Sales made more than a day ago are still only on this phone. Connect to the internet so they are not lost."
+          actionLabel="Sync now"
+          onAction={() => {
+            void sync();
+          }}
+        />
+      ) : null}
+      <Row
+        title="Sync"
+        detail={
+          toLookAt > 0
+            ? `${syncLine(online, state)}. ${String(toLookAt)} to look at`
+            : syncLine(online, state)
+        }
+        onPress={() => {
+          router.push("/sync");
+        }}
+      />
       {sells ? (
         <>
           <Row
@@ -243,7 +284,7 @@ export default function Home() {
             icon={LogOut}
             title="Sign out"
             onPress={() => {
-              void signOut(state.waiting);
+              void signOut();
             }}
           />
         </>

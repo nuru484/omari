@@ -1476,7 +1476,7 @@ O Owner, M Manager, C Cashier, S Stock keeper. Scope is the member's branches, e
 | `sale.view_own` | yes | yes | yes | no |
 | `sale.view_all` | yes | yes | no | no |
 | `sale.discount_within_limit` | yes | yes | yes | no |
-| `sale.discount_any`, `sale.approve_override` | yes | yes | no | no |
+| `sale.discount_any`, `sale.approve_override` (also accepts or rejects held operations, 7.10) | yes | yes | no | no |
 | `sale.return_within_limit` | yes | yes | yes | no |
 | `sale.return_any` | yes | yes | no | no |
 | `sale.attach_details` | yes | yes | yes | no |

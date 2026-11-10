@@ -6,3 +6,4 @@ export {
   SaleAlreadyRecorded,
 } from "./record-sale.usecase";
 export { salesRoutes } from "./routes";
+export { SellerNotActive } from "./seller";

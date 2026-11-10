@@ -10,10 +10,19 @@ import {
 } from "@omari/core";
 import type { z } from "zod";
 
-import type { DeviceContext } from "../devices";
+import type { Prisma } from "../../../generated/prisma/client";
+import type { DeviceContext, HoldReason } from "../devices";
 import { saveCustomer } from "../customers";
-import { completeSale, recordSale, SaleAlreadyRecorded } from "../sales";
+import {
+  completeSale,
+  recordSale,
+  SaleAlreadyRecorded,
+  SellerNotActive,
+} from "../sales";
 import { isUniqueViolation, type Tx, withTenant } from "../../platform/db";
+
+/** The phone sent a kind or a version of operation this server does not know. */
+export class OperationUnknown extends Error {}
 
 type Op = z.output<typeof zSyncOp>;
 
@@ -54,6 +63,16 @@ const remember = (
       seq: op.seq,
       status,
       type: op.type,
+      // What was not applied is kept as it was sent, for a person to see
+      // and, when held, to apply later exactly as it was (design 7.10).
+      ...(status === "HELD" || status === "REJECTED"
+        ? {
+            membershipId: device.membershipId,
+            occurredAt: new Date(op.occurredAt),
+            payload: (op.payload ?? null) as Prisma.InputJsonValue,
+            schemaVersion: op.schemaVersion,
+          }
+        : {}),
     },
   });
 
@@ -61,7 +80,7 @@ const remember = (
 async function settle(
   device: DeviceContext,
   op: Op,
-  status: "DUPLICATE" | "REJECTED",
+  status: "DUPLICATE" | "HELD" | "REJECTED",
   code?: ErrorCode,
 ): Promise<SyncOpResult> {
   await withTenant(device.businessId, (tx) =>
@@ -114,6 +133,7 @@ async function saleRecord(
   tx: Tx,
   device: DeviceContext,
   op: Op,
+  vouched: boolean,
 ): Promise<Told> {
   const unknown = () =>
     new AppError("VALIDATION_FAILED", `sale.record ${op.opId}`);
@@ -121,20 +141,32 @@ async function saleRecord(
   if (op.schemaVersion === 1) {
     const old = zSaleRecord.safeParse(op.payload);
     if (!old.success) throw unknown();
-    await recordSale(tx, device, old.data, at);
+    await recordSale(tx, device, old.data, at, vouched);
   } else if (op.schemaVersion === SALE_RECORD_VERSION) {
     const record = zSaleRecord2.safeParse(op.payload);
     if (!record.success) throw unknown();
-    await completeSale(tx, device, record.data, at);
-  } else throw unknown();
+    await completeSale(tx, device, record.data, at, vouched);
+  } else throw new OperationUnknown();
   return {};
 }
 
-async function apply(tx: Tx, device: DeviceContext, op: Op): Promise<Told> {
-  if (op.type === "sale.record") return saleRecord(tx, device, op);
+/**
+ * Applies one operation inside the caller's transaction. `vouched` is a
+ * manager accepting an operation that was held: the member who made it is
+ * taken as they were when they made it.
+ */
+export async function applyOp(
+  tx: Tx,
+  device: DeviceContext,
+  op: Op,
+  vouched = false,
+): Promise<Told> {
+  if (op.type === "sale.record") return saleRecord(tx, device, op, vouched);
   if (op.type === "customer.upsert" && op.schemaVersion === 1)
     return upsertCustomer(tx, device, op);
-  throw new AppError("VALIDATION_FAILED", `unknown operation ${op.type}`);
+  // A newer app than this server, or a kind it has never heard of: kept,
+  // never dropped.
+  throw new OperationUnknown();
 }
 
 /**
@@ -168,7 +200,7 @@ async function applyOne(
   if (known) return { ...known, ...(await toldAgain(device, op)) };
   try {
     const told = await withTenant(device.businessId, async (tx) => {
-      const said = await apply(tx, device, op);
+      const said = await applyOp(tx, device, op);
       await remember(tx, device, op, "APPLIED");
       return said;
     });
@@ -176,6 +208,12 @@ async function applyOne(
   } catch (error) {
     if (error instanceof SaleAlreadyRecorded)
       return settle(device, op, "DUPLICATE");
+    // Sold by someone since suspended, or sent in a shape this server
+    // does not know: a manager decides (design 7.10).
+    if (error instanceof SellerNotActive)
+      return settle(device, op, "HELD", "FORBIDDEN");
+    if (error instanceof OperationUnknown)
+      return settle(device, op, "HELD", "OPERATION_UNKNOWN");
     if (isUniqueViolation(error)) {
       // Either this operation or its sale landed while this one ran, or the
       // sale number belongs to a different sale.
@@ -197,13 +235,23 @@ async function applyOne(
  * Applies a pushed batch: each operation in its own transaction, in the
  * device's order, each with a final answer. One bad operation never sinks
  * the rest, and a retry of any of them changes nothing (design 7.10).
+ *
+ * With `hold`, the phone was revoked, its member suspended or its business
+ * suspended: nothing is applied, and every operation is kept for a manager
+ * to accept or reject.
  */
 export async function applyOps(
   device: DeviceContext,
   ops: readonly Op[],
+  hold: HoldReason | null = null,
 ): Promise<SyncOpResult[]> {
   const results: SyncOpResult[] = [];
   for (const op of [...ops].sort((a, b) => a.seq - b.seq))
-    results.push(await applyOne(device, op));
+    results.push(
+      hold
+        ? ((await decided(device, op.opId)) ??
+            (await settle(device, op, "HELD", hold)))
+        : await applyOne(device, op),
+    );
   return results;
 }
