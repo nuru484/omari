@@ -4,6 +4,7 @@ import { createApp } from "./app";
 import { env } from "./platform/config";
 import { appDb, opsDb } from "./platform/db";
 import { logger, reportError } from "./platform/logging";
+import { mountRoutes } from "./routes";
 
 let stopping = false;
 
@@ -18,6 +19,7 @@ const withTimeout = <T>(work: Promise<T>, ms: number) =>
   ]);
 
 const app = createApp({
+  mount: mountRoutes,
   ready: async () => {
     if (stopping) return false;
     await withTimeout(appDb.$queryRaw`SELECT 1`, 2_000);

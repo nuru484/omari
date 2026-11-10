@@ -1,0 +1,58 @@
+/**
+ * The API address comes from the environment: apps/mobile/.env locally (see
+ * .env.example), eas.json per build profile. Left empty, a development build
+ * uses the API on the machine that serves its JavaScript.
+ */
+const VARIANTS = {
+  development: { name: "Omari Dev", suffix: ".dev" },
+  preview: { name: "Omari Preview", suffix: ".preview" },
+  production: { name: "Omari", suffix: "" },
+};
+// Each variant has its own identifier, so a test build installs beside the
+// real app and can never be mistaken for it (design 3.4).
+const variant = VARIANTS[process.env.APP_VARIANT] ?? VARIANTS.development;
+const id = `app.omari.merchant${variant.suffix}`;
+
+export default () => ({
+  name: variant.name,
+  slug: "omari",
+  version: "0.1.0",
+  // A JavaScript update reaches only builds of the same version.
+  runtimeVersion: { policy: "appVersion" },
+  orientation: "portrait",
+  scheme: "omari",
+  userInterfaceStyle: "light",
+  ios: { bundleIdentifier: id, supportsTablet: false },
+  android: {
+    package: id,
+    // Sales and customer records stay off device backups. A restored
+    // database would also arrive without its SecureStore key.
+    allowBackup: false,
+    predictiveBackGestureEnabled: false,
+    permissions: [
+      "android.permission.INTERNET",
+      "android.permission.ACCESS_NETWORK_STATE",
+    ],
+  },
+  plugins: [
+    "expo-router",
+    ["expo-splash-screen", { backgroundColor: "#FFFFFF" }],
+    ["expo-sqlite", { useSQLCipher: true }],
+    "expo-secure-store",
+    [
+      "expo-build-properties",
+      {
+        android: {
+          minSdkVersion: 24,
+          // Phones in the market are ARM; dropping x86 roughly halves the APK.
+          buildArchs: ["armeabi-v7a", "arm64-v8a"],
+          enableMinifyInReleaseBuilds: true,
+          enableShrinkResourcesInReleaseBuilds: true,
+          // The local API is plain http on the LAN; release builds use https.
+          usesCleartextTraffic: variant.suffix === ".dev",
+        },
+      },
+    ],
+  ],
+  experiments: { typedRoutes: true, reactCompiler: true },
+});

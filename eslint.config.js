@@ -45,11 +45,12 @@ export default tseslint.config(
     },
   },
   {
+    files: ["apps/{web,mobile}/**/*.{ts,tsx}"],
+    extends: [reactHooks.configs.flat.recommended],
+  },
+  {
     files: ["apps/web/**/*.{ts,tsx}"],
-    extends: [
-      reactHooks.configs.flat.recommended,
-      nextPlugin.configs["core-web-vitals"],
-    ],
+    extends: [nextPlugin.configs["core-web-vitals"]],
     settings: { next: { rootDir: "apps/web" } },
   },
   {

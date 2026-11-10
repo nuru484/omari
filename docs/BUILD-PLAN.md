@@ -9,6 +9,7 @@ Companion to `SYSTEM-DESIGN.md` v0.1. That document says what the system is. Thi
 | Ordering rule | A phase may not start until the previous phase's exit criteria pass. Within a phase, work packages are ordered by dependency |
 | Sessions | Each numbered work package, or a small group of them, is one working session. Push at the end of a milestone, update the handoff memory, and start fresh |
 | Status marker | `[ ]` not started, `[~]` in progress, `[x]` done and exit criteria met |
+| Where it runs | Everything is built and tested locally (local Postgres, Redis, API, web, and phones on the local network) until the owner calls for deployment (10 Nov 2026). Hosting, staging, store and monitoring-account work is collected in 9.0 and blocks no earlier phase |
 | Owner labels | **(client)** the client acts, **(owner)** the technical owner acts. Unlabelled items are build work |
 
 ---
@@ -48,7 +49,6 @@ This applies to **every** item in this plan. An item is not done until all of it
 - [ ] Lawyer answers the rest of design 1.8 enough to proceed: data protection registration, controller split, hosting location, consent wording **(client)**
 - [x] Provider: Paystack (9 Nov 2026). Whether it passes 8.2 is OPEN-2, proved in 0.2
 - [ ] Domain purchased (OPEN-6) **(client)**
-- [ ] Hosting accounts created in the client's name, owner invited: Neon, server, Vercel, R2, Redis, Sentry, Expo, PostHog **(client)**
 - [ ] Apple Developer and Google Play access granted to the owner **(client)**
 - [ ] OMARI sender ID application submitted to the SMS providers **(client)**
 
@@ -73,7 +73,7 @@ This applies to **every** item in this plan. An item is not done until all of it
 - [x] `Money` and `Quantity` with property tests. No float paths. Price times quantity rounds half away from zero, so a negated line gives the negated amount
 - [x] Error code catalogue
 - [x] Zod base schemas: ids, phone, money string, quantity string
-- [ ] Verified to run under Hermes on a real phone, not only Node (with 0.7)
+- [ ] Verified to run under Hermes on a real phone, not only Node: open Phone checks in the development build (RUNNING.md 4) **(owner walks)**. The Android bundle compiles to Hermes bytecode, and Expo's Babel leaves BigInt `**` alone (10 Nov 2026)
 - [x] Merchant code (Luhn), sale code and token generators
 
 ### 0.5 API foundation
@@ -85,28 +85,26 @@ This applies to **every** item in this plan. An item is not done until all of it
 - [x] Outbox, relay, BullMQ, schedule writer, dead-letter alerting. `omari_app` may only insert outbox rows; the relay runs as `omari_ops`
 - [x] Audit module. `omari_app` has no `UPDATE` or `DELETE` on `audit_event`
 - [x] Idempotency middleware
-- [~] Docker image, staging deploy, migration on deploy. Image built and run locally, migrations run from it. Staging waits for the hosting accounts in 0.1 **(client)**, and the deploy script is written against that server
+- [x] Docker image built and run locally, migrations run from it. Deploying it is in 9.0
 
 ### 0.6 Web foundation
 - [x] Next.js, RTK Query, Tailwind, the kit copied and cleaned of Docavra identifiers. Next.js 16.4, React 19.3, Tailwind 4.3, Base UI 1.9. Tokens from UI-SPEC 3.1 with a derived dark theme, every text pair at AA. API errors map to the core catalogue's messages (`src/lib/api-error.ts`). Kit reference at `/app/kit` (UI-SPEC item 2), error set (item 4), payment link not found (item 5). Walked at 1440, 1024, 768, 390 and 344, light and dark (10 Nov 2026)
 - [x] Route groups `(owner)`, `(console)`, `(pay)`, `(legal)` with separate root layouts, under `/app`, `/console`, `/pay` and `/`. Per-request CSP nonce in `src/proxy.ts`
-- [ ] Host routing (`app.`, `console.`, `pay.` and the bare domain, design 3.5) in `src/proxy.ts`, once the domain exists (OPEN-6) **(client)**
-- [ ] Vercel project for `apps/web`, staging environment. Waits for the hosting accounts in 0.1 **(client)**
-- [ ] Sentry and PostHog on the web, with the client's accounts
 
 ### 0.7 Mobile foundation
-- [ ] Expo app with Expo Router, SQLCipher through `expo-sqlite`, migrations, SecureStore key, `allowBackup: false`
-- [ ] EAS profiles `development`, `preview`, `production`
-- [ ] Development build installed on low-end Android, mid-range Samsung and iPhone. iPhone registered through `eas device:create`
-- [ ] Vitest on `src/lib` with the Node SQLite shim
-- [ ] Sentry, app version gate from the API
+- [x] Expo 58 app with Expo Router, SQLCipher through `expo-sqlite`, migrations by `PRAGMA user_version`, a random 256-bit key in SecureStore, `allowBackup: false`. The app refuses to open a store that is not encrypted
+- [x] EAS profiles `development`, `preview`, `production` in `eas.json`, each with its own app identifier. Builds are made locally for now
+- [ ] Development build installed on low-end Android and mid-range Samsung from a local build, and Phone checks all passed **(owner walks)**. The iPhone build needs the Apple account and is in 9.0
+- [x] Vitest on `src/lib` with the Node SQLite shim
+- [x] App version gate from the API: `GET /v1/app-config` reports `MIN_APP_VERSION`, the phone remembers it so the gate holds offline, and the comparison lives in `packages/core`. Every call carries `X-App-Version`; refusing digital sales on it arrives with digital sales (0.8)
+- [x] App kit (UI-SPEC item 1) for the foundation set: screen, buttons, field, banner, status badges, money line, card, row, empty, loading, toast, confirmation sheet. Counter components (number pad, product row, basket footer, scanner, stepper, tab bar) arrive with their screens. Update required (item 3) as a banner and a screen
 
 ### 0.8 Walking skeleton
 - [ ] A seeded business and product. The phone records a cash sale in SQLite, queues it, pushes it. The server applies it in a tenant-scoped transaction and writes a movement
 - [ ] The same in airplane mode: queues, then pushes on reconnect
-- [ ] The phone creates a digital sale. Its QR opens the staging payment page, the memory provider confirms by a signed event, and the phone shows Paid
+- [ ] The phone creates a digital sale. Its QR opens the local payment page, the memory provider confirms by a signed event, and the phone shows Paid
 
-**Exit criteria:** provider answers are written and the decision point passed. Legal go-ahead for the model is recorded. The walking skeleton works on all three phones against staging. Environments are separate and secrets are managed.
+**Exit criteria:** provider answers are written and the decision point passed. Legal go-ahead for the model is recorded. The walking skeleton works on the Android phones against the local API. Secrets stay out of the repository.
 
 ---
 
@@ -488,6 +486,15 @@ This applies to **every** item in this plan. An item is not done until all of it
 **Goal:** ready for real merchants and real money.
 
 **Source gate:** "First pilot release: Stages 1 to 4, following partner validation in Stage 0."
+
+### 9.0 Deployment **(owner calls it; client supplies accounts)**
+Deferred from earlier phases. None of it starts until the owner says the project is deploying.
+- [ ] Hosting accounts in the client's name, owner invited: Neon, server, Vercel, R2, Redis, Sentry, Expo, PostHog **(client)**
+- [ ] Separate staging and production environments, managed secrets
+- [ ] API and worker: deploy script, migration on deploy, staging then production
+- [ ] Vercel project for `apps/web`. Host routing for `app.`, `console.`, `pay.` and the bare domain (design 3.5) in `src/proxy.ts`, once the domain exists (OPEN-6)
+- [ ] Sentry on API, web and mobile, PostHog on web and mobile, with the client's accounts
+- [ ] EAS cloud builds, the iPhone development build (`eas device:create`), and the walking skeleton on all three phones against staging
 
 ### 9.1 Hardening
 - [ ] Load test at design 1.4's burst numbers on staging

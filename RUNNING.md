@@ -6,8 +6,9 @@
 - PostgreSQL 17 or newer (`transaction_timeout`), with a superuser for the one-time setup
 - Redis 6.2 or newer
 - Docker, only to build the API image
+- For the phone app: an Android phone on the same Wi-Fi, and to make its development build either JDK 17 with the Android SDK on this machine, or an Expo account for a cloud build
 
-The mobile section arrives with its Phase 0 work package (0.7).
+Everything runs on this machine. Phones join over the same Wi-Fi.
 
 ## 1. Install
 
@@ -65,7 +66,37 @@ npm run web                              # web on :3000
 
 Each group has its own root layout, so moving between groups is a full page load. The browser calls `/api/v1/...` on its own host and Next forwards it to `API_INTERNAL_URL`. `src/proxy.ts` sets a per-request CSP nonce, so every page renders on request. Before a push that touches the web, run `npx next build` in `apps/web` once: the gate does not build.
 
-## 4. Checks
+## 4. Mobile app
+
+The phone runs a development build: the app with its native parts (SQLCipher, SecureStore), which loads its JavaScript from this machine.
+
+1. Start the API (section 2) and the bundler:
+
+   ```bash
+   npm run mobile        # expo start --dev-client --lan
+   ```
+
+   Leave `EXPO_PUBLIC_API_URL` unset in `apps/mobile/.env`: the app then calls the API on the machine that serves its JavaScript, at port 4000. Check from the phone's browser that `http://<machine LAN IP>:4000/health` answers.
+
+2. Install the development build on the phone. Once, and again after any native change (a new native package, `app.config.js`):
+
+   ```bash
+   cd apps/mobile
+   npx expo run:android --device                                    # phone on USB with USB debugging; needs JDK 17 and the Android SDK
+   npx eas-cli build --platform android --profile development --local   # same requirements, gives an APK to copy to other phones
+   ```
+
+   It installs as "Omari Dev" (`app.omari.merchant.dev`), beside any other variant.
+
+3. Open Omari Dev. If it does not find the bundler, choose Enter URL manually and give `http://<machine LAN IP>:8081`.
+
+4. On Home, open Phone checks. Every line must say Passed: the encrypted store, the sale rules on the phone's own engine, and the server. Kit reference shows each component in each state.
+
+To see the update gate: set `MIN_APP_VERSION=9.0.0` in `apps/api/.env`, restart the API, pull down on Home. The banner appears and stays through airplane mode. Set it back to `0.0.0` and pull again to clear it.
+
+Tests cover `src/lib` only, on Node's SQLite. Screens and native modules are walked on the phone.
+
+## 5. Checks
 
 ```bash
 npm run gate        # format and lint on files changed since the upstream, typecheck, layer rules, affected tests
@@ -77,8 +108,9 @@ A release looks up the record by the commit's tree: `ls ~/.cache/omari/green/$(g
 
 ## Workspaces
 
-| Path            | Package       | What it is                                                                                                                   |
-| --------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `packages/core` | `@omari/core` | Money, quantity, error codes, base Zod schemas, code generators. Pure TypeScript: runs in Node and under Hermes on the phone |
-| `apps/api`      | `@omari/api`  | Express API and BullMQ worker, Prisma schema and migrations                                                                  |
-| `apps/web`      | `@omari/web`  | Next.js web: owner web, operator console, payment page, landing and legal pages, on the kit from Docavra                     |
+| Path            | Package         | What it is                                                                                                                   |
+| --------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `packages/core` | `@omari/core`   | Money, quantity, error codes, base Zod schemas, code generators. Pure TypeScript: runs in Node and under Hermes on the phone |
+| `apps/api`      | `@omari/api`    | Express API and BullMQ worker, Prisma schema and migrations                                                                  |
+| `apps/mobile`   | `@omari/mobile` | Expo app for merchants: encrypted local store, API client, update gate, kit                                                  |
+| `apps/web`      | `@omari/web`    | Next.js web: owner web, operator console, payment page, landing and legal pages, on the kit from Docavra                     |

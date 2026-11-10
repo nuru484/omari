@@ -1,3 +1,4 @@
+import { zAppVersion } from "@omari/core";
 import { z } from "zod";
 
 const optional = <T extends z.ZodType>(schema: T) =>
@@ -11,6 +12,8 @@ const Env = z.object({
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .default("info"),
+  /** The oldest app version still served; raised when a release must be left behind. */
+  MIN_APP_VERSION: zAppVersion.default("0.0.0"),
   NODE_ENV: z
     .enum(["development", "test", "production"])
     .default("development"),

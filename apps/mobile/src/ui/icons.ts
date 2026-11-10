@@ -1,0 +1,17 @@
+// One import per icon. The package's main entry carries all 1,500 icons and
+// the phone's bundler keeps whatever a module imports, so screens take their
+// icons from here and a new one is added as a line below.
+export { default as ChevronLeft } from "lucide-react-native/icons/chevron-left";
+export { default as ChevronRight } from "lucide-react-native/icons/chevron-right";
+export { default as CircleAlert } from "lucide-react-native/icons/circle-alert";
+export { default as CircleCheck } from "lucide-react-native/icons/circle-check";
+export { default as CircleX } from "lucide-react-native/icons/circle-x";
+export { default as ClipboardCheck } from "lucide-react-native/icons/clipboard-check";
+export { default as Clock } from "lucide-react-native/icons/clock";
+export { default as CloudOff } from "lucide-react-native/icons/cloud-off";
+export { default as Info } from "lucide-react-native/icons/info";
+export { default as LayoutGrid } from "lucide-react-native/icons/layout-grid";
+export { default as Pencil } from "lucide-react-native/icons/pencil";
+export { default as Plus } from "lucide-react-native/icons/plus";
+export { default as ShieldCheck } from "lucide-react-native/icons/shield-check";
+export type { LucideIcon } from "lucide-react-native";

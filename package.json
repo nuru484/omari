@@ -14,6 +14,7 @@
     "api": "npm run dev -w @omari/api",
     "worker": "npm run dev:worker -w @omari/api",
     "web": "npm run dev -w @omari/web",
+    "mobile": "npm run start -w @omari/mobile",
     "gate": "bash scripts/gate.sh",
     "gate:all": "bash scripts/gate-all.sh",
     "lint": "eslint --cache --cache-location node_modules/.cache/eslint/ .",
@@ -51,5 +52,9 @@
     "prisma@7.10.1": true,
     "esbuild@0.28.2": true,
     "msgpackr-extract": false
+  },
+  "overrides": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
   }
 }
