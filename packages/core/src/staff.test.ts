@@ -4,6 +4,7 @@ import { MEMBER_ROLES, type MemberRole } from "./onboarding";
 import {
   can,
   canManageRole,
+  outranks,
   type Permission,
   PERMISSIONS,
   scopeIsValid,
@@ -84,6 +85,23 @@ describe("canManageRole", () => {
     ["STOCK_KEEPER", "CASHIER", false],
   ] as const)("%s managing a %s: %s", (actor, target, allowed) => {
     expect(canManageRole(actor, target)).toBe(allowed);
+  });
+});
+
+describe("outranks", () => {
+  it.each([
+    ["OWNER", "MANAGER", true],
+    ["OWNER", "CASHIER", true],
+    ["MANAGER", "CASHIER", true],
+    ["MANAGER", "STOCK_KEEPER", true],
+    ["MANAGER", "MANAGER", false],
+    ["MANAGER", "OWNER", false],
+    ["CASHIER", "STOCK_KEEPER", false],
+    ["STOCK_KEEPER", "CASHIER", false],
+    ["CASHIER", "MANAGER", false],
+    ["CASHIER", "OWNER", false],
+  ] as const)("%s above %s: %s", (role, other, above) => {
+    expect(outranks(role, other)).toBe(above);
   });
 });
 

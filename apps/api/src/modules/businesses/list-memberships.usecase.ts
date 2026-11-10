@@ -15,15 +15,20 @@ export async function listMemberships(
       orderBy: { createdAt: "desc" },
       select: {
         business: { select: { id: true, name: true, status: true } },
+        id: true,
+        pinVerifier: true,
         role: true,
       },
       // A person works for a handful of businesses; this only bounds the read.
       take: 100,
-      where: { personId },
+      // Someone removed or suspended has no business to open here.
+      where: { personId, status: "ACTIVE" },
     }),
   );
-  return rows.map(({ business, role }) => ({
+  return rows.map(({ business, id, pinVerifier, role }) => ({
     businessId: business.id,
+    hasPin: pinVerifier !== null,
+    membershipId: id,
     name: business.name,
     role,
     status: business.status,

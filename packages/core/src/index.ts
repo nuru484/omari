@@ -81,6 +81,7 @@ export {
   type InvitationView,
   MEMBERSHIP_STATUSES,
   type MembershipStatus,
+  outranks,
   type Permission,
   PERMISSIONS,
   PIN_MAX_TRIES,

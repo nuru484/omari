@@ -328,6 +328,75 @@ describe("changing staff", () => {
     await put(shop.owner, cashier.membershipId, "OWNER").expect(400);
   });
 
+  it("keeps a Manager of some branches to the people who work only within them", async () => {
+    const shop = await shopWithOwner(app);
+    const second = (
+      (
+        await shop.owner.as
+          .post(`${shop.path}/branches`, {
+            location: "Kaneshie",
+            name: "Second",
+          })
+          .expect(201)
+      ).body as { id: string }
+    ).id;
+    const manager = await shop.join("MANAGER", { branchIds: [second] });
+    const mine = await shop.join("CASHIER", { branchIds: [second] });
+    const everywhere = await shop.join("CASHIER");
+    const elsewhere = await shop.join("CASHIER", {
+      branchIds: [shop.branchId],
+    });
+    const both = await shop.join("CASHIER", {
+      branchIds: [shop.branchId, second],
+    });
+    await everywhere.as.put(`${shop.path}/pin`, { pin: "482915" }).expect(204);
+    const at = (who: TestMember) => `${shop.path}/staff/${who.membershipId}`;
+    const narrowed = {
+      allBranches: false,
+      branchIds: [second],
+      name: "Changed",
+      role: "STOCK_KEEPER",
+    };
+
+    // Themselves and the one colleague who works only in their branch.
+    expect((await staffOf(manager)).map((member) => member.id)).toEqual([
+      manager.membershipId,
+      mine.membershipId,
+    ]);
+    for (const outsider of [everywhere, elsewhere, both]) {
+      expect(code(await manager.as.put(at(outsider), narrowed))).toBe(
+        "FORBIDDEN",
+      );
+      expect(
+        code(
+          await manager.as.put(`${at(outsider)}/standing`, {
+            status: "REMOVED",
+          }),
+        ),
+      ).toBe("FORBIDDEN");
+      expect(code(await manager.as.post(`${at(outsider)}/pin-reset`))).toBe(
+        "FORBIDDEN",
+      );
+    }
+    await manager.as.put(at(mine), narrowed).expect(200);
+    await manager.as.post(`${at(mine)}/pin-reset`).expect(204);
+    expect(await roleOf(shop.businessId, everywhere.membershipId)).toBe(
+      "CASHIER",
+    );
+    expect(
+      (
+        await opsDb.membership.findUniqueOrThrow({
+          where: {
+            businessId_id: {
+              businessId: shop.businessId,
+              id: everywhere.membershipId,
+            },
+          },
+        })
+      ).pinVerifier,
+    ).not.toBeNull();
+  });
+
   it("stops a suspended member at their next request, and lets them back when reinstated", async () => {
     const shop = await shopWithOwner(app);
     const cashier = await shop.join("CASHIER");

@@ -152,6 +152,8 @@ describe("POST /v1/businesses", () => {
       businesses: [
         {
           businessId: who.businessId,
+          hasPin: false,
+          membershipId: business.memberships[0]?.id,
           name: DETAILS.name,
           role: "OWNER",
           status: "DRAFT",

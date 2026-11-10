@@ -88,6 +88,22 @@ export const canManageRole = (actor: MemberRole, target: MemberRole): boolean =>
   target !== "OWNER" &&
   (actor === "OWNER" || (actor === "MANAGER" && target !== "MANAGER"));
 
+const RANK: Record<MemberRole, number> = {
+  CASHIER: 1,
+  MANAGER: 2,
+  OWNER: 3,
+  STOCK_KEEPER: 1,
+};
+
+/**
+ * Whether a role stands above another. A phone is only ever given what
+ * checks the PINs of people at or below the member signed in on it: a
+ * six-digit PIN can be guessed from its check value, so a Cashier's phone
+ * must never hold a Manager's or the Owner's (design 6.2).
+ */
+export const outranks = (role: MemberRole, other: MemberRole): boolean =>
+  RANK[role] > RANK[other];
+
 export const MEMBERSHIP_STATUSES = ["ACTIVE", "SUSPENDED", "REMOVED"] as const;
 export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
 

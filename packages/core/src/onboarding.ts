@@ -217,6 +217,10 @@ export const maskGhanaCard = (number: string): string =>
 /** A business a person belongs to, for choosing one and for the app's gate. */
 export interface MembershipView {
   businessId: string;
+  /** Whether the person has set the PIN that switches staff on a phone. */
+  hasPin: boolean;
+  /** Their membership's id: what a sale names as its seller. */
+  membershipId: string;
   name: string;
   role: MemberRole;
   status: BusinessStatus;

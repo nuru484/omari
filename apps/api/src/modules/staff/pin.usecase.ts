@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { writeAudit } from "../../platform/audit";
 import { withActor } from "../../platform/authz";
-import { readMember, type Session } from "./staff.usecase";
+import { readMember, type Session, withinBranches } from "./staff.usecase";
 
 /**
  * Sets the signed-in member's own PIN for switching staff on a shared phone
@@ -12,10 +12,12 @@ import { readMember, type Session } from "./staff.usecase";
  * with no network.
  *
  * A six-digit PIN cannot be made slow enough to guess to matter: a million
- * tries breaks any hash a phone can afford. What protects it is where the
- * verifier lives (the encrypted store, the database) and the five-try
- * lockout on the phone. The PIN only switches who is active on a phone that
- * is already registered; it signs nobody in.
+ * tries breaks any hash a phone can afford, so whoever holds a verifier
+ * holds the PIN. What protects it is who is given it: a phone receives only
+ * the verifiers of people at or below the member signed in on it (see sync
+ * pull), kept in its encrypted store, with a five-try lockout on screen.
+ * The PIN only switches who is active on a phone that is already
+ * registered; it signs nobody in.
  */
 export const setMyPin = (
   session: Session,
@@ -54,8 +56,13 @@ export const resetPin = (
 ): Promise<void> =>
   withActor(session, businessId, "staff.manage", async (tx, actor) => {
     const target = await readMember(tx, businessId, membershipId);
-    // An Owner resets anyone's; a Manager only those they manage.
-    if (actor.role !== "OWNER" && !canManageRole(actor.role, target.role))
+    // An Owner resets anyone's; a Manager only those they manage, within
+    // the branches they themselves work in.
+    if (
+      actor.role !== "OWNER" &&
+      (!canManageRole(actor.role, target.role) ||
+        !withinBranches(actor, target))
+    )
       throw new AppError("FORBIDDEN", `cannot reset a ${target.role}'s PIN`);
     await tx.membership.update({
       data: {

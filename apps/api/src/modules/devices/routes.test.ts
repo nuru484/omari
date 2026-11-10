@@ -353,6 +353,43 @@ describe("the phone at the sync gate", () => {
     expect(code(await pull(cashier).expect(403))).toBe("FORBIDDEN");
   });
 
+  it("gives a phone the PIN checks of people at or below whoever is signed in on it, and nobody above", async () => {
+    const shop = await shopWithOwner(app);
+    const manager = await shop.join("MANAGER");
+    const cashier = await shop.join("CASHIER");
+    const keeper = await shop.join("STOCK_KEEPER");
+    const pins = ["482915", "719203", "305718", "860427"];
+    const people = [shop.owner, manager, cashier, keeper];
+    for (const [index, who] of people.entries()) {
+      await who.as.put(`${shop.path}/pin`, { pin: pins[index] }).expect(204);
+      const registered = await device(register(who, shop.branchId));
+      if (registered.status === "PENDING")
+        await shop.owner.as
+          .post(`${shop.path}/devices/${registered.id}/approve`)
+          .expect(200);
+    }
+    const staffOn = async (who: TestMember) =>
+      (
+        (await pull(who).expect(200)).body as { staff: { role: string }[] }
+      ).staff
+        .map((member) => member.role)
+        .sort();
+
+    expect(await staffOn(shop.owner)).toEqual([
+      "CASHIER",
+      "MANAGER",
+      "OWNER",
+      "STOCK_KEEPER",
+    ]);
+    expect(await staffOn(manager)).toEqual([
+      "CASHIER",
+      "MANAGER",
+      "STOCK_KEEPER",
+    ]);
+    expect(await staffOn(cashier)).toEqual(["CASHIER", "STOCK_KEEPER"]);
+    expect(await staffOn(keeper)).toEqual(["CASHIER", "STOCK_KEEPER"]);
+  });
+
   it("refuses a signed-in person whose phone was never registered, and anyone not signed in", async () => {
     const shop = await shopWithOwner(app);
 

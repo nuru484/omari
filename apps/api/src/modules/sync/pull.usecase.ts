@@ -1,4 +1,10 @@
-import { localPhone, Money, Quantity, type StaffOnPhone } from "@omari/core";
+import {
+  localPhone,
+  Money,
+  outranks,
+  Quantity,
+  type StaffOnPhone,
+} from "@omari/core";
 
 import type { DeviceContext } from "../devices";
 import { withTenant } from "../../platform/db";
@@ -39,7 +45,19 @@ export async function pull(device: DeviceContext, after: string | undefined) {
         ...(after ? { where: { id: { gt: after } } } : {}),
       }),
     ]);
-    // Only who has a PIN can be switched to. A branch has a handful of staff.
+    // Only who has a PIN can be switched to, and never anyone above the
+    // member signed in on the phone: a PIN can be guessed from what checks
+    // it, so a Cashier's phone must not hold a Manager's or the Owner's.
+    // A branch has a handful of staff.
+    const signedIn = await tx.membership.findUniqueOrThrow({
+      select: { role: true },
+      where: {
+        businessId_id: {
+          businessId: device.businessId,
+          id: device.membershipId,
+        },
+      },
+    });
     const members = await tx.membership.findMany({
       orderBy: { id: "asc" },
       select: {
@@ -61,13 +79,15 @@ export async function pull(device: DeviceContext, after: string | undefined) {
         status: "ACTIVE",
       },
     });
-    const staff: StaffOnPhone[] = members.map((member) => ({
-      id: member.id,
-      name: member.name ?? localPhone(member.person.phone),
-      pinSalt: member.pinSalt ?? "",
-      pinVerifier: member.pinVerifier ?? "",
-      role: member.role,
-    }));
+    const staff: StaffOnPhone[] = members
+      .filter((member) => !outranks(member.role, signedIn.role))
+      .map((member) => ({
+        id: member.id,
+        name: member.name ?? localPhone(member.person.phone),
+        pinSalt: member.pinSalt ?? "",
+        pinVerifier: member.pinVerifier ?? "",
+        role: member.role,
+      }));
     const stale = new Date(Date.now() - SEEN_EVERY_MS);
     await tx.device.updateMany({
       data: { lastSeenAt: new Date() },

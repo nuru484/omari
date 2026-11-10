@@ -67,12 +67,25 @@ export async function readMember(
 }
 
 /**
+ * Whether a member works only in branches the actor also works in. A
+ * Manager of some branches manages nobody who works beyond them.
+ */
+export const withinBranches = (actor: Actor, target: MemberRow): boolean =>
+  actor.branches === "ALL" ||
+  (!target.allBranches &&
+    target.role !== "OWNER" &&
+    target.branches.every(({ branchId }) => actor.branches.includes(branchId)));
+
+/**
  * Refuses unless the actor may manage this member: never themselves, never
- * the Owner, and a Manager only Cashiers and Stock keepers (design 2.2).
+ * the Owner, a Manager only Cashiers and Stock keepers, and a member of
+ * some branches only people who work within those (design 2.2, 2.3).
  */
 export function requireManageable(actor: Actor, target: MemberRow): void {
   if (target.id === actor.membershipId)
     throw new AppError("FORBIDDEN", "cannot manage oneself");
+  if (!withinBranches(actor, target))
+    throw new AppError("FORBIDDEN", "works outside the actor's branches");
   if (!canManageRole(actor.role, target.role))
     throw new AppError(
       "FORBIDDEN",
@@ -109,14 +122,15 @@ export async function requireScope(
 
 /**
  * The people of a business who have not left it, 100 at a time in the
- * order they joined; `after` is the last id of the page before.
+ * order they joined; `after` is the last id of the page before. A member of
+ * some branches sees only people who work within those.
  */
 export const listStaff = (
   session: Session,
   businessId: string,
   after?: string,
 ): Promise<{ next: null | string; staff: StaffView[] }> =>
-  withActor(session, businessId, "staff.manage", async (tx) => {
+  withActor(session, businessId, "staff.manage", async (tx, actor) => {
     const rows = await tx.membership.findMany({
       orderBy: { id: "asc" },
       select: MEMBER,
@@ -125,6 +139,16 @@ export const listStaff = (
         businessId,
         status: { not: "REMOVED" },
         ...(after ? { id: { gt: after } } : {}),
+        ...(actor.branches === "ALL"
+          ? {}
+          : {
+              allBranches: false,
+              branches: {
+                every: { branchId: { in: [...actor.branches] } },
+                some: {},
+              },
+              role: { not: "OWNER" },
+            }),
       },
     });
     const page = rows.slice(0, 100);
