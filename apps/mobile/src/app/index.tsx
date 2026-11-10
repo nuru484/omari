@@ -69,6 +69,12 @@ const MANAGE: {
     title: "Products",
   },
   {
+    detail: "What is on hand and what is low; receive and adjust",
+    href: "/manage/stock",
+    permission: "stock.view",
+    title: "Stock",
+  },
+  {
     detail: "Invite people, change what they can do, reset a PIN",
     href: "/manage/staff",
     permission: "staff.manage",
