@@ -1,4 +1,5 @@
 import {
+  AppError,
   zBranchPrice,
   zCategoryInput,
   zCategoryOrder,
@@ -7,10 +8,11 @@ import {
   zProductFilter,
   zProductInput,
 } from "@omari/core";
-import { Router } from "express";
+import express, { Router } from "express";
 import { z } from "zod";
 
 import { access } from "../../platform/access";
+import { getPublic } from "../../platform/storage";
 import { personOf, requirePerson } from "../identity";
 import {
   createCategory,
@@ -19,6 +21,11 @@ import {
   removeCategory,
   renameCategory,
 } from "./categories.usecase";
+import {
+  MAX_IMAGE_BYTES,
+  removeProductImage,
+  setProductImage,
+} from "./image.usecase";
 import { priceHistory, setBranchPrice } from "./prices.usecase";
 import {
   changeProduct,
@@ -31,6 +38,10 @@ import {
 const zBusiness = z.strictObject({ businessId: zId });
 const zCategory = z.strictObject({ businessId: zId, categoryId: zId });
 const zProduct = z.strictObject({ businessId: zId, productId: zId });
+const zImage = z.strictObject({
+  businessId: zId,
+  file: z.string().regex(/^[0-9A-Za-z]{22}\.webp$/),
+});
 const zBranchPricePath = z.strictObject({
   branchId: zId,
   businessId: zId,
@@ -153,6 +164,49 @@ export function catalogueRoutes(): Router {
         );
       },
     );
+
+  // The body is the picture itself. Its declared type is ignored: the use
+  // case reads what it is from its bytes.
+  router.put(
+    `${base}/products/:productId/image`,
+    MANAGE,
+    requirePerson,
+    express.raw({ limit: MAX_IMAGE_BYTES, type: () => true }),
+    async (req, res) => {
+      const { businessId, productId } = zProduct.parse(req.params);
+      const bytes = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+      res.json(
+        await setProductImage(personOf(res), businessId, productId, bytes),
+      );
+    },
+  );
+
+  router.post(
+    `${base}/products/:productId/image/remove`,
+    MANAGE,
+    requirePerson,
+    async (req, res) => {
+      const { businessId, productId } = zProduct.parse(req.params);
+      res.json(await removeProductImage(personOf(res), businessId, productId));
+    },
+  );
+
+  // Product pictures are public by their random address (design 6.12): a
+  // receipt page and a phone with no session both show them. A name is
+  // written once, so a copy never goes stale.
+  router.get(
+    "/images/:businessId/:file",
+    access("public"),
+    async (req, res) => {
+      const { businessId, file } = zImage.parse(req.params);
+      const bytes = await getPublic(`${businessId}/${file}`);
+      if (!bytes) throw new AppError("NOT_FOUND", "no such picture");
+      res
+        .set("Cache-Control", "public, max-age=31536000, immutable")
+        .type("image/webp")
+        .send(bytes);
+    },
+  );
 
   router.get(
     `${base}/products/:productId/prices`,

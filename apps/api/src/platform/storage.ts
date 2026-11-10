@@ -32,3 +32,26 @@ export async function putPrivate(key: string, bytes: Buffer): Promise<void> {
 
 export const getPrivate = (key: string): Promise<Buffer> =>
   readFile(pathOf(key));
+
+// What anyone may fetch sits under its own folder, apart from what is private.
+const PUBLIC = "public";
+
+/**
+ * Keeps a file anyone may read by its address, such as a product picture.
+ * The key is random, written once, and never holds a person's text.
+ *
+ * ponytail: this machine's disk, behind the API. A public R2 prefix behind
+ * the CDN replaces it at deployment (build plan 9.0).
+ */
+export async function putPublic(key: string, bytes: Buffer): Promise<void> {
+  const path = pathOf(`${PUBLIC}/${key}`);
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, bytes, { flag: "wx", mode: 0o644 });
+}
+
+/** The file at a public key, or null when there is none. */
+export const getPublic = (key: string): Promise<Buffer | null> =>
+  readFile(pathOf(`${PUBLIC}/${key}`)).catch((error: unknown) => {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  });

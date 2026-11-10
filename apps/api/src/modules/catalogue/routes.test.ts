@@ -6,9 +6,11 @@ import type {
 } from "@omari/core";
 
 import { randomInt } from "node:crypto";
+import sharp from "sharp";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { ownerDb } from "../../../test/db";
+import { caller } from "../../../test/person";
 import {
   shopWithOwner,
   type TestMember,
@@ -510,6 +512,104 @@ describe("products", () => {
     expect(
       code(await save(shop.owner, product.id, form(product)).expect(403)),
     ).toBe("BUSINESS_SUSPENDED");
+  });
+});
+
+describe("a product's picture", () => {
+  const photo = (width = 1600, height = 1200) =>
+    sharp({
+      create: {
+        background: { b: 40, g: 120, r: 200 },
+        channels: 3,
+        height,
+        width,
+      },
+    })
+      .jpeg()
+      .toBuffer();
+
+  it("is shrunk, kept as WebP, and served to anyone by its own address", async () => {
+    const shop = await shopWithOwner(app);
+    const product = await made(shop.owner);
+    const at = `${shop.path}/products/${product.id}/image`;
+
+    const pictured = (await shop.owner.as.upload(at, await photo()).expect(200))
+      .body as ProductView;
+
+    expect(pictured.imageUrl).toMatch(
+      new RegExp(`^/images/${shop.businessId}/[0-9A-Za-z]{22}\\.webp$`),
+    );
+    // A picture never takes the form's version: an open edit still saves.
+    expect(pictured.version).toBe(product.version);
+    expect((await list(shop.owner)).products[0]?.imageUrl).toBe(
+      pictured.imageUrl,
+    );
+    const served = await caller(app)
+      .get(pictured.imageUrl ?? "")
+      .buffer(true)
+      .parse((response, done) => {
+        const chunks: Buffer[] = [];
+        response.on("data", (chunk: Buffer) => chunks.push(chunk));
+        response.on("end", () => {
+          done(null, Buffer.concat(chunks));
+        });
+      })
+      .expect(200);
+    expect(served.headers["content-type"]).toBe("image/webp");
+    expect(served.headers["cache-control"]).toContain("immutable");
+    const kept = await sharp(served.body as Buffer).metadata();
+    expect([kept.format, kept.width, kept.height]).toEqual(["webp", 640, 480]);
+
+    // A new picture is a new address; taking it away leaves none.
+    const again = (
+      await shop.owner.as.upload(at, await photo(300, 300)).expect(200)
+    ).body as ProductView;
+    expect(again.imageUrl).not.toBe(pictured.imageUrl);
+    const bare = (await shop.owner.as.post(`${at}/remove`).expect(200))
+      .body as ProductView;
+    expect(bare.imageUrl).toBeNull();
+    await shop.owner.as.post(`${at}/remove`).expect(200);
+    expect(
+      await opsDb.auditEvent.count({
+        where: {
+          action: { in: ["product.image_set", "product.image_removed"] },
+          resourceId: product.id,
+        },
+      }),
+    ).toBe(3);
+  });
+
+  it("refuses what is not a picture, and a picture from someone who may not change the catalogue", async () => {
+    const shop = await shopWithOwner(app);
+    const cashier = await shop.join("CASHIER");
+    const other = await shopWithOwner(app);
+    const product = await made(shop.owner);
+    const at = (path: string) => `${path}/products/${product.id}/image`;
+    const picture = await photo(200, 200);
+
+    for (const bytes of [
+      Buffer.from("%PDF-1.7\nnot a picture"),
+      Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64)]),
+      Buffer.alloc(0),
+    ])
+      expect(
+        code(await shop.owner.as.upload(at(shop.path), bytes).expect(422)),
+      ).toBe("FILE_REJECTED");
+    await shop.owner.as
+      .upload(at(shop.path), Buffer.alloc(5 * 1024 * 1024 + 1))
+      .expect(400);
+    expect(
+      code(await cashier.as.upload(at(shop.path), picture).expect(403)),
+    ).toBe("FORBIDDEN");
+    await other.owner.as.upload(at(other.path), picture).expect(404);
+    expect((await read(shop.owner, product.id)).imageUrl).toBeNull();
+
+    await caller(app)
+      .get(`/images/${shop.businessId}/${"0".repeat(22)}.webp`)
+      .expect(404);
+    await caller(app)
+      .get(`/images/${shop.businessId}/..%2Fsecret.webp`)
+      .expect(400);
   });
 });
 
