@@ -6,6 +6,7 @@ import { LegalVersions } from "./legal";
 import { Operators, Roles } from "./operators";
 import { ConsoleGate } from "./shell";
 import { VerificationCase, VerificationQueue } from "./verification";
+import { WalletCase, WalletQueue } from "./wallets";
 
 /*
  * Each console page behind its sign-in. The gate draws the operator's
@@ -16,6 +17,12 @@ export const QueuePage = () => (
 );
 export const CasePage = () => (
   <ConsoleGate>{() => <VerificationCase />}</ConsoleGate>
+);
+export const WalletQueuePage = () => (
+  <ConsoleGate>{() => <WalletQueue />}</ConsoleGate>
+);
+export const WalletCasePage = () => (
+  <ConsoleGate>{() => <WalletCase />}</ConsoleGate>
 );
 export const BusinessesPage = () => (
   <ConsoleGate>{() => <BusinessList />}</ConsoleGate>

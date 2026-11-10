@@ -8,7 +8,9 @@ import type {
   MembershipStatus,
   MembershipView,
   OtpSent,
+  PayerNetwork,
   StaffView,
+  WalletView,
 } from "@omari/core";
 
 import { apiSlice } from "./api-slice";
@@ -27,7 +29,14 @@ export interface StaffInput {
 }
 
 const tagged = apiSlice.enhanceEndpoints({
-  addTagTypes: ["Memberships", "Branches", "Staff", "Invitations", "Devices"],
+  addTagTypes: [
+    "Memberships",
+    "Branches",
+    "Staff",
+    "Invitations",
+    "Devices",
+    "Wallet",
+  ],
 });
 
 // A business has few of each of these, so a list is its first page of 100.
@@ -48,6 +57,39 @@ export const businessApi = tagged.injectEndpoints({
         const params = new URLSearchParams(filter).toString();
         return `/businesses/${businessId}/audit${params ? `?${params}` : ""}`;
       },
+    }),
+    cancelWalletChange: build.mutation<WalletView, string>({
+      invalidatesTags: ["Wallet"],
+      query: (businessId) => ({
+        method: "POST",
+        url: `/businesses/${businessId}/wallet/change/cancel`,
+      }),
+    }),
+    confirmWalletChange: build.mutation<
+      WalletView,
+      { businessId: string; code: string }
+    >({
+      invalidatesTags: ["Wallet"],
+      query: ({ businessId, code }) => ({
+        body: { code },
+        method: "POST",
+        url: `/businesses/${businessId}/wallet/change/confirm`,
+      }),
+    }),
+    requestWalletChange: build.mutation<
+      OtpSent,
+      { businessId: string; msisdn: string; network: PayerNetwork }
+    >({
+      invalidatesTags: ["Wallet"],
+      query: ({ businessId, ...body }) => ({
+        body,
+        method: "POST",
+        url: `/businesses/${businessId}/wallet/change`,
+      }),
+    }),
+    wallet: build.query<WalletView, string>({
+      providesTags: ["Wallet"],
+      query: (businessId) => `/businesses/${businessId}/wallet`,
     }),
     approveDevice: build.mutation<
       DeviceView,
@@ -196,6 +238,10 @@ export const businessApi = tagged.injectEndpoints({
 /* eslint-enable @typescript-eslint/no-invalid-void-type */
 
 export const {
+  useCancelWalletChangeMutation,
+  useConfirmWalletChangeMutation,
+  useRequestWalletChangeMutation,
+  useWalletQuery,
   useApproveDeviceMutation,
   useAuditTrailQuery,
   useBranchesQuery,

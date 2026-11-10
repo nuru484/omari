@@ -111,6 +111,12 @@ const MANAGE: {
     title: "Phones",
   },
   {
+    detail: "Where your mobile money is paid out",
+    href: "/manage/wallet",
+    permission: "settings.business",
+    title: "Payout wallet",
+  },
+  {
     detail: "Add a branch, change one, or close it",
     href: "/manage/branches",
     permission: "branch.manage",

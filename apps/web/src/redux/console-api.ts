@@ -13,6 +13,8 @@ import type {
   OperatorPermission,
   PayerNetwork,
   VerificationCheckKind,
+  WalletCaseView,
+  WalletQueueRow,
 } from "@omari/core";
 
 import { apiSlice } from "./api-slice";
@@ -165,6 +167,7 @@ const query = (values: Record<string, string | undefined>) => {
 
 const tagged = apiSlice.enhanceEndpoints({
   addTagTypes: [
+    "Wallets",
     "Queue",
     "Case",
     "ConsoleBusinesses",
@@ -383,6 +386,35 @@ export const consoleApi = tagged.injectEndpoints({
           { reason },
         ),
     }),
+    decideWallet: build.mutation<
+      null,
+      {
+        accountId: string;
+        approve: boolean;
+        businessId: string;
+        reason: null | string;
+      }
+    >({
+      invalidatesTags: ["Wallets"],
+      query: ({ accountId, businessId, ...body }) =>
+        post(`/console/wallets/${businessId}/${accountId}/decision`, body),
+    }),
+    walletCase: build.query<
+      WalletCaseView,
+      { accountId: string; businessId: string }
+    >({
+      providesTags: ["Wallets"],
+      query: ({ accountId, businessId }) =>
+        `/console/wallets/${businessId}/${accountId}`,
+    }),
+    walletQueue: build.query<{ more: boolean; queue: WalletQueueRow[] }, void>({
+      providesTags: ["Wallets"],
+      query: () => "/console/wallets",
+      transformResponse: (body: {
+        next: unknown;
+        queue: WalletQueueRow[];
+      }) => ({ more: body.next !== null, queue: body.queue }),
+    }),
     verificationCase: build.query<CaseView, string>({
       providesTags: ["Case"],
       query: (businessId) => `/console/verification/${businessId}`,
@@ -392,6 +424,9 @@ export const consoleApi = tagged.injectEndpoints({
 /* eslint-enable @typescript-eslint/no-invalid-void-type */
 
 export const {
+  useDecideWalletMutation,
+  useWalletCaseQuery,
+  useWalletQueueQuery,
   useAddCheckMutation,
   useAuditQuery,
   useBusinessProfileQuery,

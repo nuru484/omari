@@ -7,7 +7,9 @@ import type {
   MembershipStatus,
   MembershipView,
   OtpSent,
+  PayerNetwork,
   StaffView,
+  WalletView,
 } from "@omari/core";
 
 import { formatDate } from "./format";
@@ -135,6 +137,23 @@ export function createManage(session: Pick<Session, "request">) {
     stepUp: async (code: string): Promise<void> => {
       await post("/auth/step-up/verify", { code });
     },
+    /**
+     * Where the business is paid out (design 7.12): the owner's alone. A
+     * change needs a fresh code first, then the code texted to the new
+     * wallet's number; Omari checks it, and it waits before it starts.
+     */
+    cancelWalletChange: async (businessId: string) =>
+      (await post(at(businessId, "/wallet/change/cancel"))) as WalletView,
+    confirmWalletChange: async (businessId: string, code: string) =>
+      (await post(at(businessId, "/wallet/change/confirm"), {
+        code,
+      })) as WalletView,
+    requestWalletChange: async (
+      businessId: string,
+      wallet: { msisdn: string; network: PayerNetwork },
+    ) => (await post(at(businessId, "/wallet/change"), wallet)) as OtpSent,
+    wallet: async (businessId: string) =>
+      (await get(at(businessId, "/wallet"))) as WalletView,
     transferOwnership: async (
       businessId: string,
       membershipId: string,

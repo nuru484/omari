@@ -58,6 +58,8 @@ There is no SMS provider yet (build plan 6.4). Locally the API prints each text 
 
 `db:setup` connects with the default `psql` login, which must be a superuser on the local cluster. It is safe to run again.
 
+A business is paid out to a wallet (its settlement account). An approved business starts on the wallet it applied with, and its payee is made at the provider straight away; a wallet change waits for an operator (Wallet changes in the console) and then for the cooling period, after which the worker starts it. Without `npm run worker` running, an approved change never starts. The cooling period is the platform setting `wallet.cooling_hours` (24), under Settings in the console.
+
 The database roles: `omari_owner` owns the schema and runs migrations, `omari_app` is what the API and worker use (row-level security always applies, 30-second statement and transaction limits), and `omari_ops` bypasses row-level security for operator paths and the outbox relay. Each environment creates them with `apps/api/prisma/roles.sql`.
 
 ### A schema change

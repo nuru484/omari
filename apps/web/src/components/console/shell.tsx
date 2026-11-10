@@ -29,6 +29,11 @@ const SECTIONS: {
     permission: "verification.review",
   },
   {
+    href: "/console/wallets",
+    label: "Wallet changes",
+    permission: "wallet.review",
+  },
+  {
     href: "/console/businesses",
     label: "Businesses",
     permission: "merchant.read",

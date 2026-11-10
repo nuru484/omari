@@ -14,6 +14,10 @@ describe("the console's sections", () => {
       "Audit",
     ]);
     expect(labels("operator.manage")).toEqual(["Operators", "Roles"]);
+    expect(labels("wallet.review", "merchant.read")).toEqual([
+      "Wallet changes",
+      "Businesses",
+    ]);
     expect(labels("legal.publish", "settings.manage")).toEqual([
       "Settings",
       "Legal",

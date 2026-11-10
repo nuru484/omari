@@ -25,6 +25,7 @@ import {
 import { AuditTrail } from "./audit-trail";
 import { BranchRegister } from "./branch-register";
 import { BusinessShell, tabsFor } from "./business-shell";
+import { WalletSettings } from "./wallet";
 import { DeviceRegister } from "./device-register";
 import { StaffRegister } from "./staff-register";
 
@@ -110,6 +111,14 @@ export function SalesPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <SalesRegister me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function WalletPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <WalletSettings me={me} />}
     </BusinessShell>
   );
 }
