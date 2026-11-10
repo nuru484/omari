@@ -2,15 +2,19 @@ import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 
 /**
  * The CSRF token of the signed-in session, read from where the `me` query
- * keeps it: one source, gone when the cache is reset at sign-out.
+ * keeps it: one source, gone when the cache is reset at sign-out. The
+ * console keeps its own under `consoleMe`; a page belongs to one realm, so
+ * only one of the two is ever there.
  */
 export function csrfTokenIn(state: unknown): string | undefined {
   const queries = (
     state as { api?: { queries?: Record<string, { data?: unknown }> } }
   ).api?.queries;
-  const me = queries?.["me(undefined)"]?.data as
-    { csrfToken?: unknown } | undefined;
-  return typeof me?.csrfToken === "string" ? me.csrfToken : undefined;
+  for (const key of ["me(undefined)", "consoleMe(undefined)"]) {
+    const session = queries?.[key]?.data as { csrfToken?: unknown } | undefined;
+    if (typeof session?.csrfToken === "string") return session.csrfToken;
+  }
+  return undefined;
 }
 
 /** Every call carries the token; the API demands it on calls that change something. */

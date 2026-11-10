@@ -434,15 +434,23 @@ describe("operators and roles", () => {
     await admin.as
       .post("/operators", { email, name: "Twice", roleId })
       .expect(409);
-    const listed = (await admin.as.get("/operators").expect(200)).body as {
-      operators: {
-        email: string;
-        id: string;
-        status: string;
-        twoFactor: boolean;
-      }[];
-    };
-    expect(listed.operators.find((row) => row.id === id)).toMatchObject({
+    // The list comes 100 at a time, oldest first: read on to the newest.
+    const operators: {
+      email: string;
+      id: string;
+      status: string;
+      twoFactor: boolean;
+    }[] = [];
+    for (let after: null | string = ""; after !== null;) {
+      const page = (
+        await admin.as
+          .get(`/operators${after ? `?after=${after}` : ""}`)
+          .expect(200)
+      ).body as { next: null | string; operators: typeof operators };
+      operators.push(...page.operators);
+      after = page.next;
+    }
+    expect(operators.find((row) => row.id === id)).toMatchObject({
       email: email.toLowerCase(),
       status: "INVITED",
       twoFactor: false,
@@ -781,9 +789,10 @@ describe("platform settings and the audit browser", () => {
           settings: { default: number; key: string; value: number }[];
         }
       ).settings.find((row) => row.key === key);
-    expect(await read()).toMatchObject({ default: 7 });
+    expect(await read()).toMatchObject({ default: 7, max: 30, min: 1 });
 
     await admin.as.put(`/settings/${key}`, { value: 0 }).expect(400);
+    await admin.as.put(`/settings/${key}`, { value: 31 }).expect(400);
     await admin.as.put(`/settings/${key}`, { value: 3.5 }).expect(400);
     await admin.as.put(`/settings/${key}`, { value: "10" }).expect(400);
     await admin.as.put("/settings/no.such.setting", { value: 1 }).expect(404);

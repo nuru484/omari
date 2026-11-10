@@ -200,6 +200,7 @@ export const listRoles = (operator: OperatorContext): Promise<RoleRow[]> =>
       await tx.operatorRole.findMany({
         include: { _count: { select: { operators: true } } },
         orderBy: { name: "asc" },
+        // ponytail: one page of 100 roles; a cursor when a console has more.
         take: 100,
       })
     ).map((role) => ({

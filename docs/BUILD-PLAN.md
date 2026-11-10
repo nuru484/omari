@@ -142,12 +142,13 @@ This applies to **every** item in this plan. An item is not done until all of it
 - [x] Web: Choose business, Staff, Branches and Phones for the owner and manager (UI-SPEC items 39 to 42), at `/app` and `/app/b/<business>`. Each register is a table from tablet width and a row list below it, with what a role may not do left out. Promoting to Manager opens the code dialog. Tabs on routes stand in for the left rail until the pages it lists exist (Phase 2 on). Walked at 1440, 1024, 768, 390 and 344 with the longest names (10 Nov 2026)
 
 ### 1.4 Operator console
-- [ ] Console realm: email, password, mandatory TOTP
-- [ ] Operators and data-driven operator roles
-- [ ] Verification queue: checklist, document viewer with audited views, approve, request more, reject
-- [ ] Business list and detail, suspend and reinstate, with reasons
-- [ ] Platform settings screen. Audit browser
-- [ ] `withOperatorScope` with reasons on sensitive reads
+- [x] Console realm: email, password, mandatory TOTP. Its own tables, reachable only by the operator database role, and its own httpOnly, SameSite=Strict cookie. An operator chooses a password from a one-time link good for seven days, adds the secret to an authenticator at first sign-in and is shown eight recovery codes once. A code works once; five wrong tries lock the account for 15 minutes. The first operator of an environment is made by `npm run operator -w @omari/api`. Sign in and set-up at `/console/sign-in` and `/console/setup` (UI-SPEC item 44)
+- [x] Operators and data-driven operator roles. A role is a name and a set of permissions from the catalogue in `packages/core`; the built-in Administrator holds all of them and cannot be changed or removed. Nobody changes their own role or standing, and a role in use cannot be removed. Operators and Roles screens (items 55, 56). There is no mail yet, so a new operator's link is shown once to whoever made them and passed on by hand
+- [x] Verification queue: checklist, document viewer with audited views, approve, request more, reject. Oldest first with its age. The case shows every answer, the card number masked until asked for, each photo with turn and enlarge, a certificate in the browser's own PDF viewer, and a checklist whose marks are kept. Opening a document or the whole card number writes an audit entry. More information names the steps to reopen and the message the owner reads; declining needs a reason (items 45 to 48). An ownership change waits on the business's page for an operator to confirm
+- [x] Business list and detail, suspend and reinstate, with reasons. Search by name or merchant code, filter by status, a page at a time. The record behind the summary (staff, phones, branches, wallet) opens only against a typed reason (items 49, 50)
+- [x] Platform settings screen. Audit browser. The limits of 1.1 and the invitation's days are data: each has a default and a range it cannot leave, takes effect within half a minute, and its change is audited with before and after. The audit browser filters by business, by who acted and by the start of an action's name (items 53, 57). Feature flags (item 54) wait for the first flag, in Phase 4; Legal versions (item 58) is 1.5
+- [x] `withOperatorScope` with reasons on sensitive reads. Every console use case runs through it: it checks the role's permission, and a read of a business's private record is refused without a reason and audited with it
+- [x] Walked in a browser at 1440, 1024, 768, 390 and 344 with the longest names (10 Nov 2026). The sections sit in a bar that wraps, in place of the left rail, until there are enough of them to need one
 
 ### 1.5 Account closure and legal pages
 - [ ] Close a business and delete an account from the app, retaining records under Appendix B

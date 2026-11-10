@@ -1,0 +1,36 @@
+"use client";
+
+import { AuditBrowser, PlatformSettings } from "./platform";
+import { BusinessList, BusinessRecordPage } from "./businesses";
+import { Operators, Roles } from "./operators";
+import { ConsoleGate } from "./shell";
+import { VerificationCase, VerificationQueue } from "./verification";
+
+/*
+ * Each console page behind its sign-in. The gate draws the operator's
+ * sections; the API decides what each may actually do.
+ */
+export const QueuePage = () => (
+  <ConsoleGate>{() => <VerificationQueue />}</ConsoleGate>
+);
+export const CasePage = () => (
+  <ConsoleGate>{() => <VerificationCase />}</ConsoleGate>
+);
+export const BusinessesPage = () => (
+  <ConsoleGate>{() => <BusinessList />}</ConsoleGate>
+);
+export const BusinessPage = () => (
+  <ConsoleGate>{() => <BusinessRecordPage />}</ConsoleGate>
+);
+export const SettingsPage = () => (
+  <ConsoleGate>{() => <PlatformSettings />}</ConsoleGate>
+);
+export const AuditPage = () => (
+  <ConsoleGate>{() => <AuditBrowser />}</ConsoleGate>
+);
+export const OperatorsPage = () => (
+  <ConsoleGate>
+    {(session) => <Operators me={session.operator.id} />}
+  </ConsoleGate>
+);
+export const RolesPage = () => <ConsoleGate>{() => <Roles />}</ConsoleGate>;

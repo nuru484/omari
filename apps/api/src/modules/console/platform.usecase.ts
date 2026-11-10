@@ -7,6 +7,7 @@ import {
   isSettingKey,
   type SettingKey,
   SETTINGS,
+  settingSchema,
 } from "../../platform/settings";
 import { auditAs, type OperatorContext, withOperatorScope } from "./operator";
 
@@ -15,6 +16,9 @@ export interface SettingRow {
   default: number;
   description: string;
   key: SettingKey;
+  /** The largest and smallest value it may be given. */
+  max: number;
+  min: number;
   /** When an operator last changed it; null while it is at its default. */
   updatedAt: null | string;
   value: number;
@@ -29,11 +33,13 @@ export const listSettings = (
     const stored = new Map(rows.map((row) => [row.key, row]));
     return (Object.keys(SETTINGS) as SettingKey[]).sort().map((key) => {
       const row = stored.get(key);
-      const parsed = SETTINGS[key].schema.safeParse(row?.value);
+      const parsed = settingSchema(key).safeParse(row?.value);
       return {
         default: SETTINGS[key].default,
         description: SETTINGS[key].description,
         key,
+        max: SETTINGS[key].max,
+        min: SETTINGS[key].min,
         updatedAt: row?.updatedAt.toISOString() ?? null,
         value: parsed.success ? parsed.data : SETTINGS[key].default,
       };
@@ -50,7 +56,7 @@ export async function changeSetting(
   value: unknown,
 ): Promise<void> {
   if (!isSettingKey(key)) throw new AppError("NOT_FOUND", "no such setting");
-  const parsed = SETTINGS[key].schema.safeParse(value);
+  const parsed = settingSchema(key).safeParse(value);
   if (!parsed.success)
     throw new AppError("VALIDATION_FAILED", `${key} is out of bounds`, [
       {

@@ -12,46 +12,56 @@ export const SETTINGS = {
   "invitation.days_open": {
     default: 7,
     description: "How many days a staff invitation stays open.",
-    schema: z.number().int().min(1).max(30),
+    max: 30,
+    min: 1,
   },
   "otp.sends_per_hour.address": {
     default: 30,
     description:
       "Text-message codes one internet address may ask for in an hour.",
-    schema: z.number().int().min(5).max(500),
+    max: 500,
+    min: 5,
   },
   "otp.sends_per_hour.client": {
     default: 10,
     description:
       "Text-message codes one phone or browser may ask for in an hour.",
-    schema: z.number().int().min(3).max(100),
+    max: 100,
+    min: 3,
   },
   "otp.sends_per_hour.number": {
     default: 5,
     description: "Text-message codes sent to one phone number in an hour.",
-    schema: z.number().int().min(3).max(20),
+    max: 20,
+    min: 3,
   },
   "sign_in.wrong_passwords.address": {
     default: 30,
     description:
       "Wrong passwords from one internet address in 15 minutes before sign-in pauses for it.",
-    schema: z.number().int().min(5).max(500),
+    max: 500,
+    min: 5,
   },
   "sign_in.wrong_passwords.number": {
     default: 5,
     description:
       "Wrong passwords for one phone number in 15 minutes before sign-in pauses for it.",
-    schema: z.number().int().min(3).max(20),
+    max: 20,
+    min: 3,
   },
 } as const satisfies Record<
   string,
-  { default: number; description: string; schema: z.ZodType<number> }
+  { default: number; description: string; max: number; min: number }
 >;
 
 export type SettingKey = keyof typeof SETTINGS;
 
 export const isSettingKey = (text: string): text is SettingKey =>
   Object.hasOwn(SETTINGS, text);
+
+/** A whole number inside the setting's bounds: a console cannot switch a limit off. */
+export const settingSchema = (key: SettingKey) =>
+  z.number().int().min(SETTINGS[key].min).max(SETTINGS[key].max);
 
 // One read of the table serves every request for a short while. A change
 // made in this process is seen at once; another process sees it within this.
@@ -79,6 +89,6 @@ async function stored(): Promise<Map<string, unknown>> {
  * value that no longer fits its bounds is ignored rather than trusted.
  */
 export async function setting(key: SettingKey): Promise<number> {
-  const parsed = SETTINGS[key].schema.safeParse((await stored()).get(key));
+  const parsed = settingSchema(key).safeParse((await stored()).get(key));
   return parsed.success ? parsed.data : SETTINGS[key].default;
 }

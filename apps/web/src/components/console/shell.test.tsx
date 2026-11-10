@@ -1,0 +1,66 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { age, Pager } from "./shared";
+import { sectionsFor } from "./shell";
+
+const labels = (...permissions: Parameters<typeof sectionsFor>[0]) =>
+  sectionsFor(permissions).map((section) => section.label);
+
+describe("the console's sections", () => {
+  it("open only what the operator's role allows, in the rail's order", () => {
+    expect(labels("audit.read", "verification.review")).toEqual([
+      "Verification",
+      "Audit",
+    ]);
+    expect(labels("operator.manage")).toEqual(["Operators", "Roles"]);
+  });
+
+  it("are empty for a role that opens nothing built yet", () => {
+    expect(labels("refund.initiate", "plan.manage")).toEqual([]);
+  });
+});
+
+describe("how long an application has waited", () => {
+  const now = Date.parse("2026-11-10T12:00:00Z");
+  it.each([
+    ["2026-11-10T11:59:10Z", "0 minutes"],
+    ["2026-11-10T11:59:00Z", "1 minute"],
+    ["2026-11-10T10:01:00Z", "119 minutes"],
+    ["2026-11-10T10:00:00Z", "2 hours"],
+    ["2026-11-08T12:01:00Z", "47 hours"],
+    ["2026-11-08T12:00:00Z", "2 days"],
+    ["2026-11-11T12:00:00Z", "0 minutes"],
+  ])("%s reads %s", (iso, words) => {
+    expect(age(iso, now)).toBe(words);
+  });
+});
+
+describe("the way through a paged list", () => {
+  const words = { first: "Back to the first", more: "More" };
+  const pager = (after: string | undefined, next: null | string) => {
+    const onPage = vi.fn();
+    const view = render(
+      <Pager
+        after={after}
+        busy={false}
+        next={next}
+        words={words}
+        onPage={onPage}
+      />,
+    );
+    return { onPage, view };
+  };
+
+  it("draws nothing for a list that fits one page", () => {
+    expect(pager(undefined, null).view.container.innerHTML).toBe("");
+  });
+
+  it("goes on from the cursor the API gave, and back to the first", () => {
+    const { onPage } = pager("page-2", "page-3");
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    expect(onPage).toHaveBeenLastCalledWith("page-3");
+    fireEvent.click(screen.getByRole("button", { name: "Back to the first" }));
+    expect(onPage).toHaveBeenLastCalledWith(undefined);
+  });
+});

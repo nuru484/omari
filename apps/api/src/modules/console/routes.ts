@@ -187,14 +187,18 @@ export function consoleRoutes(): Router {
       const { businessId, documentId } = zDocument.parse(req.params);
       const file = await readDocument(operatorOf(res), businessId, documentId);
       // Shown in the console's viewer and nowhere else: never cached, never
-      // guessed at, never a download with a name.
+      // guessed at, never a download with a name. A photo is sandboxed
+      // outright; a PDF opens in the browser's own viewer, which a sandbox
+      // would stop.
       res
         .set({
           "Cache-Control": "no-store",
           "Content-Disposition": "inline",
-          "Content-Security-Policy": "default-src 'none'; sandbox",
           "Content-Type": file.contentType,
           "X-Content-Type-Options": "nosniff",
+          ...(file.contentType === "application/pdf"
+            ? {}
+            : { "Content-Security-Policy": "default-src 'none'; sandbox" }),
         })
         .send(file.bytes);
     },

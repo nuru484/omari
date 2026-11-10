@@ -82,11 +82,16 @@ export async function createDemoShop(
       phone: `+2335${String(randomInt(10 ** 8)).padStart(8, "0")}`,
     },
   });
+  // The test database keeps every shop ever made, so a random code can
+  // already be taken: draw until one is free.
+  let code = merchantCode();
+  while ((await ops.business.count({ where: { merchantCode: code } })) > 0)
+    code = merchantCode();
   await ops.$transaction([
     ops.business.create({
       data: {
         id: businessId,
-        merchantCode: merchantCode(),
+        merchantCode: code,
         name: options.name ?? "Adwoa's Provisions",
         status: options.businessStatus ?? "APPROVED",
       },

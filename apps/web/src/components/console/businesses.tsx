@@ -1,0 +1,458 @@
+"use client";
+
+import { BUSINESS_STATUSES, localPhone } from "@omari/core";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { type SubmitEvent, useId, useState } from "react";
+
+import {
+  type CallError,
+  ChangeError,
+  Confirm,
+  DEVICE_WORDS,
+  ListState,
+  roleWord,
+} from "@/components/business/shared";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  type BusinessRecord,
+  useBusinessProfileQuery,
+  useConfirmOwnerChangeMutation,
+  useConsoleBusinessesQuery,
+  useOpenRecordMutation,
+  useSetSuspendedMutation,
+} from "@/redux/console-api";
+
+import {
+  categoryWord,
+  Pager,
+  ReasonDialog,
+  statusVariant,
+  statusWord,
+  when,
+} from "./shared";
+
+/** UI-SPEC 4.1 item 49: every business, by status and by a search of name or merchant code. */
+export function BusinessList() {
+  const id = useId();
+  const [typed, setTyped] = useState("");
+  const [filter, setFilter] = useState<{
+    after?: string;
+    search?: string;
+    status?: string;
+  }>({});
+  const found = useConsoleBusinessesQuery(filter);
+  const rows = found.data?.businesses ?? [];
+
+  const search = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const { after: _page, search: _old, ...rest } = filter;
+    setFilter(typed.trim() ? { ...rest, search: typed.trim() } : rest);
+  };
+
+  return (
+    <section className="grid gap-4">
+      <h1 className="type-page-title">Businesses</h1>
+      <form
+        onSubmit={search}
+        className="flex flex-col gap-3 sm:flex-row sm:items-end"
+      >
+        <Field className="sm:max-w-sm">
+          <FieldLabel htmlFor={`${id}-search`}>
+            Name or merchant code
+          </FieldLabel>
+          <Input
+            id={`${id}-search`}
+            type="search"
+            value={typed}
+            maxLength={120}
+            onChange={(event) => {
+              setTyped(event.target.value);
+            }}
+          />
+        </Field>
+        <Button type="submit" variant="outline">
+          Search
+        </Button>
+      </form>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Status">
+        {["", ...BUSINESS_STATUSES].map((status) => {
+          const chosen = (filter.status ?? "") === status;
+          return (
+            <Button
+              key={status}
+              size="sm"
+              variant={chosen ? "default" : "outline"}
+              aria-pressed={chosen}
+              onClick={() => {
+                const { after: _page, status: _old, ...rest } = filter;
+                setFilter(status ? { ...rest, status } : rest);
+              }}
+            >
+              {status ? statusWord(status) : "All"}
+            </Button>
+          );
+        })}
+      </div>
+      <ListState
+        error={found.error}
+        loading={found.isLoading}
+        onRetry={() => void found.refetch()}
+        empty={
+          found.data && rows.length === 0
+            ? "No business matches. Try another name, or all statuses."
+            : undefined
+        }
+      />
+      {rows.length > 0 ? (
+        <>
+          <ul className="grid gap-3 md:hidden">
+            {rows.map((row) => (
+              <li key={row.id} className="grid gap-2 border-b pb-3">
+                <Link
+                  href={`/console/businesses/${row.id}`}
+                  className="type-body font-semibold underline underline-offset-4 [overflow-wrap:anywhere]"
+                >
+                  {row.name}
+                </Link>
+                <p className="type-help">
+                  <span className="type-identifier">{row.merchantCode}</span>.{" "}
+                  {categoryWord(row.category)}
+                </p>
+                <div>
+                  <Badge variant={statusVariant(row.status)}>
+                    {statusWord(row.status)}
+                  </Badge>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <Table className="hidden md:table">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Business</TableHead>
+                <TableHead>Merchant code</TableHead>
+                <TableHead>Sells</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Since</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.id}>
+                  <TableCell className="max-w-[40%]">
+                    <Link
+                      href={`/console/businesses/${row.id}`}
+                      title={row.name}
+                      className="line-clamp-2 min-w-0 font-semibold whitespace-normal underline underline-offset-4 [overflow-wrap:anywhere]"
+                    >
+                      {row.name}
+                    </Link>
+                  </TableCell>
+                  <TableCell className="type-identifier">
+                    {row.merchantCode}
+                  </TableCell>
+                  <TableCell>{categoryWord(row.category)}</TableCell>
+                  <TableCell>
+                    <Badge variant={statusVariant(row.status)}>
+                      {statusWord(row.status)}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    {when(row.createdAt)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </>
+      ) : null}
+      <Pager
+        after={filter.after}
+        busy={found.isFetching}
+        next={found.data?.next}
+        words={{ first: "Back to the first", more: "More businesses" }}
+        onPage={(after) => {
+          const { after: _old, ...rest } = filter;
+          setFilter(after ? { ...rest, after } : rest);
+        }}
+      />
+    </section>
+  );
+}
+
+function Record({ record }: { record: BusinessRecord }) {
+  return (
+    <div className="grid gap-6">
+      <section className="grid gap-2">
+        <h3 className="type-card-title">Payout wallet</h3>
+        <p className="type-body">
+          {record.wallet
+            ? `${record.wallet.network} ${localPhone(record.wallet.msisdn)}${record.wallet.confirmed ? ", confirmed by code" : ", not confirmed"}`
+            : "None on file."}
+        </p>
+      </section>
+      <section className="grid gap-2">
+        <h3 className="type-card-title">Staff</h3>
+        <ul className="grid gap-2">
+          {record.staff.map((member) => (
+            <li
+              key={member.phone}
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b pb-2"
+            >
+              <span className="type-body min-w-0 font-semibold [overflow-wrap:anywhere]">
+                {member.name ?? localPhone(member.phone)}
+              </span>
+              {member.name ? (
+                <span className="type-help whitespace-nowrap">
+                  {localPhone(member.phone)}
+                </span>
+              ) : null}
+              <Badge variant="outline">{roleWord(member.role)}</Badge>
+              {member.status === "SUSPENDED" ? (
+                <Badge variant="warning">Suspended</Badge>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className="grid gap-2">
+        <h3 className="type-card-title">Branches</h3>
+        <ul className="grid gap-2">
+          {record.branches.map((branch) => (
+            <li
+              key={branch.name}
+              className="type-body border-b pb-2 [overflow-wrap:anywhere]"
+            >
+              {[branch.name, branch.location].filter(Boolean).join(", ")}
+              {branch.status === "CLOSED" ? " (closed)" : ""}
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className="grid gap-2">
+        <h3 className="type-card-title">Phones</h3>
+        {record.phones.length === 0 ? (
+          <p className="type-help">No phone is set up.</p>
+        ) : (
+          <ul className="grid gap-2">
+            {record.phones.map((phone) => (
+              <li
+                key={phone.code}
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b pb-2"
+              >
+                <span className="type-identifier">{phone.code}</span>
+                <span className="type-body min-w-0 [overflow-wrap:anywhere]">
+                  {phone.name ?? "Unnamed"}
+                </span>
+                <Badge variant="outline">{DEVICE_WORDS[phone.status]}</Badge>
+                <span className="type-help whitespace-nowrap">
+                  {phone.lastSeenAt
+                    ? `Last seen ${when(phone.lastSeenAt)}`
+                    : "Not seen yet"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+type Action = "confirm" | "open" | "reinstate" | "suspend";
+
+/**
+ * UI-SPEC 4.1 items 50 to 52: a business's profile, read-only. The parts
+ * that name people and numbers open only with a reason, which the business
+ * can see in its own audit trail.
+ */
+export function BusinessRecordPage() {
+  const { businessId } = useParams<{ businessId: string }>();
+  const profile = useBusinessProfileQuery(businessId);
+  const [openRecord, opened] = useOpenRecordMutation();
+  const [setSuspended] = useSetSuspendedMutation();
+  const [confirmOwnerChange] = useConfirmOwnerChangeMutation();
+  const [action, setAction] = useState<Action | null>(null);
+  const close = () => {
+    setAction(null);
+  };
+  const business = profile.data;
+  const failed = (result: { error?: CallError }) => result.error;
+
+  if (!business)
+    return (
+      <section className="grid gap-4">
+        <h1 className="type-page-title">Business</h1>
+        <ListState
+          error={profile.error}
+          loading={profile.isLoading}
+          onRetry={() => void profile.refetch()}
+        />
+      </section>
+    );
+
+  const facts: [string, string][] = [
+    ["Merchant code", business.merchantCode],
+    ["Sells", categoryWord(business.category)],
+    [
+      "Registered",
+      business.registration === "REGISTERED" ? "Registered" : "Not registered",
+    ],
+    ["On Omari since", when(business.createdAt)],
+    ["Staff", String(business.staff)],
+    ["Branches", String(business.branches)],
+    ["Phones", String(business.phones)],
+  ];
+
+  return (
+    <section className="grid gap-6">
+      <div className="grid gap-2">
+        <p className="type-eyebrow">
+          <Link
+            href="/console/businesses"
+            className="underline underline-offset-4"
+          >
+            Businesses
+          </Link>
+        </p>
+        <h1 className="type-page-title [overflow-wrap:anywhere]">
+          {business.name}
+        </h1>
+        <div>
+          <Badge variant={statusVariant(business.status)}>
+            {statusWord(business.status)}
+          </Badge>
+        </div>
+      </div>
+
+      <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {facts.map(([label, value]) => (
+          <div key={label} className="grid gap-0.5">
+            <dt className="type-help">{label}</dt>
+            <dd className="type-body [overflow-wrap:anywhere]">{value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="flex flex-wrap gap-2">
+        {business.status === "APPROVED" ? (
+          <Button
+            variant="destructive-outline"
+            onClick={() => {
+              setAction("suspend");
+            }}
+          >
+            Suspend
+          </Button>
+        ) : null}
+        {business.status === "SUSPENDED" ? (
+          <Button
+            onClick={() => {
+              setAction("reinstate");
+            }}
+          >
+            Reinstate
+          </Button>
+        ) : null}
+        {business.ownerChangePending ? (
+          <Button
+            variant="outline"
+            onClick={() => {
+              setAction("confirm");
+            }}
+          >
+            Confirm the change of owner
+          </Button>
+        ) : null}
+      </div>
+
+      <section className="grid gap-3">
+        <h2 className="type-section-title">Staff, phones and payout wallet</h2>
+        {opened.data ? (
+          <Record record={opened.data} />
+        ) : (
+          <>
+            <p className="type-help max-w-[60ch]">
+              These name people and phone numbers. Opening them asks for your
+              reason, which is recorded and shown to the business.
+            </p>
+            <div>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setAction("open");
+                }}
+              >
+                Open the record
+              </Button>
+            </div>
+          </>
+        )}
+        <ChangeError error={opened.error} />
+      </section>
+
+      {action === "open" ? (
+        <ReasonDialog
+          title="Why are you opening this record?"
+          confirmLabel="Open the record"
+          onClose={close}
+          onConfirm={(reason) =>
+            openRecord({ businessId, reason }).then(failed)
+          }
+        >
+          You are about to see this business's staff, phones and payout wallet.
+        </ReasonDialog>
+      ) : null}
+      {action === "suspend" ? (
+        <ReasonDialog
+          title={`Suspend ${business.name}?`}
+          confirmLabel="Suspend"
+          destructive
+          onClose={close}
+          onConfirm={(reason) =>
+            setSuspended({ businessId, reason, suspended: true }).then(failed)
+          }
+        >
+          Its phones stop selling and taking payments at their next contact. It
+          can still read its records. Nothing is deleted.
+        </ReasonDialog>
+      ) : null}
+      {action === "reinstate" ? (
+        <ReasonDialog
+          title={`Reinstate ${business.name}?`}
+          confirmLabel="Reinstate"
+          onClose={close}
+          onConfirm={(reason) =>
+            setSuspended({ businessId, reason, suspended: false }).then(failed)
+          }
+        >
+          Its phones can sell and take payments again at once.
+        </ReasonDialog>
+      ) : null}
+      {action === "confirm" ? (
+        <Confirm
+          title={`Change the owner of ${business.name}?`}
+          confirmLabel="Confirm the change"
+          onClose={close}
+          onConfirm={() => confirmOwnerChange(businessId).then(failed)}
+        >
+          The owner asked to hand the business to a colleague. Confirm only
+          after checking with the owner that they asked. The colleague becomes
+          the owner and the owner becomes a manager.
+        </Confirm>
+      ) : null}
+    </section>
+  );
+}

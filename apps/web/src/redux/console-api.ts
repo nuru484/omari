@@ -1,0 +1,390 @@
+import type {
+  BusinessCategory,
+  BusinessRegistration,
+  BusinessStatus,
+  ConsoleSession,
+  ConsoleSignInStep,
+  DeviceStatus,
+  DocumentKind,
+  MemberRole,
+  MembershipStatus,
+  OnboardingStep,
+  OperatorPermission,
+  PayerNetwork,
+  VerificationCheckKind,
+} from "@omari/core";
+
+import { apiSlice } from "./api-slice";
+
+export interface QueueRow {
+  businessId: string;
+  category: BusinessCategory;
+  name: string;
+  registration: BusinessRegistration;
+  status: BusinessStatus;
+  submissions: number;
+  submittedAt: string;
+}
+
+export interface CaseView {
+  branch: {
+    digitalAddress: null | string;
+    location: null | string;
+    name: string;
+  } | null;
+  business: {
+    category: BusinessCategory;
+    id: string;
+    merchantCode: string;
+    name: string;
+    registration: BusinessRegistration;
+    status: BusinessStatus;
+    tin: null | string;
+  };
+  checks: {
+    at: string;
+    by: null | string;
+    detail: null | string;
+    kind: string;
+    passed: boolean;
+  }[];
+  documents: {
+    contentType: string;
+    current: boolean;
+    id: string;
+    kind: DocumentKind;
+    size: number;
+    uploadedAt: string;
+  }[];
+  ghanaCard: null | string;
+  ownerPhone: null | string;
+  reopenedSteps: string[];
+  reviewNote: null | string;
+  submissions: number;
+  submittedAt: null | string;
+  wallet: { confirmed: boolean; msisdn: string; network: PayerNetwork } | null;
+}
+
+export interface BusinessRow {
+  category: BusinessCategory;
+  createdAt: string;
+  id: string;
+  merchantCode: string;
+  name: string;
+  status: BusinessStatus;
+}
+
+export interface BusinessProfile extends BusinessRow {
+  branches: number;
+  ownerChangePending: boolean;
+  phones: number;
+  registration: BusinessRegistration;
+  staff: number;
+}
+
+export interface BusinessRecord {
+  branches: { location: null | string; name: string; status: string }[];
+  phones: {
+    code: string;
+    lastSeenAt: null | string;
+    name: null | string;
+    status: DeviceStatus;
+  }[];
+  staff: {
+    name: null | string;
+    phone: string;
+    role: MemberRole;
+    status: MembershipStatus;
+  }[];
+  wallet: { confirmed: boolean; msisdn: string; network: PayerNetwork } | null;
+}
+
+export interface SettingRow {
+  default: number;
+  description: string;
+  key: string;
+  max: number;
+  min: number;
+  updatedAt: null | string;
+  value: number;
+}
+
+export interface AuditRow {
+  action: string;
+  actorId: null | string;
+  actorType: "OPERATOR" | "PERSON" | "SYSTEM";
+  after: unknown;
+  before: unknown;
+  businessId: null | string;
+  id: string;
+  occurredAt: string;
+  realm: string;
+  reason: null | string;
+  resourceId: null | string;
+  resourceType: string;
+}
+
+export interface OperatorRow {
+  email: string;
+  id: string;
+  name: string;
+  roleId: string;
+  roleName: string;
+  status: "ACTIVE" | "DEACTIVATED" | "INVITED";
+  twoFactor: boolean;
+}
+
+export interface RoleRow {
+  id: string;
+  name: string;
+  operators: number;
+  permissions: OperatorPermission[];
+  system: boolean;
+}
+
+export type ConsoleSignedIn = { step: "DONE" } & ConsoleSession;
+
+const query = (values: Record<string, string | undefined>) => {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(values))
+    if (value) params.set(key, value);
+  const text = params.toString();
+  return text ? `?${text}` : "";
+};
+
+const tagged = apiSlice.enhanceEndpoints({
+  addTagTypes: [
+    "Queue",
+    "Case",
+    "ConsoleBusinesses",
+    "ConsoleBusiness",
+    "Settings",
+    "Operators",
+    "Roles",
+    "Audit",
+  ],
+});
+
+const post = (url: string, body?: unknown) => ({
+  ...(body === undefined ? {} : { body }),
+  method: "POST",
+  url,
+});
+
+// `void` is how RTK Query spells "this endpoint takes no argument".
+/* eslint-disable @typescript-eslint/no-invalid-void-type */
+export const consoleApi = tagged.injectEndpoints({
+  endpoints: (build) => ({
+    addCheck: build.mutation<
+      null,
+      {
+        businessId: string;
+        check: {
+          detail?: string;
+          kind: VerificationCheckKind;
+          passed: boolean;
+        };
+      }
+    >({
+      invalidatesTags: ["Case"],
+      query: ({ businessId, check }) =>
+        post(`/console/verification/${businessId}/checks`, check),
+    }),
+    audit: build.query<
+      { entries: AuditRow[]; next: null | string },
+      { action?: string; actorId?: string; after?: string; businessId?: string }
+    >({
+      providesTags: ["Audit"],
+      query: (filter) => `/console/audit${query(filter)}`,
+    }),
+    businessProfile: build.query<BusinessProfile, string>({
+      providesTags: ["ConsoleBusiness"],
+      query: (businessId) => `/console/businesses/${businessId}`,
+    }),
+    changeOperator: build.mutation<
+      null,
+      { active: boolean; id: string; roleId: string }
+    >({
+      invalidatesTags: ["Operators", "Roles"],
+      query: ({ id, ...body }) => ({
+        body,
+        method: "PUT",
+        url: `/console/operators/${id}`,
+      }),
+    }),
+    changeSetting: build.mutation<null, { key: string; value: number }>({
+      invalidatesTags: ["Settings"],
+      query: ({ key, value }) => ({
+        body: { value },
+        method: "PUT",
+        url: `/console/settings/${key}`,
+      }),
+    }),
+    confirmOwnerChange: build.mutation<null, string>({
+      invalidatesTags: ["ConsoleBusiness"],
+      query: (businessId) =>
+        post(`/console/businesses/${businessId}/ownership-transfer/confirm`),
+    }),
+    consoleBusinesses: build.query<
+      { businesses: BusinessRow[]; next: null | string },
+      { after?: string; search?: string; status?: string }
+    >({
+      providesTags: ["ConsoleBusinesses"],
+      query: (filter) => `/console/businesses${query(filter)}`,
+    }),
+    consoleMe: build.query<ConsoleSession, void>({
+      query: () => "/console/auth/me",
+    }),
+    consoleSetup: build.mutation<null, { password: string; token: string }>({
+      query: (body) => post("/console/auth/setup", body),
+    }),
+    consoleSignIn: build.mutation<
+      ConsoleSignedIn | ConsoleSignInStep,
+      { code?: string; email: string; password: string }
+    >({
+      query: (body) => post("/console/auth/sign-in", body),
+      async onQueryStarted(_credentials, { dispatch, queryFulfilled }) {
+        const { data } = await queryFulfilled.catch(() => ({ data: null }));
+        if (data?.step !== "DONE") return;
+        const { csrfToken, operator } = data;
+        // The session starts here: later calls find its CSRF token in `consoleMe`.
+        void dispatch(
+          consoleApi.util.upsertQueryData("consoleMe", undefined, {
+            csrfToken,
+            operator,
+          }),
+        );
+      },
+    }),
+    consoleSignOut: build.mutation<null, void>({
+      query: () => post("/console/auth/sign-out"),
+      async onQueryStarted(_nothing, { dispatch, queryFulfilled }) {
+        await queryFulfilled.catch(() => undefined);
+        dispatch(apiSlice.util.resetApiState());
+      },
+    }),
+    createOperator: build.mutation<
+      { id: string; setupToken: string },
+      { email: string; name: string; roleId: string }
+    >({
+      invalidatesTags: ["Operators", "Roles"],
+      query: (body) => post("/console/operators", body),
+    }),
+    decide: build.mutation<
+      null,
+      | { businessId: string; kind: "approve" | "start" }
+      | { businessId: string; kind: "reject"; reason: string }
+      | {
+          businessId: string;
+          kind: "request-information";
+          message: string;
+          steps: OnboardingStep[];
+        }
+    >({
+      invalidatesTags: [
+        "Case",
+        "Queue",
+        "ConsoleBusinesses",
+        "ConsoleBusiness",
+      ],
+      query: ({ businessId, kind, ...body }) =>
+        post(
+          `/console/verification/${businessId}/${kind}`,
+          Object.keys(body).length > 0 ? body : undefined,
+        ),
+    }),
+    deleteRole: build.mutation<null, string>({
+      invalidatesTags: ["Roles"],
+      query: (id) => ({ method: "DELETE", url: `/console/roles/${id}` }),
+    }),
+    openRecord: build.mutation<
+      BusinessRecord,
+      { businessId: string; reason: string }
+    >({
+      query: ({ businessId, reason }) =>
+        post(`/console/businesses/${businessId}/record`, { reason }),
+    }),
+    operators: build.query<
+      { next: null | string; operators: OperatorRow[] },
+      { after?: string }
+    >({
+      providesTags: ["Operators"],
+      query: (filter) => `/console/operators${query(filter)}`,
+    }),
+    queue: build.query<{ more: boolean; queue: QueueRow[] }, void>({
+      providesTags: ["Queue"],
+      query: () => "/console/verification",
+      transformResponse: (body: { next: unknown; queue: QueueRow[] }) => ({
+        more: body.next !== null,
+        queue: body.queue,
+      }),
+    }),
+    revealCard: build.mutation<{ number: string }, string>({
+      query: (businessId) =>
+        post(`/console/verification/${businessId}/ghana-card`),
+    }),
+    roles: build.query<RoleRow[], void>({
+      providesTags: ["Roles"],
+      query: () => "/console/roles",
+      transformResponse: (body: { roles: RoleRow[] }) => body.roles,
+    }),
+    saveRole: build.mutation<
+      { id: string },
+      { id?: string; name: string; permissions: OperatorPermission[] }
+    >({
+      invalidatesTags: ["Roles", "Operators"],
+      query: ({ id, ...body }) => ({
+        body,
+        method: id ? "PUT" : "POST",
+        url: `/console/roles${id ? `/${id}` : ""}`,
+      }),
+    }),
+    settings: build.query<SettingRow[], void>({
+      providesTags: ["Settings"],
+      query: () => "/console/settings",
+      transformResponse: (body: { settings: SettingRow[] }) => body.settings,
+    }),
+    setSuspended: build.mutation<
+      null,
+      { businessId: string; reason: string; suspended: boolean }
+    >({
+      invalidatesTags: ["ConsoleBusiness", "ConsoleBusinesses"],
+      query: ({ businessId, reason, suspended }) =>
+        post(
+          `/console/businesses/${businessId}/${suspended ? "suspend" : "reinstate"}`,
+          { reason },
+        ),
+    }),
+    verificationCase: build.query<CaseView, string>({
+      providesTags: ["Case"],
+      query: (businessId) => `/console/verification/${businessId}`,
+    }),
+  }),
+});
+/* eslint-enable @typescript-eslint/no-invalid-void-type */
+
+export const {
+  useAddCheckMutation,
+  useAuditQuery,
+  useBusinessProfileQuery,
+  useChangeOperatorMutation,
+  useChangeSettingMutation,
+  useConfirmOwnerChangeMutation,
+  useConsoleBusinessesQuery,
+  useConsoleMeQuery,
+  useConsoleSetupMutation,
+  useConsoleSignInMutation,
+  useConsoleSignOutMutation,
+  useCreateOperatorMutation,
+  useDecideMutation,
+  useDeleteRoleMutation,
+  useOpenRecordMutation,
+  useOperatorsQuery,
+  useQueueQuery,
+  useRevealCardMutation,
+  useRolesQuery,
+  useSaveRoleMutation,
+  useSettingsQuery,
+  useSetSuspendedMutation,
+  useVerificationCaseQuery,
+} = consoleApi;
