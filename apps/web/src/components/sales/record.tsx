@@ -1,0 +1,245 @@
+"use client";
+
+import {
+  Cost,
+  flagWord,
+  type MembershipView,
+  methodWord,
+  Quantity,
+  type SaleView,
+} from "@omari/core";
+
+import { ListState, when } from "@/components/business/shared";
+import { money } from "@/components/catalogue/shared";
+import { useBranch } from "@/components/stock/shared";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { ButtonLink } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { useSaleQuery } from "@/redux/sales-api";
+
+import { statusWord } from "./register";
+
+const count = (wire: string) => Quantity.format(Quantity.fromWire(wire));
+
+/** A sale's lines: on a phone a list, from a tablet up a table. */
+function Lines({ sale }: { sale: SaleView }) {
+  const costs = sale.lines.some((line) => "costSnapshot" in line);
+  const off = sale.lines.some((line) => line.discount !== "0");
+  const costEach = (wire: null | string | undefined) =>
+    wire ? Cost.format(Cost.fromWire(wire)) : "Not known";
+  return (
+    <>
+      <ul className="grid gap-3 md:hidden">
+        {sale.lines.map((line) => (
+          <li key={line.id} className="grid gap-1 border-b pb-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="type-body min-w-0 font-semibold [overflow-wrap:anywhere]">
+                {line.name}
+              </p>
+              <span className="type-body flex-none font-semibold">
+                {money(line.lineTotal)}
+              </span>
+            </div>
+            <p className="type-help [overflow-wrap:anywhere]">
+              {count(line.count)} at {money(line.unitPrice)}
+              {line.discount !== "0" ? `, ${money(line.discount)} off` : ""}
+              {costs ? `, cost ${costEach(line.costSnapshot)} a base unit` : ""}
+            </p>
+          </li>
+        ))}
+      </ul>
+      <Table className="hidden md:table">
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-2/5">Item</TableHead>
+            <TableHead>How many</TableHead>
+            <TableHead>Price</TableHead>
+            {off ? <TableHead>Discount</TableHead> : null}
+            {costs ? <TableHead>Cost a base unit</TableHead> : null}
+            <TableHead className="text-right">Line total</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {sale.lines.map((line) => (
+            <TableRow key={line.id}>
+              <TableCell className="w-2/5 whitespace-normal [overflow-wrap:anywhere]">
+                {line.name}
+              </TableCell>
+              <TableCell className="whitespace-nowrap">
+                {count(line.count)}
+              </TableCell>
+              <TableCell className="whitespace-nowrap">
+                {money(line.unitPrice)}
+              </TableCell>
+              {off ? (
+                <TableCell className="whitespace-nowrap">
+                  {line.discount !== "0" ? money(line.discount) : ""}
+                </TableCell>
+              ) : null}
+              {costs ? (
+                <TableCell className="whitespace-nowrap">
+                  {costEach(line.costSnapshot)}
+                </TableCell>
+              ) : null}
+              <TableCell className="text-right font-semibold whitespace-nowrap">
+                {money(line.lineTotal)}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </>
+  );
+}
+
+/**
+ * UI-SPEC 4.3 item 113: one sale, read-only. What was sold, how it was
+ * paid and whether the provider confirmed the money, for whom, by whom,
+ * and anything a person should look at.
+ *
+ * ponytail: linked stock movements and the return history join with
+ * returns (build plan 3.6).
+ */
+export function SaleRecord({
+  me,
+  saleId,
+}: {
+  me: MembershipView;
+  saleId: string;
+}) {
+  const { businessId } = me;
+  const { name } = useBranch(me, "");
+  const found = useSaleQuery({ businessId, saleId });
+  const sale = found.data;
+  return (
+    <section className="grid gap-4">
+      <p className="type-help">
+        <ButtonLink
+          variant="link"
+          size="sm"
+          href={`/app/b/${businessId}/sales`}
+        >
+          Sales
+        </ButtonLink>
+      </p>
+      <ListState
+        error={found.error}
+        loading={found.isLoading}
+        onRetry={() => void found.refetch()}
+      />
+      {sale ? (
+        <>
+          <div className="grid gap-1">
+            <h1 className="type-page-title">
+              Sale <span className="font-mono">{sale.number}</span>
+            </h1>
+            <p className="type-amount">{money(sale.total)}</p>
+            <p className="type-help [overflow-wrap:anywhere]">
+              {when(sale.occurredAt)} at {name(sale.branchId)}
+              {sale.seller ? `, sold by ${sale.seller}` : ""}
+            </p>
+            {sale.status !== "COMPLETED" ? (
+              <Badge variant="secondary">{statusWord(sale.status)}</Badge>
+            ) : null}
+          </div>
+          {sale.flags.length > 0 ? (
+            <Alert variant="warning" folding={false}>
+              <AlertTitle>This sale needs a look</AlertTitle>
+              <AlertDescription>
+                <ul className="grid gap-1">
+                  {sale.flags.map((flag) => (
+                    <li key={flag}>{flagWord(flag)}</li>
+                  ))}
+                </ul>
+              </AlertDescription>
+            </Alert>
+          ) : null}
+          {sale.customer ? (
+            <div className="grid gap-1">
+              <h2 className="type-section-title">Customer</h2>
+              <p className="type-body [overflow-wrap:anywhere]">
+                {sale.customer}
+              </p>
+            </div>
+          ) : null}
+          <div className="grid gap-2">
+            <h2 className="type-section-title">What was sold</h2>
+            {sale.kind === "AMOUNT_ONLY" ? (
+              <>
+                <p className="type-body max-w-prose [overflow-wrap:anywhere]">
+                  {sale.note ?? "An amount with no items."}
+                </p>
+                <p className="type-help">
+                  A quick sale: it took nothing from stock.
+                </p>
+              </>
+            ) : (
+              <Lines sale={sale} />
+            )}
+          </div>
+          <div className="grid gap-2">
+            <h2 className="type-section-title">How it was paid</h2>
+            {sale.tenders.length === 0 ? (
+              <p className="type-help">There was nothing to pay.</p>
+            ) : (
+              <ul className="grid gap-3 sm:max-w-xl">
+                {sale.tenders.map((tender) => (
+                  <li key={tender.id} className="grid gap-1 border-b pb-3">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="type-body min-w-0 font-semibold">
+                        {methodWord(tender.method)}
+                      </span>
+                      <span className="type-body flex-none font-semibold">
+                        {money(tender.amount)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant={tender.verified ? "paid" : "secondary"}>
+                        {tender.verified
+                          ? "Confirmed"
+                          : tender.status === "CONFIRMED"
+                            ? "Recorded"
+                            : tender.status === "PENDING"
+                              ? "Waiting"
+                              : "Given up"}
+                      </Badge>
+                    </div>
+                    {tender.reference ? (
+                      <p className="type-help [overflow-wrap:anywhere]">
+                        {tender.reference}
+                      </p>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="type-help max-w-prose">
+              Confirmed means the mobile money provider told Omari the money
+              arrived. Recorded is the shop's own word.
+            </p>
+          </div>
+          {sale.receiptPath ? (
+            <p>
+              <ButtonLink
+                variant="outline"
+                href={sale.receiptPath}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open the customer's receipt
+              </ButtonLink>
+            </p>
+          ) : null}
+        </>
+      ) : null}
+    </section>
+  );
+}

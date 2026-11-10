@@ -1,0 +1,344 @@
+"use client";
+
+import {
+  flagWord,
+  type MembershipView,
+  methodWord,
+  type SaleRow,
+  type SaleStatus,
+  TENDER_METHODS,
+  type TenderMethod,
+} from "@omari/core";
+import Link from "next/link";
+import { useId, useState } from "react";
+
+import { ListState, Pager, when } from "@/components/business/shared";
+import { money, NativeSelect } from "@/components/catalogue/shared";
+import { BranchSelect, useBranch } from "@/components/stock/shared";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { useSalesQuery, useSaleSummaryQuery } from "@/redux/sales-api";
+
+const STATUS_WORDS: Record<SaleStatus, string> = {
+  AWAITING_PAYMENT: "Awaiting payment",
+  CANCELLED: "Cancelled",
+  COMPLETED: "Completed",
+  EXPIRED: "Expired",
+};
+export const statusWord = (status: SaleStatus): string => STATUS_WORDS[status];
+
+/** Ghana keeps one time all year, the world's own: today there is today in UTC. */
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** How a sale was paid, in words: "Cash, Credit". */
+export const methodsLine = (methods: readonly TenderMethod[]) =>
+  methods.length === 0 ? "Nothing to pay" : methods.map(methodWord).join(", ");
+
+/** The day's figures above the register. */
+function Summary({
+  branchId,
+  businessId,
+  date,
+}: {
+  branchId: string;
+  businessId: string;
+  date: string;
+}) {
+  const found = useSaleSummaryQuery({
+    businessId,
+    date,
+    ...(branchId ? { branchId } : {}),
+  });
+  const day = found.data;
+  if (!day) return null;
+  const figures = [
+    ["Sales", String(day.sales)],
+    ["Taken", money(day.total)],
+    ["Discount given", money(day.discount)],
+    ["To look at", String(day.flagged)],
+  ] as const;
+  return (
+    <section aria-label="The day in figures" className="grid gap-3">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-y py-3 sm:grid-cols-4">
+        {figures.map(([label, value]) => (
+          <div key={label} className="min-w-0">
+            <dt className="type-help">{label}</dt>
+            <dd className="type-section-title [overflow-wrap:anywhere]">
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {day.byMethod.length > 0 ? (
+        <ul className="grid gap-1">
+          {day.byMethod.map((paid) => (
+            <li
+              key={paid.method}
+              className="type-body flex flex-wrap justify-between gap-x-4"
+            >
+              <span>
+                {methodWord(paid.method)}, {paid.sales}{" "}
+                {paid.sales === 1 ? "sale" : "sales"}
+              </span>
+              <span className="font-semibold">{money(paid.amount)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
+/**
+ * UI-SPEC 4.3 items 112 and 117: the register of sales, a day at a time,
+ * with the day's figures above it. A seller sees their own sales; a
+ * manager sees the branch's.
+ *
+ * ponytail: filters by staff, and the day split per staff, join with
+ * reports (build plan 7.3).
+ */
+export function SalesRegister({ me }: { me: MembershipView }) {
+  const id = useId();
+  const { businessId } = me;
+  const base = `/app/b/${businessId}/sales`;
+  const [picked, setPicked] = useState("");
+  const { name, open } = useBranch(me, picked);
+  const [date, setDate] = useState(today);
+  const [method, setMethod] = useState<"" | TenderMethod>("");
+  const [flagged, setFlagged] = useState(false);
+  const [after, setAfter] = useState<string>();
+  const found = useSalesQuery({
+    businessId,
+    ...(picked ? { branchId: picked } : {}),
+    ...(date ? { date } : {}),
+    ...(method ? { method } : {}),
+    ...(flagged ? { flagged: "1" as const } : {}),
+    ...(after ? { after } : {}),
+  });
+  const rows = found.data?.sales ?? [];
+  const first = <T,>(set: (value: T) => void) => {
+    return (value: T) => {
+      set(value);
+      setAfter(undefined);
+    };
+  };
+  const flags = (row: SaleRow) =>
+    row.flags.length > 0 ? row.flags.map(flagWord).join(". ") : null;
+
+  return (
+    <section className="grid gap-4">
+      <div className="grid gap-1">
+        <h1 className="type-page-title">Sales</h1>
+        <p className="type-help max-w-prose">
+          Every sale your phones have sent, newest first. A sale still on a
+          phone with no internet appears once that phone syncs.
+        </p>
+      </div>
+      <div className="grid gap-3 sm:max-w-2xl sm:grid-cols-3">
+        <Field className="min-w-0">
+          <FieldLabel htmlFor={`${id}-date`}>Day</FieldLabel>
+          <Input
+            id={`${id}-date`}
+            type="date"
+            value={date}
+            max={today()}
+            onChange={(event) => {
+              first(setDate)(event.target.value);
+            }}
+          />
+        </Field>
+        <BranchSelect
+          all
+          open={open}
+          value={picked}
+          onChange={first(setPicked)}
+        />
+        <Field className="min-w-0">
+          <FieldLabel htmlFor={`${id}-method`}>Paid by</FieldLabel>
+          <NativeSelect
+            id={`${id}-method`}
+            value={method}
+            onChange={(event) => {
+              first(setMethod)(event.target.value as "" | TenderMethod);
+            }}
+          >
+            <option value="">Any way</option>
+            {TENDER_METHODS.map((option) => (
+              <option key={option} value={option}>
+                {methodWord(option)}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <label className="type-body flex min-h-11 items-center gap-2">
+          <Checkbox
+            checked={flagged}
+            onCheckedChange={(checked) => {
+              first(setFlagged)(checked);
+            }}
+          />
+          Only sales to look at
+        </label>
+        {date ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              first(setDate)("");
+            }}
+          >
+            Show every day
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              first(setDate)(today());
+            }}
+          >
+            Back to today
+          </Button>
+        )}
+      </div>
+      {date ? (
+        <Summary branchId={picked} businessId={businessId} date={date} />
+      ) : null}
+      <ListState
+        error={found.error}
+        loading={found.isLoading}
+        onRetry={() => void found.refetch()}
+        empty={
+          found.data && rows.length === 0
+            ? date === today() && !method && !flagged
+              ? "No sales yet today."
+              : "No sales match."
+            : undefined
+        }
+      />
+      {rows.length > 0 ? (
+        <>
+          <ul className="grid gap-3 md:hidden">
+            {rows.map((row) => (
+              <li key={row.id} className="grid gap-1 border-b pb-3">
+                <div className="flex items-baseline justify-between gap-3">
+                  <Link
+                    href={`${base}/${row.id}`}
+                    className="type-identifier min-w-0 underline underline-offset-4 [overflow-wrap:anywhere]"
+                  >
+                    {row.number}
+                  </Link>
+                  <span className="type-body flex-none font-semibold">
+                    {money(row.total)}
+                  </span>
+                </div>
+                <p className="type-help [overflow-wrap:anywhere]">
+                  {when(row.occurredAt)}, {methodsLine(row.methods)}
+                  {row.seller ? `, by ${row.seller}` : ""} at{" "}
+                  {name(row.branchId)}
+                  {row.customer ? `, for ${row.customer}` : ""}
+                </p>
+                {row.status !== "COMPLETED" || row.flags.length > 0 ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {row.status !== "COMPLETED" ? (
+                      <Badge variant="secondary">
+                        {STATUS_WORDS[row.status]}
+                      </Badge>
+                    ) : null}
+                    {row.flags.length > 0 ? (
+                      <Badge variant="warning">Needs a look</Badge>
+                    ) : null}
+                  </div>
+                ) : null}
+                {flags(row) ? (
+                  <p className="type-help [overflow-wrap:anywhere]">
+                    {flags(row)}
+                  </p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          <Table className="hidden md:table">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Sale</TableHead>
+                <TableHead>When</TableHead>
+                <TableHead>Sold by</TableHead>
+                <TableHead>Customer</TableHead>
+                <TableHead>Paid by</TableHead>
+                <TableHead className="text-right">Total</TableHead>
+                <TableHead>State</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.id}>
+                  <TableCell className="whitespace-nowrap">
+                    <Link
+                      href={`${base}/${row.id}`}
+                      className="type-identifier underline underline-offset-4"
+                    >
+                      {row.number}
+                    </Link>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    {when(row.occurredAt)}
+                  </TableCell>
+                  <TableCell className="max-w-40 whitespace-normal [overflow-wrap:anywhere]">
+                    {row.seller ?? ""}
+                    <span className="type-help block">
+                      {name(row.branchId)}
+                    </span>
+                  </TableCell>
+                  <TableCell className="max-w-64 whitespace-normal [overflow-wrap:anywhere]">
+                    {row.customer ?? ""}
+                  </TableCell>
+                  <TableCell className="whitespace-normal">
+                    {methodsLine(row.methods)}
+                  </TableCell>
+                  <TableCell className="text-right font-semibold whitespace-nowrap">
+                    {money(row.total)}
+                  </TableCell>
+                  <TableCell className="max-w-56 whitespace-normal">
+                    {row.flags.length > 0 ? (
+                      <>
+                        <Badge variant="warning">Needs a look</Badge>
+                        <span className="type-help mt-1 block [overflow-wrap:anywhere]">
+                          {flags(row)}
+                        </span>
+                      </>
+                    ) : (
+                      STATUS_WORDS[row.status]
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </>
+      ) : null}
+      <Pager
+        after={after}
+        busy={found.isFetching}
+        next={found.data?.next}
+        words={{ first: "Back to the newest", more: "Older sales" }}
+        onPage={setAfter}
+      />
+    </section>
+  );
+}

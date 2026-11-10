@@ -1,6 +1,11 @@
 import { z } from "zod";
 
-import type { SaleStatus, TenderMethod, TenderStatus } from "./sale-rules";
+import {
+  type SaleStatus,
+  TENDER_METHODS,
+  type TenderMethod,
+  type TenderStatus,
+} from "./sale-rules";
 import { zId } from "./schemas";
 import { zPin } from "./staff";
 
@@ -25,6 +30,8 @@ export const zSalesFilter = z.strictObject({
   date: z.iso.date().optional(),
   /** "1" lists only sales a person should look at. */
   flagged: z.literal("1").optional(),
+  /** Only sales paid, in whole or in part, this way. */
+  method: z.enum(TENDER_METHODS).optional(),
 });
 
 export const zSummaryFilter = z.strictObject({

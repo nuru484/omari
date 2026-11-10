@@ -217,18 +217,18 @@ Where the exit criteria stand (10 Nov 2026): importing 2,000 products takes a fe
 - [x] Just enough for credit tenders. Depth arrives in Phase 6. No notes, consent, balance or web screen yet: a customer exists so a credit tender can name one (3.3, 3.4)
 
 ### 3.3 Sale screen
-- [ ] Basket: search, barcode, recent items, quantity, selling unit, discount within limit. Draft survives an app kill
-- [ ] Amount-only sale
-- [ ] Tenders: `CASH`, `CREDIT` (customer required), `EXTERNAL`, and mixing them. Digital tenders are present behind a flag and arrive in Phase 4
-- [ ] Manager PIN override online, flagged override offline
-- [ ] Sale complete screen, share a receipt link (SMS comes in Phase 6)
+- [~] Basket: search, barcode, recent items, quantity, selling unit, discount within limit. Draft survives an app kill. On the phone's Sell screen: what sold lately on top, then everything by name, a few letters or a barcode (typed, from a scanner that types, or the camera on Scan to sell) away. A tap adds one; the basket line opens for how many, Sold as and a discount, and the basket takes a customer and a discount on the whole sale, shared over the lines by `spreadDiscount`. The sale being made is kept in the phone's store after every change (`counter.ts`, `sale_draft`), so closing the app loses nothing. Stock on screen is the server's figure less what this phone sold and has not synced. Open: the walk on a real phone **(owner walks)**
+- [~] Amount-only sale. Quick sale: an amount and what it was for, with no items; it moves no stock and is recorded as `AMOUNT_ONLY`. Offered while the basket is empty. Open: the phone walk **(owner walks)**
+- [~] Tenders: `CASH`, `CREDIT` (customer required), `EXTERNAL`, and mixing them. Digital tenders are present behind a flag and arrive in Phase 4. On Payment one press takes all that is due; a smaller amount typed first takes part and asks for the rest, so the three mix in any order, up to five payments. Cash typed above what is due shows the change on Sale complete. Mobile money by QR stays on the screen and explains itself offline; until 4.2 it takes only a plain basket (whole base units at their own price, no discount, customer or part payment) through the Phase 0 path. Open: the phone walk **(owner walks)**
+- [~] Manager PIN override online, flagged override offline. `POST /v1/sales/overrides` takes a PIN typed on the seller's phone: any active manager or owner of the branch whose PIN it is approves, for that seller, for ten minutes (`sale_override`); wrong PINs are audited and five in fifteen minutes lock the phone out of trying. Online, a discount over the seller's limit cannot be charged until approved; offline the sale goes through and the server flags it `DISCOUNT_UNAPPROVED`. The business's limit (`discount_limit_bp`, 5% until settings can change it) travels with each pull. Open: the phone walk **(owner walks)**
+- [~] Sale complete screen, share a receipt link (SMS comes in Phase 6). The phone makes the receipt's token itself, so the link is shared from Sale complete at once through the phone's own share sheet; it opens once the sale has synced. `/r/<token>` on the web is the receipt: the shop, the lines and how it was paid, nothing of who bought. Walked in a browser at five widths. Open: the phone walk **(owner walks)**
 
 ### 3.4 Completion on the server
-- [ ] `sale`, `sale_line`, `sale_tender`, `credit_entry`, `receipt`
-- [ ] Completion use case: locks in the design's order, movements, cost snapshot, credit charge, outbox, audit
-- [ ] **INVARIANT (INV-3):** a completed sale's money cannot change. Test by attempting it through SQL as `omari_app`
-- [ ] **INVARIANT (INV-9):** cash, credit and external can never be `PROVIDER_VERIFIED`. Check constraint test
-- [ ] Sales list and detail on phone and web. Daily summary
+- [x] `sale`, `sale_line`, `sale_tender`, `credit_entry`, `receipt`. Migration `20261110001500_full_sales`, with `sale_override`, `customer.balance` and database checks that a line's total is its price times count less its discount and that a credit tender names a customer
+- [x] Completion use case: locks in the design's order, movements, cost snapshot, credit charge, outbox, audit. `completeSale` takes the version 2 sale record (`packages/core/src/sale-record.ts`); a version 1 record from a phone that has not updated is read as version 2 by `upgradeSaleRecord`. Stock moves through `moveStock` in variant order, each line keeps the average cost at that moment, credit writes a `CHARGE` and raises the customer's balance, and a sale is flagged for a clock ahead, stock below zero or a discount nobody approved
+- [x] **INVARIANT (INV-3):** a completed sale's money cannot change. Test by attempting it through SQL as `omari_app`. In `complete-sale.test.ts`
+- [x] **INVARIANT (INV-9):** cash, credit and external can never be `PROVIDER_VERIFIED`. Check constraint test. In `complete-sale.test.ts`
+- [~] Sales list and detail on phone and web. Daily summary. API: `GET /v1/businesses/<id>/sales` (by day, branch, way of paying, or only those to look at), `/sales/summary` and `/sales/<saleId>`; a seller reads their own sales, a manager the branch's, and cost shows only to roles that may see it. Web: Sales, with the day's figures above the register, and the sale record; walked at five widths. Phone: Sales lists what this phone sold, today first with the day's total and a seller filter, and each sale opens whole from the phone's own store. Decided: the phone shows its own sales only, and the per-staff split of a day and a staff filter on the web join with reports (7.3). Open: the phone walk **(owner walks)**
 
 ### 3.5 Sync push
 - [ ] Local queue: `op_id`, `seq`, schema version, staff id, `occurred_at`

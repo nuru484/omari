@@ -81,10 +81,11 @@ describe("relayOutbox", () => {
       appendEvent(tx, event(`test.${newId()}`)),
     );
     const publish = vi.fn<Publisher>(async () => undefined);
-    expect(await relayOutbox(opsDb, publish)).toMatchObject({
-      published: 0,
-      skipped: 1,
-    });
+    // Other test files append events of their own while this runs, and
+    // nothing routes theirs here either: at least this one is passed over.
+    const relayed = await relayOutbox(opsDb, publish);
+    expect(relayed.published).toBe(0);
+    expect(relayed.skipped).toBeGreaterThanOrEqual(1);
     expect(publish).not.toHaveBeenCalled();
     expect(
       (await opsDb.outboxEvent.findUnique({ where: { id } }))?.dispatchedAt,

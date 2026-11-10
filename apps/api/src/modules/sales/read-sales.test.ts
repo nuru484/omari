@@ -180,6 +180,9 @@ describe("reading sales", () => {
     expect(await list(shop.owner, shop, `?date=${today}`)).toHaveLength(2);
     expect(await list(shop.owner, shop, "?date=2020-01-01")).toEqual([]);
     await shop.owner.as.get(`${shop.path}/sales?date=yesterday`).expect(400);
+    expect(await list(shop.owner, shop, "?method=CASH")).toHaveLength(2);
+    expect(await list(shop.owner, shop, "?method=CREDIT")).toEqual([]);
+    await shop.owner.as.get(`${shop.path}/sales?method=CHEQUE`).expect(400);
   });
 
   it("shows a sale whole, with what it cost only to who may see cost", async () => {

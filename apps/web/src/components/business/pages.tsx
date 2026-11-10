@@ -11,6 +11,8 @@ import { EditProduct, NewProduct } from "@/components/catalogue/product-form";
 import { ProductRecord } from "@/components/catalogue/product-record";
 import { ProductRegister } from "@/components/catalogue/product-register";
 
+import { SaleRecord } from "@/components/sales/record";
+import { SalesRegister } from "@/components/sales/register";
 import { Movements } from "@/components/stock/movements";
 import { StockOverview } from "@/components/stock/overview";
 import {
@@ -99,6 +101,23 @@ export function CategoriesPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <Categories me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function SalesPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <SalesRegister me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function SalePage() {
+  const { saleId } = useParams<{ saleId: string }>();
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <SaleRecord me={me} saleId={saleId} />}
     </BusinessShell>
   );
 }

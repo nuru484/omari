@@ -7,6 +7,7 @@ import {
   type SaleRow,
   type SaleView,
   TENDER_METHODS,
+  type TenderMethod,
 } from "@omari/core";
 
 import type { Prisma } from "../../../generated/prisma/client";
@@ -79,7 +80,13 @@ const dayOf = (date: string | undefined): Date =>
 export const listSales = (
   session: Session,
   businessId: string,
-  filter: { after?: string; branchId?: string; date?: string; flagged?: "1" },
+  filter: {
+    after?: string;
+    branchId?: string;
+    date?: string;
+    flagged?: "1";
+    method?: TenderMethod;
+  },
 ): Promise<{ next: null | string; sales: SaleRow[] }> =>
   withActor(session, businessId, "sale.view_own", async (tx, actor) => {
     const rows = await tx.sale.findMany({
@@ -90,6 +97,9 @@ export const listSales = (
         ...within(actor, filter.branchId),
         ...(filter.date ? { businessDate: dayOf(filter.date) } : {}),
         ...(filter.flagged ? { NOT: { flags: { isEmpty: true } } } : {}),
+        ...(filter.method
+          ? { tenders: { some: { method: filter.method } } }
+          : {}),
         ...(filter.after ? { id: { lt: filter.after } } : {}),
       },
     });
