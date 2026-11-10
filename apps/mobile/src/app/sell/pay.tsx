@@ -9,17 +9,15 @@ import { failureCode, failureText } from "../../lib/auth-form";
 import {
   askOverride,
   cashGiven,
-  clearDraft,
   completeSale,
   type Counter,
-  digitalBasket,
   type DraftTender,
   readCounter,
   stillDue,
   typedMoney,
 } from "../../lib/counter";
 import { customerLine } from "../../lib/customers";
-import { createDigitalSale } from "../../lib/digital";
+import { createDigitalFromDraft } from "../../lib/digital";
 import {
   api,
   changeDraft,
@@ -30,9 +28,11 @@ import {
   useRelease,
   useShop,
 } from "../../lib/runtime";
+import { confirm } from "../../ui/confirm";
 import { Banknote, QrCode } from "../../ui/icons";
 import {
   Banner,
+  Body,
   Button,
   Field,
   Loading,
@@ -58,21 +58,11 @@ const MOST_TENDERS = 5;
  */
 export default function Pay() {
   const counter = useLocal(readCounter);
-  const mobileMoney = useLocal(async (db) => ({
-    basket: await digitalBasket(db, (await readCounter(db)).draft),
-  }));
-  if (counter === null || mobileMoney === null)
-    return <Loading label="Opening the payment" />;
-  return <Paying counter={counter} qrBasket={mobileMoney.basket} />;
+  if (counter === null) return <Loading label="Opening the payment" />;
+  return <Paying counter={counter} />;
 }
 
-function Paying({
-  counter,
-  qrBasket,
-}: {
-  counter: Counter;
-  qrBasket: Awaited<ReturnType<typeof digitalBasket>>;
-}) {
+function Paying({ counter }: { counter: Counter }) {
   const shop = useShop();
   const online = useNetInfo().isConnected !== false;
   const { updateRequired } = useRelease();
@@ -185,15 +175,20 @@ function Paying({
       });
   };
 
-  /** A digital sale needs the server: it exists there before the QR shows. */
-  const takeQr = () => {
-    if (!shop || !qrBasket) return;
+  /**
+   * The rest of the sale by mobile money. A digital sale needs the server:
+   * it exists there, with its stock held, before the QR shows. Whatever
+   * was already taken in cash or on credit goes with it, and stands only
+   * once the customer has paid.
+   */
+  const takeQr = (sellAnyway = false) => {
+    if (!shop) return;
     setBusy("qr");
-    local(async (db) => {
-      const sale = await createDigitalSale(db, api, shop.deviceCode, qrBasket);
-      await clearDraft(db);
-      return sale;
-    })
+    local((db) =>
+      createDigitalFromDraft(db, api, shop.deviceCode, tenders, {
+        sellAnyway,
+      }),
+    )
       .then(
         (sale) => {
           localChanged();
@@ -201,6 +196,18 @@ function Paying({
           router.push(`/pay/${sale.id}`);
         },
         (error: unknown) => {
+          // Not enough free stock by the book: the cashier may know better.
+          if (failureCode(error) === "INSUFFICIENT_STOCK" && !sellAnyway) {
+            void confirm({
+              title: "Not enough in stock",
+              body: "The book says there is not enough of something in this basket, or another sale is holding it. If it is on the shelf, you can sell anyway where your business allows it.",
+              confirm: "Sell anyway",
+              cancel: "Go back",
+            }).then((yes) => {
+              if (yes) takeQr(true);
+            });
+            return;
+          }
           toast(
             error instanceof ApiError
               ? error.message
@@ -355,12 +362,17 @@ function Paying({
                 ? "Update Omari to take mobile money."
                 : !online
                   ? "Mobile money needs the internet. Cash still works."
-                  : !qrBasket || tenders.length > 0
-                    ? "For now, QR takes whole items at their own price, with no discount, customer or part payment."
-                    : blocked
+                  : blocked
             }
-            onPress={takeQr}
+            onPress={() => {
+              takeQr();
+            }}
           />
+          <Body muted>
+            {tenders.length > 0
+              ? `The QR takes the ${Money.format(due)} still to pay. What you have already taken counts only once the customer has paid.`
+              : "The customer scans a code and approves on their own phone. Omari tells you when it is paid."}
+          </Body>
         </>
       )}
     </Screen>

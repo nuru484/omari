@@ -1,11 +1,23 @@
-import type { PayView } from "@omari/core";
+import { newId, type PayView } from "@omari/core";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createApi } from "../../../../mobile/src/lib/api";
+import { searchLocal } from "../../../../mobile/src/lib/catalogue-local";
 import {
+  addItem,
+  changeLine,
+  emptyDraft,
+  readDraft,
+  saleDetail,
+  writeDraft,
+} from "../../../../mobile/src/lib/counter";
+import {
+  cancelDigitalSale,
   checkPayment,
+  createDigitalFromDraft,
   createDigitalSale,
+  paymentView,
 } from "../../../../mobile/src/lib/digital";
 import { listSales, listVariants } from "../../../../mobile/src/lib/sales";
 import { syncNow } from "../../../../mobile/src/lib/sync";
@@ -125,5 +137,119 @@ describe("a phone taking a mobile money payment", () => {
       ]),
     ).rejects.toMatchObject({ code: "OFFLINE" });
     expect(await listSales(phone)).toEqual([]);
+  });
+
+  it("takes mobile money for a discounted basket with cash beside it, and says what to hand back when one is cancelled", async () => {
+    const shop = await createDemoShop(opsDb, { onHand: 5_000n });
+    const phone = await testDb();
+    const api = createApi({
+      appVersion: "0.1.0",
+      baseUrl,
+      token: shop.deviceToken,
+    });
+    await syncNow(phone, api);
+    const [milo] = await searchLocal(phone, "milo");
+    if (!milo) throw new Error("no product pulled");
+    const basket = async (pieces = 3) => {
+      let draft = addItem(emptyDraft(), milo);
+      draft = changeLine(draft, draft.lines[0]?.id ?? "", {
+        count: String(pieces * 1000),
+        discount: "500",
+      });
+      await writeDraft(phone, draft);
+    };
+    const cash = () => [
+      { amount: "5000", id: newId(), method: "CASH" as const, reference: null },
+    ];
+
+    // Three Milo, five cedis off: GHS 130.00. Fifty in cash, the rest by QR.
+    await basket();
+    const sale = await createDigitalFromDraft(phone, api, "K7", cash());
+    expect(sale).toMatchObject({ payState: "PAYABLE", total: "13000" });
+    // The basket is gone from the counter; the sale is on the server.
+    expect((await readDraft(phone)).lines).toEqual([]);
+    const waiting = await paymentView(phone, api, sale.id);
+    expect(waiting).toMatchObject({
+      amount: "8000",
+      giveBack: [],
+      state: "PAYABLE",
+    });
+    expect(waiting.saleCode).toMatch(/^\d{6}$/);
+    expect(new Date(waiting.expiresAt ?? 0).getTime()).toBeGreaterThan(
+      Date.now(),
+    );
+    // The server holds the three; nothing has left the shelf.
+    const held = () =>
+      withTenant(shop.businessId, (tx) =>
+        tx.stockPosition.findFirstOrThrow({
+          select: { onHand: true, reserved: true },
+          where: { variantId: shop.variantId },
+        }),
+      );
+    expect(await held()).toEqual({ onHand: 5_000n, reserved: 3_000n });
+
+    // A second such basket cannot be promised the same goods: two are free.
+    await basket();
+    await expect(
+      createDigitalFromDraft(phone, api, "K7", []),
+    ).rejects.toMatchObject({ code: "INSUFFICIENT_STOCK" });
+    // Refused, nothing was kept, and the basket is still there to sell for cash.
+    expect((await readDraft(phone)).lines).toHaveLength(1);
+    expect(await listSales(phone)).toHaveLength(1);
+
+    // The customer pays the QR's part.
+    const page = `${baseUrl}/v1/pay/${sale.payToken ?? ""}`;
+    await fetch(`${page}/attempts`, {
+      body: JSON.stringify({ msisdn: "024 123 4567", network: "MTN" }),
+      headers: json,
+      method: "POST",
+    });
+    // While they are approving, the cashier cannot cancel.
+    await expect(cancelDigitalSale(phone, api, sale.id)).rejects.toMatchObject({
+      code: "ATTEMPT_IN_PROGRESS",
+    });
+    const attempt = await withTenant(shop.businessId, (tx) =>
+      tx.paymentAttempt.findFirstOrThrow({
+        where: { tender: { saleId: sale.id } },
+      }),
+    );
+    expect(attempt.amount).toBe(8000n);
+    const event = signedEvent(process.env.MEMORY_PROVIDER_SECRET ?? "", {
+      amount: 8000n,
+      kind: "charge.success",
+      reference: attempt.requestReference,
+    });
+    await fetch(`${baseUrl}/v1/webhooks/memory`, {
+      body: event.body,
+      headers: { ...json, "X-Omari-Signature": event.signature },
+      method: "POST",
+    });
+    expect(await paymentView(phone, api, sale.id)).toMatchObject({
+      expiresAt: null,
+      state: "PAID",
+    });
+    expect(await held()).toEqual({ onHand: 2_000n, reserved: 0n });
+    // The phone shows the sale whole, cash and QR, from its own store.
+    expect((await saleDetail(phone, sale.id))?.record).toMatchObject({
+      lines: [{ count: "3000", discount: "500", lineTotal: "13000" }],
+      tenders: [
+        { amount: "5000", method: "CASH" },
+        { amount: "8000", method: "QR" },
+      ],
+    });
+
+    // Another, the last two, with cash in hand, that the customer walks away from.
+    await basket(2);
+    await createDigitalFromDraft(phone, api, "K7", cash()).then(
+      async (second) => {
+        expect(await held()).toEqual({ onHand: 2_000n, reserved: 2_000n });
+        const ended = await cancelDigitalSale(phone, api, second.id);
+        expect(ended).toMatchObject({
+          giveBack: [{ amount: "5000", method: "CASH" }],
+          state: "EXPIRED",
+        });
+        expect(await held()).toEqual({ onHand: 2_000n, reserved: 0n });
+      },
+    );
   });
 });

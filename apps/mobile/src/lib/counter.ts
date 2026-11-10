@@ -21,7 +21,7 @@ import type { Api } from "./api";
 import type { LocalItem } from "./catalogue-local";
 import type { Db } from "./db/db";
 import { getMeta, setMeta } from "./db/schema";
-import { type BasketItem, type LocalSale, readSale } from "./sales";
+import { type LocalSale, readSale } from "./sales";
 import { ACTIVE_STAFF, activeStaff } from "./staff";
 
 /*
@@ -430,34 +430,6 @@ export async function readCounter(db: Db): Promise<Counter> {
     stopped: await sellingStopped(db),
     totals: draftTotals(draft),
   };
-}
-
-/**
- * The basket as a mobile money sale takes it for now: whole base units at
- * their own price, with nothing off and nobody named. Null when this basket
- * cannot be paid that way yet (build plan 4.2 brings the rest).
- */
-export async function digitalBasket(
-  db: Db,
-  draft: SaleDraft,
-): Promise<BasketItem[] | null> {
-  if (draft.kind !== "BASKET" || draft.lines.length === 0) return null;
-  if (draft.customerId || draft.discount !== "0") return null;
-  const items: BasketItem[] = [];
-  for (const line of draft.lines) {
-    const variant = await db.get<{ price: string }>(
-      "SELECT price FROM variants WHERE id = ?",
-      [line.variantId],
-    );
-    if (
-      line.factor !== "1000" ||
-      line.discount !== "0" ||
-      variant?.price !== line.unitPrice
-    )
-      return null;
-    items.push({ quantity: line.count, variantId: line.variantId });
-  }
-  return items;
 }
 
 /** Empties the sale being made. */
