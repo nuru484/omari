@@ -1,0 +1,252 @@
+import {
+  AppError,
+  can,
+  type DaySummary,
+  localPhone,
+  type SaleReceiptView,
+  type SaleRow,
+  type SaleView,
+  TENDER_METHODS,
+} from "@omari/core";
+
+import type { Prisma } from "../../../generated/prisma/client";
+
+import { type Actor, authorize, withActor } from "../../platform/authz";
+import { opsDb, withTenant } from "../../platform/db";
+import { businessDate } from "./domain/business-date";
+
+interface Session {
+  personId: string;
+  via: "APP" | "WEB";
+}
+
+const ROW = {
+  branchId: true,
+  customer: { select: { name: true } },
+  flags: true,
+  id: true,
+  kind: true,
+  number: true,
+  occurredAt: true,
+  seller: { select: { name: true, person: { select: { phone: true } } } },
+  status: true,
+  tenders: { orderBy: { id: "asc" }, select: { method: true } },
+  total: true,
+} satisfies Prisma.SaleSelect;
+
+type Kept = Prisma.SaleGetPayload<{ select: typeof ROW }>;
+
+const toRow = (sale: Kept): SaleRow => ({
+  branchId: sale.branchId,
+  customer: sale.customer?.name ?? null,
+  flags: sale.flags,
+  id: sale.id,
+  kind: sale.kind,
+  methods: [...new Set(sale.tenders.map((tender) => tender.method))],
+  number: sale.number,
+  occurredAt: sale.occurredAt.toISOString(),
+  seller: sale.seller
+    ? (sale.seller.name ?? localPhone(sale.seller.person.phone))
+    : null,
+  status: sale.status,
+  total: sale.total.toString(),
+});
+
+/**
+ * Which sales a member reads: a manager all of them, a seller their own,
+ * and anyone of some branches only those branches' (design Appendix A).
+ */
+function within(actor: Actor, branchId: string | undefined) {
+  const { businessId } = actor;
+  if (branchId) authorize(actor, "sale.view_own", { branchId, businessId });
+  return {
+    businessId,
+    ...(branchId
+      ? { branchId }
+      : actor.branches === "ALL"
+        ? {}
+        : { branchId: { in: [...actor.branches] } }),
+    ...(can(actor.role, "sale.view_all")
+      ? {}
+      : { createdBy: actor.membershipId }),
+  };
+}
+
+const dayOf = (date: string | undefined): Date =>
+  date ? new Date(`${date}T00:00:00.000Z`) : businessDate(new Date());
+
+/** Sales, newest first, 50 at a time: by branch, by day, or only those to look at. */
+export const listSales = (
+  session: Session,
+  businessId: string,
+  filter: { after?: string; branchId?: string; date?: string; flagged?: "1" },
+): Promise<{ next: null | string; sales: SaleRow[] }> =>
+  withActor(session, businessId, "sale.view_own", async (tx, actor) => {
+    const rows = await tx.sale.findMany({
+      orderBy: { id: "desc" },
+      select: ROW,
+      take: 51,
+      where: {
+        ...within(actor, filter.branchId),
+        ...(filter.date ? { businessDate: dayOf(filter.date) } : {}),
+        ...(filter.flagged ? { NOT: { flags: { isEmpty: true } } } : {}),
+        ...(filter.after ? { id: { lt: filter.after } } : {}),
+      },
+    });
+    const page = rows.slice(0, 50);
+    return {
+      next: rows.length > 50 ? (page.at(-1)?.id ?? null) : null,
+      sales: page.map(toRow),
+    };
+  });
+
+/** One sale, whole. What it cost goes only to who may see cost. */
+export const getSale = (
+  session: Session,
+  businessId: string,
+  saleId: string,
+): Promise<SaleView> =>
+  withActor(session, businessId, "sale.view_own", async (tx, actor) => {
+    const sale = await tx.sale.findFirst({
+      select: {
+        ...ROW,
+        lines: { orderBy: { id: "asc" } },
+        note: true,
+        receipt: { select: { token: true } },
+        tenders: { orderBy: { id: "asc" } },
+      },
+      where: { ...within(actor, undefined), id: saleId },
+    });
+    if (!sale) throw new AppError("NOT_FOUND", "no such sale");
+    const costs = can(actor.role, "cost.view");
+    return {
+      ...toRow(sale),
+      lines: sale.lines.map((line) => ({
+        count: line.count.toString(),
+        discount: line.discount.toString(),
+        id: line.id,
+        lineTotal: line.lineTotal.toString(),
+        name: line.nameSnapshot,
+        unitPrice: line.unitPrice.toString(),
+        ...(costs
+          ? { costSnapshot: line.costSnapshot?.toString() ?? null }
+          : {}),
+      })),
+      note: sale.note,
+      receiptPath: sale.receipt ? `/r/${sale.receipt.token}` : null,
+      tenders: sale.tenders.map((tender) => ({
+        amount: tender.amount.toString(),
+        id: tender.id,
+        method: tender.method,
+        reference: tender.reference,
+        status: tender.status,
+        verified:
+          tender.evidenceClass === "PROVIDER_VERIFIED" &&
+          tender.status === "CONFIRMED",
+      })),
+    };
+  });
+
+/**
+ * A day's completed sales at a glance: how many, how much, how it was
+ * paid, what was taken off, and how many a person should look at. A day is
+ * a day in Ghana. A seller sees their own day.
+ */
+export const daySummary = (
+  session: Session,
+  businessId: string,
+  filter: { branchId?: string; date?: string },
+): Promise<DaySummary> =>
+  withActor(session, businessId, "sale.view_own", async (tx, actor) => {
+    const day = dayOf(filter.date);
+    const where = {
+      ...within(actor, filter.branchId),
+      businessDate: day,
+      status: "COMPLETED" as const,
+    };
+    const [sales, flagged, tenders, discount] = [
+      await tx.sale.aggregate({ _count: true, _sum: { total: true }, where }),
+      await tx.sale.count({
+        where: { ...where, NOT: { flags: { isEmpty: true } } },
+      }),
+      await tx.saleTender.groupBy({
+        _count: true,
+        _sum: { amount: true },
+        by: ["method"],
+        orderBy: { method: "asc" },
+        where: { businessId, sale: where, status: "CONFIRMED" },
+      }),
+      await tx.saleLine.aggregate({
+        _sum: { discount: true },
+        where: { businessId, sale: where },
+      }),
+    ];
+    return {
+      byMethod: TENDER_METHODS.flatMap((method) => {
+        const paid = tenders.find((group) => group.method === method);
+        return paid
+          ? [
+              {
+                amount: (paid._sum.amount ?? 0n).toString(),
+                method,
+                sales: paid._count,
+              },
+            ]
+          : [];
+      }),
+      date: day.toISOString().slice(0, 10),
+      discount: (discount._sum.discount ?? 0n).toString(),
+      flagged,
+      sales: sales._count,
+      total: (sales._sum.total ?? 0n).toString(),
+    };
+  });
+
+/**
+ * The receipt a token opens, or not found: a guess learns nothing. It
+ * shows the sale and how it was paid, and nothing of who bought it.
+ */
+export async function receiptByToken(token: string): Promise<SaleReceiptView> {
+  const receipt = await opsDb.receipt.findUnique({
+    select: { businessId: true, saleId: true },
+    where: { token },
+  });
+  if (!receipt) throw new AppError("NOT_FOUND", "unknown receipt");
+  return withTenant(receipt.businessId, async (tx) => {
+    const sale = await tx.sale.findFirstOrThrow({
+      select: {
+        branch: { select: { name: true } },
+        lines: { orderBy: { id: "asc" } },
+        number: true,
+        occurredAt: true,
+        tenders: { orderBy: { id: "asc" } },
+        total: true,
+      },
+      where: { id: receipt.saleId },
+    });
+    const business = await tx.business.findFirstOrThrow({
+      select: { name: true },
+    });
+    return {
+      branch: sale.branch.name,
+      business: business.name,
+      lines: sale.lines.map((line) => ({
+        count: line.count.toString(),
+        lineTotal: line.lineTotal.toString(),
+        name: line.nameSnapshot,
+      })),
+      number: sale.number,
+      occurredAt: sale.occurredAt.toISOString(),
+      tenders: sale.tenders
+        .filter((tender) => tender.status !== "ABANDONED")
+        .map((tender) => ({
+          amount: tender.amount.toString(),
+          method: tender.method,
+          verified:
+            tender.evidenceClass === "PROVIDER_VERIFIED" &&
+            tender.status === "CONFIRMED",
+        })),
+      total: sale.total.toString(),
+    };
+  });
+}

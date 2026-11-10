@@ -59,6 +59,14 @@ export const zSaleRecord2 = z.strictObject({
    * phone was offline: the sale is then flagged for the manager to see.
    */
   overrideId: zId.nullable(),
+  /**
+   * The token of the sale's receipt page, made by the phone so the link
+   * can be shared with no network. Left out, the server makes one.
+   */
+  receiptToken: z
+    .string()
+    .regex(/^[0-9A-Za-z]{22}$/)
+    .optional(),
   saleId: zId,
   /** The membership of whoever was active on the phone (design 6.2). */
   staffId: zId.optional(),

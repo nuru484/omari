@@ -1,0 +1,120 @@
+import { z } from "zod";
+
+import type { SaleStatus, TenderMethod, TenderStatus } from "./sale-rules";
+import { zId } from "./schemas";
+import { zPin } from "./staff";
+
+/** A manager's PIN, typed at the counter to approve what a seller may not do alone (design 6.4). */
+export const zOverrideRequest = z.strictObject({
+  pin: zPin,
+  /** The member it is for: whoever is active on the phone. Left out, the person signed in. */
+  staffId: zId.optional(),
+});
+
+/** An approval: good for one sale by the seller it was given to, for ten minutes. */
+export interface OverrideGiven {
+  /** Who approved, as the business knows them. */
+  by: string;
+  overrideId: string;
+}
+
+export const zSalesFilter = z.strictObject({
+  after: zId.optional(),
+  branchId: zId.optional(),
+  /** A day in Ghana, as YYYY-MM-DD. */
+  date: z.iso.date().optional(),
+  /** "1" lists only sales a person should look at. */
+  flagged: z.literal("1").optional(),
+});
+
+export const zSummaryFilter = z.strictObject({
+  branchId: zId.optional(),
+  date: z.iso.date().optional(),
+});
+
+/** A sale in a list. */
+export interface SaleRow {
+  branchId: string;
+  customer: null | string;
+  /** What a person should look at: "NEGATIVE_STOCK", "DISCOUNT_UNAPPROVED", "CLOCK_AHEAD". */
+  flags: string[];
+  id: string;
+  kind: "AMOUNT_ONLY" | "BASKET";
+  methods: TenderMethod[];
+  number: string;
+  occurredAt: string;
+  seller: null | string;
+  status: SaleStatus;
+  total: string;
+}
+
+export interface SaleLineView {
+  /** Only for who may see cost: what one base unit cost on average, in thousandths of a pesewa. */
+  costSnapshot?: null | string;
+  count: string;
+  discount: string;
+  id: string;
+  lineTotal: string;
+  name: string;
+  unitPrice: string;
+}
+
+export interface SaleTenderView {
+  amount: string;
+  id: string;
+  method: TenderMethod;
+  reference: null | string;
+  status: TenderStatus;
+  /** Whether the provider confirmed the money, or the shop recorded it. */
+  verified: boolean;
+}
+
+/** A sale, whole. */
+export interface SaleView extends SaleRow {
+  lines: SaleLineView[];
+  note: null | string;
+  /** The path of its receipt page, to share with the customer. */
+  receiptPath: null | string;
+  tenders: SaleTenderView[];
+}
+
+/** A day's sales at a glance. Amounts in pesewas. */
+export interface DaySummary {
+  /** Per way of paying: how many sales used it, and how much it took. */
+  byMethod: { amount: string; method: TenderMethod; sales: number }[];
+  date: string;
+  discount: string;
+  flagged: number;
+  sales: number;
+  total: string;
+}
+
+/** What anyone holding a receipt's link sees (design 7.19): the sale, and nothing of who bought. */
+export interface SaleReceiptView {
+  branch: string;
+  business: string;
+  lines: { count: string; lineTotal: string; name: string }[];
+  number: string;
+  occurredAt: string;
+  tenders: { amount: string; method: TenderMethod; verified: boolean }[];
+  total: string;
+}
+
+const FLAG_WORDS: Record<string, string> = {
+  CLOCK_AHEAD: "The phone's clock was ahead",
+  DISCOUNT_UNAPPROVED: "Discount over the limit, not approved",
+  NEGATIVE_STOCK: "Sold more than the book held",
+};
+/** A flag in plain words; one nobody wrote words for reads as its own name. */
+export const flagWord = (flag: string): string =>
+  FLAG_WORDS[flag] ?? flag.toLowerCase().replaceAll("_", " ");
+
+const METHOD_WORDS: Record<TenderMethod, string> = {
+  CASH: "Cash",
+  CREDIT: "Credit",
+  EXTERNAL: "Paid outside Omari",
+  QR: "Mobile money (QR)",
+  USSD: "Mobile money (USSD)",
+};
+export const methodWord = (method: TenderMethod): string =>
+  METHOD_WORDS[method];

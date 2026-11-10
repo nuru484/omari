@@ -232,8 +232,15 @@ export async function completeSale(
       where: { businessId_id: { businessId, id: customerId } },
     });
   }
+  // The phone may have made the token, so the cashier could share the
+  // link with no network. A token it made that is already someone's is a
+  // unique violation, and the sale is refused: it is 128 random bits.
   await tx.receipt.create({
-    data: { businessId, saleId: record.saleId, token: newToken() },
+    data: {
+      businessId,
+      saleId: record.saleId,
+      token: record.receiptToken ?? newToken(),
+    },
   });
 
   await writeAudit(tx, {

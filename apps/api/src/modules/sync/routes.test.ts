@@ -467,6 +467,7 @@ describe("GET /v1/sync/pull", () => {
       me: shop.membershipId,
       more: false,
       reset: true,
+      settings: { discountLimitBp: 500 },
       // Nobody has set a PIN yet, so nobody can be switched to.
       staff: [],
     });

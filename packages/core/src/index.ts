@@ -176,6 +176,20 @@ export {
   type TenderMethod,
   type TenderStatus,
 } from "./sale-rules";
+export {
+  type DaySummary,
+  flagWord,
+  methodWord,
+  type OverrideGiven,
+  type SaleLineView,
+  type SaleReceiptView,
+  type SaleRow,
+  type SaleTenderView,
+  type SaleView,
+  zOverrideRequest,
+  zSalesFilter,
+  zSummaryFilter,
+} from "./sales-view";
 export { zId, zMoney, zPhone, zQuantity } from "./schemas";
 export { isVersionBelow, zAppVersion } from "./versions";
 export {

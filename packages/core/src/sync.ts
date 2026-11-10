@@ -177,6 +177,11 @@ export const zPullPage = z.object({
   more: z.boolean(),
   /** True when this is a fresh start: the phone drops what the last member's role let it hold. */
   reset: z.boolean(),
+  /** What the business has set that the counter must know with no network. */
+  settings: z.object({
+    /** The most a seller may take off a line alone, in hundredths of a percent. */
+    discountLimitBp: z.number().int(),
+  }),
   staff: z.array(
     z.object({
       id: zId,

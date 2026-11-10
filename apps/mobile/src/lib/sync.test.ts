@@ -158,6 +158,7 @@ const page = (
   me: ME,
   more: false,
   reset: false,
+  settings: { discountLimitBp: 500 },
   staff: [],
   ...rest,
 });

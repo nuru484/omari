@@ -70,6 +70,8 @@ export interface Shop {
 }
 
 const CURSOR = "pull_cursor";
+/** The most a seller may take off a line alone, as the business set it. */
+export const DISCOUNT_LIMIT = "discount_limit_bp";
 /** Set once a whole pass has been kept: the phone holds its catalogue. */
 const PULLED = "pulled_once";
 
@@ -195,6 +197,7 @@ export async function pullChanges(db: Db, api: Api): Promise<void> {
         deviceCode: page.device.code,
       };
       await setMeta(db, "shop", JSON.stringify(shop));
+      await setMeta(db, DISCOUNT_LIMIT, String(page.settings.discountLimitBp));
       await saveStaff(db, page.me, page.staff);
       await keep(db, page);
       await setMeta(db, CURSOR, page.cursor);
