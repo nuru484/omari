@@ -81,6 +81,7 @@ const TABS: { href: string; label: string; permission: Permission }[] = [
   { href: "staff", label: "Staff", permission: "staff.manage" },
   { href: "branches", label: "Branches", permission: "business.view" },
   { href: "devices", label: "Phones", permission: "device.manage" },
+  { href: "audit", label: "Audit trail", permission: "audit.view" },
 ];
 
 /** The tabs a member may open, for the business's own pages. */

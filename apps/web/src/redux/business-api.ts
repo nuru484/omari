@@ -1,4 +1,6 @@
 import type {
+  AuditActorKind,
+  AuditEntryView,
   BranchView,
   DeviceView,
   InvitationView,
@@ -33,6 +35,20 @@ const tagged = apiSlice.enhanceEndpoints({
 /* eslint-disable @typescript-eslint/no-invalid-void-type */
 export const businessApi = tagged.injectEndpoints({
   endpoints: (build) => ({
+    auditTrail: build.query<
+      { entries: AuditEntryView[]; next: null | string },
+      {
+        action?: string;
+        after?: string;
+        businessId: string;
+        who?: AuditActorKind;
+      }
+    >({
+      query: ({ businessId, ...filter }) => {
+        const params = new URLSearchParams(filter).toString();
+        return `/businesses/${businessId}/audit${params ? `?${params}` : ""}`;
+      },
+    }),
     approveDevice: build.mutation<
       DeviceView,
       { businessId: string; deviceId: string }
@@ -181,6 +197,7 @@ export const businessApi = tagged.injectEndpoints({
 
 export const {
   useApproveDeviceMutation,
+  useAuditTrailQuery,
   useBranchesQuery,
   useCancelInvitationMutation,
   useCloseBranchMutation,

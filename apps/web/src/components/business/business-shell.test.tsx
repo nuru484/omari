@@ -14,8 +14,13 @@ const member = (role: MemberRole): MembershipView => ({
 const labels = (role: MemberRole) => tabsFor(member(role)).map((t) => t.label);
 
 describe("the tabs of a business", () => {
-  it("show an Owner and a Manager staff, branches and phones", () => {
-    expect(labels("OWNER")).toEqual(["Staff", "Branches", "Phones"]);
+  it("show an Owner and a Manager staff, branches and phones, and the Owner the audit trail", () => {
+    expect(labels("OWNER")).toEqual([
+      "Staff",
+      "Branches",
+      "Phones",
+      "Audit trail",
+    ]);
     expect(labels("MANAGER")).toEqual(["Staff", "Branches", "Phones"]);
   });
 

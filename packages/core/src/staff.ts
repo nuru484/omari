@@ -20,6 +20,8 @@ const OWNER: readonly MemberRole[] = ["OWNER"];
  * cannot do is absent from their screens, online or not.
  */
 export const PERMISSIONS = {
+  /** Read the business's audit trail, operator reads included. */
+  "audit.view": OWNER,
   "bank.authorise": OWNER,
   "branch.manage": OWNER,
   "business.close": OWNER,
@@ -237,4 +239,38 @@ export interface StaffOnPhone {
   pinSalt: string;
   pinVerifier: string;
   role: MemberRole;
+}
+
+/** Who an audit entry was made by, as the business sees them. */
+export const AUDIT_ACTOR_KINDS = ["STAFF", "OMARI", "SYSTEM"] as const;
+export type AuditActorKind = (typeof AUDIT_ACTOR_KINDS)[number];
+
+/** What narrows a business's audit trail. */
+export const zAuditFilter = z.strictObject({
+  /** The start of an action's name, such as "staff." or "device.revoked". */
+  action: z
+    .string()
+    .max(60)
+    .regex(/^[a-z_.]+$/)
+    .optional(),
+  /** The id of the last entry of the page before. */
+  after: zId.optional(),
+  who: z.enum(AUDIT_ACTOR_KINDS).optional(),
+});
+
+/**
+ * One entry of a business's audit trail, as its Owner reads it (design
+ * 3.6). Staff are named as the business knows them. Omari's own people are
+ * never named, and the reason they gave and what they wrote for themselves
+ * stay with Omari: the entry says what was done and when.
+ */
+export interface AuditEntryView {
+  action: string;
+  actor: { kind: AuditActorKind; name: null | string };
+  after: unknown;
+  before: unknown;
+  id: string;
+  occurredAt: string;
+  reason: null | string;
+  resource: { id: null | string; type: string };
 }

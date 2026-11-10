@@ -45,6 +45,8 @@ const APPENDIX_A: [string, string][] = [
   ["bank.authorise", "O"],
   // Not in the appendix's extract: what onboarding, branches and phones need.
   ["business.onboard ownership.transfer", "O"],
+  // The business's own audit trail, operator reads included (design 3.6).
+  ["audit.view", "O"],
   ["business.view device.register", "OMCS"],
 ];
 const LETTER: Record<MemberRole, string> = {

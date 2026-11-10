@@ -5,6 +5,7 @@ import { useEffect } from "react";
 
 import { useMembershipsQuery } from "@/redux/business-api";
 
+import { AuditTrail } from "./audit-trail";
 import { BranchRegister } from "./branch-register";
 import { BusinessShell, tabsFor } from "./business-shell";
 import { DeviceRegister } from "./device-register";
@@ -32,6 +33,15 @@ export function DevicesPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <DeviceRegister me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function AuditPage() {
+  const businessId = useBusinessId();
+  return (
+    <BusinessShell businessId={businessId}>
+      {() => <AuditTrail businessId={businessId} />}
     </BusinessShell>
   );
 }

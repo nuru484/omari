@@ -248,3 +248,58 @@ export function StepUp({
     </Dialog>
   );
 }
+
+const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+const two = (n: number) => String(n).padStart(2, "0");
+
+/** "9 Nov 2026, 14:05", in the reader's own time. */
+export function when(iso: null | string): string {
+  if (!iso) return "";
+  const at = new Date(iso);
+  return `${String(at.getDate())} ${MONTHS[at.getMonth()] ?? ""} ${String(at.getFullYear())}, ${two(at.getHours())}:${two(at.getMinutes())}`;
+}
+
+/**
+ * The way through a list the API hands over a page at a time: on to the
+ * next page, and back to the first once past it.
+ */
+export function Pager({
+  after,
+  busy,
+  next,
+  onPage,
+  words,
+}: {
+  after: string | undefined;
+  busy: boolean;
+  next: null | string | undefined;
+  onPage: (after: string | undefined) => void;
+  words: { first: string; more: string };
+}) {
+  if (!after && !next) return null;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {after ? (
+        <Button
+          variant="outline"
+          onClick={() => {
+            onPage(undefined);
+          }}
+        >
+          {words.first}
+        </Button>
+      ) : null}
+      {next ? (
+        <Button
+          variant="outline"
+          disabled={busy}
+          onClick={() => {
+            onPage(next);
+          }}
+        >
+          {words.more}
+        </Button>
+      ) : null}
+    </div>
+  );
+}

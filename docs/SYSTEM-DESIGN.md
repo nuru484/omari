@@ -1500,6 +1500,7 @@ O Owner, M Manager, C Cashier, S Stock keeper. Scope is the member's branches, e
 | `branch.manage`, `settings.business` | yes | no | no | no |
 | `settlement.manage`, `subscription.manage`, `business.close` | yes | no | no | no |
 | `bank.authorise` (bank stage) | yes | no | no | no |
+| `audit.view` | yes | no | no | no |
 
 Operator permissions (`verification.review`, `wallet.review`, `payment.resolve`, `refund.initiate`, `merchant.read`, `merchant.suspend`, `plan.manage`, `operator.manage`) are assigned through data-driven operator roles.
 

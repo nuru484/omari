@@ -98,6 +98,9 @@ export {
 export { zId, zMoney, zPhone, zQuantity } from "./schemas";
 export { isVersionBelow, zAppVersion } from "./versions";
 export {
+  AUDIT_ACTOR_KINDS,
+  type AuditActorKind,
+  type AuditEntryView,
   type BranchView,
   can,
   canManageRole,
@@ -116,6 +119,7 @@ export {
   scopeIsValid,
   type StaffOnPhone,
   type StaffView,
+  zAuditFilter,
   zBranchInput,
   zInviteStaff,
   zPin,
