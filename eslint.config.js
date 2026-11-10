@@ -1,5 +1,7 @@
 // @ts-check
 import eslint from "@eslint/js";
+import nextPlugin from "@next/eslint-plugin-next";
+import reactHooks from "eslint-plugin-react-hooks";
 import prettier from "eslint-config-prettier";
 import tseslint from "typescript-eslint";
 
@@ -41,6 +43,14 @@ export default tseslint.config(
       ],
       "no-console": "error",
     },
+  },
+  {
+    files: ["apps/web/**/*.{ts,tsx}"],
+    extends: [
+      reactHooks.configs.flat.recommended,
+      nextPlugin.configs["core-web-vitals"],
+    ],
+    settings: { next: { rootDir: "apps/web" } },
   },
   {
     // supertest bodies are untyped, and fakes need not await.

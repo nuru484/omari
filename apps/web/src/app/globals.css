@@ -1,0 +1,330 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* The kit's state variants, read from Base UI's data attributes. */
+@custom-variant dark (&:is(.dark *));
+@custom-variant data-open {
+  &:where([data-state="open"]),
+  &:where([data-open]:not([data-open="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-closed {
+  &:where([data-state="closed"]),
+  &:where([data-closed]:not([data-closed="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-checked {
+  &:where([data-state="checked"]),
+  &:where([data-checked]:not([data-checked="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-unchecked {
+  &:where([data-state="unchecked"]),
+  &:where([data-unchecked]:not([data-unchecked="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-selected {
+  &:where([data-selected="true"]) {
+    @slot;
+  }
+}
+@custom-variant data-disabled {
+  &:where([data-disabled="true"]),
+  &:where([data-disabled]:not([data-disabled="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-active {
+  &:where([data-state="active"]),
+  &:where([data-active]:not([data-active="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-horizontal {
+  &:where([data-orientation="horizontal"]) {
+    @slot;
+  }
+}
+@custom-variant data-vertical {
+  &:where([data-orientation="vertical"]) {
+    @slot;
+  }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@theme inline {
+  /* The fallback inside var() keeps the stack valid where no face loads (pay). */
+  --font-sans: var(--font-ui, system-ui), system-ui, sans-serif;
+  --font-mono: var(--font-code, ui-monospace), ui-monospace, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-tint: var(--primary-tint);
+  --color-primary-strong: var(--primary-strong);
+  --color-secondary: var(--muted);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-faint-foreground: var(--faint-foreground);
+  --color-placeholder: var(--faint-foreground);
+  --color-accent: var(--muted);
+  --color-accent-foreground: var(--foreground);
+  --color-link: var(--link);
+  --color-link-hover: var(--primary-hover);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-tint: var(--destructive-tint);
+  --color-success: var(--success);
+  --color-success-tint: var(--success-tint);
+  --color-warning: var(--warning);
+  --color-warning-tint: var(--warning-tint);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--border-strong);
+  --color-ring: var(--ring);
+  --color-popup-edge: var(--border-strong);
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-sidebar: var(--card);
+  --color-sidebar-foreground: var(--foreground);
+  --color-sidebar-primary: var(--primary);
+  --color-sidebar-primary-foreground: var(--primary-foreground);
+  --color-sidebar-accent: var(--primary-tint);
+  --color-sidebar-accent-foreground: var(--foreground);
+  --color-sidebar-border: var(--border);
+  --color-sidebar-ring: var(--ring);
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+  --radius-control: 6px;
+  --radius-control-sm: 4px;
+  --radius-surface: 6px;
+  --radius-pill: 9999px;
+  /* Depth comes from borders and background contrast, never shadows. */
+  --shadow-floating: none;
+  --shadow-popup: none;
+  --shadow-bar: none;
+}
+
+/* UI-SPEC 3.1. Status colours carry the money story: paid is success,
+   waiting is warning, failed is destructive. Every text pair here passes AA. */
+:root {
+  --background: #f4f6f8;
+  --foreground: #0f1729;
+  --card: #ffffff;
+  --surface-raised: #fafbfc;
+  --surface-sunken: #edf0f3;
+  --primary: #27348b;
+  --primary-foreground: #ffffff;
+  --primary-hover: #1f2a73;
+  --primary-tint: #e8eaf7;
+  --primary-strong: #27348b;
+  --link: #27348b;
+  --muted: #eef1f4;
+  --muted-foreground: #55606e;
+  /* Disabled text and placeholders only, never body text. */
+  --faint-foreground: #767f8c;
+  --destructive: #b42318;
+  --destructive-foreground: #ffffff;
+  --destructive-tint: #fee4e2;
+  --success: #067647;
+  --success-tint: #dcfae6;
+  --warning: #b54708;
+  --warning-tint: #fef0c7;
+  --border: #dce1e7;
+  /* Field and outline-button edges: 3:1 against the card, so they read as controls. */
+  --border-strong: #8c96a3;
+  --ring: #27348b;
+}
+
+.dark {
+  --background: #0f1420;
+  --foreground: #e9edf3;
+  --card: #171d2b;
+  --surface-raised: #1c2333;
+  --surface-sunken: #0a0e17;
+  --primary: #4a58c4;
+  --primary-foreground: #ffffff;
+  --primary-hover: #5866d0;
+  --primary-tint: #252d52;
+  --primary-strong: #b3bcf7;
+  --link: #9aa6f2;
+  --muted: #222a3a;
+  --muted-foreground: #a3acb9;
+  --faint-foreground: #6f7988;
+  --destructive: #f97066;
+  --destructive-foreground: #1a0b0a;
+  --destructive-tint: #3b1614;
+  --success: #5cd69a;
+  --success-tint: #10301f;
+  --warning: #f5b04a;
+  --warning-tint: #33240c;
+  --border: #283042;
+  --border-strong: #5d6880;
+  --ring: #8c98ee;
+}
+
+/* Geometry and type. Phone values first; 768px and up is the desk. */
+:root {
+  /* 38px at every width; on touch screens the kit widens each target to 44px. */
+  --control-height: 2.375rem;
+  --row-height: 3.25rem;
+  --motion-fast: 140ms;
+  --motion-standard: 200ms;
+  --motion-slow: 300ms;
+  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+  --motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --type-control: 0.875rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-standard: 0ms;
+    --motion-slow: 0ms;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: -400px 0;
+  }
+  to {
+    background-position: 400px 0;
+  }
+}
+
+@layer components {
+  .type-page-title {
+    font-size: 1.375rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .type-section-title,
+  .type-card-title {
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+  .type-body,
+  .type-table-body {
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .type-table-header {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--muted-foreground);
+  }
+  .type-help,
+  .type-meta {
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted-foreground);
+  }
+  .type-eyebrow {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    line-height: 1.35;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+  }
+  .type-field-label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .type-control {
+    font-size: var(--type-control);
+    font-weight: 600;
+    line-height: 1;
+  }
+  /* The hero amount: the biggest thing on a payment or a sale. */
+  .type-amount {
+    font-size: 2.25rem;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+  .type-identifier {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+  .transition-surface {
+    transition-property:
+      color, background-color, border-color, fill, stroke, text-decoration-color;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--motion-ease);
+  }
+  .transition-motion {
+    transition-property: transform, opacity;
+    transition-duration: var(--motion-standard);
+    transition-timing-function: var(--motion-ease);
+  }
+  .transition-disclosure {
+    transition-property: height, grid-template-rows, grid-template-columns;
+    transition-duration: var(--motion-standard);
+    transition-timing-function: var(--motion-ease);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    font-variant-numeric: tabular-nums;
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-sm text-foreground;
+  }
+  fieldset {
+    min-inline-size: 0;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--faint-foreground);
+    opacity: 1;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="menuitem"],
+  [role="option"],
+  [role="tab"],
+  [role="switch"],
+  [role="checkbox"],
+  [role="radio"],
+  [role="combobox"],
+  summary,
+  label[for] {
+    cursor: pointer;
+  }
+  a[data-inline-link] {
+    color: var(--link);
+    text-underline-offset: 2px;
+  }
+  a[data-inline-link]:hover,
+  a[data-inline-link]:focus-visible {
+    text-decoration: underline;
+  }
+}

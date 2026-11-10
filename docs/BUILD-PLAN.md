@@ -88,9 +88,11 @@ This applies to **every** item in this plan. An item is not done until all of it
 - [~] Docker image, staging deploy, migration on deploy. Image built and run locally, migrations run from it. Staging waits for the hosting accounts in 0.1 **(client)**, and the deploy script is written against that server
 
 ### 0.6 Web foundation
-- [ ] Next.js, RTK Query, Tailwind, the kit copied and cleaned of Docavra identifiers
-- [ ] Route groups `(owner)`, `(console)`, `(pay)`, `(legal)` with separate layouts
-- [ ] Vercel project for `apps/web`, staging environment
+- [x] Next.js, RTK Query, Tailwind, the kit copied and cleaned of Docavra identifiers. Next.js 16.4, React 19.3, Tailwind 4.3, Base UI 1.9. Tokens from UI-SPEC 3.1 with a derived dark theme, every text pair at AA. API errors map to the core catalogue's messages (`src/lib/api-error.ts`). Kit reference at `/app/kit` (UI-SPEC item 2), error set (item 4), payment link not found (item 5). Walked at 1440, 1024, 768, 390 and 344, light and dark (10 Nov 2026)
+- [x] Route groups `(owner)`, `(console)`, `(pay)`, `(legal)` with separate root layouts, under `/app`, `/console`, `/pay` and `/`. Per-request CSP nonce in `src/proxy.ts`
+- [ ] Host routing (`app.`, `console.`, `pay.` and the bare domain, design 3.5) in `src/proxy.ts`, once the domain exists (OPEN-6) **(client)**
+- [ ] Vercel project for `apps/web`, staging environment. Waits for the hosting accounts in 0.1 **(client)**
+- [ ] Sentry and PostHog on the web, with the client's accounts
 
 ### 0.7 Mobile foundation
 - [ ] Expo app with Expo Router, SQLCipher through `expo-sqlite`, migrations, SecureStore key, `allowBackup: false`

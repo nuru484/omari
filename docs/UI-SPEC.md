@@ -133,7 +133,7 @@ A starting direction, chosen for sunlight, low-end screens and trust.
 
 **Theme:** the app and payment page are light only. Web and console follow Docavra's kit, with light and dark.
 
-**Type.** Atkinson Hyperlegible Next for all UI, and Atkinson Hyperlegible Mono for sale numbers, codes and references. Designed for legibility and proven on Laafia at low resolution. Money uses tabular figures (VERIFY the font supports them, otherwise use the Mono for amounts in lists).
+**Type.** Atkinson Hyperlegible Next for all UI, and Atkinson Hyperlegible Mono for sale numbers, codes and references. Designed for legibility and proven on Laafia at low resolution. Money uses tabular figures: Atkinson Hyperlegible Next has them (`tnum`, checked in the browser 10 Nov 2026), so amounts stay in the UI face.
 
 | Role | App | Web |
 |---|---|---|

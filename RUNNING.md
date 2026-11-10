@@ -7,7 +7,7 @@
 - Redis 6.2 or newer
 - Docker, only to build the API image
 
-The web and mobile sections arrive with their Phase 0 work packages (0.6 and 0.7).
+The mobile section arrives with its Phase 0 work package (0.7).
 
 ## 1. Install
 
@@ -49,7 +49,23 @@ docker run --env-file apps/api/.env -p 4000:4000 omari-api                # API
 docker run --env-file apps/api/.env omari-api node --import tsx src/worker.ts
 ```
 
-## 3. Checks
+## 3. Web
+
+```bash
+cp apps/web/.env.example apps/web/.env   # API_INTERNAL_URL: where /api is forwarded
+npm run web                              # web on :3000
+```
+
+| Path           | Route group | What it is                                                                  |
+| -------------- | ----------- | --------------------------------------------------------------------------- |
+| `/app`         | `(owner)`   | Owner and manager web. `/app/kit` is the kit reference, never in production |
+| `/console`     | `(console)` | Operator console                                                            |
+| `/pay/<token>` | `(pay)`     | Payment page: light only, no custom font, works with scripts blocked        |
+| `/`            | `(legal)`   | Landing, and later terms and privacy                                        |
+
+Each group has its own root layout, so moving between groups is a full page load. The browser calls `/api/v1/...` on its own host and Next forwards it to `API_INTERNAL_URL`. `src/proxy.ts` sets a per-request CSP nonce, so every page renders on request. Before a push that touches the web, run `npx next build` in `apps/web` once: the gate does not build.
+
+## 4. Checks
 
 ```bash
 npm run gate        # format and lint on files changed since the upstream, typecheck, layer rules, affected tests
@@ -65,3 +81,4 @@ A release looks up the record by the commit's tree: `ls ~/.cache/omari/green/$(g
 | --------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `packages/core` | `@omari/core` | Money, quantity, error codes, base Zod schemas, code generators. Pure TypeScript: runs in Node and under Hermes on the phone |
 | `apps/api`      | `@omari/api`  | Express API and BullMQ worker, Prisma schema and migrations                                                                  |
+| `apps/web`      | `@omari/web`  | Next.js web: owner web, operator console, payment page, landing and legal pages, on the kit from Docavra                     |

@@ -13,6 +13,7 @@
   "scripts": {
     "api": "npm run dev -w @omari/api",
     "worker": "npm run dev:worker -w @omari/api",
+    "web": "npm run dev -w @omari/web",
     "gate": "bash scripts/gate.sh",
     "gate:all": "bash scripts/gate-all.sh",
     "lint": "eslint --cache --cache-location node_modules/.cache/eslint/ .",
