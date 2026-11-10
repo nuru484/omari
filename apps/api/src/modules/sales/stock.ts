@@ -1,10 +1,10 @@
-import { newId } from "@omari/core";
-
 import type { Tx } from "../../platform/db";
 
+import { moveStock } from "../stock";
+
 /**
- * Takes a completed sale's lines out of stock: one movement a line, and the
- * position with it. A sale is never refused for stock; returns whether any
+ * Takes a completed sale's lines out of stock through the ledger: one
+ * movement a line, and the position with it. A sale is never refused for stock; returns whether any
  * position went below zero, for the caller to flag. The movement's unique
  * source key means a sale processed twice cannot deduct twice (INV-5).
  */
@@ -23,38 +23,19 @@ export async function deductStock(
     a.variantId.localeCompare(b.variantId),
   );
   for (const line of lines) {
-    await tx.stockMovement.create({
-      data: {
-        branchId,
-        businessId,
-        deviceId,
-        id: newId(),
-        occurredAt,
-        quantity: 0n - line.quantity,
-        sourceId: saleId,
-        sourceLineId: line.id,
-        sourceType: "sale",
-        type: "SALE",
-        variantId: line.variantId,
-      },
+    const moved = await moveStock(tx, {
+      branchId,
+      businessId,
+      deviceId,
+      occurredAt,
+      quantity: 0n - line.quantity,
+      sourceId: saleId,
+      sourceLineId: line.id,
+      sourceType: "sale",
+      type: "SALE",
+      variantId: line.variantId,
     });
-    const position = await tx.stockPosition.upsert({
-      create: {
-        branchId,
-        businessId,
-        onHand: 0n - line.quantity,
-        variantId: line.variantId,
-      },
-      update: { onHand: { decrement: line.quantity }, updatedAt: new Date() },
-      where: {
-        businessId_branchId_variantId: {
-          branchId,
-          businessId,
-          variantId: line.variantId,
-        },
-      },
-    });
-    if (position.onHand < 0n) negative = true;
+    if (moved.onHand < 0n) negative = true;
   }
   return negative;
 }

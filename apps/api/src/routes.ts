@@ -12,6 +12,7 @@ import { paymentRoutes } from "./modules/payments";
 import { releaseRoutes } from "./modules/release/routes";
 import { salesRoutes } from "./modules/sales";
 import { staffRoutes } from "./modules/staff";
+import { stockRoutes } from "./modules/stock";
 import { syncRoutes } from "./modules/sync/routes";
 import { verificationRoutes } from "./modules/verification";
 import { assertRoutesDeclared } from "./platform/access";
@@ -27,6 +28,7 @@ export function mountRoutes(app: Express): void {
   v1.use(legalRoutes());
   v1.use(auditRoutes());
   v1.use(catalogueRoutes());
+  v1.use(stockRoutes());
   v1.use(verificationRoutes());
   v1.use(staffRoutes());
   v1.use(deviceRoutes());

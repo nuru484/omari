@@ -2,6 +2,7 @@ import * as Sentry from "@sentry/node";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { sweepIdentity } from "./modules/identity";
+import { checkLedger } from "./modules/stock";
 import { appDb, opsDb } from "./platform/db";
 import { sweepIdempotency } from "./platform/idempotency";
 import {
@@ -21,6 +22,8 @@ const workers = [
       deleted: await sweepIdempotency(appDb),
     }),
     "identity-sweep": async () => ({ deleted: await sweepIdentity(appDb) }),
+    // INV-4: every position against the sum of its movements.
+    "ledger-check": async () => ({ mismatches: await checkLedger(opsDb) }),
     "outbox-lag": async () => ({ lagMs: await checkOutboxLag(opsDb) }),
   }),
 ];
@@ -31,6 +34,14 @@ await writeSchedules([
     every: 3_600_000,
     id: "identity-sweep",
     job: "identity-sweep",
+    queue: "maintenance",
+  },
+  // ponytail: every 24 hours from when the worker starts; pinned to the
+  // small hours of Accra with a cron pattern at deployment (build plan 9.0).
+  {
+    every: 86_400_000,
+    id: "ledger-check",
+    job: "ledger-check",
     queue: "maintenance",
   },
   {

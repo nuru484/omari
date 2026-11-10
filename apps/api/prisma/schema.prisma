@@ -670,13 +670,16 @@ model Branch {
   status         BranchStatus @default(OPEN)
   closedAt       DateTime?    @map("closed_at") @db.Timestamptz(6)
 
-  business       Business              @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  members        MembershipBranch[]
-  devices        Device[]
-  stockPositions StockPosition[]
-  stockMovements StockMovement[]
-  sales          Sale[]
-  priceOverrides BranchPriceOverride[]
+  business        Business              @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  members         MembershipBranch[]
+  devices         Device[]
+  stockPositions  StockPosition[]
+  stockMovements  StockMovement[]
+  sales           Sale[]
+  priceOverrides  BranchPriceOverride[]
+  receipts        StockReceipt[]
+  adjustments     StockAdjustment[]
+  stockExceptions StockException[]
 
   @@id([businessId, id])
   @@map("branch")
@@ -794,11 +797,14 @@ model Variant {
   status     CatalogueStatus @default(ACTIVE)
   updatedAt  DateTime        @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  product        Product         @relation(fields: [businessId, productId], references: [businessId, id], onDelete: Restrict)
-  units          SellingUnit[]
-  stockPositions StockPosition[]
-  stockMovements StockMovement[]
-  saleLines      SaleLine[]
+  product         Product            @relation(fields: [businessId, productId], references: [businessId, id], onDelete: Restrict)
+  units           SellingUnit[]
+  stockPositions  StockPosition[]
+  stockMovements  StockMovement[]
+  saleLines       SaleLine[]
+  receiptLines    StockReceiptLine[]
+  adjustments     StockAdjustment[]
+  stockExceptions StockException[]
 
   @@id([businessId, id])
   @@index([businessId, productId])
@@ -823,6 +829,7 @@ model SellingUnit {
   variant      Variant               @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict)
   branchPrices BranchPriceOverride[]
   priceChanges SellingUnitPrice[]
+  receiptLines StockReceiptLine[]
 
   @@id([businessId, id])
   @@index([businessId, variantId])
@@ -875,6 +882,8 @@ model StockPosition {
   /// What one base unit cost on average, in thousandths of a pesewa (design
   /// 7.5). Null until a cost is known.
   averageCost BigInt?  @map("average_cost")
+  /// The level this branch reorders the variant at; null for none.
+  reorderAt   BigInt?  @map("reorder_at")
   updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   branch  Branch  @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
@@ -913,6 +922,110 @@ model StockMovement {
   @@index([businessId, branchId, variantId, occurredAt])
   @@index([businessId, variantId])
   @@map("stock_movement")
+}
+
+enum AdjustmentReason {
+  DAMAGE
+  THEFT
+  CORRECTION
+  EXPIRED
+  OTHER
+}
+
+enum StockExceptionKind {
+  /// A movement took a position below zero: stock was sold or removed that
+  /// the book did not have.
+  NEGATIVE_STOCK
+  /// A position no longer equals the sum of its movements (INV-4).
+  LEDGER_MISMATCH
+}
+
+/// Stock that came in at a branch (design 7.5). Its lines never change.
+model StockReceipt {
+  businessId String   @map("business_id") @db.Uuid
+  /// Made by the phone or browser, so a receipt sent twice is kept once.
+  id         String   @db.Uuid
+  branchId   String   @map("branch_id") @db.Uuid
+  supplier   String?  @db.VarChar(120)
+  note       String?  @db.VarChar(300)
+  /// The member who recorded it.
+  receivedBy String   @map("received_by") @db.Uuid
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(6)
+
+  branch Branch             @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  lines  StockReceiptLine[]
+
+  @@id([businessId, id])
+  @@index([businessId, branchId, receivedAt])
+  @@map("stock_receipt")
+}
+
+model StockReceiptLine {
+  businessId    String  @map("business_id") @db.Uuid
+  id            String  @db.Uuid
+  receiptId     String  @map("receipt_id") @db.Uuid
+  position      Int
+  variantId     String  @map("variant_id") @db.Uuid
+  sellingUnitId String  @map("selling_unit_id") @db.Uuid
+  /// Thousandths of the selling unit, as it was counted in.
+  count         BigInt
+  /// Thousandths of the variant's base unit that came to.
+  baseQuantity  BigInt  @map("base_quantity")
+  /// Pesewas one selling unit cost. Null when it was not known.
+  cost          BigInt?
+  /// What that made one base unit cost, in thousandths of a pesewa.
+  unitCost      BigInt? @map("unit_cost")
+  /// On hand and average cost at the branch once this line was in.
+  onHandAfter   BigInt  @map("on_hand_after")
+  averageAfter  BigInt? @map("average_after")
+
+  receipt StockReceipt @relation(fields: [businessId, receiptId], references: [businessId, id], onDelete: Restrict)
+  variant Variant      @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict)
+  unit    SellingUnit  @relation(fields: [businessId, sellingUnitId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, receiptId])
+  @@map("stock_receipt_line")
+}
+
+/// A change to stock by hand, with its reason. Never changed after.
+model StockAdjustment {
+  businessId String           @map("business_id") @db.Uuid
+  id         String           @db.Uuid
+  branchId   String           @map("branch_id") @db.Uuid
+  variantId  String           @map("variant_id") @db.Uuid
+  /// Signed thousandths of the base unit.
+  quantity   BigInt
+  reason     AdjustmentReason
+  note       String?          @db.VarChar(300)
+  adjustedBy String           @map("adjusted_by") @db.Uuid
+  adjustedAt DateTime         @default(now()) @map("adjusted_at") @db.Timestamptz(6)
+
+  branch  Branch  @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  variant Variant @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, branchId, adjustedAt])
+  @@map("stock_adjustment")
+}
+
+/// Something about stock a person should look at. Raised, never auto-corrected.
+model StockException {
+  businessId String             @map("business_id") @db.Uuid
+  id         String             @db.Uuid
+  branchId   String             @map("branch_id") @db.Uuid
+  variantId  String             @map("variant_id") @db.Uuid
+  kind       StockExceptionKind
+  detail     Json
+  raisedAt   DateTime           @default(now()) @map("raised_at") @db.Timestamptz(6)
+  resolvedAt DateTime?          @map("resolved_at") @db.Timestamptz(6)
+
+  branch  Branch  @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  variant Variant @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, resolvedAt, raisedAt])
+  @@map("stock_exception")
 }
 
 /// Once COMPLETED, a sale, its lines and its tenders never change (INV-3).

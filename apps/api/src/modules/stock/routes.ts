@@ -1,0 +1,122 @@
+import {
+  zAdjustmentInput,
+  zId,
+  zMovementFilter,
+  zReceiptInput,
+  zStockFilter,
+  zThreshold,
+} from "@omari/core";
+import { Router } from "express";
+import { z } from "zod";
+
+import { access } from "../../platform/access";
+import { personOf, requirePerson } from "../identity";
+import {
+  adjustStock,
+  receiveStock,
+  setThreshold,
+} from "./change-stock.usecase";
+import {
+  getReceipt,
+  listMovements,
+  listReceipts,
+  listStock,
+  stockItem,
+} from "./read-stock.usecase";
+
+const zBusiness = z.strictObject({ businessId: zId });
+const zVariant = z.strictObject({ businessId: zId, variantId: zId });
+const zReceipt = z.strictObject({ businessId: zId, receiptId: zId });
+const zReceiptFilter = z.strictObject({
+  after: zId.optional(),
+  branchId: zId.optional(),
+});
+
+/** Drops the keys a query left out, so an absent filter is absent. */
+const present = <T extends object>(value: T) =>
+  Object.fromEntries(
+    Object.entries(value).filter(([, entry]) => entry !== undefined),
+  ) as { [K in keyof T]?: Exclude<T[K], undefined> };
+
+export function stockRoutes(): Router {
+  const router = Router();
+  const base = "/businesses/:businessId/stock";
+  const VIEW = access("stock.view");
+  const ADJUST = access("stock.adjust");
+
+  router.get(base, VIEW, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    const { branchId, ...rest } = zStockFilter.parse(req.query);
+    res.json(
+      await listStock(personOf(res), businessId, {
+        branchId,
+        ...present(rest),
+      }),
+    );
+  });
+
+  // Before the routes that take a variant's id, so these words are never read as one.
+  router.get(`${base}/movements`, VIEW, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    const filter = present(zMovementFilter.parse(req.query));
+    res.json(await listMovements(personOf(res), businessId, filter));
+  });
+
+  router.get(`${base}/receipts`, VIEW, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    const filter = present(zReceiptFilter.parse(req.query));
+    res.json(await listReceipts(personOf(res), businessId, filter));
+  });
+
+  router.post(
+    `${base}/receipts`,
+    access("stock.receive"),
+    requirePerson,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      const input = zReceiptInput.parse(req.body);
+      res
+        .status(201)
+        .json(await receiveStock(personOf(res), businessId, input));
+    },
+  );
+
+  router.get(
+    `${base}/receipts/:receiptId`,
+    VIEW,
+    requirePerson,
+    async (req, res) => {
+      const { businessId, receiptId } = zReceipt.parse(req.params);
+      res.json(await getReceipt(personOf(res), businessId, receiptId));
+    },
+  );
+
+  router.post(
+    `${base}/adjustments`,
+    ADJUST,
+    requirePerson,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      const input = zAdjustmentInput.parse(req.body);
+      res.status(201).json(await adjustStock(personOf(res), businessId, input));
+    },
+  );
+
+  router.get(`${base}/:variantId`, VIEW, requirePerson, async (req, res) => {
+    const { businessId, variantId } = zVariant.parse(req.params);
+    res.json(await stockItem(personOf(res), businessId, variantId));
+  });
+
+  router.put(
+    `${base}/:variantId/threshold`,
+    ADJUST,
+    requirePerson,
+    async (req, res) => {
+      const { businessId, variantId } = zVariant.parse(req.params);
+      const input = zThreshold.parse(req.body);
+      res.json(await setThreshold(personOf(res), businessId, variantId, input));
+    },
+  );
+
+  return router;
+}
