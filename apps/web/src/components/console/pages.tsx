@@ -2,6 +2,7 @@
 
 import { AuditBrowser, PlatformSettings } from "./platform";
 import { BusinessList, BusinessRecordPage } from "./businesses";
+import { LegalVersions } from "./legal";
 import { Operators, Roles } from "./operators";
 import { ConsoleGate } from "./shell";
 import { VerificationCase, VerificationQueue } from "./verification";
@@ -24,6 +25,9 @@ export const BusinessPage = () => (
 );
 export const SettingsPage = () => (
   <ConsoleGate>{() => <PlatformSettings />}</ConsoleGate>
+);
+export const LegalVersionsPage = () => (
+  <ConsoleGate>{() => <LegalVersions />}</ConsoleGate>
 );
 export const AuditPage = () => (
   <ConsoleGate>{() => <AuditBrowser />}</ConsoleGate>

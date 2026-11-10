@@ -14,6 +14,10 @@ describe("the console's sections", () => {
       "Audit",
     ]);
     expect(labels("operator.manage")).toEqual(["Operators", "Roles"]);
+    expect(labels("legal.publish", "settings.manage")).toEqual([
+      "Settings",
+      "Legal",
+    ]);
   });
 
   it("are empty for a role that opens nothing built yet", () => {

@@ -32,6 +32,12 @@ describe("PayView", () => {
     ).toEqual(["MTN", "TELECEL", "AT"]);
     expect(screen.getByRole("button", { name: "Pay GHS 90.00" })).toBeTruthy();
     expect(screen.getByText(/never ask for your MoMo PIN/)).toBeTruthy();
+    // Design 11.3: the notice for paying customers is one tap away.
+    expect(
+      screen
+        .getByRole("link", { name: "How Omari uses your number" })
+        .getAttribute("href"),
+    ).toBe("/privacy");
   });
 
   it("offers no second payment while one is being approved", () => {

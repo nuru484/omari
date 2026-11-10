@@ -39,6 +39,7 @@ const SECTIONS: {
     label: "Settings",
     permission: "settings.manage",
   },
+  { href: "/console/legal", label: "Legal", permission: "legal.publish" },
   {
     href: "/console/operators",
     label: "Operators",

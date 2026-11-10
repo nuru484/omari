@@ -6,6 +6,7 @@ import type {
   ConsoleSignInStep,
   DeviceStatus,
   DocumentKind,
+  LegalKind,
   MemberRole,
   MembershipStatus,
   OnboardingStep,
@@ -142,6 +143,16 @@ export interface RoleRow {
   system: boolean;
 }
 
+export interface LegalVersionRow {
+  acceptances: number;
+  id: string;
+  inForce: boolean;
+  kind: LegalKind;
+  publishedAt: string;
+  publishedBy: null | string;
+  version: string;
+}
+
 export type ConsoleSignedIn = { step: "DONE" } & ConsoleSession;
 
 const query = (values: Record<string, string | undefined>) => {
@@ -162,6 +173,7 @@ const tagged = apiSlice.enhanceEndpoints({
     "Operators",
     "Roles",
     "Audit",
+    "Legal",
   ],
 });
 
@@ -297,6 +309,15 @@ export const consoleApi = tagged.injectEndpoints({
       invalidatesTags: ["Roles"],
       query: (id) => ({ method: "DELETE", url: `/console/roles/${id}` }),
     }),
+    legalText: build.query<{ body: string }, string>({
+      query: (id) => `/console/legal/${id}`,
+    }),
+    legalVersions: build.query<LegalVersionRow[], void>({
+      providesTags: ["Legal"],
+      query: () => "/console/legal",
+      transformResponse: (body: { versions: LegalVersionRow[] }) =>
+        body.versions,
+    }),
     openRecord: build.mutation<
       BusinessRecord,
       { businessId: string; reason: string }
@@ -310,6 +331,13 @@ export const consoleApi = tagged.injectEndpoints({
     >({
       providesTags: ["Operators"],
       query: (filter) => `/console/operators${query(filter)}`,
+    }),
+    publishLegal: build.mutation<
+      { id: string },
+      { body: string; kind: LegalKind; version: string }
+    >({
+      invalidatesTags: ["Legal", "Audit"],
+      query: (body) => post("/console/legal", body),
     }),
     queue: build.query<{ more: boolean; queue: QueueRow[] }, void>({
       providesTags: ["Queue"],
@@ -378,8 +406,11 @@ export const {
   useCreateOperatorMutation,
   useDecideMutation,
   useDeleteRoleMutation,
+  useLegalTextQuery,
+  useLegalVersionsQuery,
   useOpenRecordMutation,
   useOperatorsQuery,
+  usePublishLegalMutation,
   useQueueQuery,
   useRevealCardMutation,
   useRolesQuery,

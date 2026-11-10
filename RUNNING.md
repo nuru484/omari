@@ -40,6 +40,12 @@ npm run operator -w @omari/api -- ama@example.com "Ama Owusu"   # prints the lin
 
 At their first sign-in the console shows a secret to add to an authenticator app (Google Authenticator, Authy, 1Password), then eight recovery codes, once. Set `CONSOLE_URL` when the console is not at `http://localhost:3000/console`. Operators made in the console get the same kind of link, shown once to whoever made them, to pass on by hand until the platform sends mail.
 
+An application can only be sent once terms are published, because it accepts them by version. The real texts are published in the console under Legal; on a development machine this publishes a marked placeholder for the terms and the privacy notice when there is none:
+
+```bash
+npm run legal -w @omari/api
+```
+
 An application sent from the app is decided in the console's verification queue. The terminal still works for a quick local walk; each command acts on the application sent most recently:
 
 ```bash

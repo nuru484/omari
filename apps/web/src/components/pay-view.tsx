@@ -195,6 +195,12 @@ export function PayView({
       {view.state === "PAID" || view.state === "EXPIRED" ? null : (
         <p className="type-help mt-5 text-center">{NEVER_PIN}</p>
       )}
+      {/* Design 11.3: the notice for paying customers, from the page itself. */}
+      <p className="type-help mt-3 text-center">
+        <a href="/privacy" className="underline underline-offset-4">
+          How Omari uses your number
+        </a>
+      </p>
     </>
   );
 }
