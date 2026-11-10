@@ -9,6 +9,13 @@ import { appDb } from "./db";
  * with the first code that reads it.
  */
 export const SETTINGS = {
+  "credit.link_days": {
+    default: 7,
+    description:
+      "Days a link for paying what a customer owes can start a payment.",
+    max: 60,
+    min: 1,
+  },
   "fee.platform_basis_points": {
     default: 0,
     description:

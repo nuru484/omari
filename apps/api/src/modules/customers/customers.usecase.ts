@@ -5,6 +5,7 @@ import {
   type CustomerSaved,
   type CustomerView,
   type MemberRole,
+  newId,
 } from "@omari/core";
 
 import { writeAudit } from "../../platform/audit";
@@ -157,3 +158,47 @@ export const listCustomers = (
       next: rows.length > 50 ? (page.at(-1)?.id ?? null) : null,
     };
   });
+
+/**
+ * Writes a payment into a customer's credit book and takes it off what
+ * they owe (design 7.17), in the caller's transaction. A payment that came
+ * through a repayment link is the provider's word and is written once a
+ * link; any other is the shop's own. Returns false, changing nothing, when
+ * that link's payment is already in the book.
+ */
+export async function recordCreditPayment(
+  tx: Tx,
+  payment: {
+    amount: bigint;
+    businessId: string;
+    customerId: string;
+    occurredAt: Date;
+    repaymentId?: string;
+  },
+): Promise<boolean> {
+  const { amount, businessId, customerId, repaymentId } = payment;
+  if (amount <= 0n) throw new AppError("AMOUNT_MISMATCH", "nothing paid");
+  if (repaymentId) {
+    const written = await tx.creditEntry.count({
+      where: { businessId, repaymentId },
+    });
+    if (written > 0) return false;
+  }
+  await tx.creditEntry.create({
+    data: {
+      amount: 0n - amount,
+      businessId,
+      customerId,
+      evidenceClass: repaymentId ? "PROVIDER_VERIFIED" : "MERCHANT_REPORTED",
+      id: newId(),
+      occurredAt: payment.occurredAt,
+      repaymentId: repaymentId ?? null,
+      type: "PAYMENT",
+    },
+  });
+  await tx.customer.update({
+    data: { balance: { decrement: amount } },
+    where: { businessId_id: { businessId, id: customerId } },
+  });
+  return true;
+}

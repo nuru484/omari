@@ -230,16 +230,25 @@ export function PayoutRecord({ me }: { me: MembershipView }) {
               <ul className="grid gap-3 sm:max-w-xl">
                 {payout.covered.map((payment) => (
                   <li
-                    key={payment.sale.id}
+                    key={
+                      payment.sale?.id ??
+                      `${payment.confirmedAt ?? ""}-${payment.net}`
+                    }
                     className="grid gap-1 border-b pb-3"
                   >
                     <div className="flex items-baseline justify-between gap-3">
-                      <Link
-                        href={`/app/b/${businessId}/sales/${payment.sale.id}`}
-                        className="type-identifier min-w-0 font-semibold underline underline-offset-4"
-                      >
-                        {payment.sale.number}
-                      </Link>
+                      {payment.sale ? (
+                        <Link
+                          href={`/app/b/${businessId}/sales/${payment.sale.id}`}
+                          className="type-identifier min-w-0 font-semibold underline underline-offset-4"
+                        >
+                          {payment.sale.number}
+                        </Link>
+                      ) : (
+                        <span className="type-body min-w-0 font-semibold">
+                          A customer paying what they owed
+                        </span>
+                      )}
                       <span className="type-body flex-none font-semibold">
                         {money(payment.net)}
                       </span>

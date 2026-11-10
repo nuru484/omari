@@ -201,6 +201,7 @@ describe("the payment page's API", () => {
       business: "Ama's Provisions",
       items: [{ count: "2000", lineTotal: "9000", name: "Milo 400g" }],
       number: sale.number,
+      purpose: "SALE",
       receiptPath: null,
       saleTotal: "9000",
       state: "PAYABLE",

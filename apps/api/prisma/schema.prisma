@@ -1084,6 +1084,8 @@ model Customer {
   sales   Sale[]
   credit  CreditEntry[]
 
+  repayments CreditRepayment[]
+
   @@id([businessId, id])
   @@unique([businessId, phone])
   @@index([businessId, updatedAt, id])
@@ -1241,6 +1243,11 @@ model CreditEntry {
   saleId     String?         @map("sale_id") @db.Uuid
   occurredAt DateTime        @map("occurred_at") @db.Timestamptz(6)
   createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  /// The shop's own word, or the provider's for a payment made by link (INV-9).
+  evidenceClass EvidenceClass @default(MERCHANT_REPORTED) @map("evidence_class")
+  /// The repayment link a payment came through.
+  repaymentId   String?       @map("repayment_id") @db.Uuid
 
   customer Customer @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
   sale     Sale?    @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)
@@ -1526,7 +1533,11 @@ model SettlementAccountCheck {
 model PaymentAttempt {
   businessId       String               @map("business_id") @db.Uuid
   id               String               @db.Uuid
-  tenderId         String               @map("tender_id") @db.Uuid
+  /// What the payment is for: a sale, or what a customer owes (design 7.11).
+  purpose          PaymentPurpose       @default(SALE)
+  /// The repayment link it pays, for a payment of what a customer owes.
+  repaymentId      String?              @map("repayment_id") @db.Uuid
+  tenderId         String?              @map("tender_id") @db.Uuid
   provider         String               @db.VarChar(20)
   /// omr_<attempt id>: sent to the provider, never sent twice.
   requestReference String               @unique @map("request_reference") @db.VarChar(60)
@@ -1570,7 +1581,8 @@ model PaymentAttempt {
   settlementStatus AttemptSettlement @default(UNSETTLED) @map("settlement_status")
   settledAt        DateTime?         @map("settled_at") @db.Timestamptz(6)
 
-  tender            SaleTender         @relation(fields: [businessId, tenderId], references: [businessId, id], onDelete: Restrict)
+  tender            SaleTender?        @relation(fields: [businessId, tenderId], references: [businessId, id], onDelete: Restrict)
+  repayment         CreditRepayment?   @relation(fields: [businessId, repaymentId], references: [businessId, id], onDelete: Restrict)
   exceptions        PaymentException[]
   refunds           PaymentRefund[]
   settlementItem    SettlementItem?
@@ -1875,4 +1887,45 @@ model PaymentRefund {
   @@id([businessId, id])
   @@index([businessId, attemptId])
   @@map("payment_refund")
+}
+
+enum PaymentPurpose {
+  SALE
+  CREDIT_REPAYMENT
+}
+
+enum RepaymentStatus {
+  OPEN
+  PAID
+  CANCELLED
+}
+
+/// A link a customer who owes the business can pay by mobile money
+/// (design 7.17, scenario S11). It is to credit what a sale's pay token is
+/// to a sale: the payment page opens by its token, and a confirmed payment
+/// writes a verified entry in the customer's credit book.
+model CreditRepayment {
+  businessId String          @map("business_id") @db.Uuid
+  id         String          @db.Uuid
+  customerId String          @map("customer_id") @db.Uuid
+  /// R and six digits, to tell one link from another in a message.
+  number     String          @db.VarChar(12)
+  /// Pesewas asked for: no more than was owed when it was made.
+  amount     BigInt
+  /// 128 random bits in base62.
+  payToken   String          @unique @map("pay_token") @db.VarChar(22)
+  status     RepaymentStatus @default(OPEN)
+  /// After this the link starts no new payment.
+  expiresAt  DateTime        @map("expires_at") @db.Timestamptz(6)
+  /// The member who made it.
+  createdBy  String          @map("created_by") @db.Uuid
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  paidAt     DateTime?       @map("paid_at") @db.Timestamptz(6)
+
+  customer Customer         @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
+  attempts PaymentAttempt[]
+
+  @@id([businessId, id])
+  @@index([businessId, customerId])
+  @@map("credit_repayment")
 }

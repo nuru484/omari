@@ -16,6 +16,7 @@ import {
   Body,
   Button,
   Field,
+  Row,
   Screen,
   SectionTitle,
 } from "../../ui/kit";
@@ -27,8 +28,9 @@ import { toast } from "../../ui/toast";
  * customer added offline is sent when the phone next syncs, and is the same
  * customer if another phone added them first.
  *
- * ponytail: a customer's own page, with what they owe and their consent,
- * arrives with the credit book (build plan 6.1).
+ * ponytail: a customer opens to what they owe and their repayment link
+ * (build plan 4.10); their purchases, notes and consent arrive with the
+ * credit book (6.1).
  */
 export default function Customers() {
   const state = useSync();
@@ -159,7 +161,14 @@ export default function Customers() {
             </Body>
           ) : (
             found.map((customer) => (
-              <Body key={customer.id}>{customerLine(customer)}</Body>
+              <Row
+                key={customer.id}
+                title={customerLine(customer)}
+                detail="What they owe, and a link to pay it"
+                onPress={() => {
+                  router.push(`/manage/customer-credit?id=${customer.id}`);
+                }}
+              />
             ))
           )}
         </>

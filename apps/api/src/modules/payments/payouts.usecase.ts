@@ -150,7 +150,7 @@ export const readPayout = (
           fees: feesOf(item.attempt).toString(),
           gross: item.attempt.amount.toString(),
           net: item.amount.toString(),
-          sale: item.attempt.tender.sale,
+          sale: item.attempt.tender?.sale ?? null,
         }))
         .sort((a, b) =>
           (a.confirmedAt ?? "").localeCompare(b.confirmedAt ?? ""),

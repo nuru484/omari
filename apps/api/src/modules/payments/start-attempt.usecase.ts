@@ -15,7 +15,7 @@ import { setting } from "../../platform/settings";
 import { readBusiness } from "../businesses";
 import { waitForPayment } from "../sales";
 import { collectionProvider, notifyUrl } from "./infra/providers";
-import { readPayment, scopeOfToken } from "./pay-view.usecase";
+import { readPayable, scopeOfToken } from "./pay-view.usecase";
 import { activeDestination } from "./settlement.usecase";
 
 const TEN_MINUTES_MS = 10 * 60_000;
@@ -35,6 +35,8 @@ export async function guardPrompts(
   saleId: null | string,
   msisdn: string,
   ip: null | string,
+  /** For a payment of what a customer owes: its link, counted as a sale is. */
+  repaymentId: null | string = null,
 ): Promise<void> {
   const since = { gte: new Date(Date.now() - TEN_MINUTES_MS) };
   const [toNumber, fromAddress, onSale] = [
@@ -50,14 +52,21 @@ export async function guardPrompts(
       ? await opsDb.paymentAttempt.count({
           where: { initiatedAt: since, tender: { saleId } },
         })
-      : 0,
+      : repaymentId
+        ? await opsDb.paymentAttempt.count({
+            where: { initiatedAt: since, repaymentId },
+          })
+        : 0,
   ];
   if (
     toNumber >= (await setting("pay.prompts_per_10_minutes.number")) ||
     fromAddress >= (await setting("pay.prompts_per_10_minutes.address")) ||
     onSale >= (await setting("pay.prompts_per_10_minutes.sale"))
   )
-    throw new AppError("PAYMENT_RATE_LIMITED", `sale ${saleId ?? "to be"}`);
+    throw new AppError(
+      "PAYMENT_RATE_LIMITED",
+      saleId ?? repaymentId ?? "sale to be",
+    );
 }
 
 /**
@@ -76,9 +85,12 @@ export async function startAttempt(
   channel: "QR_DYNAMIC" | "QR_STATIC" | "USSD" = "QR_DYNAMIC",
 ): Promise<PayView> {
   const provider = collectionProvider();
-  const { businessId, saleId } = await scopeOfToken(payToken);
+  const target = await scopeOfToken(payToken);
+  const { businessId } = target;
+  const [saleId, repaymentId] =
+    "saleId" in target ? [target.saleId, null] : [null, target.repaymentId];
   const ip = currentContext()?.ip ?? null;
-  await guardPrompts(saleId, payer.msisdn, ip);
+  await guardPrompts(saleId, payer.msisdn, ip, repaymentId);
   // Omari's fee is worked out now and kept on the attempt: a later change
   // of rate does not reach back (D16).
   const feeRate = await setting("fee.platform_basis_points");
@@ -88,30 +100,32 @@ export async function startAttempt(
     const business = await readBusiness(tx, businessId);
     if (business.status !== "APPROVED")
       throw new AppError("SALE_NOT_PAYABLE", `business is ${business.status}`);
-    const payment = await readPayment(tx, saleId);
-    if (!payment) throw new AppError("NOT_FOUND", "sale takes no payment");
+    const payment = await readPayable(tx, target);
+    if (!payment) throw new AppError("NOT_FOUND", "nothing to pay");
     const { state } = payment.view;
     if (state === "WAITING") throw new AppError("ATTEMPT_IN_PROGRESS");
     if (state === "EXPIRED") throw new AppError("SALE_EXPIRED");
     if (state === "PAID") throw new AppError("SALE_NOT_PAYABLE");
     // A payment in progress is waited for as long as a sale may wait.
-    await waitForPayment(tx, saleId);
+    if (saleId) await waitForPayment(tx, saleId);
     // Where this money goes is fixed here, for good (INV-8).
     const destination = await activeDestination(tx, businessId);
     const id = newId();
-    const amount = payment.sale.tender.amount;
+    const { amount, tenderId } = payment;
     // The waiting tender is paid by whichever way the customer is using
     // now: the same sale may be tried on the page and then dialled.
     const method = channel === "USSD" ? "USSD" : "QR";
-    await tx.saleTender.updateMany({
-      data: { method },
-      where: { id: payment.sale.tender.id, method: { not: method } },
-    });
+    if (tenderId)
+      await tx.saleTender.updateMany({
+        data: { method },
+        where: { id: tenderId, method: { not: method } },
+      });
     const created = {
       amount,
       business: business.name,
-      number: payment.view.number,
+      number: payment.number,
       payeeCode: destination.providerPayeeCode,
+      purpose: payment.view.purpose,
       platformFee: percentOf(Money.of(amount), feeRate),
       reference: `omr_${id}`,
     };
@@ -119,7 +133,8 @@ export async function startAttempt(
       data: {
         amount: created.amount,
         businessId,
-        channel,
+        // What a customer owes is paid by a link, however it reached them.
+        channel: repaymentId ? "LINK" : channel,
         clientIp: ip,
         id,
         marketingOptIn: payer.optIn === true,
@@ -131,8 +146,10 @@ export async function startAttempt(
         provider: provider.key,
         providerPayeeCode: destination.providerPayeeCode,
         requestReference: created.reference,
+        purpose: payment.view.purpose,
+        repaymentId,
         settlementAccountId: destination.id,
-        tenderId: payment.sale.tender.id,
+        tenderId,
       },
     });
     return { ...created, id };
@@ -145,7 +162,7 @@ export async function startAttempt(
   const answer = await provider
     .charge({
       amountMinor: attempt.amount,
-      description: `${attempt.business.slice(0, 40)}, sale ${attempt.number}`,
+      description: `${attempt.business.slice(0, 40)}, ${attempt.purpose === "SALE" ? "sale" : "credit"} ${attempt.number}`,
       msisdn: payer.msisdn,
       network: payer.network,
       notifyUrl: notifyUrl(provider.key),
@@ -177,8 +194,8 @@ export async function startAttempt(
       },
       where: { id: attempt.id, status: "CREATED" },
     });
-    const payment = await readPayment(tx, saleId);
-    if (!payment) throw new AppError("NOT_FOUND", "sale takes no payment");
+    const payment = await readPayable(tx, target);
+    if (!payment) throw new AppError("NOT_FOUND", "nothing to pay");
     return payment.view;
   });
 }

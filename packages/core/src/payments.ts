@@ -76,6 +76,8 @@ export interface PayView {
   /** What is being bought, as the cashier rang it up. Empty for an amount alone. */
   items: { count: string; lineTotal: string; name: string }[];
   number: string;
+  /** A sale, or what a customer owes the business (design 7.17). */
+  purpose: "CREDIT_REPAYMENT" | "SALE";
   /** Once paid: the path of the sale's receipt. */
   receiptPath: null | string;
   /** The whole sale in pesewas, when some of it was paid another way. */
@@ -172,4 +174,25 @@ export interface ReconciliationItemView {
   finding: string;
   id: string;
   reference: string;
+}
+
+/** What a member asks for when making a repayment link: all that is owed, unless an amount is given. */
+export const zRepaymentAsk = z.strictObject({ amount: zMoney.optional() });
+
+/**
+ * A customer's credit, and the link they can pay it by (S11). Amounts in
+ * pesewas. A balance below nothing means the business owes the customer.
+ */
+export interface RepaymentView {
+  balance: string;
+  customer: { id: string; name: string };
+  link: null | {
+    amount: string;
+    expiresAt: string;
+    number: string;
+    /** The path the link opens on the web: /pay/<token>. */
+    path: string;
+    /** Whether a payment for it is in progress, or it waits to be opened. */
+    state: "PAYING" | "WAITING";
+  };
 }

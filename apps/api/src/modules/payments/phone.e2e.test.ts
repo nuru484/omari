@@ -19,6 +19,12 @@ import {
   createDigitalSale,
   paymentView,
 } from "../../../../mobile/src/lib/digital";
+import {
+  linkAmount,
+  owesLine,
+  repaymentMessage,
+  repaymentUrl,
+} from "../../../../mobile/src/lib/credit";
 import { createManage } from "../../../../mobile/src/lib/manage";
 import { issueAbout } from "../../../../mobile/src/lib/payouts";
 import { listSales, listVariants } from "../../../../mobile/src/lib/sales";
@@ -82,6 +88,7 @@ describe("a phone taking a mobile money payment", () => {
       business: "Adwoa's Provisions",
       items: [{ count: "2000", lineTotal: "9000", name: "Milo 400g" }],
       number: sale.number,
+      purpose: "SALE",
       receiptPath: null,
       saleTotal: "9000",
       state: "PAYABLE",
@@ -344,5 +351,92 @@ describe("a phone deciding a late payment", () => {
     expect(payouts.pending.payments).toBe(1);
     expect(BigInt(payouts.pending.amount)).toBeGreaterThan(0n);
     expect(payouts.checking).toEqual({ amount: "0", payments: 0 });
+  });
+});
+
+describe("a phone asking a customer to pay what they owe", () => {
+  it("makes a link to share, and sees the balance fall once the customer has paid", async () => {
+    const shop = await createDemoShop(opsDb, { name: "Hafsa Stores" });
+    const api = createApi({
+      appVersion: "0.1.0",
+      baseUrl,
+      token: shop.deviceToken,
+    });
+    const manage = createManage({
+      request: (method, path, body) => api.request(method, path, body),
+    });
+    // Kwame bought GHS 150.00 on credit.
+    const customerId = newId();
+    await withTenant(shop.businessId, async (tx) => {
+      await tx.customer.create({
+        data: {
+          balance: 15_000n,
+          businessId: shop.businessId,
+          id: customerId,
+          name: "Kwame Mensah",
+          phone: `+23320${String(Date.now()).slice(-7)}`,
+        },
+      });
+      await tx.creditEntry.create({
+        data: {
+          amount: 15_000n,
+          businessId: shop.businessId,
+          customerId,
+          id: newId(),
+          occurredAt: new Date(),
+          type: "CHARGE",
+        },
+      });
+    });
+    const before = await manage.repayment(shop.businessId, customerId);
+    expect(owesLine(before.balance)).toBe("Owes GHS 150.00");
+    expect(before.link).toBeNull();
+
+    // The cashier asks for GHS 100.00 of it.
+    const amount = linkAmount("100", before.balance);
+    const made = await manage.askRepayment(
+      shop.businessId,
+      customerId,
+      amount ?? undefined,
+    );
+    const link = made.link;
+    if (!link) throw new Error("no link");
+    const url = repaymentUrl(`${baseUrl}/pay`, link.path);
+    expect(repaymentMessage("Hafsa Stores", link, url)).toContain(
+      `pay GHS 100.00 of what you owe by mobile money here: ${url}`,
+    );
+
+    // The customer opens it and pays; the provider confirms.
+    const page = `${baseUrl}/v1${link.path}`;
+    expect(((await (await fetch(page)).json()) as PayView).purpose).toBe(
+      "CREDIT_REPAYMENT",
+    );
+    await fetch(`${page}/attempts`, {
+      body: JSON.stringify({ msisdn: "024 555 1367", network: "MTN" }),
+      headers: json,
+      method: "POST",
+    });
+    expect(
+      (await manage.repayment(shop.businessId, customerId)).link?.state,
+    ).toBe("PAYING");
+    const { requestReference } = await withTenant(shop.businessId, (tx) =>
+      tx.paymentAttempt.findFirstOrThrow({
+        select: { requestReference: true },
+      }),
+    );
+    const paid = settleCharge(
+      process.env.MEMORY_PROVIDER_SECRET ?? "",
+      requestReference,
+      "succeeded",
+    );
+    await fetch(`${baseUrl}/v1/webhooks/memory`, {
+      body: paid.body,
+      headers: { ...json, "X-Omari-Signature": paid.signature },
+      method: "POST",
+    });
+
+    const after = await manage.repayment(shop.businessId, customerId);
+    expect(owesLine(after.balance)).toBe("Owes GHS 50.00");
+    expect(after.link).toBeNull();
   });
 });

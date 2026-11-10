@@ -199,6 +199,9 @@ export function payPage(
   const amount = e(money(view.amount));
   const path = `/pay/${e(token)}`;
   const canPay = view.state === "PAYABLE" || view.state === "FAILED";
+  // A sale, or what the customer owes the shop from before (design 7.17).
+  const owed = view.purpose === "CREDIT_REPAYMENT";
+  const what = owed ? "Paying what you owe, reference" : "Sale";
   const badNumber = canPay && error === "VALIDATION_FAILED";
   const refusal =
     canPay && error && !badNumber
@@ -217,17 +220,17 @@ export function payPage(
 
   let body: string;
   if (view.state === "PAID")
-    body = `<section class="box paid"><h2>Paid</h2><p class="amount" style="margin-top:8px">${amount}</p><p>Sale <span class="id">${e(view.number)}</span></p>${
+    body = `<section class="box paid"><h2>Paid</h2><p class="amount" style="margin-top:8px">${amount}</p><p>${owed ? "For what you owed, reference" : "Sale"} <span class="id">${e(view.number)}</span></p>${
       view.receiptPath
         ? `<a class="button" href="${e(view.receiptPath)}">See your receipt</a>`
         : ""
     }</section><p style="margin-top:20px">The shop has been told. You can close this page.</p>`;
   else {
-    body = `<p class="amount">${amount}</p><p class="help" style="margin-top:4px">Sale <span class="id">${e(view.number)}</span></p>`;
+    body = `<p class="amount">${amount}</p><p class="help" style="margin-top:4px">${what} <span class="id">${e(view.number)}</span></p>`;
     if (view.state === "WAITING")
       body += `<section class="box wait"><h2>Approve on your phone</h2><p>A request for ${amount} is on its way to your phone. Approve it there with your PIN.</p><p>This page checks every few seconds. Keep it open.</p><a class="link" href="${path}">Check again</a>${MISSED_PROMPT}</section>`;
     if (view.state === "EXPIRED")
-      body += `<section class="box"><h2>This sale has expired</h2><p>Nothing was paid here. Ask the shop for a new QR code.</p></section>`;
+      body += `<section class="box"><h2>${owed ? "This link has expired" : "This sale has expired"}</h2><p>Nothing was paid here. Ask the shop for a new ${owed ? "link" : "QR code"}.</p></section>`;
     if (view.state !== "EXPIRED") body += items(view);
     if (canPay)
       body += `<form method="post" action="${path}/submit">${

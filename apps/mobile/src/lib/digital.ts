@@ -173,6 +173,7 @@ const zView = z.object({
     )
     .default([]),
   number: z.string(),
+  purpose: z.enum(["CREDIT_REPAYMENT", "SALE"]).default("SALE"),
   receiptPath: z.string().nullable().default(null),
   saleCode: z.string().nullable().default(null),
   saleTotal: z.string().default("0"),

@@ -13,6 +13,7 @@ import type {
   PayoutRow,
   PayoutsPending,
   PayoutView,
+  RepaymentView,
   StaffView,
   WalletView,
 } from "@omari/core";
@@ -158,6 +159,23 @@ export function createManage(session: Pick<Session, "request">) {
       wallet: { msisdn: string; network: PayerNetwork },
     ) => (await post(at(businessId, "/wallet/change"), wallet)) as OtpSent,
     /**
+     * Makes a link the customer pays what they owe by, for all of it or
+     * for `amount` pesewas, replacing any link they had.
+     */
+    askRepayment: async (
+      businessId: string,
+      customerId: string,
+      amount?: string,
+    ) =>
+      (await post(
+        at(businessId, `/customers/${customerId}/repayment`),
+        amount ? { amount } : {},
+      )) as RepaymentView,
+    cancelRepayment: async (businessId: string, customerId: string) =>
+      (await post(
+        at(businessId, `/customers/${customerId}/repayment/cancel`),
+      )) as RepaymentView,
+    /**
      * A payment that came after its sale ran out: take it for the sale, or
      * record that the money went back. A manager's choice, made once.
      */
@@ -188,6 +206,11 @@ export function createManage(session: Pick<Session, "request">) {
         next: null | string;
         payouts: PayoutRow[];
       } & PayoutsPending,
+    /** What a customer owes, and their repayment link if one is in use. */
+    repayment: async (businessId: string, customerId: string) =>
+      (await get(
+        at(businessId, `/customers/${customerId}/repayment`),
+      )) as RepaymentView,
     wallet: async (businessId: string) =>
       (await get(at(businessId, "/wallet"))) as WalletView,
     transferOwnership: async (

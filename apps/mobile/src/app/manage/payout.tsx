@@ -59,8 +59,10 @@ export default function Payout() {
       ) : (
         payout.covered.map((payment) => (
           <MoneyLine
-            key={payment.sale.id}
-            label={`Sale ${payment.sale.number}, paid ${cedis(payment.gross)}`}
+            key={
+              payment.sale?.id ?? `${payment.confirmedAt ?? ""}-${payment.net}`
+            }
+            label={`${payment.sale ? `Sale ${payment.sale.number}` : "A customer paying what they owed"}, paid ${cedis(payment.gross)}`}
             amount={cedis(payment.net)}
           />
         ))

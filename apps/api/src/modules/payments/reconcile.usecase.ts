@@ -229,7 +229,7 @@ class Run {
         businessId,
         detail,
         kind: "AMOUNT_MISMATCH",
-        saleId: attempt.tender.saleId,
+        saleId: attempt.tender?.saleId ?? null,
       }),
     );
     if (!raised) return;
@@ -272,7 +272,7 @@ class Run {
           businessId: attempt.businessId,
           detail,
           kind: "UNRESOLVED_PENDING",
-          saleId: attempt.tender.saleId,
+          saleId: attempt.tender?.saleId ?? null,
         }),
       );
       if (!raised) continue;
@@ -406,7 +406,7 @@ class Run {
             paid: payout.amountMinor.toString(),
           },
           kind: "SETTLEMENT_MISMATCH",
-          saleId: attempt.tender.saleId,
+          saleId: attempt.tender?.saleId ?? null,
         });
         if (fresh) raised++;
       }
@@ -502,7 +502,7 @@ class Run {
           businessId,
           detail,
           kind: "SETTLEMENT_MISMATCH",
-          saleId: attempt.tender.saleId,
+          saleId: attempt.tender?.saleId ?? null,
         });
       });
       if (raised === null) continue;

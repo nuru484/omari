@@ -11,6 +11,7 @@ import { alert } from "../../platform/logging";
 import { appendEvent } from "../../platform/outbox";
 import { completeDigitalSale } from "../sales";
 import { decide, type Signal } from "./domain/attempt-machine";
+import { completeRepayment } from "./repayment-link";
 import type { AttemptStatus } from "./domain/pay-state";
 
 type ExceptionKind = "AMOUNT_MISMATCH" | "DUPLICATE_PAYMENT" | "LATE_SUCCESS";
@@ -109,14 +110,17 @@ export async function applySignal(
       business_id: string;
       platform_fee: bigint;
       provider_reference: null | string;
-      sale_id: string;
+      repayment_id: null | string;
+      /** Null for a payment of what a customer owes: it has no sale. */
+      sale_id: null | string;
       status: AttemptStatus;
     }[]
   >`
     SELECT a.amount, a.business_id, a.platform_fee, a.provider_reference,
-           a.status, t.sale_id
+           a.repayment_id, a.status, t.sale_id
     FROM payment_attempt a
-    JOIN sale_tender t ON t.business_id = a.business_id AND t.id = a.tender_id
+    LEFT JOIN sale_tender t
+      ON t.business_id = a.business_id AND t.id = a.tender_id
     WHERE a.id = ${attemptId}::uuid
     FOR UPDATE OF a`;
   if (!attempt) return null;
@@ -167,6 +171,18 @@ export async function applySignal(
     return decision.exception;
   }
   if (!decision.settle) return null;
+  if (attempt.repayment_id) {
+    if (await completeRepayment(tx, attempt.repayment_id, now)) return null;
+    // The link was paid already, or replaced or cancelled: the customer's
+    // book takes no second payment by itself.
+    await raiseException(tx, {
+      ...about,
+      detail: { amount: attempt.amount.toString(), repayment: "not open" },
+      kind: "DUPLICATE_PAYMENT",
+    });
+    return "DUPLICATE_PAYMENT";
+  }
+  if (!attempt.sale_id) return null;
   if (await completeDigitalSale(tx, attempt.sale_id, now)) return null;
 
   // The money moved, and the sale cannot take it: another payment already

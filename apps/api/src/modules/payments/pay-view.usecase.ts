@@ -9,6 +9,7 @@ import { env } from "../../platform/config";
 import { type Tx, withTenant } from "../../platform/db";
 import { type PayableSale, payableSale, saleByPayToken } from "../sales";
 import { payState } from "./domain/pay-state";
+import { readRepayment, repaymentByToken } from "./repayment-link";
 
 /** A sale that takes a digital payment, with where its payment stands. */
 export async function readPayment(
@@ -41,6 +42,7 @@ export async function readPayment(
         name: line.name,
       })),
       number: sale.number,
+      purpose: "SALE",
       // A paid sale's page leads to its receipt (design 7.13).
       receiptPath:
         sale.status === "COMPLETED" && sale.receiptToken
@@ -52,19 +54,76 @@ export async function readPayment(
   };
 }
 
-/** The business and sale a pay token opens, or not found: a guess learns nothing. */
-export async function scopeOfToken(payToken: string) {
-  const scope = await saleByPayToken(payToken);
-  if (!scope) throw new AppError("NOT_FOUND", "unknown pay token");
-  return scope;
+/** What a pay token opens: a sale waiting to be paid, or a link for what a customer owes. */
+export type PayTarget =
+  | { businessId: string; repaymentId: string }
+  | { businessId: string; saleId: string };
+
+/**
+ * Finds what a pay token opens. The business is not known until the token
+ * is read, so these narrow lookups run as omari_ops and return only what
+ * scopes the request (design 3.6).
+ */
+export async function scopeOfToken(payToken: string): Promise<PayTarget> {
+  const sale = await saleByPayToken(payToken);
+  if (sale) return sale;
+  const repayment = await repaymentByToken(payToken);
+  if (!repayment) throw new AppError("NOT_FOUND", "unknown pay token");
+  return repayment;
+}
+
+/** What is to be paid, whichever it is, with where its payment stands. */
+export interface Payable {
+  amount: bigint;
+  business: string;
+  number: string;
+  repaymentId: null | string;
+  saleId: null | string;
+  tenderId: null | string;
+  view: PayView;
+}
+
+export async function readPayable(
+  tx: Tx,
+  target: PayTarget,
+  now: Date = new Date(),
+): Promise<null | Payable> {
+  if ("repaymentId" in target) {
+    const found = await readRepayment(tx, target.repaymentId, now);
+    return (
+      found && {
+        amount: found.amount,
+        business: found.view.business,
+        number: found.view.number,
+        repaymentId: target.repaymentId,
+        saleId: null,
+        tenderId: null,
+        view: found.view,
+      }
+    );
+  }
+  const payment = await readPayment(tx, target.saleId, now);
+  return (
+    payment && {
+      amount: payment.sale.tender.amount,
+      business: payment.sale.business,
+      number: payment.view.number,
+      repaymentId: null,
+      saleId: target.saleId,
+      tenderId: payment.sale.tender.id,
+      view: payment.view,
+    }
+  );
 }
 
 /** What the payment page shows for a token. */
 export async function viewByToken(payToken: string): Promise<PayView> {
-  const { businessId, saleId } = await scopeOfToken(payToken);
-  const payment = await withTenant(businessId, (tx) => readPayment(tx, saleId));
-  if (!payment) throw new AppError("NOT_FOUND", "sale takes no payment");
-  return payment.view;
+  const target = await scopeOfToken(payToken);
+  const payable = await withTenant(target.businessId, (tx) =>
+    readPayable(tx, target),
+  );
+  if (!payable) throw new AppError("NOT_FOUND", "nothing to pay");
+  return payable.view;
 }
 
 /**

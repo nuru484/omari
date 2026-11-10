@@ -4,6 +4,7 @@ import {
   zIssueFilter,
   zLateChoice,
   zPayStart,
+  zRepaymentAsk,
   zShopPay,
   zWalletEntry,
   zWalletVerify,
@@ -18,6 +19,11 @@ import { personOf, requirePerson, requireStepUp } from "../identity";
 import { chooseLate, listIssues, readIssue } from "./exceptions.usecase";
 import { viewByToken, viewForBusiness } from "./pay-view.usecase";
 import { listPayouts, readPayout } from "./payouts.usecase";
+import {
+  askRepayment,
+  cancelRepayment,
+  repaymentOf,
+} from "./repayment.usecase";
 import { receiveEvent } from "./receive-event.usecase";
 import {
   cancelWalletChange,
@@ -145,6 +151,29 @@ export function paymentRoutes(): Router {
       const { businessId, id } = zOne.parse(req.params);
       const choice = zLateChoice.parse(req.body);
       res.json(await chooseLate(personOf(res), businessId, id, choice));
+    },
+  );
+  // A link a customer pays what they owe by (design 7.17, S11).
+  const repayment = "/businesses/:businessId/customers/:id/repayment";
+  const COLLECT = access("credit.collect");
+  router.get(repayment, COLLECT, requirePerson, async (req, res) => {
+    const { businessId, id } = zOne.parse(req.params);
+    res.json(await repaymentOf(personOf(res), businessId, id));
+  });
+  router.post(repayment, COLLECT, requirePerson, async (req, res) => {
+    const { businessId, id } = zOne.parse(req.params);
+    const { amount } = zRepaymentAsk.parse(req.body ?? {});
+    res
+      .status(201)
+      .json(await askRepayment(personOf(res), businessId, id, amount));
+  });
+  router.post(
+    `${repayment}/cancel`,
+    COLLECT,
+    requirePerson,
+    async (req, res) => {
+      const { businessId, id } = zOne.parse(req.params);
+      res.json(await cancelRepayment(personOf(res), businessId, id));
     },
   );
   // What has reached the wallet, and what has not yet.

@@ -19,6 +19,7 @@ const view = (
   business: "Ama's Provisions",
   items: [{ count: "2000", lineTotal: "9000", name: "Milo 400g, piece" }],
   number: "K7-000123",
+  purpose: "SALE",
   receiptPath: null,
   saleTotal: "9000",
   state,
@@ -331,5 +332,32 @@ describe("a shop's own QR page", () => {
     expect(text(notFoundPage("shop"))).toMatch(
       /shop code does not work.*Nothing was paid/,
     );
+  });
+});
+
+describe("paying what a customer owes", () => {
+  const owed = (state: PayView["state"]) =>
+    view(state, { items: [], number: "R-482913", purpose: "CREDIT_REPAYMENT" });
+
+  it("says it is for what is owed, to whom and how much, and asks for the wallet", () => {
+    const html = payPage(TOKEN, owed("PAYABLE"));
+    const page = dom(html);
+    expect(page.querySelector("h1")?.textContent).toBe("Ama's Provisions");
+    expect(text(html)).toContain("Paying what you owe, reference R-482913");
+    expect(text(html)).not.toContain("Sale");
+    expect(text(html)).not.toContain("What you are buying");
+    expect(page.querySelector("button")?.textContent).toBe("Pay GHS 90.00");
+    expect(page.querySelector("form")?.getAttribute("action")).toBe(
+      `/pay/${TOKEN}/submit`,
+    );
+  });
+
+  it("says a link that ran out is a link, and that paid is paid", () => {
+    expect(text(payPage(TOKEN, owed("EXPIRED")))).toMatch(
+      /This link has expired.*Ask the shop for a new link/,
+    );
+    const paid = text(payPage(TOKEN, owed("PAID")));
+    expect(paid).toContain("For what you owed, reference R-482913");
+    expect(paid).toMatch(/The shop has been told/);
   });
 });

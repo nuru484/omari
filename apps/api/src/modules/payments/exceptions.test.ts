@@ -457,7 +457,7 @@ describe("payouts", () => {
       )
       .expect(200);
     const view = opened.body as PayoutView;
-    expect(view.covered.map((one) => one.sale.number).sort()).toEqual(
+    expect(view.covered.map((one) => one.sale?.number).sort()).toEqual(
       [first.number, second.number].sort(),
     );
     expect(view.covered[0]).toMatchObject({

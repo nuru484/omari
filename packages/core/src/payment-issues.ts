@@ -171,7 +171,8 @@ export interface PayoutPayment {
   fees: string;
   gross: string;
   net: string;
-  sale: { id: string; number: string };
+  /** The sale it paid for; null for a payment of what a customer owed. */
+  sale: null | { id: string; number: string };
 }
 
 export interface PayoutView extends PayoutRow {
