@@ -19,7 +19,7 @@ import { reportError } from "../../platform/logging";
 import { appendEvent } from "../../platform/outbox";
 import { sendSms } from "../../platform/sms";
 import { checkOtp, issueOtp, otpError } from "../identity";
-import { createPayee, PROVIDER, resolveWallet } from "./infra/memory-provider";
+import { collectionProvider, DEFAULT_PROVIDER } from "./infra/providers";
 
 /*
  * Settlement accounts (design 7.12): where a business is paid out. A
@@ -155,7 +155,7 @@ export async function openFirstAccount(
       id,
       msisdn: application.walletMsisdn,
       network: application.walletNetwork,
-      provider: PROVIDER,
+      provider: DEFAULT_PROVIDER,
       status: "COOLING",
     },
   });
@@ -170,6 +170,21 @@ export async function openFirstAccount(
       passed: true,
     },
   });
+}
+
+/**
+ * The name the network holds for a wallet, as the provider tells it. A
+ * provider that cannot look names up gives none, like a network that has
+ * none; one that does not answer throws.
+ */
+export async function nameOfWallet(wallet: {
+  msisdn: string;
+  network: PayerNetwork;
+}): Promise<{ accountName: null | string }> {
+  const provider = collectionProvider();
+  return provider.resolveWallet
+    ? provider.resolveWallet(wallet)
+    : { accountName: null };
 }
 
 /**
@@ -207,7 +222,7 @@ export async function requestWalletChange(
           id,
           msisdn: wallet.msisdn,
           network: wallet.network,
-          provider: PROVIDER,
+          provider: DEFAULT_PROVIDER,
           requestedBy: actor.membershipId,
           status: "PENDING_CODE",
         },
@@ -268,7 +283,7 @@ export async function confirmWalletChange(
   });
   // Outside any transaction, like every call to a provider. No answer is
   // not a refusal: the reviewer is told the name could not be asked for.
-  const name = await resolveWallet(asked).then(
+  const name = await nameOfWallet(asked).then(
     (found) => ({ asked: true, name: found.accountName }),
     (error: unknown) => {
       reportError(error, { accountId: asked.id }, "wallet name check failed");
@@ -415,7 +430,7 @@ export async function activateDue(
     if (account.business.status !== "APPROVED") continue;
     try {
       if (!account.providerPayeeCode) {
-        const { payeeCode } = await createPayee({
+        const { payeeCode } = await collectionProvider().createPayee({
           businessName: account.business.name,
           msisdn: account.msisdn,
           network: account.network,

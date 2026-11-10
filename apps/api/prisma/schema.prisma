@@ -1467,6 +1467,15 @@ model PaymentAttempt {
   confirmedVia     ConfirmedVia?        @map("confirmed_via")
   version          Int                  @default(1)
 
+  /// The provider's own reference for the charge, once it gives one.
+  providerReference   String? @map("provider_reference") @db.VarChar(80)
+  /// Omari's fee in pesewas, worked out when the attempt is made and sent
+  /// with the charge: a later change of rate does not touch it (D16).
+  platformFee         BigInt  @default(0) @map("platform_fee")
+  /// What the provider took, from its event or its settlement record.
+  providerFee         BigInt? @map("provider_fee")
+  /// The amount less both fees: what the merchant is paid out.
+  netAmount           BigInt? @map("net_amount")
   /// Where the money goes, fixed when the attempt is made and never
   /// changed (INV-8): a later change of wallet cannot redirect it.
   settlementAccountId String? @map("settlement_account_id") @db.Uuid
@@ -1476,6 +1485,7 @@ model PaymentAttempt {
   settlementAccount SettlementAccount? @relation(fields: [businessId, settlementAccountId], references: [businessId, id], onDelete: Restrict)
 
   @@id([businessId, id])
+  @@unique([provider, providerReference])
   @@index([businessId, tenderId])
   @@index([businessId, settlementAccountId])
   @@map("payment_attempt")

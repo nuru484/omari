@@ -58,11 +58,17 @@ export function paymentRoutes(): Router {
   );
 
   // One route a provider. Each checks its own signature scheme.
-  router.post("/webhooks/memory", access("public"), async (req, res) => {
+  router.post("/webhooks/:provider", access("public"), async (req, res) => {
     const { rawBody } = req as RawBodyRequest;
+    const headers = Object.fromEntries(
+      Object.entries(req.headers).map(([name, value]) => [
+        name,
+        Array.isArray(value) ? value[0] : value,
+      ]),
+    );
     const signed =
       rawBody !== undefined &&
-      (await receiveEvent(rawBody, req.get("x-omari-signature")));
+      (await receiveEvent(String(req.params.provider), rawBody, headers));
     if (!signed) throw new AppError("UNAUTHENTICATED", "bad event signature");
     res.json({ received: true });
   });

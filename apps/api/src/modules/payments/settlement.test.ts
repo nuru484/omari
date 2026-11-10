@@ -642,9 +642,10 @@ describe("INV-8: a wallet, its payee and an attempt's destination never change",
   });
 
   it("has no way to edit a payee at the provider at all", async () => {
-    const provider = await import("./infra/memory-provider");
-    expect(Object.keys(provider).filter((name) => /payee/i.test(name))).toEqual(
-      ["createPayee"],
-    );
+    // The port itself offers one thing to do with a payee: make it.
+    const { memoryProvider } = await import("./infra/memory-provider");
+    expect(
+      Object.keys(memoryProvider(SECRET)).filter((name) => /payee/i.test(name)),
+    ).toEqual(["createPayee"]);
   });
 });

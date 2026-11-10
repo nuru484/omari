@@ -38,6 +38,12 @@ const Env = z.object({
     .default("development"),
   OPS_DATABASE_URL: z.url(),
   PORT: z.coerce.number().int().positive().default(4000),
+  /**
+   * Where a payment provider reaches this API from outside, for its
+   * events. Unset, events are sent to this machine itself, which only the
+   * memory provider can do.
+   */
+  PUBLIC_API_URL: optional(z.url()),
   REDIS_URL: z.url(),
   /** Read by Sentry with SENTRY_ENVIRONMENT and SENTRY_RELEASE. Unset turns it off. */
   SENTRY_DSN: optional(z.url()),

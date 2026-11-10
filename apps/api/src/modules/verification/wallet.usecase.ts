@@ -10,7 +10,7 @@ import { writeAudit } from "../../platform/audit";
 import { hashToken } from "../../platform/auth";
 import { withActor } from "../../platform/authz";
 import { reportError } from "../../platform/logging";
-import { resolveWallet } from "../payments";
+import { nameOfWallet } from "../payments";
 import { checkOtp, issueOtp, otpError } from "../identity";
 import { changeStep, readApplication, type Session } from "./application";
 
@@ -74,7 +74,7 @@ export async function verifyWallet(
   // Outside any transaction, like every call to a provider. No answer is
   // not a refusal: the reviewer is told the name could not be asked for.
   const name = wallet
-    ? await resolveWallet(wallet).then(
+    ? await nameOfWallet(wallet).then(
         (found) => ({ asked: true, name: found.accountName }),
         (error: unknown) => {
           reportError(error, { businessId }, "wallet name check failed");

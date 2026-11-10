@@ -1,10 +1,19 @@
-import { AppError, newId, type PayerNetwork, type PayView } from "@omari/core";
+import {
+  AppError,
+  Money,
+  newId,
+  type PayerNetwork,
+  type PayView,
+  percentOf,
+} from "@omari/core";
 
-import { env } from "../../platform/config";
+import type { ChargeResult } from "./domain/provider";
+
 import { isUniqueViolation, withTenant } from "../../platform/db";
 import { reportError } from "../../platform/logging";
+import { setting } from "../../platform/settings";
 import { readBusiness } from "../businesses";
-import { charge, PROVIDER } from "./infra/memory-provider";
+import { collectionProvider, notifyUrl } from "./infra/providers";
 import { readPayment, scopeOfToken } from "./pay-view.usecase";
 import { activeDestination } from "./settlement.usecase";
 
@@ -23,9 +32,11 @@ export async function startAttempt(
   payToken: string,
   payer: { msisdn: string; network: PayerNetwork },
 ): Promise<PayView> {
-  const secret = env.MEMORY_PROVIDER_SECRET;
-  if (!secret) throw new AppError("PROVIDER_UNAVAILABLE", "no provider set");
+  const provider = collectionProvider();
   const { businessId, saleId } = await scopeOfToken(payToken);
+  // Omari's fee is worked out now and kept on the attempt: a later change
+  // of rate does not reach back (D16).
+  const feeRate = await setting("fee.platform_basis_points");
 
   const attempt = await withTenant(businessId, async (tx) => {
     // INV-15: a business suspended after the sale was made takes no payment.
@@ -41,8 +52,13 @@ export async function startAttempt(
     // Where this money goes is fixed here, for good (INV-8).
     const destination = await activeDestination(tx, businessId);
     const id = newId();
+    const amount = payment.sale.tender.amount;
     const created = {
-      amount: payment.sale.tender.amount,
+      amount,
+      business: business.name,
+      number: payment.view.number,
+      payeeCode: destination.providerPayeeCode,
+      platformFee: percentOf(Money.of(amount), feeRate),
       reference: `omr_${id}`,
     };
     await tx.paymentAttempt.create({
@@ -53,7 +69,8 @@ export async function startAttempt(
         id,
         payerMsisdn: payer.msisdn,
         payerNetwork: payer.network,
-        provider: PROVIDER,
+        platformFee: created.platformFee,
+        provider: provider.key,
         providerPayeeCode: destination.providerPayeeCode,
         requestReference: created.reference,
         settlementAccountId: destination.id,
@@ -67,28 +84,38 @@ export async function startAttempt(
     throw error;
   });
 
-  const answer = await charge(secret, {
-    amount: attempt.amount,
-    msisdn: payer.msisdn,
-    network: payer.network,
-    reference: attempt.reference,
-  }).catch((error: unknown) => {
-    reportError(error, { attemptId: attempt.id }, "provider did not answer");
-    return "UNKNOWN" as const;
-  });
+  const answer = await provider
+    .charge({
+      amountMinor: attempt.amount,
+      description: `${attempt.business.slice(0, 40)}, sale ${attempt.number}`,
+      msisdn: payer.msisdn,
+      network: payer.network,
+      notifyUrl: notifyUrl(provider.key),
+      payeeCode: attempt.payeeCode,
+      platformFeeMinor: attempt.platformFee,
+      reference: attempt.reference,
+    })
+    .catch((error: unknown): ChargeResult => {
+      // No answer is not a refusal: money may still move (S4).
+      reportError(error, { attemptId: attempt.id }, "provider did not answer");
+      return { providerReference: null, status: "unknown" };
+    });
 
   return withTenant(businessId, async (tx) => {
     // Only from CREATED: the provider's event can arrive before its answer.
     await tx.paymentAttempt.updateMany({
       data: {
         status:
-          answer === "ACCEPTED"
+          answer.status === "pending"
             ? "PENDING"
-            : answer === "REFUSED"
+            : answer.status === "refused"
               ? "FAILED"
               : "UNKNOWN",
         version: { increment: 1 },
-        ...(answer === "REFUSED" ? { failureCode: "REFUSED" } : {}),
+        ...(answer.providerReference
+          ? { providerReference: answer.providerReference }
+          : {}),
+        ...(answer.status === "refused" ? { failureCode: "REFUSED" } : {}),
       },
       where: { id: attempt.id, status: "CREATED" },
     });

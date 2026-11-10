@@ -1,7 +1,7 @@
-export { resolveWallet } from "./infra/memory-provider";
 export { paymentRoutes } from "./routes";
 export {
   activateDue,
+  nameOfWallet,
   noticeOfApproval,
   openFirstAccount,
   retireFinished,

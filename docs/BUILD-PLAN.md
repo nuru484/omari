@@ -274,10 +274,10 @@ Where the exit criteria stand (10 Nov 2026): importing 2,000 products takes a fe
 - [x] **INVARIANT (INV-8):** no code path updates a payee at the provider. Attempt destinations are immutable, enforced by a trigger. The provider has no way to edit a payee at all (asserted by a test); an attempt takes its `settlement_account_id` and `provider_payee_code` when it is made, a check constraint requires both from now on, and triggers refuse any change to them, to a wallet's number or network, or to a payee once set. The application's role holds no grant to write those columns either
 
 ### 4.2 Provider adapter
-- [ ] `CollectionProvider` per design 8.1, from the Docavra adapter
-- [ ] Memory provider scripted for every section 9 payment scenario
-- [ ] Real adapter tested against the Phase 0 fixtures, then against the sandbox
-- [ ] Platform fee from plan with a placeholder rate until OPEN-1, snapshot on the attempt
+- [x] `CollectionProvider` per design 8.1, from the Docavra adapter. The port is `apps/api/src/modules/payments/domain/provider.ts`: charge, status, payee, wallet name, events (verify and parse), and the provider's own lists of transactions and settlements. It has no way to edit a payee (INV-8). Use cases ask `infra/providers.ts` for the port and never import an adapter; the webhook is `POST /v1/webhooks/<provider>`, each event checked by its provider's own scheme
+- [x] Memory provider scripted for every section 9 payment scenario. The last two digits of the payer's number script the outcome (declined, refused, no answer with and without the charge having been taken, a wrong amount, an approval that never comes by itself), and tests play the provider's part with `settleCharge` and `recordSettlement` to deliver an event late, twice, or pay out short. It remembers its charges in its own process only: asked about one it never saw, it throws like a provider out of reach. The scripts are listed at the top of `infra/memory-provider.ts` and exercised in `payments/provider.test.ts`
+- [ ] Real adapter tested against the Phase 0 fixtures, then against the sandbox. Not started: it waits for the client's Paystack sandbox keys and the answers to design 8.2 (0.2), several of which decide the shape of the adapter (items 1, 5, 8, 12 and 13). Nothing of it is written from guesses **(owner, client)**
+- [x] Platform fee from plan with a placeholder rate until OPEN-1, snapshot on the attempt. The rate is the platform setting `fee.platform_basis_points`, 0 until the client decides (OPEN-1), read when an attempt is made, kept on the attempt as `platform_fee` and sent with the charge. The provider's fee comes from its event; `net_amount` is the amount less both. Triggers refuse any later change to the amount or the fee, and let the provider's figures be written once
 
 ### 4.3 Attempts and events
 - [ ] `payment_attempt` with all states, `provider_event`
