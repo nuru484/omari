@@ -83,6 +83,7 @@ const MANAGING = [
   "manage/stock",
   "manage/stock-item",
   "manage/receive",
+  "manage/expiry",
   "manage/adjust",
   "manage/first-products",
   "manage/staff",

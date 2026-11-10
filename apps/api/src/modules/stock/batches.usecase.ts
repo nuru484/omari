@@ -3,7 +3,10 @@ import {
   type BatchBuyerRow,
   type BatchRow,
   can,
+  Cost,
   localPhone,
+  Money,
+  Quantity,
   type WriteOffInput,
 } from "@omari/core";
 
@@ -72,6 +75,7 @@ export const listBatches = (
             expiresOn: true,
             id: true,
             number: true,
+            unitCost: true,
             variant: {
               select: {
                 baseUnit: true,
@@ -97,8 +101,24 @@ export const listBatches = (
             : {}),
       },
     });
+    const costs = can(actor.role, "cost.view");
     return {
       batches: rows.slice(0, MOST).map((row) => ({
+        ...(costs
+          ? {
+              value:
+                row.batch.unitCost === null
+                  ? null
+                  : Money.toWire(
+                      Money.of(
+                        Cost.value(
+                          Cost.of(row.batch.unitCost),
+                          Quantity.of(row.onHand),
+                        ),
+                      ),
+                    ),
+            }
+          : {}),
         baseUnit: row.batch.variant.baseUnit,
         branchId,
         expiresOn: day(row.batch.expiresOn),

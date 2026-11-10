@@ -108,6 +108,7 @@ describe("a phone keeping stock", () => {
       ...newLine({
         baseUnit: variant.baseUnit,
         name: product.name,
+        tracksBatches: false,
         unit: { factor: carton.factor, id: carton.id, name: carton.name },
       }),
       cost: "1,000",

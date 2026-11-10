@@ -104,6 +104,13 @@ export default function Stock() {
         autoCorrect={false}
         maxLength={120}
       />
+      <Row
+        title="Expiry"
+        detail="What is past its date, or close to it"
+        onPress={() => {
+          router.push("/manage/expiry");
+        }}
+      />
       <Choice
         label="Show"
         options={[

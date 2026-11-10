@@ -1,4 +1,5 @@
 import {
+  can,
   checkSaleRecord2,
   type CounterTender,
   type CustomerView,
@@ -14,6 +15,7 @@ import {
   SALE_RECORD_VERSION,
   type SaleRecord2Wire,
   spreadDiscount,
+  toBaseQuantity,
   zSaleRecord2,
 } from "@omari/core";
 
@@ -402,6 +404,8 @@ export interface Counter {
   needsApproval: boolean;
   /** Who is selling, as the phone knows them. */
   seller: null | string;
+  /** Whoever is selling may approve what a cashier cannot do alone. */
+  mayApprove: boolean;
   /** Mobile money was paused across Omari when this phone last synced. */
   momoPaused: boolean;
   /** Selling has stopped until the phone reaches the server again. */
@@ -430,6 +434,7 @@ export async function readCounter(db: Db): Promise<Counter> {
     needsApproval: staff
       ? approvalNeeded(draft, staff.role, Number(limit ?? "500"))
       : false,
+    mayApprove: staff ? can(staff.role, "sale.approve_override") : false,
     momoPaused: (await getMeta(db, PROVIDER_PAUSED)) === "1",
     seller: staff?.name ?? null,
     stopped: await sellingStopped(db),
@@ -440,6 +445,35 @@ export async function readCounter(db: Db): Promise<Counter> {
 /** Empties the sale being made. */
 export const clearDraft = (db: Db): Promise<void> =>
   writeDraft(db, emptyDraft());
+
+/**
+ * What in the basket would be sold past its date if it were sold now: the
+ * names of those lines (design 7.6). Asked of the server, which knows the
+ * batches, so it needs the network; offline the sale goes on and the server
+ * says so afterwards. Empty for a quick sale and for an empty basket.
+ */
+export async function expiredInDraft(db: Db, api: Api): Promise<string[]> {
+  const draft = await readDraft(db);
+  if (draft.kind !== "BASKET" || draft.lines.length === 0) return [];
+  const { expired } = (await api.request("POST", "/sales/expiry-check", {
+    lines: draft.lines.map((line) => ({
+      quantity: Quantity.toWire(
+        toBaseQuantity(
+          Quantity.fromWire(line.count),
+          Quantity.fromWire(line.factor),
+        ),
+      ),
+      variantId: line.variantId,
+    })),
+  })) as { expired: string[] };
+  return [
+    ...new Set(
+      draft.lines
+        .filter((line) => expired.includes(line.variantId))
+        .map((line) => line.name),
+    ),
+  ];
+}
 
 /**
  * Asks the server to approve a discount with a manager's PIN (design 6.4).

@@ -299,6 +299,11 @@ export interface BatchRow {
   number: string;
   onHand: string;
   product: string;
+  /**
+   * What the stock held of it cost, in pesewas, at what the batch cost when
+   * it first came in: for who may see cost, and null where no cost is known.
+   */
+  value?: null | string;
   variant: null | string;
   variantId: string;
 }

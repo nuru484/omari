@@ -19,6 +19,7 @@ import { PayoutRecord, Payouts } from "@/components/payments/payouts";
 import { NeedsAttention } from "@/components/sales/attention";
 import { SaleRecord } from "@/components/sales/record";
 import { SalesRegister } from "@/components/sales/register";
+import { BatchBuyers, Expiry } from "@/components/stock/batches";
 import { Movements } from "@/components/stock/movements";
 import { StockOverview } from "@/components/stock/overview";
 import {
@@ -199,6 +200,22 @@ export function MovementsPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <Movements me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function ExpiryPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <Expiry me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function BatchBuyersPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <BatchBuyers me={me} />}
     </BusinessShell>
   );
 }

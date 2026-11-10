@@ -85,6 +85,7 @@ function Picker({
                       name: variant.name
                         ? `${chosen.name}, ${variant.name}`
                         : chosen.name,
+                      tracksBatches: product.data?.tracksBatches ?? false,
                       unit: {
                         factor: unit.factor,
                         id: unit.id,
@@ -291,7 +292,12 @@ function LineFields({
   line: ReceiptLineDraft;
   onChange: (with_: Partial<ReceiptLineDraft>) => void;
   onRemove: () => void;
-  problems: { cost?: string; count?: string };
+  problems: {
+    batch?: string;
+    cost?: string;
+    count?: string;
+    expiresOn?: string;
+  };
 }) {
   const each = (() => {
     try {
@@ -325,6 +331,35 @@ function LineFields({
         keyboardType="decimal-pad"
         maxLength={14}
       />
+      {/* UI-SPEC 4.6 item 164: only for a product that keeps batches. */}
+      {line.tracksBatches ? (
+        <>
+          <Field
+            label="Batch number"
+            value={line.batch}
+            onChangeText={(batch) => {
+              onChange({ batch });
+            }}
+            error={problems.batch}
+            help="As printed on the goods."
+            autoCapitalize="characters"
+            autoCorrect={false}
+            maxLength={60}
+          />
+          <Field
+            label="Last day it may be sold"
+            value={line.expiresOn}
+            onChangeText={(expiresOn) => {
+              onChange({ expiresOn });
+            }}
+            error={problems.expiresOn}
+            help="Year-month-day, such as 2027-03-31. Leave it empty if it does not expire."
+            keyboardType="numbers-and-punctuation"
+            autoCorrect={false}
+            maxLength={10}
+          />
+        </>
+      ) : null}
       <Button label="Remove this line" tone="text" onPress={onRemove} />
     </>
   );

@@ -349,13 +349,13 @@ Where the exit criteria stand (10 Nov 2026): importing 2,000 products takes a fe
 **Source gate, remainder:** "Test simultaneous sales, reservation expiry, stock adjustments and refund handling."
 
 ### 5.1 Batches and expiry
-- [ ] `batch`, `stock_batch_position`, `tracks_batches` per product, hidden unless on
-- [ ] Receipt captures batch and expiry when tracked
-- [ ] FEFO allocation at completion, `sale_line_allocation`, multiple movements, unallocated remainder flagged
-- [ ] Expired stock rule: warning, block for Cashier online, Manager override, flagged offline
-- [ ] Expiry alerts and write-off
-- [ ] Return to original batch. "Who bought batch X"
-- [ ] S16 passes
+- [x] `batch`, `stock_batch_position`, `tracks_batches` per product, hidden unless on. A batch is a variant's lot with its number and last day (none for goods that do not expire); a branch's position in it never goes below nothing (a database check). A movement may carry a batch, and the ledger's key refuses the same source line, type, variant and batch twice. A product that does not track batches is untouched: no batch field, list or row anywhere. The nightly check compares each batch with its own movements
+- [x] Receipt captures batch and expiry when tracked. A received line of a tracked product names its batch; an untracked one may not. A number seen before adds to that batch and must carry the same last day. On the web's and the phone's receive forms the two fields appear only for a tracked product (UI-SPEC item 164)
+- [x] FEFO allocation at completion, `sale_line_allocation`, multiple movements, unallocated remainder flagged. One function, `sellStock`, on every path that sells (a recorded sale, a paid digital sale, a late payment taken, products attached later): stock received before batches were kept goes first, then the batch that expires first, goods that do not expire last, one movement and one allocation a batch. What the batches do not cover leaves with no batch and flags the sale `BATCH_SHORT`. Concurrent sales of the same goods allocate one after another under the position's lock
+- [~] Expired stock rule: warning, block for Cashier online, Manager override, flagged offline. On arrival the server never refuses a sale that already happened: when nothing unexpired is left it takes expired stock and flags the sale `EXPIRED_STOCK`. Online, the phone asks first (`POST /v1/sales/expiry-check`): someone who may approve an override confirms, anyone else needs a manager's PIN, the same approval a discount uses (item 167). A mobile money sale is refused by the server too (`EXPIRED_STOCK`) unless approved. Open: the phone walk **(owner walks)**
+- [~] Expiry alerts and write-off. Expiry on the web (Stock, Expiry) and the phone (Stock, Expiry): what a branch holds past its date or within 30, 60 or 90 days, by last day, with its value for who may see cost (items 166, 170). A manager writes expired stock off a batch at a time (`EXPIRY_WRITE_OFF`, once, audited; item 168), changes one batch by hand through an adjustment, and puts a wrongly entered last day right, audited with before and after, which rewrites nothing already sold. Web walked at 1440, 1024, 768, 390 and 344 (10 Nov 2026). Open: telling people when stock nears its date waits for notifications (9.0); the phone walk **(owner walks)**
+- [x] Return to original batch. "Who bought batch X". Returned goods go back into the batches the line was sold from, for no more than was taken from each less what earlier returns put back. Who bought this batch (item 169) lists the sales that took from it, with the customer where the sale named one and the reader may see customers
+- [x] S16 passes (`stock/batches.test.ts`)
 
 ### 5.2 Stock transfers
 - [ ] `stock_transfer`, lines, states. In-transit holding

@@ -12,6 +12,7 @@ import {
   completeSale,
   type Counter,
   type DraftTender,
+  expiredInDraft,
   readCounter,
   stillDue,
   typedMoney,
@@ -73,18 +74,68 @@ function Paying({ counter }: { counter: Counter }) {
   const [pin, setPin] = useState("");
   const [pinProblem, setPinProblem] = useState<string>();
   const [problem, setProblem] = useState<string>();
-  const [busy, setBusy] = useState<"approve" | "qr" | "sale" | null>(null);
+  const [busy, setBusy] = useState<"approve" | "check" | "qr" | "sale" | null>(
+    null,
+  );
+  // What in the basket only has stock past its date left (UI-SPEC item 167):
+  // null until asked, empty once the server said none.
+  const [stale, setStale] = useState<null | string[]>(null);
 
   const due = stillDue(totals.total, tenders);
   const waitsForManager =
     counter.needsApproval && draft.override === null && online;
+  // Stock past its date, found a moment ago, and nobody who may has agreed.
+  const waitsForExpired =
+    stale !== null && stale.length > 0 && draft.override === null && online;
   const blocked = counter.stopped
     ? "Connect to the internet to keep selling."
     : waitsForManager
       ? "A manager approves the discount first."
-      : busy
-        ? ""
-        : undefined;
+      : waitsForExpired
+        ? "A manager approves selling stock past its date first."
+        : busy
+          ? ""
+          : undefined;
+
+  /**
+   * Runs `go` unless the sale would take stock past its date and nobody who
+   * may allow that has (design 7.6). Online only: with no network the sale
+   * goes on, and the server marks it for a manager afterwards.
+   */
+  const guarded = (go: () => void) => {
+    if (
+      !online ||
+      draft.override ||
+      draft.kind !== "BASKET" ||
+      stale?.length === 0
+    ) {
+      go();
+      return;
+    }
+    setBusy("check");
+    void local((db) => expiredInDraft(db, api))
+      // The check could not be made: the sale is not held up for it.
+      .catch((): string[] => [])
+      .then(async (names) => {
+        setBusy(null);
+        setStale(names);
+        if (names.length === 0) {
+          go();
+          return;
+        }
+        if (!counter.mayApprove) return;
+        const sure = await confirm({
+          title: "Stock past its date",
+          body: `Only stock past its date is left of ${names.join(", ")}. Sell it anyway?`,
+          confirm: "Sell anyway",
+          cancel: "Go back",
+        });
+        if (sure) {
+          setStale([]);
+          go();
+        }
+      });
+  };
 
   const finish = (paid: DraftTender[], change: Money) => {
     if (!shop) return;
@@ -247,6 +298,21 @@ function Paying({ counter }: { counter: Counter }) {
         />
       ) : null}
 
+      {waitsForExpired && !counter.needsApproval ? (
+        <>
+          <Banner
+            tone="warning"
+            text={`Only stock past its date is left of ${stale.join(", ")}. A manager or the owner types their PIN to allow selling it.`}
+          />
+          <PinField
+            label="Manager's PIN"
+            value={pin}
+            onChange={setPin}
+            onFull={approve}
+            error={pinProblem}
+          />
+        </>
+      ) : null}
       {counter.needsApproval ? (
         draft.override ? (
           <Banner text={`Discount approved by ${draft.override.by}.`} />
@@ -254,7 +320,11 @@ function Paying({ counter }: { counter: Counter }) {
           <>
             <Banner
               tone="warning"
-              text="This discount is over what you may give alone. A manager or the owner types their PIN to approve it."
+              text={
+                waitsForExpired
+                  ? `This discount is over what you may give alone, and only stock past its date is left of ${stale.join(", ")}. A manager or the owner types their PIN to approve both.`
+                  : "This discount is over what you may give alone. A manager or the owner types their PIN to approve it."
+              }
             />
             <PinField
               label="Manager's PIN"
@@ -289,7 +359,9 @@ function Paying({ counter }: { counter: Counter }) {
           busy={busy === "sale"}
           disabledReason={blocked}
           onPress={() => {
-            finish([], Money.of(0n));
+            guarded(() => {
+              finish([], Money.of(0n));
+            });
           }}
         />
       ) : (
@@ -310,10 +382,12 @@ function Paying({ counter }: { counter: Counter }) {
           <Button
             icon={Banknote}
             label="Cash"
-            busy={busy === "sale"}
+            busy={busy === "sale" || busy === "check"}
             disabledReason={blocked}
             onPress={() => {
-              take("CASH");
+              guarded(() => {
+                take("CASH");
+              });
             }}
           />
           <Button
@@ -321,7 +395,9 @@ function Paying({ counter }: { counter: Counter }) {
             tone="secondary"
             disabledReason={blocked}
             onPress={() => {
-              take("CREDIT");
+              guarded(() => {
+                take("CREDIT");
+              });
             }}
           />
           <Row
@@ -348,7 +424,9 @@ function Paying({ counter }: { counter: Counter }) {
             tone="secondary"
             disabledReason={blocked}
             onPress={() => {
-              take("EXTERNAL");
+              guarded(() => {
+                take("EXTERNAL");
+              });
             }}
           />
           <SectionTitle>Mobile money through Omari</SectionTitle>
@@ -374,7 +452,9 @@ function Paying({ counter }: { counter: Counter }) {
                     : blocked
             }
             onPress={() => {
-              takeQr();
+              guarded(() => {
+                takeQr();
+              });
             }}
           />
           <Body muted>

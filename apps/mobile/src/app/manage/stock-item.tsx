@@ -4,7 +4,7 @@ import { useCallback } from "react";
 
 import { formatDate } from "../../lib/format";
 import { stock, useDevice } from "../../lib/runtime";
-import { stockLine } from "../../lib/stock";
+import { batchLine, stockLine } from "../../lib/stock";
 import {
   Banner,
   Body,
@@ -43,11 +43,13 @@ export default function StockItem() {
   const id = business?.businessId ?? "";
   const branchId = device?.branchId ?? "";
   const { data, problem, reload } = useRemote(async () => {
-    const [list, ledger] = await Promise.all([
+    const [list, ledger, held] = await Promise.all([
       stock.list(id, { branchId, search: name }),
       stock.movements(id, { branchId, variantId }),
+      stock.batches(id, { branchId, variantId }),
     ]);
     return {
+      batches: held.batches,
       movements: ledger.movements,
       row: list.stock.find((row) => row.variantId === variantId) ?? null,
     };
@@ -62,6 +64,7 @@ export default function StockItem() {
     can(business.role, "stock.adjust") &&
     business.status === "APPROVED";
   const row = data?.row;
+  const today = new Date().toISOString().slice(0, 10);
 
   return (
     <Screen
@@ -109,6 +112,17 @@ export default function StockItem() {
           ) : (
             <Body muted>Nothing on hand at this branch.</Body>
           )}
+          {/* UI-SPEC 4.6 item 165: by last day, for a product that keeps batches. */}
+          {data.batches.length > 0 ? (
+            <>
+              <SectionTitle>Batches</SectionTitle>
+              {data.batches.map((batch) => (
+                <Body key={batch.id}>
+                  {`Batch ${batch.number}: ${batchLine(batch, today)}`}
+                </Body>
+              ))}
+            </>
+          ) : null}
           <SectionTitle>What happened to it</SectionTitle>
           {data.movements.length === 0 ? (
             <Body muted>No stock has moved yet.</Body>

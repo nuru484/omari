@@ -1,18 +1,24 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  batchLine,
   comesTo,
   lineProblems,
   type ReceiptLineDraft,
   stockLine,
+  typedDay,
+  writeOffQuantity,
 } from "./stock";
 
 const line = (change: Partial<ReceiptLineDraft> = {}): ReceiptLineDraft => ({
   baseUnit: "piece",
+  batch: "",
   cost: "",
   count: "3",
+  expiresOn: "",
   id: "l",
   name: "Milo",
+  tracksBatches: false,
   unit: { factor: "24000", id: "u", name: "carton" },
   ...change,
 });
@@ -59,5 +65,62 @@ describe("stockLine", () => {
     expect(stockLine({ ...row, reorderAt: "5000" })).toBe(
       "2.5 kg on hand, low at 5 kg",
     );
+  });
+});
+
+describe("a batch on a receipt line", () => {
+  const tracked = (change: Partial<ReceiptLineDraft> = {}) =>
+    line({ batch: "LOT-7", tracksBatches: true, ...change });
+
+  it("is needed for a product that keeps batches, and only then", () => {
+    expect(lineProblems(tracked())).toEqual({});
+    expect(Object.keys(lineProblems(tracked({ batch: "  " })))).toEqual([
+      "batch",
+    ]);
+    // A product that keeps none is not asked for one.
+    expect(lineProblems(line({ batch: "", expiresOn: "nonsense" }))).toEqual(
+      {},
+    );
+  });
+
+  it("takes a last day as year-month-day, or none for goods that do not expire", () => {
+    expect(lineProblems(tracked({ expiresOn: "2027-03-31" }))).toEqual({});
+    expect(lineProblems(tracked({ expiresOn: "" }))).toEqual({});
+    for (const wrong of ["31/03/2027", "2027-3-31", "2027-02-30", "soon"])
+      expect(
+        Object.keys(lineProblems(tracked({ expiresOn: wrong }))),
+        wrong,
+      ).toEqual(["expiresOn"]);
+    expect(typedDay(" 2027-03-31 ")).toBe("2027-03-31");
+    expect(typedDay("2027-02-30")).toBeNull();
+  });
+});
+
+describe("a batch at a branch", () => {
+  const batch = {
+    baseUnit: "piece",
+    branchId: "b",
+    expiresOn: "2026-11-06",
+    id: "x",
+    number: "LOT-7",
+    onHand: "6000",
+    product: "Milo",
+    variant: null,
+    variantId: "v",
+  };
+
+  it("is said with what it holds and how it stands today", () => {
+    expect(batchLine(batch, "2026-11-10")).toBe("6 piece. Expired 4 days ago");
+    expect(batchLine({ ...batch, expiresOn: null }, "2026-11-10")).toBe(
+      "6 piece. Does not expire",
+    );
+  });
+
+  it("is written off for no more than it holds", () => {
+    expect(writeOffQuantity("6", "6000")).toBe("6000");
+    expect(writeOffQuantity(" 2.5 ", "6000")).toBe("2500");
+    expect(writeOffQuantity("6.001", "6000")).toBeNull();
+    expect(writeOffQuantity("0", "6000")).toBeNull();
+    expect(writeOffQuantity("all", "6000")).toBeNull();
   });
 });

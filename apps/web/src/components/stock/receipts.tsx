@@ -54,7 +54,14 @@ import {
   useReceiveStockMutation,
 } from "@/redux/stock-api";
 
-import { amount, BranchSelect, cost, itemName, useBranch } from "./shared";
+import {
+  amount,
+  BranchSelect,
+  cost,
+  dayWord,
+  itemName,
+  useBranch,
+} from "./shared";
 
 /** UI-SPEC 4.2 item 86: what came in, newest first. */
 export function Receipts({ me }: { me: MembershipView }) {
@@ -133,6 +140,12 @@ export function Receipts({ me }: { me: MembershipView }) {
 }
 
 /** A receipt's lines: what came in, and what the branch holds after each. */
+/** "Batch LOT-7, last day 12 Mar 2027" or "Batch LOT-7, does not expire". */
+const batchLine = (batch: { expiresOn: null | string; number: string }) =>
+  `Batch ${batch.number}, ${
+    batch.expiresOn ? `last day ${dayWord(batch.expiresOn)}` : "does not expire"
+  }`;
+
 function Lines({ receipt }: { receipt: ReceiptView }) {
   const costs = receipt.lines.some((line) => "averageCost" in line);
   return (
@@ -149,6 +162,11 @@ function Lines({ receipt }: { receipt: ReceiptView }) {
                 ? ` at ${Money.format(Money.fromWire(line.cost))} each`
                 : ", cost not given"}
             </p>
+            {line.batch ? (
+              <p className="type-help [overflow-wrap:anywhere]">
+                {batchLine(line.batch)}
+              </p>
+            ) : null}
             <p className="type-help [overflow-wrap:anywhere]">
               Now {amount(line.onHand, line.baseUnit)} on hand
               {line.averageCost
@@ -173,6 +191,11 @@ function Lines({ receipt }: { receipt: ReceiptView }) {
             <TableRow key={line.id}>
               <TableCell className="max-w-[35%] whitespace-normal [overflow-wrap:anywhere]">
                 {itemName(line)}
+                {line.batch ? (
+                  <span className="type-help block">
+                    {batchLine(line.batch)}
+                  </span>
+                ) : null}
               </TableCell>
               <TableCell className="whitespace-nowrap">
                 {amount(line.count, line.unit)}
@@ -249,12 +272,18 @@ export function ReceiptRecord({
 
 interface LineDraft {
   baseUnit: string;
+  /** The batch's number, for a product that tracks batches. */
+  batch: string;
   /** Cedis one of the unit cost, as typed. */
   cost: string;
   /** How many of the unit, as typed. */
   count: string;
+  /** The batch's last day as YYYY-MM-DD; empty for goods that do not expire. */
+  expiresOn: string;
   id: string;
   name: string;
+  /** Whether the product keeps batches: then the line needs one. */
+  tracksBatches: boolean;
   unit: { factor: string; id: string; name: string };
 }
 
@@ -266,7 +295,9 @@ function Picker({
 }: {
   businessId: string;
   onClose: () => void;
-  onPick: (line: Omit<LineDraft, "cost" | "count" | "id">) => void;
+  onPick: (
+    line: Omit<LineDraft, "batch" | "cost" | "count" | "expiresOn" | "id">,
+  ) => void;
 }) {
   const id = useId();
   const [typed, setTyped] = useState("");
@@ -322,6 +353,7 @@ function Picker({
                           name: variant.name
                             ? `${chosen.name}, ${variant.name}`
                             : chosen.name,
+                          tracksBatches: product.data?.tracksBatches ?? false,
                           unit: {
                             factor: unit.factor,
                             id: unit.id,
@@ -446,7 +478,10 @@ export function ReceiveStock({ me }: { me: MembershipView }) {
   const [checked, setChecked] = useState(false);
   const saved = state.data;
 
-  const problems = new Map<string, { cost?: string; count?: string }>();
+  const problems = new Map<
+    string,
+    { batch?: string; cost?: string; count?: string }
+  >();
   for (const line of lines) {
     const count = read(Quantity.parse, line.count);
     const each = line.cost.trim() === "" ? 0n : read(Money.parse, line.cost);
@@ -456,6 +491,9 @@ export function ReceiveStock({ me }: { me: MembershipView }) {
         : {}),
       ...(each === null || each < 0n
         ? { cost: "Enter what one cost, such as 100.00, or leave it empty." }
+        : {}),
+      ...(line.tracksBatches && line.batch.trim() === ""
+        ? { batch: "Enter the batch number printed on the goods." }
         : {}),
     };
     if (Object.keys(found).length > 0) problems.set(line.id, found);
@@ -478,6 +516,14 @@ export function ReceiveStock({ me }: { me: MembershipView }) {
         count: Quantity.toWire(Quantity.parse(line.count)),
         id: line.id,
         unitId: line.unit.id,
+        ...(line.tracksBatches
+          ? {
+              batch: {
+                expiresOn: line.expiresOn || null,
+                number: line.batch.trim(),
+              },
+            }
+          : {}),
       })),
       note: note.trim() || null,
       supplier: supplier.trim() || null,
@@ -625,6 +671,51 @@ export function ReceiveStock({ me }: { me: MembershipView }) {
                     )}
                   </Field>
                 </div>
+                {line.tracksBatches ? (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field
+                      className="min-w-0"
+                      {...(wrong?.batch ? { "data-invalid": true } : {})}
+                    >
+                      <FieldLabel htmlFor={`${id}-${line.id}-batch`}>
+                        Batch number
+                      </FieldLabel>
+                      <Input
+                        id={`${id}-${line.id}-batch`}
+                        value={line.batch}
+                        autoComplete="off"
+                        maxLength={60}
+                        aria-invalid={wrong?.batch ? true : undefined}
+                        onChange={(event) => {
+                          change(line.id, { batch: event.target.value });
+                        }}
+                      />
+                      {wrong?.batch ? (
+                        <FieldError>{wrong.batch}</FieldError>
+                      ) : (
+                        <FieldDescription>
+                          As printed on the goods.
+                        </FieldDescription>
+                      )}
+                    </Field>
+                    <Field className="min-w-0">
+                      <FieldLabel htmlFor={`${id}-${line.id}-expires`}>
+                        Last day it may be sold
+                      </FieldLabel>
+                      <Input
+                        id={`${id}-${line.id}-expires`}
+                        type="date"
+                        value={line.expiresOn}
+                        onChange={(event) => {
+                          change(line.id, { expiresOn: event.target.value });
+                        }}
+                      />
+                      <FieldDescription>
+                        Leave it empty if it does not expire.
+                      </FieldDescription>
+                    </Field>
+                  </div>
+                ) : null}
                 <div>
                   <Button
                     type="button"
@@ -685,7 +776,14 @@ export function ReceiveStock({ me }: { me: MembershipView }) {
           onPick={(picked_) => {
             setLines((now) => [
               ...now,
-              { ...picked_, cost: "", count: "", id: newId() },
+              {
+                ...picked_,
+                batch: "",
+                cost: "",
+                count: "",
+                expiresOn: "",
+                id: newId(),
+              },
             ]);
             setPicking(false);
           }}

@@ -1,5 +1,7 @@
 import type {
   AdjustmentReason,
+  BatchBuyerRow,
+  BatchRow,
   MovementType,
   MovementView,
   ReceiptRow,
@@ -10,7 +12,7 @@ import type {
 import { apiSlice } from "./api-slice";
 
 const tagged = apiSlice.enhanceEndpoints({
-  addTagTypes: ["Stock", "Movements", "Receipts"],
+  addTagTypes: ["Stock", "Movements", "Receipts", "Batches"],
 });
 
 const at = (businessId: string, rest: string) =>
@@ -27,13 +29,73 @@ const query = (values: Record<string, string | undefined>) => {
 export interface ReceiptBody {
   branchId: string;
   id: string;
-  lines: { cost: null | string; count: string; id: string; unitId: string }[];
+  lines: {
+    /** For a product that tracks batches: its number and last day. */
+    batch?: null | { expiresOn: null | string; number: string };
+    cost: null | string;
+    count: string;
+    id: string;
+    unitId: string;
+  }[];
   note: null | string;
   supplier: null | string;
 }
 
 export const stockApi = tagged.injectEndpoints({
   endpoints: (build) => ({
+    batchBuyers: build.query<
+      { buyers: BatchBuyerRow[]; next: null | string },
+      { after?: string; batchId: string; businessId: string }
+    >({
+      providesTags: ["Batches"],
+      query: ({ after, batchId, businessId }) =>
+        at(businessId, `/batches/${batchId}/buyers${query({ after })}`),
+    }),
+    batches: build.query<
+      { batches: BatchRow[]; more: boolean },
+      {
+        branchId: string;
+        businessId: string;
+        expired?: "1";
+        variantId?: string;
+        within?: string;
+      }
+    >({
+      providesTags: ["Batches"],
+      query: ({ businessId, ...filter }) =>
+        at(businessId, `/batches${query(filter)}`),
+    }),
+    correctBatch: build.mutation<
+      { expiresOn: null | string },
+      { batchId: string; businessId: string; expiresOn: null | string }
+    >({
+      invalidatesTags: ["Batches"],
+      query: ({ batchId, businessId, expiresOn }) => ({
+        body: { expiresOn },
+        method: "PUT",
+        url: at(businessId, `/batches/${batchId}`),
+      }),
+    }),
+    writeOff: build.mutation<
+      { onHand: string },
+      {
+        body: {
+          batchId: string;
+          branchId: string;
+          id: string;
+          note: null | string;
+          quantity: string;
+        };
+        businessId: string;
+      }
+    >({
+      invalidatesTags: ["Batches", "Stock", "Movements"],
+      query: ({ body, businessId }) => ({
+        body,
+        method: "POST",
+        url: at(businessId, "/write-offs"),
+      }),
+    }),
     adjustStock: build.mutation<
       { onHand: string },
       {
@@ -89,7 +151,7 @@ export const stockApi = tagged.injectEndpoints({
       ReceiptView,
       { body: ReceiptBody; businessId: string }
     >({
-      invalidatesTags: ["Stock", "Movements", "Receipts"],
+      invalidatesTags: ["Stock", "Movements", "Receipts", "Batches"],
       query: ({ body, businessId }) => ({
         body,
         method: "POST",
@@ -130,6 +192,10 @@ export const stockApi = tagged.injectEndpoints({
 
 export const {
   useAdjustStockMutation,
+  useBatchBuyersQuery,
+  useBatchesQuery,
+  useCorrectBatchMutation,
+  useWriteOffMutation,
   useMovementsQuery,
   useReceiptQuery,
   useReceiptsQuery,

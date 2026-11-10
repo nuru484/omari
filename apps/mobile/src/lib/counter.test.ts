@@ -22,6 +22,7 @@ import {
   saleDetail,
   stillDue,
   writeDraft,
+  expiredInDraft,
 } from "./counter";
 import { addCustomer, settleCustomer } from "./customers";
 import type { Db } from "./db/db";
@@ -153,6 +154,51 @@ describe("the basket", () => {
     const draft = addItem(emptyDraft(), await item(db, "milo"));
     await writeDraft(db, draft);
     expect(await readDraft(db)).toEqual(draft);
+  });
+});
+
+describe("stock past its date", () => {
+  it("is asked of the server for what the basket would take, in base units", async () => {
+    const db = await shopDb();
+    let draft = addItem(emptyDraft(), await item(db, "rice"));
+    draft = addItem(draft, await barcoded(db, "6001234567890"));
+    draft = addItem(draft, await barcoded(db, "6001234567890"));
+    await writeDraft(db, draft);
+    const asked: unknown[] = [];
+    const names = await expiredInDraft(db, {
+      request: (method, path, body) => {
+        asked.push([method, path, body]);
+        return Promise.resolve({ expired: [id(1)] });
+      },
+    });
+    // Two cartons of 24 are 48 pieces; a kilo of rice is a kilo.
+    expect(asked).toEqual([
+      [
+        "POST",
+        "/sales/expiry-check",
+        {
+          lines: [
+            { quantity: "1000", variantId: id(2) },
+            { quantity: "48000", variantId: id(1) },
+          ],
+        },
+      ],
+    ]);
+    expect(names).toEqual(["Milo 400g"]);
+  });
+
+  it("asks nothing for a quick sale or an empty basket", async () => {
+    const db = await shopDb();
+    const never = {
+      request: () => Promise.reject(new Error("must not be asked")),
+    };
+    expect(await expiredInDraft(db, never)).toEqual([]);
+    await writeDraft(db, {
+      ...emptyDraft(),
+      amount: "5000",
+      kind: "AMOUNT_ONLY",
+    });
+    expect(await expiredInDraft(db, never)).toEqual([]);
   });
 });
 
