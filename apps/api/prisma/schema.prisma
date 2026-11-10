@@ -86,3 +86,297 @@ model IdempotencyRecord {
   @@index([expiresAt])
   @@map("idempotency_record")
 }
+
+enum BusinessStatus {
+  DRAFT
+  SUBMITTED
+  IN_REVIEW
+  NEEDS_INFO
+  REJECTED
+  APPROVED
+  SUSPENDED
+  CLOSED
+}
+
+enum DeviceStatus {
+  PENDING
+  ACTIVE
+  REVOKED
+}
+
+enum SaleKind {
+  BASKET
+  AMOUNT_ONLY
+}
+
+enum SaleSource {
+  STAFF
+  CUSTOMER_INITIATED
+}
+
+enum SaleStatus {
+  AWAITING_PAYMENT
+  COMPLETED
+  EXPIRED
+  CANCELLED
+}
+
+enum TenderMethod {
+  CASH
+  CREDIT
+  QR
+  USSD
+  EXTERNAL
+}
+
+enum TenderStatus {
+  PENDING
+  CONFIRMED
+  ABANDONED
+}
+
+/// Set at creation and never changed (INV-9). Only a provider can verify.
+enum EvidenceClass {
+  PROVIDER_VERIFIED
+  MERCHANT_REPORTED
+}
+
+enum MovementType {
+  OPENING
+  RECEIPT
+  SALE
+  RECIPE_CONSUMPTION
+  RETURN
+  ADJUSTMENT
+  STOCKTAKE
+  TRANSFER_OUT
+  TRANSFER_IN
+  EXPIRY_WRITE_OFF
+}
+
+enum SyncOpStatus {
+  APPLIED
+  DUPLICATE
+  HELD
+  REJECTED
+}
+
+/// The tenant. Its id is the business_id every tenant table carries.
+model Business {
+  id           String         @id @db.Uuid
+  name         String         @db.VarChar(120)
+  /// Seven digits, the last a Luhn check digit (design 4.7).
+  merchantCode String         @unique @map("merchant_code") @db.Char(7)
+  status       BusinessStatus @default(DRAFT)
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branches Branch[]
+
+  @@map("business")
+}
+
+model Branch {
+  businessId String @map("business_id") @db.Uuid
+  id         String @db.Uuid
+  name       String @db.VarChar(120)
+
+  business       Business        @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  devices        Device[]
+  stockPositions StockPosition[]
+  stockMovements StockMovement[]
+  sales          Sale[]
+
+  @@id([businessId, id])
+  @@map("branch")
+}
+
+/// A phone registered to a branch. Its token is stored only as a hash.
+model Device {
+  businessId String       @map("business_id") @db.Uuid
+  id         String       @db.Uuid
+  branchId   String       @map("branch_id") @db.Uuid
+  /// Short and unique in the business: the prefix of its sale numbers.
+  code       String       @db.VarChar(4)
+  status     DeviceStatus @default(PENDING)
+  tokenHash  String?      @unique @map("token_hash") @db.Char(64)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch  Branch   @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  sales   Sale[]
+  syncOps SyncOp[]
+
+  @@id([businessId, id])
+  @@unique([businessId, code])
+  @@index([businessId, branchId])
+  @@map("device")
+}
+
+model Product {
+  businessId String   @map("business_id") @db.Uuid
+  id         String   @db.Uuid
+  name       String   @db.VarChar(120)
+  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  variants Variant[]
+
+  @@id([businessId, id])
+  @@map("product")
+}
+
+/// What is priced, stocked and sold. A product with no options has one.
+model Variant {
+  businessId String   @map("business_id") @db.Uuid
+  id         String   @db.Uuid
+  productId  String   @map("product_id") @db.Uuid
+  name       String?  @db.VarChar(120)
+  /// Pesewas.
+  price      BigInt
+  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  product        Product         @relation(fields: [businessId, productId], references: [businessId, id], onDelete: Restrict)
+  stockPositions StockPosition[]
+  stockMovements StockMovement[]
+  saleLines      SaleLine[]
+
+  @@id([businessId, id])
+  @@index([businessId, productId])
+  @@map("variant")
+}
+
+/// On hand equals the sum of the variant's movements at the branch (INV-4).
+model StockPosition {
+  businessId String   @map("business_id") @db.Uuid
+  branchId   String   @map("branch_id") @db.Uuid
+  variantId  String   @map("variant_id") @db.Uuid
+  /// Thousandths of the base unit. May go negative: a sale is never refused for stock the shelf says is there.
+  onHand     BigInt   @default(0) @map("on_hand")
+  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  branch  Branch  @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  variant Variant @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, branchId, variantId])
+  @@index([businessId, variantId])
+  @@map("stock_position")
+}
+
+/// Append-only. The unique source key means reprocessing cannot deduct twice (INV-5).
+model StockMovement {
+  businessId   String       @map("business_id") @db.Uuid
+  id           String       @db.Uuid
+  branchId     String       @map("branch_id") @db.Uuid
+  variantId    String       @map("variant_id") @db.Uuid
+  type         MovementType
+  /// Signed thousandths of the base unit.
+  quantity     BigInt
+  sourceType   String       @map("source_type") @db.VarChar(40)
+  sourceId     String       @map("source_id") @db.Uuid
+  /// The line that caused it, or the source itself where there is no line.
+  sourceLineId String       @map("source_line_id") @db.Uuid
+  deviceId     String?      @map("device_id") @db.Uuid
+  occurredAt   DateTime     @map("occurred_at") @db.Timestamptz(6)
+  recordedAt   DateTime     @default(now()) @map("recorded_at") @db.Timestamptz(6)
+
+  branch  Branch  @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  variant Variant @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@unique([businessId, sourceType, sourceLineId, type, variantId])
+  @@index([businessId, branchId, variantId, occurredAt])
+  @@index([businessId, variantId])
+  @@map("stock_movement")
+}
+
+/// Once COMPLETED, a sale, its lines and its tenders never change (INV-3).
+model Sale {
+  businessId   String     @map("business_id") @db.Uuid
+  /// UUIDv7 made on the phone, so a retry is the same sale.
+  id           String     @db.Uuid
+  branchId     String     @map("branch_id") @db.Uuid
+  /// <device code>-<counter>, issued offline by the device.
+  number       String     @db.VarChar(20)
+  kind         SaleKind
+  source       SaleSource @default(STAFF)
+  status       SaleStatus
+  /// Pesewas.
+  total        BigInt
+  deviceId     String     @map("device_id") @db.Uuid
+  occurredAt   DateTime   @map("occurred_at") @db.Timestamptz(6)
+  receivedAt   DateTime   @default(now()) @map("received_at") @db.Timestamptz(6)
+  /// The day in Africa/Accra the sale belongs to.
+  businessDate DateTime   @map("business_date") @db.Date
+  expiresAt    DateTime?  @map("expires_at") @db.Timestamptz(6)
+  completedAt  DateTime?  @map("completed_at") @db.Timestamptz(6)
+  flags        String[]   @default([])
+  version      Int        @default(1)
+
+  branch  Branch       @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  device  Device       @relation(fields: [businessId, deviceId], references: [businessId, id], onDelete: Restrict)
+  lines   SaleLine[]
+  tenders SaleTender[]
+
+  @@id([businessId, id])
+  @@unique([businessId, number])
+  @@index([businessId, businessDate])
+  @@index([businessId, branchId])
+  @@index([businessId, deviceId])
+  @@map("sale")
+}
+
+model SaleLine {
+  businessId   String @map("business_id") @db.Uuid
+  id           String @db.Uuid
+  saleId       String @map("sale_id") @db.Uuid
+  variantId    String @map("variant_id") @db.Uuid
+  nameSnapshot String @map("name_snapshot") @db.VarChar(250)
+  /// Thousandths.
+  quantity     BigInt
+  /// Pesewas.
+  unitPrice    BigInt @map("unit_price")
+  lineTotal    BigInt @map("line_total")
+
+  sale    Sale    @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)
+  variant Variant @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, saleId])
+  @@index([businessId, variantId])
+  @@map("sale_line")
+}
+
+model SaleTender {
+  businessId    String        @map("business_id") @db.Uuid
+  id            String        @db.Uuid
+  saleId        String        @map("sale_id") @db.Uuid
+  method        TenderMethod
+  /// Pesewas.
+  amount        BigInt
+  evidenceClass EvidenceClass @map("evidence_class")
+  status        TenderStatus
+
+  sale Sale @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, saleId])
+  @@map("sale_tender")
+}
+
+/// What the server decided about each operation a phone pushed. The op id
+/// makes a retried push safe.
+model SyncOp {
+  businessId String       @map("business_id") @db.Uuid
+  opId       String       @map("op_id") @db.Uuid
+  deviceId   String       @map("device_id") @db.Uuid
+  seq        Int
+  type       String       @db.VarChar(40)
+  status     SyncOpStatus
+  /// The error code for a REJECTED or HELD operation.
+  code       String?      @db.VarChar(60)
+  receivedAt DateTime     @default(now()) @map("received_at") @db.Timestamptz(6)
+
+  device Device @relation(fields: [businessId, deviceId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, opId])
+  @@index([businessId, deviceId, seq])
+  @@map("sync_op")
+}

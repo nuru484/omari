@@ -4,6 +4,7 @@
   "include": [
     "src",
     "test",
+    "scripts/seed.ts",
     "generated",
     "prisma.config.ts",
     "vitest.config.ts"

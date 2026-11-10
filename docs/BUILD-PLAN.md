@@ -100,7 +100,7 @@ This applies to **every** item in this plan. An item is not done until all of it
 - [x] App kit (UI-SPEC item 1) for the foundation set: screen, buttons, field, banner, status badges, money line, card, row, empty, loading, toast, confirmation sheet. Counter components (number pad, product row, basket footer, scanner, stepper, tab bar) arrive with their screens. Update required (item 3) as a banner and a screen
 
 ### 0.8 Walking skeleton
-- [ ] A seeded business and product. The phone records a cash sale in SQLite, queues it, pushes it. The server applies it in a tenant-scoped transaction and writes a movement
+- [~] A seeded business and product. The phone records a cash sale in SQLite, queues it, pushes it. The server applies it in a tenant-scoped transaction and writes a movement. Server half done (10 Nov 2026): `npm run seed -w @omari/api`, `POST /v1/sync/push` and `GET /v1/sync/pull` behind a device token, the sale contract in `packages/core`, stock deducted once however often an operation is retried. The seed hands the phone its token until activation exists (1.3); staff and permissions on an operation arrive with Phase 1. Phone half next
 - [ ] The same in airplane mode: queues, then pushes on reconnect
 - [ ] The phone creates a digital sale. Its QR opens the local payment page, the memory provider confirms by a signed event, and the phone shows Paid
 

@@ -23,6 +23,7 @@ This also installs the git hooks: lint-staged on commit, the message rules on th
 ```bash
 cp apps/api/.env.example apps/api/.env   # the local passwords in it are fine as they are
 npm run db:setup -w @omari/api           # once: roles, the omari and omari_test databases, migrations
+npm run seed -w @omari/api               # a demo shop, one phone (K7) and one stocked product; writes the phone's token to apps/mobile/.env
 npm run api                              # API on :4000: /health, /ready
 npm run worker                           # outbox relay and scheduled jobs
 ```
