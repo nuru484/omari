@@ -32,7 +32,15 @@ npm run worker                           # outbox relay and scheduled jobs
 
 `FIELD_ENCRYPTION_KEY` seals the Ghana Card number in the database: 32 random bytes in base64 (`openssl rand -base64 32`), its own value in each environment. Without it those fields cannot be read, so it is backed up apart from the database. Verification documents are kept on this machine under `apps/api/.storage` (`STORAGE_DIR`) until a private bucket replaces it at deployment.
 
-Until the operator console exists (build plan 1.4), an application sent from the app is decided from the terminal. Each command acts on the application sent most recently:
+The operator console has its own sign-in: email, password and an authenticator code, always. Its first operator is made from the terminal, once per environment, and the rest are made in the console:
+
+```bash
+npm run operator -w @omari/api -- ama@example.com "Ama Owusu"   # prints the link where they choose a password
+```
+
+At their first sign-in the console shows a secret to add to an authenticator app (Google Authenticator, Authy, 1Password), then eight recovery codes, once. Set `CONSOLE_URL` when the console is not at `http://localhost:3000/console`.
+
+An application sent from the app is decided in the console's verification queue. The terminal still works for a quick local walk; each command acts on the application sent most recently:
 
 ```bash
 npm run review -w @omari/api -- approve

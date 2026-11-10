@@ -10,12 +10,11 @@ import {
 import { writeAudit } from "../../platform/audit";
 import { requireApproved, withActor } from "../../platform/authz";
 import { isUniqueViolation, withPerson, withTenant } from "../../platform/db";
+import { setting } from "../../platform/settings";
 import { sendSms } from "../../platform/sms";
 import { requireScope, type Session } from "./staff.usecase";
 
 const DAY = 24 * 3_600_000;
-/** How long an offer stays open. */
-const INVITATION_TTL_MS = 7 * DAY;
 
 const ROLE_WORDS: Record<MemberRole, string> = {
   CASHIER: "cashier",
@@ -73,6 +72,7 @@ export async function inviteStaff(
     role: Exclude<MemberRole, "OWNER">;
   },
 ): Promise<InvitationView> {
+  const daysOpen = await setting("invitation.days_open");
   const invitation = await withActor(
     session,
     businessId,
@@ -106,7 +106,7 @@ export async function inviteStaff(
           branchIds,
           businessId,
           businessName: business.name,
-          expiresAt: new Date(Date.now() + INVITATION_TTL_MS),
+          expiresAt: new Date(Date.now() + daysOpen * DAY),
           id: newId(),
           invitedBy: actor.membershipId,
           inviterName: inviter.name ?? localPhone(inviter.person.phone),

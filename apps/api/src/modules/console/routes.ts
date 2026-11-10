@@ -1,0 +1,392 @@
+import {
+  BUSINESS_STATUSES,
+  type ConsoleSession,
+  zConsoleSignIn,
+  zId,
+  zOperatorChange,
+  zOperatorCreate,
+  zOperatorRole,
+  zOperatorSetup,
+  zRequestInformation,
+  zVerificationCheck,
+  zWithReason,
+} from "@omari/core";
+import { type CookieOptions, type Request, Router } from "express";
+import { z } from "zod";
+
+import { access } from "../../platform/access";
+import { env } from "../../platform/config";
+import {
+  businessProfile,
+  listBusinesses,
+  openBusinessRecord,
+  setSuspended,
+} from "./businesses.usecase";
+import {
+  changeOperator,
+  createOperator,
+  deleteRole,
+  listOperators,
+  listRoles,
+  saveRole,
+  setUpOperator,
+} from "./operators.usecase";
+import { browseAudit, changeSetting, listSettings } from "./platform.usecase";
+import {
+  CONSOLE_COOKIE,
+  consoleCookieOf,
+  operatorOf,
+  requireOperator,
+} from "./require-operator";
+import {
+  consoleSignIn,
+  consoleSignOut,
+  SESSION_TTL_MS,
+} from "./sign-in.usecase";
+import {
+  approve,
+  askForMore,
+  beginReview,
+  confirmTransfer,
+  openCase,
+  readDocument,
+  recordCheck,
+  reject,
+  revealGhanaCard,
+  verificationQueue,
+} from "./verification.usecase";
+
+// Host-only and strict: the console is its own host, and its cookie is
+// never sent from a link on another site (design 3.5).
+const COOKIE: CookieOptions = {
+  httpOnly: true,
+  path: "/",
+  sameSite: "strict",
+  secure: env.NODE_ENV === "production",
+};
+
+const zBusiness = z.strictObject({ businessId: zId });
+const zDocument = z.strictObject({ businessId: zId, documentId: zId });
+const zTarget = z.strictObject({ id: zId });
+const zPage = z.strictObject({ after: zId.optional() });
+const zQueuePage = z.strictObject({
+  afterBusiness: zId.optional(),
+  afterTime: z.iso.datetime().optional(),
+});
+const zBusinessFilter = z.strictObject({
+  after: zId.optional(),
+  search: z.string().trim().max(120).optional(),
+  status: z.enum(BUSINESS_STATUSES).optional(),
+});
+const zAuditFilter = z.strictObject({
+  action: z
+    .string()
+    .trim()
+    .regex(/^[a-z_.]{1,120}$/)
+    .optional(),
+  actorId: zId.optional(),
+  after: zId.optional(),
+  businessId: zId.optional(),
+});
+const zSetting = z.strictObject({ value: z.number() });
+
+const businessOf = (req: Request) => zBusiness.parse(req.params).businessId;
+/** Drops keys left undefined, so an optional filter is simply absent. */
+const present = <T extends object>(value: T) =>
+  Object.fromEntries(
+    Object.entries(value).filter(([, v]) => v !== undefined),
+  ) as { [K in keyof T]?: Exclude<T[K], undefined> };
+
+/** The operator console's API (design 7.27), under /console. */
+export function consoleRoutes(): Router {
+  const router = Router();
+  const REVIEW = access("verification.review");
+  const OPERATORS = access("operator.manage");
+
+  router.post("/console/auth/sign-in", access("public"), async (req, res) => {
+    const result = await consoleSignIn(zConsoleSignIn.parse(req.body));
+    if (result.step !== "DONE") {
+      res.json(result);
+      return;
+    }
+    const { sessionToken, ...body } = result;
+    res.cookie(CONSOLE_COOKIE, sessionToken, {
+      ...COOKIE,
+      maxAge: SESSION_TTL_MS,
+    });
+    res.json(body);
+  });
+
+  router.post("/console/auth/setup", access("public"), async (req, res) => {
+    await setUpOperator(zOperatorSetup.parse(req.body));
+    res.status(204).end();
+  });
+
+  router.post("/console/auth/sign-out", access("public"), async (req, res) => {
+    await consoleSignOut(consoleCookieOf(req));
+    res.clearCookie(CONSOLE_COOKIE, COOKIE);
+    res.status(204).end();
+  });
+
+  router.get(
+    "/console/auth/me",
+    access("operator"),
+    requireOperator,
+    (_req, res) => {
+      const operator = operatorOf(res);
+      const body: ConsoleSession = {
+        csrfToken: operator.csrfToken,
+        operator: {
+          email: operator.email,
+          id: operator.id,
+          name: operator.name,
+          permissions: [...operator.permissions],
+          role: operator.role,
+        },
+      };
+      res.json(body);
+    },
+  );
+
+  router.get(
+    "/console/verification",
+    REVIEW,
+    requireOperator,
+    async (req, res) => {
+      const { afterBusiness, afterTime } = zQueuePage.parse(req.query);
+      res.json(
+        await verificationQueue(
+          operatorOf(res),
+          afterBusiness && afterTime
+            ? { businessId: afterBusiness, submittedAt: afterTime }
+            : undefined,
+        ),
+      );
+    },
+  );
+
+  const cases = "/console/verification/:businessId";
+  router.get(cases, REVIEW, requireOperator, async (req, res) => {
+    res.json(await openCase(operatorOf(res), businessOf(req)));
+  });
+
+  router.post(
+    `${cases}/ghana-card`,
+    REVIEW,
+    requireOperator,
+    async (req, res) => {
+      res.json(await revealGhanaCard(operatorOf(res), businessOf(req)));
+    },
+  );
+
+  router.get(
+    `${cases}/documents/:documentId`,
+    REVIEW,
+    requireOperator,
+    async (req, res) => {
+      const { businessId, documentId } = zDocument.parse(req.params);
+      const file = await readDocument(operatorOf(res), businessId, documentId);
+      // Shown in the console's viewer and nowhere else: never cached, never
+      // guessed at, never a download with a name.
+      res
+        .set({
+          "Cache-Control": "no-store",
+          "Content-Disposition": "inline",
+          "Content-Security-Policy": "default-src 'none'; sandbox",
+          "Content-Type": file.contentType,
+          "X-Content-Type-Options": "nosniff",
+        })
+        .send(file.bytes);
+    },
+  );
+
+  router.post(`${cases}/checks`, REVIEW, requireOperator, async (req, res) => {
+    const check = zVerificationCheck.parse(req.body);
+    await recordCheck(operatorOf(res), businessOf(req), check);
+    res.status(204).end();
+  });
+
+  router.post(`${cases}/start`, REVIEW, requireOperator, async (req, res) => {
+    await beginReview(operatorOf(res), businessOf(req));
+    res.status(204).end();
+  });
+
+  router.post(`${cases}/approve`, REVIEW, requireOperator, async (req, res) => {
+    await approve(operatorOf(res), businessOf(req));
+    res.status(204).end();
+  });
+
+  router.post(
+    `${cases}/request-information`,
+    REVIEW,
+    requireOperator,
+    async (req, res) => {
+      const ask = zRequestInformation.parse(req.body);
+      await askForMore(operatorOf(res), businessOf(req), ask);
+      res.status(204).end();
+    },
+  );
+
+  router.post(`${cases}/reject`, REVIEW, requireOperator, async (req, res) => {
+    const { reason } = zWithReason.parse(req.body);
+    await reject(operatorOf(res), businessOf(req), reason);
+    res.status(204).end();
+  });
+
+  const READ = access("merchant.read");
+  router.get("/console/businesses", READ, requireOperator, async (req, res) => {
+    const filter = zBusinessFilter.parse(req.query);
+    res.json(await listBusinesses(operatorOf(res), present(filter)));
+  });
+
+  const business = "/console/businesses/:businessId";
+  router.get(business, READ, requireOperator, async (req, res) => {
+    res.json(await businessProfile(operatorOf(res), businessOf(req)));
+  });
+
+  // A read, sent as a POST because it carries the operator's reason.
+  router.post(`${business}/record`, READ, requireOperator, async (req, res) => {
+    const { reason } = zWithReason.parse(req.body);
+    res.json(
+      await openBusinessRecord(operatorOf(res), businessOf(req), reason),
+    );
+  });
+
+  for (const [path, suspended] of [
+    ["suspend", true],
+    ["reinstate", false],
+  ] as const)
+    router.post(
+      `${business}/${path}`,
+      access("merchant.suspend"),
+      requireOperator,
+      async (req, res) => {
+        const { reason } = zWithReason.parse(req.body);
+        await setSuspended(operatorOf(res), businessOf(req), suspended, reason);
+        res.status(204).end();
+      },
+    );
+
+  router.post(
+    `${business}/ownership-transfer/confirm`,
+    REVIEW,
+    requireOperator,
+    async (req, res) => {
+      await confirmTransfer(operatorOf(res), businessOf(req));
+      res.status(204).end();
+    },
+  );
+
+  const SETTINGS = access("settings.manage");
+  router.get(
+    "/console/settings",
+    SETTINGS,
+    requireOperator,
+    async (_req, res) => {
+      res.json({ settings: await listSettings(operatorOf(res)) });
+    },
+  );
+
+  router.put(
+    "/console/settings/:key",
+    SETTINGS,
+    requireOperator,
+    async (req, res) => {
+      const { key } = z
+        .strictObject({ key: z.string().max(80) })
+        .parse(req.params);
+      await changeSetting(operatorOf(res), key, zSetting.parse(req.body).value);
+      res.status(204).end();
+    },
+  );
+
+  router.get(
+    "/console/audit",
+    access("audit.read"),
+    requireOperator,
+    async (req, res) => {
+      const filter = zAuditFilter.parse(req.query);
+      res.json(await browseAudit(operatorOf(res), present(filter)));
+    },
+  );
+
+  router.get(
+    "/console/operators",
+    OPERATORS,
+    requireOperator,
+    async (req, res) => {
+      const { after } = zPage.parse(req.query);
+      res.json(await listOperators(operatorOf(res), after));
+    },
+  );
+
+  router.post(
+    "/console/operators",
+    OPERATORS,
+    requireOperator,
+    async (req, res) => {
+      const input = zOperatorCreate.parse(req.body);
+      res.status(201).json(await createOperator(operatorOf(res), input));
+    },
+  );
+
+  router.put(
+    "/console/operators/:id",
+    OPERATORS,
+    requireOperator,
+    async (req, res) => {
+      const { id } = zTarget.parse(req.params);
+      await changeOperator(
+        operatorOf(res),
+        id,
+        zOperatorChange.parse(req.body),
+      );
+      res.status(204).end();
+    },
+  );
+
+  router.get(
+    "/console/roles",
+    OPERATORS,
+    requireOperator,
+    async (_req, res) => {
+      res.json({ roles: await listRoles(operatorOf(res)) });
+    },
+  );
+
+  router.post(
+    "/console/roles",
+    OPERATORS,
+    requireOperator,
+    async (req, res) => {
+      res
+        .status(201)
+        .json(await saveRole(operatorOf(res), zOperatorRole.parse(req.body)));
+    },
+  );
+
+  router.put(
+    "/console/roles/:id",
+    OPERATORS,
+    requireOperator,
+    async (req, res) => {
+      const { id } = zTarget.parse(req.params);
+      res.json(
+        await saveRole(operatorOf(res), zOperatorRole.parse(req.body), id),
+      );
+    },
+  );
+
+  router.delete(
+    "/console/roles/:id",
+    OPERATORS,
+    requireOperator,
+    async (req, res) => {
+      const { id } = zTarget.parse(req.params);
+      await deleteRole(operatorOf(res), id);
+      res.status(204).end();
+    },
+  );
+
+  return router;
+}

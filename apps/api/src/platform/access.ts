@@ -1,6 +1,6 @@
 import type { RequestHandler, Router } from "express";
 
-import type { Permission } from "@omari/core";
+import type { OperatorPermission, Permission } from "@omari/core";
 
 /**
  * What a route demands of whoever calls it:
@@ -10,8 +10,16 @@ import type { Permission } from "@omari/core";
  * - "device": a phone registered and active for an approved business
  * - "public": nobody is signed in by design (sign-in itself, the payment
  *   page, a provider's webhook, the app's version check)
+ * - "operator": any signed-in operator, on the console's own routes; or an
+ *   operator permission, which the console use case checks
  */
-export type Access = "device" | "public" | "session" | Permission;
+export type Access =
+  | "device"
+  | "operator"
+  | "public"
+  | "session"
+  | OperatorPermission
+  | Permission;
 
 const ACCESS = Symbol("access");
 type Declared = { [ACCESS]?: Access } & RequestHandler;

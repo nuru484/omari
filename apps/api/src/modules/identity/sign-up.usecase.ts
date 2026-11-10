@@ -3,7 +3,7 @@ import { AppError, type AppSession, newId } from "@omari/core";
 import { writeAudit } from "../../platform/audit";
 import { hashToken } from "../../platform/auth";
 import { appDb, isUniqueViolation } from "../../platform/db";
-import { hashPassword } from "./infra/password";
+import { hashPassword } from "../../platform/password";
 import { checkOtp, otpError } from "./otp";
 import { appSession, openDeviceSession } from "./sessions";
 

@@ -1,0 +1,267 @@
+import {
+  AppError,
+  type BusinessCategory,
+  type BusinessRegistration,
+  type BusinessStatus,
+  type DeviceStatus,
+  type MemberRole,
+  type MembershipStatus,
+  type PayerNetwork,
+} from "@omari/core";
+
+import type { Prisma } from "../../../generated/prisma/client";
+
+import { appendEvent } from "../../platform/outbox";
+import { moveBusiness } from "../businesses";
+import { auditAs, type OperatorContext, withOperatorScope } from "./operator";
+
+export interface BusinessRow {
+  category: BusinessCategory;
+  createdAt: string;
+  id: string;
+  merchantCode: string;
+  name: string;
+  status: BusinessStatus;
+}
+
+/**
+ * The businesses, newest first, 50 at a time (UI-SPEC 4.1 item 49): by
+ * status, and by a search of the name or the whole merchant code.
+ */
+export const listBusinesses = (
+  operator: OperatorContext,
+  filter: { after?: string; search?: string; status?: BusinessStatus },
+): Promise<{ businesses: BusinessRow[]; next: null | string }> =>
+  withOperatorScope(operator, { permission: "merchant.read" }, async (tx) => {
+    const search = filter.search?.trim();
+    const where: Prisma.BusinessWhereInput = {
+      ...(filter.status ? { status: filter.status } : {}),
+      ...(filter.after ? { id: { lt: filter.after } } : {}),
+      ...(search
+        ? {
+            OR: [
+              { name: { contains: search, mode: "insensitive" } },
+              { merchantCode: search },
+            ],
+          }
+        : {}),
+    };
+    const rows = await tx.business.findMany({
+      orderBy: { id: "desc" },
+      select: {
+        category: true,
+        createdAt: true,
+        id: true,
+        merchantCode: true,
+        name: true,
+        status: true,
+      },
+      take: 51,
+      where,
+    });
+    const page = rows.slice(0, 50);
+    return {
+      businesses: page.map((row) => ({
+        ...row,
+        createdAt: row.createdAt.toISOString(),
+      })),
+      next: rows.length > 50 ? (page.at(-1)?.id ?? null) : null,
+    };
+  });
+
+export interface BusinessProfile extends BusinessRow {
+  branches: number;
+  /** Whether a request to change the owner waits for an operator. */
+  ownerChangePending: boolean;
+  phones: number;
+  registration: BusinessRegistration;
+  staff: number;
+}
+
+/** A business's profile: what any operator who may read merchants sees first. */
+export const businessProfile = (
+  operator: OperatorContext,
+  businessId: string,
+): Promise<BusinessProfile> =>
+  withOperatorScope(
+    operator,
+    {
+      businessId,
+      permission: "merchant.read",
+      read: {
+        action: "merchant.profile_viewed",
+        resource: { id: businessId, type: "business" },
+      },
+    },
+    async (tx) => {
+      const business = await tx.business.findUnique({
+        select: {
+          _count: {
+            select: {
+              branches: true,
+              memberships: { where: { status: { not: "REMOVED" } } },
+            },
+          },
+          category: true,
+          createdAt: true,
+          id: true,
+          merchantCode: true,
+          name: true,
+          registration: true,
+          status: true,
+        },
+        where: { id: businessId },
+      });
+      if (!business) throw new AppError("NOT_FOUND", "no such business");
+      const { _count, createdAt, ...rest } = business;
+      return {
+        ...rest,
+        branches: _count.branches,
+        createdAt: createdAt.toISOString(),
+        ownerChangePending:
+          (await tx.ownershipTransfer.count({
+            where: { businessId, status: "PENDING" },
+          })) > 0,
+        phones: await tx.device.count({
+          where: { businessId, status: { not: "REVOKED" } },
+        }),
+        staff: _count.memberships,
+      };
+    },
+  );
+
+export interface BusinessRecord {
+  branches: { location: null | string; name: string; status: string }[];
+  phones: {
+    code: string;
+    lastSeenAt: null | string;
+    name: null | string;
+    status: DeviceStatus;
+  }[];
+  staff: {
+    name: null | string;
+    phone: string;
+    role: MemberRole;
+    status: MembershipStatus;
+  }[];
+  wallet: { confirmed: boolean; msisdn: string; network: PayerNetwork } | null;
+}
+
+/**
+ * The parts of a business's record that name people and numbers: staff,
+ * phones, branches, the payout wallet (UI-SPEC 4.1 item 50). It needs a
+ * stated reason, which is kept in the audit trail where the merchant sees
+ * it too (design 3.9).
+ */
+export const openBusinessRecord = (
+  operator: OperatorContext,
+  businessId: string,
+  reason: string,
+): Promise<BusinessRecord> =>
+  withOperatorScope(
+    operator,
+    {
+      businessId,
+      permission: "merchant.read",
+      read: {
+        action: "merchant.record_opened",
+        reason,
+        resource: { id: businessId, type: "business" },
+      },
+    },
+    async (tx) => {
+      const business = await tx.business.findUnique({
+        select: {
+          branches: {
+            orderBy: { id: "asc" },
+            select: { location: true, name: true, status: true },
+            take: 100,
+          },
+          memberships: {
+            orderBy: { id: "asc" },
+            select: {
+              name: true,
+              person: { select: { phone: true } },
+              role: true,
+              status: true,
+            },
+            take: 200,
+            where: { status: { not: "REMOVED" } },
+          },
+          verificationCase: {
+            select: {
+              walletMsisdn: true,
+              walletNetwork: true,
+              walletVerifiedAt: true,
+            },
+          },
+        },
+        where: { id: businessId },
+      });
+      if (!business) throw new AppError("NOT_FOUND", "no such business");
+      const phones = await tx.device.findMany({
+        orderBy: { id: "desc" },
+        select: { code: true, lastSeenAt: true, name: true, status: true },
+        take: 200,
+        where: { businessId },
+      });
+      const wallet = business.verificationCase;
+      return {
+        branches: business.branches,
+        phones: phones.map((phone) => ({
+          ...phone,
+          lastSeenAt: phone.lastSeenAt?.toISOString() ?? null,
+        })),
+        staff: business.memberships.map((member) => ({
+          name: member.name,
+          phone: member.person.phone,
+          role: member.role,
+          status: member.status,
+        })),
+        wallet:
+          wallet?.walletMsisdn && wallet.walletNetwork
+            ? {
+                confirmed: wallet.walletVerifiedAt !== null,
+                msisdn: wallet.walletMsisdn,
+                network: wallet.walletNetwork,
+              }
+            : null,
+      };
+    },
+  );
+
+/**
+ * Suspends an approved business, or reinstates a suspended one, with the
+ * reason (UI-SPEC 4.1 item 51). Suspended, it reads its records and can
+ * change nothing, start no payment and make no sale (design 2.3).
+ */
+export const setSuspended = (
+  operator: OperatorContext,
+  businessId: string,
+  suspended: boolean,
+  reason: string,
+): Promise<void> =>
+  withOperatorScope(
+    operator,
+    { businessId, permission: "merchant.suspend" },
+    async (tx) => {
+      const exists = await tx.business.count({ where: { id: businessId } });
+      if (exists === 0) throw new AppError("NOT_FOUND", "no such business");
+      const to = suspended ? "SUSPENDED" : "APPROVED";
+      const from = await moveBusiness(tx, businessId, to);
+      const type = suspended ? "business.suspended" : "business.reinstated";
+      await appendEvent(tx, {
+        aggregateId: businessId,
+        aggregateType: "business",
+        payload: { businessId },
+        type,
+      });
+      await auditAs(tx, operator, {
+        action: type,
+        after: { status: to },
+        before: { status: from },
+        reason,
+        resource: { id: businessId, type: "business" },
+      });
+    },
+  );

@@ -6,13 +6,13 @@ import type { OtpPurpose } from "../../../generated/prisma/client";
 import { hashToken, sameHash } from "../../platform/auth";
 import { appDb, type Tx } from "../../platform/db";
 import { currentContext } from "../../platform/logging";
+import { setting } from "../../platform/settings";
 import { sendSms } from "../../platform/sms";
 import {
   challengeIsLive,
   OTP_CHECKED_TTL_MS,
   OTP_MAX_TRIES,
   OTP_RESEND_MS,
-  OTP_SEND_LIMITS,
   OTP_TTL_MS,
   OTP_WINDOW_MS,
   overLimit,
@@ -49,6 +49,11 @@ export async function issueOtp(issue: OtpIssue): Promise<OtpSent> {
   const id = newId();
   const code = String(randomInt(1_000_000)).padStart(6, "0");
   const expiresAt = new Date(now.getTime() + OTP_TTL_MS);
+  const limits = {
+    client: await setting("otp.sends_per_hour.client"),
+    ip: await setting("otp.sends_per_hour.address"),
+    phone: await setting("otp.sends_per_hour.number"),
+  };
 
   const allowed = await appDb.$transaction(async (tx) => {
     // Two requests for one number count each other.
@@ -73,7 +78,7 @@ export async function issueOtp(issue: OtpIssue): Promise<OtpSent> {
         where: { createdAt: since, phone },
       }),
     };
-    if (overLimit(counts, OTP_SEND_LIMITS)) return false;
+    if (overLimit(counts, limits)) return false;
     await tx.otpChallenge.create({
       data: {
         clientHash: clientHash ?? null,

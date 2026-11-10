@@ -1,0 +1,84 @@
+import { z } from "zod";
+
+import { appDb } from "./db";
+
+/**
+ * What the client may change without a release (design 6.1), each with the
+ * default that holds until someone does, the bounds a value must stay in,
+ * and the sentence the console shows beside it. A setting is added here
+ * with the first code that reads it.
+ */
+export const SETTINGS = {
+  "invitation.days_open": {
+    default: 7,
+    description: "How many days a staff invitation stays open.",
+    schema: z.number().int().min(1).max(30),
+  },
+  "otp.sends_per_hour.address": {
+    default: 30,
+    description:
+      "Text-message codes one internet address may ask for in an hour.",
+    schema: z.number().int().min(5).max(500),
+  },
+  "otp.sends_per_hour.client": {
+    default: 10,
+    description:
+      "Text-message codes one phone or browser may ask for in an hour.",
+    schema: z.number().int().min(3).max(100),
+  },
+  "otp.sends_per_hour.number": {
+    default: 5,
+    description: "Text-message codes sent to one phone number in an hour.",
+    schema: z.number().int().min(3).max(20),
+  },
+  "sign_in.wrong_passwords.address": {
+    default: 30,
+    description:
+      "Wrong passwords from one internet address in 15 minutes before sign-in pauses for it.",
+    schema: z.number().int().min(5).max(500),
+  },
+  "sign_in.wrong_passwords.number": {
+    default: 5,
+    description:
+      "Wrong passwords for one phone number in 15 minutes before sign-in pauses for it.",
+    schema: z.number().int().min(3).max(20),
+  },
+} as const satisfies Record<
+  string,
+  { default: number; description: string; schema: z.ZodType<number> }
+>;
+
+export type SettingKey = keyof typeof SETTINGS;
+
+export const isSettingKey = (text: string): text is SettingKey =>
+  Object.hasOwn(SETTINGS, text);
+
+// One read of the table serves every request for a short while. A change
+// made in this process is seen at once; another process sees it within this.
+const FRESH_MS = 30_000;
+let cached: { at: number; values: Map<string, unknown> } | null = null;
+
+/** Forgets what was read, so the next read sees a change just made. */
+export function forgetSettings(): void {
+  cached = null;
+}
+
+async function stored(): Promise<Map<string, unknown>> {
+  if (!cached || Date.now() - cached.at > FRESH_MS) {
+    const rows = await appDb.platformSetting.findMany({ take: 500 });
+    cached = {
+      at: Date.now(),
+      values: new Map(rows.map((row) => [row.key, row.value])),
+    };
+  }
+  return cached.values;
+}
+
+/**
+ * A setting's value now: what an operator set, or its default. A stored
+ * value that no longer fits its bounds is ignored rather than trusted.
+ */
+export async function setting(key: SettingKey): Promise<number> {
+  const parsed = SETTINGS[key].schema.safeParse((await stored()).get(key));
+  return parsed.success ? parsed.data : SETTINGS[key].default;
+}

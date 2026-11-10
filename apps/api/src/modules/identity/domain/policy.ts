@@ -1,20 +1,18 @@
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
-// ponytail: fixed here until the platform settings screen (build plan 1.4)
-// makes them data.
+// How many codes and wrong passwords are allowed are platform settings,
+// changed in the console (platform/settings.ts). What is fixed here is the
+// shape of the protocol itself.
 export const OTP_TTL_MS = 5 * MINUTE;
 export const OTP_RESEND_MS = MINUTE;
 /** How long a code checked on its own screen stays good for the step after it. */
 export const OTP_CHECKED_TTL_MS = 10 * MINUTE;
 export const OTP_MAX_TRIES = 5;
+/** The window codes are counted in, per number, per phone or browser, per address. */
 export const OTP_WINDOW_MS = 60 * MINUTE;
-/** Codes sent in one window, per number, per phone or browser, per address. */
-export const OTP_SEND_LIMITS = { client: 10, ip: 30, phone: 5 } as const;
-
+/** The window wrong passwords are counted in. */
 export const LOGIN_WINDOW_MS = 15 * MINUTE;
-/** Wrong passwords in one window before sign-in pauses. */
-export const LOGIN_FAILURE_LIMITS = { ip: 30, phone: 5 } as const;
 
 export const ACCESS_TTL_SECONDS = 15 * 60;
 /** Slides forward at each refresh: a phone unused this long signs in again. */

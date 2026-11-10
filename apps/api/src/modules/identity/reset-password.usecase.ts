@@ -3,7 +3,7 @@ import { newId } from "@omari/core";
 import { writeAudit } from "../../platform/audit";
 import { appDb } from "../../platform/db";
 import { currentContext } from "../../platform/logging";
-import { hashPassword } from "./infra/password";
+import { hashPassword } from "../../platform/password";
 import { checkOtp, otpError } from "./otp";
 import { revokeAllSessions } from "./sessions";
 

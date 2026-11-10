@@ -15,12 +15,9 @@ import { writeAudit } from "../../platform/audit";
 import { csrfTokenFor, hashToken } from "../../platform/auth";
 import { appDb, type Tx } from "../../platform/db";
 import { currentContext } from "../../platform/logging";
-import {
-  LOGIN_FAILURE_LIMITS,
-  LOGIN_WINDOW_MS,
-  overLimit,
-} from "./domain/policy";
-import { verifyAgainstNothing, verifyPassword } from "./infra/password";
+import { LOGIN_WINDOW_MS, overLimit } from "./domain/policy";
+import { verifyAgainstNothing, verifyPassword } from "../../platform/password";
+import { setting } from "../../platform/settings";
 import { checkOtp, issueOtp, otpError } from "./otp";
 import { appSession, openDeviceSession, openWebSession } from "./sessions";
 
@@ -63,7 +60,11 @@ async function checkPassword({
       },
     }),
   };
-  if (overLimit(failures, LOGIN_FAILURE_LIMITS))
+  const limits = {
+    ip: await setting("sign_in.wrong_passwords.address"),
+    phone: await setting("sign_in.wrong_passwords.number"),
+  };
+  if (overLimit(failures, limits))
     throw new AppError("RATE_LIMITED", "too many wrong passwords");
 
   const person = await appDb.person.findUnique({

@@ -6,6 +6,24 @@ export {
   newToken,
   saleCode,
 } from "./codes";
+export {
+  type ConsoleSession,
+  type ConsoleSignInStep,
+  OPERATOR_PERMISSIONS,
+  type OperatorPermission,
+  type OperatorView,
+  type VerificationCheckKind,
+  zConsoleSignIn,
+  zOperatorChange,
+  zOperatorCreate,
+  zOperatorPassword,
+  zOperatorRole,
+  zOperatorSetup,
+  zReason,
+  zRequestInformation,
+  zVerificationCheck,
+  zWithReason,
+} from "./console";
 export { AppError, type ErrorCode, ERRORS, isErrorCode } from "./errors";
 export {
   type AppSession,
