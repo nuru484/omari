@@ -1,3 +1,4 @@
+export { closeIn } from "./close-business.usecase";
 export {
   firstBranch,
   moveBusiness,

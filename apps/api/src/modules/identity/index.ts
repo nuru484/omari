@@ -8,4 +8,5 @@ export {
   requireStepUp,
 } from "./require-person";
 export { identityRoutes } from "./routes";
+export { revokeAllSessions } from "./sessions";
 export { sweepIdentity } from "./sweep";

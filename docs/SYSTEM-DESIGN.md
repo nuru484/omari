@@ -452,7 +452,7 @@ Only the hardest tables are spelled out. The rest appear under Data in section 7
 
 Transitions not listed are forbidden, and enforced by the domain layer and `packages/core`.
 
-**Business:** `DRAFT -> SUBMITTED -> IN_REVIEW -> APPROVED`. `IN_REVIEW -> NEEDS_INFO -> SUBMITTED`. `IN_REVIEW -> REJECTED`. `APPROVED <-> SUSPENDED`. `APPROVED -> CLOSED`, with records kept under the retention schedule.
+**Business:** `DRAFT -> SUBMITTED -> IN_REVIEW -> APPROVED`. `IN_REVIEW -> NEEDS_INFO -> SUBMITTED`. `IN_REVIEW -> REJECTED`. `APPROVED <-> SUSPENDED`. `APPROVED -> CLOSED`, with records kept under the retention schedule. An application is withdrawn the same way: `DRAFT`, `SUBMITTED`, `IN_REVIEW` and `NEEDS_INFO` can each become `CLOSED` at the owner's request. A suspended or rejected business cannot be closed by its owner.
 
 **Settlement account:** `PENDING_CHECKS -> PENDING_REVIEW -> ACTIVE -> RETIRED`. `PENDING_REVIEW -> REJECTED`. One `ACTIVE` per business, by partial unique index.
 

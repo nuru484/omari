@@ -66,8 +66,22 @@ export function createManage(session: Pick<Session, "request">) {
     cancelTransfer: async (businessId: string): Promise<void> => {
       await post(at(businessId, "/ownership-transfer/cancel"));
     },
+    /**
+     * Closes a business for good, or withdraws its application. Needs a
+     * fresh code (`requestStepUp`, `stepUp`).
+     */
+    closeBusiness: async (businessId: string): Promise<void> => {
+      await post(at(businessId, "/close"));
+    },
     closeBranch: async (businessId: string, branchId: string) =>
       (await post(at(businessId, `/branches/${branchId}/close`))) as BranchView,
+    /**
+     * Deletes the signed-in person's account. Needs a fresh code, and is
+     * refused while they own a business that is open.
+     */
+    deleteAccount: async (): Promise<void> => {
+      await post("/me/delete");
+    },
     /** What this phone is registered as, or null when it is not. */
     async device(): Promise<CurrentDevice | null> {
       return ((await get("/me/device")) as { device: CurrentDevice | null })

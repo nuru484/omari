@@ -21,9 +21,9 @@ export async function resetPassword(input: {
   const verdict = await appDb.$transaction(async (tx) => {
     const checked = await checkOtp(tx, phone, "PASSWORD_RESET", input.code);
     if (checked !== "OK") return checked;
-    const person = await tx.person.findUnique({
+    const person = await tx.person.findFirst({
       select: { id: true },
-      where: { phone },
+      where: { deletedAt: null, phone },
     });
     if (!person) return "INVALID";
     const passwordHash = await hashPassword(input.password);

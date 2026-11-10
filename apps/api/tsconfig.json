@@ -4,6 +4,7 @@
   "include": [
     "src",
     "test",
+    "scripts/legal.ts",
     "scripts/operator.ts",
     "scripts/review.ts",
     "scripts/seed.ts",

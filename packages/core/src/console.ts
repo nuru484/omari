@@ -12,6 +12,8 @@ import { zId } from "./schemas";
 export const OPERATOR_PERMISSIONS = [
   /** Read the audit trail across businesses. */
   "audit.read",
+  /** Publish a version of the terms or the privacy notice. */
+  "legal.publish",
   /** Open a business's record; the sensitive parts ask for a reason. */
   "merchant.read",
   "merchant.suspend",

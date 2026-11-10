@@ -1,4 +1,4 @@
-import { merchantCode, newId } from "@omari/core";
+import { newId } from "@omari/core";
 import { randomBytes } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 
@@ -14,6 +14,7 @@ import { ownerDb } from "../../../test/db";
 import { caller, signedUp } from "../../../test/person";
 import { shopWithOwner, stepUp } from "../../../test/shop";
 import { createApp } from "../../app";
+import { freeMerchantCode } from "../../dev/demo-shop";
 import { createDemoShop } from "../../dev/demo-shop";
 import { appDb, opsDb } from "../../platform/db";
 import { sealField } from "../../platform/field-crypto";
@@ -70,7 +71,7 @@ async function application(name = "Adwoa's Provisions") {
     opsDb.business.create({
       data: {
         id: businessId,
-        merchantCode: merchantCode(),
+        merchantCode: await freeMerchantCode(opsDb),
         name,
         status: "SUBMITTED",
       },

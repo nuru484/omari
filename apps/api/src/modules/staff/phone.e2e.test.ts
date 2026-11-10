@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 
-import { merchantCode, newId } from "@omari/core";
+import { newId } from "@omari/core";
 import { createHash, randomInt, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -24,6 +24,7 @@ import { readShop, syncNow } from "../../../../mobile/src/lib/sync";
 import { testDb } from "../../../../mobile/test/node-db";
 import { lastCode, newPhone } from "../../../test/person";
 import { createApp } from "../../app";
+import { freeMerchantCode } from "../../dev/demo-shop";
 import { appDb, opsDb, withTenant } from "../../platform/db";
 import { mountRoutes } from "../../routes";
 
@@ -103,7 +104,7 @@ async function approvedShop(personId: string) {
     opsDb.business.create({
       data: {
         id: businessId,
-        merchantCode: merchantCode(),
+        merchantCode: await freeMerchantCode(opsDb),
         name: "Adwoa's Provisions",
         status: "APPROVED",
       },

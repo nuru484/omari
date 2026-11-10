@@ -23,6 +23,7 @@ import {
   usePerson,
 } from "../../lib/runtime";
 import { Agree, useSave } from "../../ui/apply";
+import { LoadProblem, useRemote } from "../../ui/manage";
 import { confirm } from "../../ui/confirm";
 import { Circle, CircleCheck, LogOut } from "../../ui/icons";
 import {
@@ -63,6 +64,13 @@ function Account() {
       {person ? (
         <Body muted>{`Signed in as ${localPhone(person.phone)}`}</Body>
       ) : null}
+      <Row
+        title="Close or delete"
+        detail="Withdraw your application, or delete your account"
+        onPress={() => {
+          router.push("/account");
+        }}
+      />
       <Row
         icon={LogOut}
         title="Sign out"
@@ -123,14 +131,22 @@ function Invitations() {
 function Steps({ view }: { view: OnboardingView }) {
   const [agreed, setAgreed] = useState(false);
   const { busy, failure, save } = useSave();
+  // The terms in force: agreeing names this version (design 11.4).
+  const terms = useRemote(
+    async () => ({ version: (await onboarding.legal("TERMS"))?.version }),
+    "terms",
+  );
+  const version = terms.data?.version;
   const asked = view.business.status === "NEEDS_INFO";
   const done = ONBOARDING_STEPS.length - view.missing.length;
   const blocked =
     view.missing.length > 0
       ? "Finish every step first."
-      : agreed
-        ? undefined
-        : "Agree to the terms first.";
+      : !version
+        ? "The terms are not ready to read yet."
+        : agreed
+          ? undefined
+          : "Agree to the terms first.";
   return (
     <>
       {failure ? <Banner tone="danger" text={failure} /> : null}
@@ -158,20 +174,48 @@ function Steps({ view }: { view: OnboardingView }) {
       {asked ? (
         <Body muted>The rest of your application stays as you sent it.</Body>
       ) : null}
+      <SectionTitle>Before you send</SectionTitle>
+      {terms.problem ? (
+        <LoadProblem text={terms.problem} onRetry={() => void terms.reload()} />
+      ) : terms.data && !version ? (
+        <Banner
+          tone="warning"
+          text="Omari's terms have not been published yet. You can send your application once they are."
+        />
+      ) : null}
+      <Row
+        title="Read the terms"
+        {...(version ? { detail: `Version ${version}` } : {})}
+        onPress={() => {
+          router.push("/legal?kind=terms");
+        }}
+      />
+      <Row
+        title="Read the privacy notice"
+        onPress={() => {
+          router.push("/legal?kind=privacy");
+        }}
+      />
       <Agree
         checked={agreed}
         onChange={setAgreed}
-        label="I agree to Omari's terms and privacy notice."
+        label="I have read and agree to Omari's terms and privacy notice."
       />
       <Button
         label={asked ? "Send again" : "Send for review"}
         busy={busy}
         disabledReason={blocked}
         onPress={() => {
+          if (!version) return;
           void save(
-            () => onboarding.submit(view.business.id),
+            () => onboarding.submit(view.business.id, version),
             () => undefined,
-          );
+          ).finally(() => {
+            // If the terms changed meanwhile, the new ones are read and
+            // agreed to afresh.
+            setAgreed(false);
+            void terms.reload();
+          });
         }}
       />
     </>

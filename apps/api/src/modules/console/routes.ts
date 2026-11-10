@@ -3,6 +3,7 @@ import {
   type ConsoleSession,
   zConsoleSignIn,
   zId,
+  zLegalPublish,
   zOperatorChange,
   zOperatorCreate,
   zOperatorRole,
@@ -31,6 +32,7 @@ import {
   saveRole,
   setUpOperator,
 } from "./operators.usecase";
+import { listLegal, publishLegal, readLegal } from "./legal.usecase";
 import { browseAudit, changeSetting, listSettings } from "./platform.usecase";
 import {
   CONSOLE_COOKIE,
@@ -280,6 +282,21 @@ export function consoleRoutes(): Router {
       res.status(204).end();
     },
   );
+
+  const LEGAL = access("legal.publish");
+  router.get("/console/legal", LEGAL, requireOperator, async (_req, res) => {
+    res.json({ versions: await listLegal(operatorOf(res)) });
+  });
+
+  router.get("/console/legal/:id", LEGAL, requireOperator, async (req, res) => {
+    const { id } = z.strictObject({ id: zId }).parse(req.params);
+    res.json(await readLegal(operatorOf(res), id));
+  });
+
+  router.post("/console/legal", LEGAL, requireOperator, async (req, res) => {
+    const input = zLegalPublish.parse(req.body);
+    res.status(201).json(await publishLegal(operatorOf(res), input));
+  });
 
   const SETTINGS = access("settings.manage");
   router.get(

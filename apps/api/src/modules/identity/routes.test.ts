@@ -291,7 +291,7 @@ describe("POST /v1/auth/sign-up", () => {
     const owner = await account();
 
     expect(owner.session.person.phone).toBe(owner.phone);
-    const person = await appDb.person.findUniqueOrThrow({
+    const person = await appDb.person.findFirstOrThrow({
       include: { credential: true },
       where: { phone: owner.phone },
     });
@@ -389,7 +389,7 @@ describe("POST /v1/auth/sign-up", () => {
 
     expect((refused.body as { code: string }).code).toBe("PHONE_TAKEN");
     expect(
-      await appDb.person.findUnique({
+      await appDb.person.findFirst({
         select: { credential: true },
         where: { phone },
       }),

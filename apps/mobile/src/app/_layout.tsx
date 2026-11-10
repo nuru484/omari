@@ -46,6 +46,10 @@ const APPLYING = [
   "apply/documents",
   "apply/wallet",
 ];
+// A person's own account: closing their business, deleting the account, and
+// the terms they agree to. Open while applying, and at the counter only to
+// the person signed in (a colleague on their PIN manages nothing).
+const ACCOUNT = ["account", "legal"];
 const SETTING_UP = ["setup/index"];
 const COUNTER = ["index", "sell", "sales", "pay/[id]", "update"];
 // The server acts for whoever is signed in, so these open only while that
@@ -157,6 +161,13 @@ export default function RootLayout() {
             </Stack.Protected>
             <Stack.Protected guard={signedIn && place === "APPLY"}>
               {APPLYING.map((name) => (
+                <Stack.Screen key={name} name={name} />
+              ))}
+            </Stack.Protected>
+            <Stack.Protected
+              guard={signedIn && (place === "APPLY" || (ready && self))}
+            >
+              {ACCOUNT.map((name) => (
                 <Stack.Screen key={name} name={name} />
               ))}
             </Stack.Protected>

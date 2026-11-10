@@ -116,6 +116,11 @@ export const ERRORS = {
     message: "That code is not right. Check it and try again.",
     status: 422,
   },
+  OWNS_BUSINESS: {
+    message:
+      "You own a business that is still open. Close it or hand it to a new owner first.",
+    status: 409,
+  },
   PAYMENT_RATE_LIMITED: {
     message: "Too many tries. Wait a few minutes and try again.",
     status: 429,
@@ -150,6 +155,10 @@ export const ERRORS = {
   STEP_UP_REQUIRED: {
     message: "Enter the code we sent you to confirm.",
     status: 403,
+  },
+  TERMS_CHANGED: {
+    message: "The terms have changed. Read them again before you send.",
+    status: 409,
   },
   UNAUTHENTICATED: { message: "Please sign in again.", status: 401 },
   VALIDATION_FAILED: {

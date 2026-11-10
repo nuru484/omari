@@ -4,11 +4,14 @@ import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createApi } from "../../../../mobile/src/lib/api";
+import { createManage } from "../../../../mobile/src/lib/manage";
 import {
   createOnboarding,
   placeFor,
 } from "../../../../mobile/src/lib/onboarding";
 import { createSession } from "../../../../mobile/src/lib/session";
+import { ownerDb } from "../../../test/db";
+import { TEST_TERMS } from "../../../test/legal";
 import { lastCode, newPhone } from "../../../test/person";
 import { createApp } from "../../app";
 import { appDb, opsDb } from "../../platform/db";
@@ -34,7 +37,11 @@ beforeAll(() => {
 });
 afterAll(async () => {
   server.close();
-  await Promise.all([opsDb.$disconnect(), appDb.$disconnect()]);
+  await Promise.all([
+    opsDb.$disconnect(),
+    appDb.$disconnect(),
+    ownerDb.$disconnect(),
+  ]);
 });
 
 const REVIEWER = { operatorId: null };
@@ -77,7 +84,17 @@ async function owner() {
     password: "kofi1234",
     phone,
   });
-  return createOnboarding(session);
+  return Object.assign(createOnboarding(session), {
+    manage: createManage(session),
+    phone,
+  });
+}
+
+/** What the send button does: accept the terms the phone was shown. */
+async function send(app: Awaited<ReturnType<typeof owner>>, id: string) {
+  const terms = await app.legal("TERMS");
+  expect(terms?.version).toBe(TEST_TERMS);
+  return app.submit(id, terms?.version ?? "");
 }
 
 describe("a phone applying for a business", () => {
@@ -119,7 +136,7 @@ describe("a phone applying for a business", () => {
     const ready = await app.verifyWallet(businessId, lastCode(wallet));
     expect(ready.missing).toEqual([]);
 
-    const waiting = await app.submit(businessId);
+    const waiting = await send(app, businessId);
     expect(waiting.business.status).toBe("SUBMITTED");
     expect(waiting.editable).toEqual([]);
     expect(placeFor(await app.memberships()).place).toBe("APPLY");
@@ -156,7 +173,7 @@ describe("a phone applying for a business", () => {
     const wallet = newPhone();
     await app.setWallet(businessId, { msisdn: wallet, network: "TELECEL" });
     await app.verifyWallet(businessId, lastCode(wallet));
-    await app.submit(businessId);
+    await send(app, businessId);
     await startReview(REVIEWER, businessId);
 
     await requestMoreInformation(REVIEWER, businessId, {
@@ -174,7 +191,34 @@ describe("a phone applying for a business", () => {
       app.upload(businessId, "SELFIE", photo()),
     ).rejects.toMatchObject({ code: "APPLICATION_LOCKED" });
     await app.upload(businessId, "GHANA_CARD_BACK", photo());
-    expect((await app.submit(businessId)).business.status).toBe("SUBMITTED");
+    expect((await send(app, businessId)).business.status).toBe("SUBMITTED");
+  });
+
+  it("withdraws its application with a fresh code, then deletes the account", async () => {
+    const app = await owner();
+    const businessId = await app.start({
+      category: "FOOD",
+      name: "Auntie Esi's Kitchen",
+      registration: "INFORMAL",
+    });
+    await expect(app.manage.closeBusiness(businessId)).rejects.toMatchObject({
+      code: "STEP_UP_REQUIRED",
+    });
+    // The sign-up code was sent a moment ago; let the resend timer pass.
+    await ownerDb.$executeRaw`UPDATE otp_challenge SET created_at = created_at - interval '61 seconds' WHERE phone = ${app.phone}`;
+    await app.manage.requestStepUp();
+    await app.manage.stepUp(lastCode(app.phone));
+
+    await app.manage.closeBusiness(businessId);
+    expect(placeFor(await app.memberships())).toEqual({
+      businessId: null,
+      place: "APPLY",
+    });
+
+    await app.manage.deleteAccount();
+    await expect(app.memberships()).rejects.toMatchObject({
+      code: "UNAUTHENTICATED",
+    });
   });
 
   it("is told plainly when a file is not a photo", async () => {

@@ -191,6 +191,13 @@ export default function Home() {
             }}
           />
           <Row
+            title="Close or delete"
+            detail="Close the business, or delete your account"
+            onPress={() => {
+              router.push("/account");
+            }}
+          />
+          <Row
             icon={LogOut}
             title="Sign out"
             onPress={() => {

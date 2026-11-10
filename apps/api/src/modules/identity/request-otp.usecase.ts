@@ -19,7 +19,9 @@ export async function requestOtp(input: {
   purpose: OtpPurpose;
 }): Promise<OtpSent> {
   const exists =
-    (await appDb.person.count({ where: { phone: input.phone } })) > 0;
+    (await appDb.person.count({
+      where: { deletedAt: null, phone: input.phone },
+    })) > 0;
   return issueOtp({
     clientHash: input.installationId && hashToken(input.installationId),
     phone: input.phone,

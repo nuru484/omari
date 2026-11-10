@@ -3,7 +3,6 @@ import {
   type BusinessStatus,
   canBusinessMove,
   isMerchantCode,
-  merchantCode,
   newId,
   type OnboardingView,
 } from "@omari/core";
@@ -11,6 +10,7 @@ import { randomBytes } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { ownerDb } from "../../../test/db";
+import { TEST_TERMS } from "../../../test/legal";
 import {
   caller,
   lastCode,
@@ -20,6 +20,7 @@ import {
   wrongCode,
 } from "../../../test/person";
 import { createApp } from "../../app";
+import { freeMerchantCode } from "../../dev/demo-shop";
 import { appDb, opsDb } from "../../platform/db";
 import { getPrivate } from "../../platform/storage";
 import { mountRoutes } from "../../routes";
@@ -104,7 +105,7 @@ async function complete(who: Applicant) {
 }
 
 const submit = (who: Applicant) =>
-  who.as.post(`${who.path}/submit`, { termsVersion: "2026-11" });
+  who.as.post(`${who.path}/submit`, { termsVersion: TEST_TERMS });
 
 /** An applicant whose finished application has been sent. */
 async function submitted(): Promise<Applicant> {
@@ -539,6 +540,19 @@ describe("POST /v1/businesses/:id/onboarding/submit", () => {
     expect(await statusOf(who.businessId)).toBe("DRAFT");
   });
 
+  it("refuses terms other than the version in force, and keeps the application a draft", async () => {
+    const who = await applicant();
+    await complete(who);
+
+    for (const termsVersion of ["2020-01", "none"]) {
+      const refused = await who.as
+        .post(`${who.path}/submit`, { termsVersion })
+        .expect(409);
+      expect((refused.body as { code: string }).code).toBe("TERMS_CHANGED");
+    }
+    expect((await view(who)).business.status).toBe("DRAFT");
+  });
+
   it("sends a finished application: status, terms, an event for the queue and the system's check", async () => {
     const who = await applicant();
     await complete(who);
@@ -554,7 +568,7 @@ describe("POST /v1/businesses/:id/onboarding/submit", () => {
     const record = await opsDb.verificationCase.findUniqueOrThrow({
       where: { businessId: who.businessId },
     });
-    expect(record).toMatchObject({ submissions: 1, termsVersion: "2026-11" });
+    expect(record).toMatchObject({ submissions: 1, termsVersion: TEST_TERMS });
     expect(record.termsAcceptedAt).not.toBeNull();
     expect(
       await opsDb.outboxEvent.findMany({
@@ -783,7 +797,12 @@ describe("INVARIANT: the database allows only the status moves of design 4.6", (
   it.each(PAIRS)("%s to %s", async (from, to) => {
     const id = newId();
     await opsDb.business.create({
-      data: { id, merchantCode: merchantCode(), name: "Guard", status: from },
+      data: {
+        id,
+        merchantCode: await freeMerchantCode(opsDb),
+        name: "Guard",
+        status: from,
+      },
     });
 
     const move = opsDb.business.update({
@@ -815,7 +834,7 @@ describe("INVARIANT: one business cannot reach another's application", () => {
       .post(`${path}/wallet/verify`, { code: "123456" })
       .expect(404);
     await stranger.as
-      .post(`${path}/submit`, { termsVersion: "2026-11" })
+      .post(`${path}/submit`, { termsVersion: TEST_TERMS })
       .expect(404);
 
     expect(await view(owner)).toMatchObject({
@@ -844,7 +863,7 @@ describe("INVARIANT: one business cannot reach another's application", () => {
     await anyone.put(`${owner.path}/details`, DETAILS).expect(401);
     await anyone.upload(`${owner.path}/documents/SELFIE`, jpeg()).expect(401);
     await anyone
-      .post(`${owner.path}/submit`, { termsVersion: "2026-11" })
+      .post(`${owner.path}/submit`, { termsVersion: TEST_TERMS })
       .expect(401);
   });
 

@@ -11,7 +11,11 @@ import {
 
 /** Why a session ended. REFRESH_REUSED also makes the phone prove itself again. */
 export type RevokedReason =
-  "PASSWORD_RESET" | "REFRESH_REUSED" | "REPLACED" | "SIGNED_OUT";
+  | "ACCOUNT_DELETED"
+  | "PASSWORD_RESET"
+  | "REFRESH_REUSED"
+  | "REPLACED"
+  | "SIGNED_OUT";
 
 /** The refresh token is <session id>.<secret>: the id finds the row, the secret proves it. */
 export const refreshTokenOf = (sessionId: string, secret: string): string =>

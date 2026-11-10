@@ -3,13 +3,14 @@ import { type Request, Router } from "express";
 import { z } from "zod";
 
 import { access } from "../../platform/access";
-import { personOf, requirePerson } from "../identity";
+import { personOf, requirePerson, requireStepUp } from "../identity";
 import {
   closeBranch,
   createBranch,
   listBranches,
   updateBranch,
 } from "./branches.usecase";
+import { closeBusiness } from "./close-business.usecase";
 import { createBusiness } from "./create-business.usecase";
 import { listMemberships } from "./list-memberships.usecase";
 
@@ -37,6 +38,17 @@ export function businessRoutes(): Router {
     async (req, res) => {
       const details = zBusinessDetails.parse(req.body);
       res.status(201).json(await createBusiness(personOf(res), details));
+    },
+  );
+
+  router.post(
+    "/businesses/:businessId/close",
+    access("business.close"),
+    requirePerson,
+    requireStepUp,
+    async (req, res) => {
+      await closeBusiness(personOf(res), businessOf(req));
+      res.status(204).end();
     },
   );
 

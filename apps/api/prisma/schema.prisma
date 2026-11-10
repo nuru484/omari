@@ -283,14 +283,40 @@ model PlatformSetting {
   @@map("platform_setting")
 }
 
+enum LegalKind {
+  TERMS
+  PRIVACY
+}
+
+/// A published version of the merchant terms or the privacy notice (design
+/// 11.4). Never edited: a change is a new version, and the newest of a kind
+/// is the one in force.
+model LegalDocument {
+  id          String    @id @db.Uuid
+  kind        LegalKind
+  version     String    @db.VarChar(20)
+  body        String
+  /// The operator who published it. Null for a version seeded by a script.
+  publishedBy String?   @map("published_by") @db.Uuid
+  publishedAt DateTime  @default(now()) @map("published_at") @db.Timestamptz(6)
+
+  @@unique([kind, version])
+  @@index([kind, publishedAt(sort: Desc)])
+  @@map("legal_document")
+}
+
 /// The global login: one per phone number (design 7.1). Memberships connect
 /// it to businesses. These identity tables carry no business_id and no
 /// row-level security; the grants in the migration bound what omari_app may do.
 model Person {
-  id        String   @id @db.Uuid
-  /// E.164.
-  phone     String   @unique @db.VarChar(16)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id        String    @id @db.Uuid
+  /// E.164. One live account per number, by a partial unique index in the
+  /// migration: a deleted account keeps its number on the records it left.
+  phone     String    @db.VarChar(16)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// Set when the person deleted their account (design 11.5). The row stays
+  /// because sales, memberships and the audit trail name it (Appendix B).
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
 
   credential     PersonCredential?
   deviceSessions DeviceSession[]

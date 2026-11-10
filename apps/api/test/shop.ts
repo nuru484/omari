@@ -1,8 +1,9 @@
 import type { BusinessStatus, MemberRole } from "@omari/core";
 import type { Express } from "express";
 
-import { merchantCode, newId } from "@omari/core";
+import { newId } from "@omari/core";
 
+import { freeMerchantCode } from "../src/dev/demo-shop";
 import { opsDb } from "../src/platform/db";
 import { ownerDb } from "./db";
 import { lastCode, signedUp, type TestPerson } from "./person";
@@ -39,11 +40,12 @@ export async function shopWithOwner(
   const branchId = newId();
   const membershipId = newId();
   const path = `/businesses/${businessId}`;
+  const code = await freeMerchantCode(opsDb);
   await opsDb.$transaction([
     opsDb.business.create({
       data: {
         id: businessId,
-        merchantCode: merchantCode(),
+        merchantCode: code,
         name: "Adwoa's Provisions",
         status: options.status ?? "APPROVED",
       },

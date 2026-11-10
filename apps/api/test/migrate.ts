@@ -3,14 +3,28 @@ import type { TestProject } from "vitest/node";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-/** Brings the test database up to the migrations before the suite runs. */
+import { TEST_TERMS } from "./legal";
+
+/**
+ * Brings the test database up to the migrations before the suite runs, and
+ * publishes the terms an application must accept if none are there yet.
+ */
 export default function setup(project: TestProject): void {
-  execFileSync("npx", ["prisma", "migrate", "deploy"], {
-    cwd: fileURLToPath(new URL("..", import.meta.url)),
-    env: {
-      ...process.env,
-      MIGRATE_DATABASE_URL: project.config.env.MIGRATE_DATABASE_URL,
-    },
-    stdio: "pipe",
-  });
+  const prisma = (args: string[], input?: string) =>
+    execFileSync("npx", ["prisma", ...args], {
+      cwd: fileURLToPath(new URL("..", import.meta.url)),
+      env: {
+        ...process.env,
+        MIGRATE_DATABASE_URL: project.config.env.MIGRATE_DATABASE_URL,
+      },
+      input,
+      stdio: "pipe",
+    });
+  prisma(["migrate", "deploy"]);
+  prisma(
+    ["db", "execute", "--stdin"],
+    `INSERT INTO legal_document (id, kind, version, body)
+     SELECT gen_random_uuid(), 'TERMS', '${TEST_TERMS}', '# Terms for tests'
+     WHERE NOT EXISTS (SELECT 1 FROM legal_document WHERE kind = 'TERMS');`,
+  );
 }

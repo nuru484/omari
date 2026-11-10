@@ -26,11 +26,12 @@ export const BUSINESS_TRANSITIONS: Record<
 > = {
   APPROVED: ["SUSPENDED", "CLOSED"],
   CLOSED: [],
-  DRAFT: ["SUBMITTED"],
-  IN_REVIEW: ["APPROVED", "NEEDS_INFO", "REJECTED"],
-  NEEDS_INFO: ["SUBMITTED"],
+  // Closing before a decision withdraws the application.
+  DRAFT: ["SUBMITTED", "CLOSED"],
+  IN_REVIEW: ["APPROVED", "NEEDS_INFO", "REJECTED", "CLOSED"],
+  NEEDS_INFO: ["SUBMITTED", "CLOSED"],
   REJECTED: [],
-  SUBMITTED: ["IN_REVIEW"],
+  SUBMITTED: ["IN_REVIEW", "CLOSED"],
   SUSPENDED: ["APPROVED"],
 };
 

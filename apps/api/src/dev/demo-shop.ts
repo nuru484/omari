@@ -28,6 +28,18 @@ export interface DemoShop {
 }
 
 /**
+ * A merchant code no business holds. The test database keeps every shop
+ * ever made, so a random code can already be taken: draw until one is free.
+ */
+export async function freeMerchantCode(ops: Db): Promise<string> {
+  for (;;) {
+    const code = merchantCode();
+    if ((await ops.business.count({ where: { merchantCode: code } })) === 0)
+      return code;
+  }
+}
+
+/**
  * A business with its owner, a branch, the owner's phone registered to it
  * and one stocked product: what tests of selling stand on. Runs as
  * omari_ops, which bypasses row-level security.
@@ -82,11 +94,7 @@ export async function createDemoShop(
       phone: `+2335${String(randomInt(10 ** 8)).padStart(8, "0")}`,
     },
   });
-  // The test database keeps every shop ever made, so a random code can
-  // already be taken: draw until one is free.
-  let code = merchantCode();
-  while ((await ops.business.count({ where: { merchantCode: code } })) > 0)
-    code = merchantCode();
+  const code = await freeMerchantCode(ops);
   await ops.$transaction([
     ops.business.create({
       data: {

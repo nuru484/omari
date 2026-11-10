@@ -48,6 +48,14 @@ export {
   zWebSignIn,
 } from "./identity";
 export {
+  LEGAL_KINDS,
+  type LegalBlock,
+  legalBlocks,
+  type LegalDocumentView,
+  type LegalKind,
+  zLegalPublish,
+} from "./legal";
+export {
   type ApplicationFacts,
   BUSINESS_CATEGORIES,
   BUSINESS_REGISTRATIONS,

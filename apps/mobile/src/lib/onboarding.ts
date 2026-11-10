@@ -3,6 +3,8 @@ import type {
   BusinessRegistration,
   BusinessStatus,
   DocumentKind,
+  LegalDocumentView,
+  LegalKind,
   MembershipView,
   OnboardingStep,
   OnboardingView,
@@ -10,15 +12,8 @@ import type {
   PayerNetwork,
 } from "@omari/core";
 
+import { ApiError } from "./api";
 import type { Session } from "./session";
-
-/**
- * The version of the terms the owner accepts when sending an application.
- *
- * ponytail: the lawyer's text and its real version arrive with the legal
- * pages (build plan 1.5); until then acceptance is recorded against this name.
- */
-export const TERMS_VERSION = "2026-11-draft";
 
 export interface BusinessDetails {
   category: BusinessCategory;
@@ -32,6 +27,23 @@ export function createOnboarding(session: Pick<Session, "request">) {
     `/businesses/${businessId}/onboarding${rest}`;
   const view = (answer: unknown) => answer as OnboardingView;
   return {
+    /**
+     * The terms or the privacy notice in force, or null when none has been
+     * published yet. Sending an application names the version of the terms
+     * that was shown (design 11.4).
+     */
+    async legal(kind: LegalKind): Promise<LegalDocumentView | null> {
+      try {
+        return (await session.request(
+          "GET",
+          `/legal/${kind.toLowerCase()}`,
+        )) as LegalDocumentView;
+      } catch (error) {
+        if (error instanceof ApiError && error.code === "NOT_FOUND")
+          return null;
+        throw error;
+      }
+    },
     async memberships(): Promise<MembershipView[]> {
       const { businesses } = (await session.request(
         "GET",
@@ -69,10 +81,10 @@ export function createOnboarding(session: Pick<Session, "request">) {
       )) as { businessId: string };
       return businessId;
     },
-    submit: async (businessId: string) =>
+    submit: async (businessId: string, termsVersion: string) =>
       view(
         await session.request("POST", at(businessId, "/submit"), {
-          termsVersion: TERMS_VERSION,
+          termsVersion,
         }),
       ),
     upload: async (businessId: string, kind: DocumentKind, file: Blob) =>

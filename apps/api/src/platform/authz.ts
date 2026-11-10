@@ -22,8 +22,14 @@ export interface Actor {
   via: "APP" | "WEB";
 }
 
-/** Applying needs no approval; everything else needs a business that was approved. */
-const BEFORE_APPROVAL = new Set<Permission>(["business.onboard"]);
+/**
+ * Applying needs no approval, and neither does giving up: an application
+ * can be withdrawn. Everything else needs a business that was approved.
+ */
+const BEFORE_APPROVAL = new Set<Permission>([
+  "business.close",
+  "business.onboard",
+]);
 
 /**
  * Fails closed (design 6.3): the actor's role must hold the permission, the

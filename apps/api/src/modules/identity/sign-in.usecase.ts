@@ -67,13 +67,13 @@ async function checkPassword({
   if (overLimit(failures, limits))
     throw new AppError("RATE_LIMITED", "too many wrong passwords");
 
-  const person = await appDb.person.findUnique({
+  const person = await appDb.person.findFirst({
     select: {
       credential: { select: { passwordHash: true } },
       id: true,
       phone: true,
     },
-    where: { phone },
+    where: { deletedAt: null, phone },
   });
   const succeeded = person?.credential
     ? await verifyPassword(password, person.credential.passwordHash)

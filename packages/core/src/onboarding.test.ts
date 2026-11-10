@@ -27,6 +27,11 @@ const LEGAL: [BusinessStatus, BusinessStatus][] = [
   ["APPROVED", "SUSPENDED"],
   ["SUSPENDED", "APPROVED"],
   ["APPROVED", "CLOSED"],
+  // An application is withdrawn by closing it before any decision.
+  ["DRAFT", "CLOSED"],
+  ["SUBMITTED", "CLOSED"],
+  ["IN_REVIEW", "CLOSED"],
+  ["NEEDS_INFO", "CLOSED"],
 ];
 const isLegal = (from: BusinessStatus, to: BusinessStatus) =>
   LEGAL.some(([a, b]) => a === from && b === to);
@@ -51,7 +56,7 @@ describe("business status moves", () => {
 
   it("covers every pair of statuses", () => {
     expect(PAIRS).toHaveLength(64);
-    expect(LEGAL).toHaveLength(9);
+    expect(LEGAL).toHaveLength(13);
   });
 });
 
