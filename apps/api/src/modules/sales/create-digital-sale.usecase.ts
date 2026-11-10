@@ -60,6 +60,11 @@ export async function createDigitalSale(
   const { branchId, businessId, deviceId } = device;
   const mismatch = checkDigitalSale(record);
   if (mismatch) throw new AppError(mismatch, `sale ${record.saleId}`);
+  // Mobile money paused across Omari: no sale is made, and no stock held,
+  // for a payment that cannot start. Read here and not through the payments
+  // module, which depends on this one.
+  if ((await setting("pay.provider_paused")) === 1)
+    throw new AppError("PROVIDER_UNAVAILABLE", "paused by Omari");
   const [wait, cap] = [
     await setting("sale.digital_expiry_minutes"),
     await setting("sale.digital_hard_cap_minutes"),

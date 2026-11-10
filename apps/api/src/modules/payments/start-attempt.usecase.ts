@@ -21,6 +21,20 @@ import { activeDestination } from "./settlement.usecase";
 const TEN_MINUTES_MS = 10 * 60_000;
 
 /**
+ * Whether mobile money is paused across Omari (design 7.11): the switch an
+ * operator throws when the provider is down. Payments already started run
+ * to their end; nothing new starts. Cash and credit never pass through here.
+ */
+export const providerPaused = async (): Promise<boolean> =>
+  (await setting("pay.provider_paused")) === 1;
+
+/** Refuses anything that would start a new mobile money payment while it is paused. */
+export async function refuseWhilePaused(): Promise<void> {
+  if (await providerPaused())
+    throw new AppError("PROVIDER_UNAVAILABLE", "paused by Omari");
+}
+
+/**
  * Refuses a payment try past the limits (design 7.13): so many prompts to
  * one number, from one address, on one sale, in ten minutes. A static code
  * on a counter, or a link passed around, must not become a way to bombard
@@ -84,6 +98,7 @@ export async function startAttempt(
   payer: { msisdn: string; network: PayerNetwork; optIn?: boolean | undefined },
   channel: "QR_DYNAMIC" | "QR_STATIC" | "USSD" = "QR_DYNAMIC",
 ): Promise<PayView> {
+  await refuseWhilePaused();
   const provider = collectionProvider();
   const target = await scopeOfToken(payToken);
   const { businessId } = target;

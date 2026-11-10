@@ -83,6 +83,8 @@ const DRAFT = "sale_draft";
 export const DISCOUNT_LIMIT = "discount_limit_bp";
 /** How many days the phone may sell without reaching the server: kept by each pull. */
 export const OFFLINE_WINDOW = "offline_window_days";
+/** "1" while mobile money is paused across Omari, as of the last sync. */
+export const PROVIDER_PAUSED = "provider_paused";
 /** When the phone last finished a whole sync. */
 export const LAST_SYNC = "last_sync_at";
 
@@ -400,6 +402,8 @@ export interface Counter {
   needsApproval: boolean;
   /** Who is selling, as the phone knows them. */
   seller: null | string;
+  /** Mobile money was paused across Omari when this phone last synced. */
+  momoPaused: boolean;
   /** Selling has stopped until the phone reaches the server again. */
   stopped: boolean;
   totals: DraftTotals;
@@ -426,6 +430,7 @@ export async function readCounter(db: Db): Promise<Counter> {
     needsApproval: staff
       ? approvalNeeded(draft, staff.role, Number(limit ?? "500"))
       : false,
+    momoPaused: (await getMeta(db, PROVIDER_PAUSED)) === "1",
     seller: staff?.name ?? null,
     stopped: await sellingStopped(db),
     totals: draftTotals(draft),

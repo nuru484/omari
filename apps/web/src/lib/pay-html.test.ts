@@ -19,6 +19,7 @@ const view = (
   business: "Ama's Provisions",
   items: [{ count: "2000", lineTotal: "9000", name: "Milo 400g, piece" }],
   number: "K7-000123",
+  paused: false,
   purpose: "SALE",
   receiptPath: null,
   saleTotal: "9000",
@@ -248,6 +249,7 @@ describe("a shop's own QR page", () => {
     business: "Ama's Provisions",
     maxAmount: "200000",
     minAmount: "100",
+    paused: false,
   };
 
   it("names the shop and asks for the amount and the wallet in one plain form", () => {
@@ -359,5 +361,43 @@ describe("paying what a customer owes", () => {
     const paid = text(payPage(TOKEN, owed("PAID")));
     expect(paid).toContain("For what you owed, reference R-482913");
     expect(paid).toMatch(/The shop has been told/);
+  });
+});
+
+describe("while mobile money is paused across Omari", () => {
+  it("says so on a sale's page and asks for nothing", () => {
+    const html = payPage(TOKEN, view("PAYABLE", { paused: true }));
+    const page = dom(html);
+    expect(text(html)).toMatch(
+      /Mobile money is not available right now.*Nothing was charged.*another way/,
+    );
+    expect(page.querySelector("form")).toBeNull();
+    expect(page.querySelector("#msisdn")).toBeNull();
+    // Who is being paid and how much still show.
+    expect(page.querySelector("h1")?.textContent).toBe("Ama's Provisions");
+    expect(text(html)).toContain("GHS 90.00");
+  });
+
+  it("still shows a payment already under way, and one already made", () => {
+    expect(text(payPage(TOKEN, view("WAITING", { paused: true })))).toContain(
+      "Approve on your phone",
+    );
+    expect(text(payPage(TOKEN, view("PAID", { paused: true })))).not.toContain(
+      "not available",
+    );
+  });
+
+  it("says so on a shop's own QR page", () => {
+    const html = shopPage(TOKEN, {
+      branch: "Main shop",
+      business: "Ama's Provisions",
+      maxAmount: "200000",
+      minAmount: "100",
+      paused: true,
+    });
+    const page = dom(html);
+    expect(page.querySelector("form")).toBeNull();
+    expect(text(html)).toMatch(/Mobile money is not available right now/);
+    expect(page.querySelector("h1")?.textContent).toBe("Ama's Provisions");
   });
 });

@@ -1,6 +1,7 @@
 import type { PayView } from "@omari/core";
 
 import { opsDb, type Tx } from "../../platform/db";
+import { setting } from "../../platform/settings";
 import { recordCreditPayment } from "../customers";
 import { type AttemptStatus, payState } from "./domain/pay-state";
 
@@ -81,6 +82,7 @@ export async function readRepayment(
       business: business.name,
       items: [],
       number: link.number,
+      paused: (await setting("pay.provider_paused")) === 1,
       purpose: "CREDIT_REPAYMENT",
       receiptPath: null,
       saleTotal: link.amount.toString(),

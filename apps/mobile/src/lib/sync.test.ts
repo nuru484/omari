@@ -12,6 +12,7 @@ import {
   readDraft,
   sellingStopped,
   writeDraft,
+  readCounter,
 } from "./counter";
 import {
   attentionSales,
@@ -174,7 +175,11 @@ const page = (
   me: ME,
   more: false,
   reset: false,
-  settings: { discountLimitBp: 500, offlineWindowDays: 7 },
+  settings: {
+    discountLimitBp: 500,
+    offlineWindowDays: 7,
+    providerPaused: false,
+  },
   staff: [],
   ...rest,
 });
@@ -519,12 +524,18 @@ describe("syncNow", () => {
           path === "/sync/push"
             ? { results: [] }
             : page(milo(), {
-                settings: { discountLimitBp: 500, offlineWindowDays: 3 },
+                settings: {
+                  discountLimitBp: 500,
+                  offlineWindowDays: 3,
+                  providerPaused: true,
+                },
               }),
         ),
     };
     await syncNow(db, api, at);
     const later = (ms: number) => new Date(at.getTime() + ms);
+    // The same sync said mobile money is paused: the counter knows it.
+    expect((await readCounter(db)).momoPaused).toBe(true);
     expect(await sellingStopped(db, later(3 * DAY))).toBe(false);
     expect(await sellingStopped(db, later(3 * DAY + 60_000))).toBe(true);
 

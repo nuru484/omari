@@ -136,6 +136,7 @@ describe("a customer pays what they owe by a link (S11)", () => {
       business: "Hafsa Stores",
       items: [],
       number: made.link?.number,
+      paused: false,
       purpose: "CREDIT_REPAYMENT",
       receiptPath: null,
       saleTotal: "15000",
@@ -184,6 +185,7 @@ describe("a customer pays what they owe by a link (S11)", () => {
       },
     ]);
     expect(await page(token)).toMatchObject({
+      paused: false,
       purpose: "CREDIT_REPAYMENT",
       receiptPath: null,
       state: "PAID",

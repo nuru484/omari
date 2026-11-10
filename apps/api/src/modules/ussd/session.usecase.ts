@@ -8,6 +8,7 @@ import { setting } from "../../platform/settings";
 import {
   guardPrompts,
   openCustomerSale,
+  providerPaused,
   readPayment,
   shopAmountLimits,
 } from "../payments";
@@ -264,8 +265,13 @@ async function step(
           where: { businessId: shop.id, status: "ACTIVE" },
         }),
       );
-      // INV-15: only an approved business with a wallet in use is paid.
-      if (shop.status !== "APPROVED" || wallet === 0)
+      // INV-15: only an approved business with a wallet in use is paid,
+      // and nobody is while mobile money is paused.
+      if (
+        shop.status !== "APPROVED" ||
+        wallet === 0 ||
+        (await providerPaused())
+      )
         return end(session, "SHOP_NOT_PAYABLE", SCREEN.cannotPay);
       return go(
         session,

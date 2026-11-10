@@ -13,6 +13,7 @@ import { signUssd } from "./infra/memory-gateway";
 
 // Six wrong codes an hour and three prompts in ten minutes for a number
 // here, so both limits can be met; the shared database has them wide.
+const paused = vi.hoisted(() => ({ now: false }));
 vi.mock("../../platform/settings", async (original) => {
   const actual = await original<typeof import("../../platform/settings")>();
   const HERE: Record<string, number> = {
@@ -22,7 +23,11 @@ vi.mock("../../platform/settings", async (original) => {
   return {
     ...actual,
     setting: (key: Parameters<typeof actual.setting>[0]) =>
-      key in HERE ? Promise.resolve(HERE[key]) : actual.setting(key),
+      key === "pay.provider_paused"
+        ? Promise.resolve(paused.now ? 1 : 0)
+        : key in HERE
+          ? Promise.resolve(HERE[key])
+          : actual.setting(key),
   };
 });
 
@@ -423,6 +428,21 @@ describe("what a keypad may not be used for", () => {
     const { last, sessionId } = await dial(dialler(), [code, "2"]);
     expect(last).toEqual({ end: true, message: SCREEN.cannotPay });
     expect((await sessionOf(sessionId)).endReason).toBe("SHOP_NOT_PAYABLE");
+  });
+
+  it("takes nothing while mobile money is paused across Omari", async () => {
+    const shop = await createDemoShop(opsDb);
+    const code = await shopCode(shop);
+    paused.now = true;
+    const during = await dial(dialler(), [code, "2"]).finally(() => {
+      paused.now = false;
+    });
+    expect(during.last).toEqual({ end: true, message: SCREEN.cannotPay });
+    expect((await sessionOf(during.sessionId)).endReason).toBe(
+      "SHOP_NOT_PAYABLE",
+    );
+    // Thrown back, the same dial goes through.
+    expect((await dial(dialler(), [code])).last.end).toBe(false);
   });
 
   it("promises no prompt to a number that has had too many, and makes no sale for it", async () => {

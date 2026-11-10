@@ -352,6 +352,13 @@ function Paying({ counter }: { counter: Counter }) {
             }}
           />
           <SectionTitle>Mobile money through Omari</SectionTitle>
+          {/* UI-SPEC item 124: said before the cashier tries it. */}
+          {counter.momoPaused ? (
+            <Banner
+              tone="warning"
+              text="Mobile money is not working right now. Omari has paused it until the payment provider is back. Cash and credit still work."
+            />
+          ) : null}
           <Button
             icon={QrCode}
             label="Mobile money by QR"
@@ -360,9 +367,11 @@ function Paying({ counter }: { counter: Counter }) {
             disabledReason={
               updateRequired
                 ? "Update Omari to take mobile money."
-                : !online
-                  ? "Mobile money needs the internet. Cash still works."
-                  : blocked
+                : counter.momoPaused
+                  ? "Mobile money is paused. Pull down on Home to check again."
+                  : !online
+                    ? "Mobile money needs the internet. Cash still works."
+                    : blocked
             }
             onPress={() => {
               takeQr();

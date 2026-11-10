@@ -49,6 +49,13 @@ export const SETTINGS = {
     max: 20,
     min: 3,
   },
+  "pay.provider_paused": {
+    default: 0,
+    description:
+      "1 pauses every new mobile money payment, for a provider outage; cash and credit keep working. 0 lets them through.",
+    max: 1,
+    min: 0,
+  },
   "pay.prompts_per_10_minutes.address": {
     default: 10,
     description:

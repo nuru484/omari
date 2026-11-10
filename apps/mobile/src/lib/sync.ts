@@ -4,7 +4,12 @@ import { z } from "zod";
 import { type Api, ApiError } from "./api";
 import type { Db } from "./db/db";
 import { getMeta, setMeta } from "./db/schema";
-import { DISCOUNT_LIMIT, LAST_SYNC, OFFLINE_WINDOW } from "./counter";
+import {
+  DISCOUNT_LIMIT,
+  LAST_SYNC,
+  OFFLINE_WINDOW,
+  PROVIDER_PAUSED,
+} from "./counter";
 import { settleCustomer } from "./customers";
 import { countQueued, queuedOps } from "./sales";
 import { saveStaff } from "./staff";
@@ -226,6 +231,11 @@ export async function pullChanges(db: Db, api: Api): Promise<void> {
         db,
         OFFLINE_WINDOW,
         String(page.settings.offlineWindowDays),
+      );
+      await setMeta(
+        db,
+        PROVIDER_PAUSED,
+        page.settings.providerPaused ? "1" : "0",
       );
       await saveStaff(db, page.me, page.staff);
       await keep(db, page);

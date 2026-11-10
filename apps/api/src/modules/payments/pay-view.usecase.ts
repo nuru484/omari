@@ -7,6 +7,7 @@ import {
 
 import { env } from "../../platform/config";
 import { type Tx, withTenant } from "../../platform/db";
+import { setting } from "../../platform/settings";
 import { type PayableSale, payableSale, saleByPayToken } from "../sales";
 import { payState } from "./domain/pay-state";
 import { readRepayment, repaymentByToken } from "./repayment-link";
@@ -42,6 +43,7 @@ export async function readPayment(
         name: line.name,
       })),
       number: sale.number,
+      paused: (await setting("pay.provider_paused")) === 1,
       purpose: "SALE",
       // A paid sale's page leads to its receipt (design 7.13).
       receiptPath:

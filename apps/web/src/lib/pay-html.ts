@@ -170,6 +170,11 @@ export function shopPage(
           : ERRORS[problem].message))
       : null;
   const badAmount = problem === "amount";
+  if (view.paused)
+    return page({
+      body: `<header><p class="help">Payment to</p><h1>${e(view.business)}</h1><p class="help" style="margin-top:4px;overflow-wrap:anywhere">${e(view.branch)}</p><p class="verified">Verified business</p></header>${PAUSED}`,
+      title: "Pay with Omari",
+    });
   return page({
     body: `<header><p class="help">You are paying</p><h1>${e(view.business)}</h1><p class="help" style="margin-top:4px;overflow-wrap:anywhere">${e(view.branch)}</p><p class="verified">Verified business</p></header><form method="post" action="/shop/${e(token)}/submit">${
       refusal ? `<p class="alert" role="alert">${e(refusal)}</p>` : ""
@@ -185,6 +190,10 @@ export function shopPage(
     title: "Pay with Omari",
   });
 }
+
+/** Shown in place of the form while mobile money is paused across Omari. */
+const PAUSED =
+  '<section class="box wait"><h2>Mobile money is not available right now</h2><p>Nothing was charged. Pay the shop another way, or try this page again later.</p></section>';
 
 /**
  * The payment page: who is being paid, how much, and one thing to do.
@@ -232,7 +241,9 @@ export function payPage(
     if (view.state === "EXPIRED")
       body += `<section class="box"><h2>${owed ? "This link has expired" : "This sale has expired"}</h2><p>Nothing was paid here. Ask the shop for a new ${owed ? "link" : "QR code"}.</p></section>`;
     if (view.state !== "EXPIRED") body += items(view);
-    if (canPay)
+    // UI-SPEC item 144: paused across Omari, the page says so and asks nothing.
+    if (canPay && view.paused) body += PAUSED;
+    else if (canPay)
       body += `<form method="post" action="${path}/submit">${
         refusal ? `<p class="alert" role="alert">${e(refusal)}</p>` : ""
       }${payerFields(view.business, badNumber)}<button type="submit">Pay ${amount}</button></form>`;

@@ -110,6 +110,7 @@ describe("a branch's own code", () => {
       business: "Ama's Provisions",
       maxAmount: "200000",
       minAmount: "100",
+      paused: false,
     } satisfies ShopPayView);
 
     const next = (

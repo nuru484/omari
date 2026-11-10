@@ -5,7 +5,11 @@ export { reprocessEvents } from "./receive-event.usecase";
 export { reconcile, reconcileNightly } from "./reconcile.usecase";
 export { paymentRoutes } from "./routes";
 export { openCustomerSale, shopAmountLimits } from "./shop-code.usecase";
-export { guardPrompts, startAttempt } from "./start-attempt.usecase";
+export {
+  guardPrompts,
+  providerPaused,
+  startAttempt,
+} from "./start-attempt.usecase";
 export { sweepAttempts } from "./sweep.usecase";
 export {
   activateDue,

@@ -18,7 +18,12 @@ import { currentContext } from "../../platform/logging";
 import { setting } from "../../platform/settings";
 import { createCustomerSale } from "../sales";
 import { dialOf } from "./pay-view.usecase";
-import { guardPrompts, startAttempt } from "./start-attempt.usecase";
+import {
+  guardPrompts,
+  providerPaused,
+  refuseWhilePaused,
+  startAttempt,
+} from "./start-attempt.usecase";
 
 /*
  * A branch's own QR for the counter (design 7.13): the customer scans it,
@@ -184,6 +189,7 @@ export async function shopView(token: string): Promise<ShopPayView> {
     business: code.branch.business.name,
     maxAmount: String((await setting("pay.shop_code_max_cedis")) * 100),
     minAmount: MIN_PESEWAS.toString(),
+    paused: await providerPaused(),
   };
 }
 
@@ -271,6 +277,8 @@ export async function payShop(
   },
 ): Promise<{ payToken: string }> {
   const code = await shopOf(token);
+  // Before a sale is made that nothing could then pay.
+  await refuseWhilePaused();
   await guardPrompts(null, input.msisdn, currentContext()?.ip ?? null);
   const { payToken } = await openCustomerSale(
     code.businessId,

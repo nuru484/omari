@@ -219,6 +219,11 @@ export const zPullPage = z.object({
     discountLimitBp: z.number().int(),
     /** How many days the phone may sell without reaching the server (design 6.2). */
     offlineWindowDays: z.number().int().positive(),
+    /**
+     * Mobile money is paused across Omari, so the counter says so before a
+     * cashier tries it. Absent from a server that does not send it yet.
+     */
+    providerPaused: z.boolean().default(false),
   }),
   staff: z.array(
     z.object({

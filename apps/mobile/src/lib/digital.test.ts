@@ -115,6 +115,32 @@ describe("checkPayment", () => {
     expect(await listSales(db)).toMatchObject([{ payState: "PAID" }]);
   });
 
+  it("keeps what it last heard when the network drops mid-wait, and shows Paid only once the server says so", async () => {
+    const db = await shopDb();
+    let network: "down" | "up" = "up";
+    let state = "WAITING";
+    const { api } = fakeApi((path) => {
+      if (path === "/sales/digital") return created();
+      if (network === "down") throw new ApiError(0, "OFFLINE", "No internet.");
+      return { state };
+    });
+    const sale = await createDigitalSale(db, api, "K7", basket, at);
+    expect(await checkPayment(db, api, sale.id)).toBe("WAITING");
+
+    // The customer approves while the cashier's phone has no network.
+    network = "down";
+    state = "PAID";
+    await expect(checkPayment(db, api, sale.id)).rejects.toMatchObject({
+      code: "OFFLINE",
+    });
+    // Nothing was heard, so nothing changed: not Paid, and not lost.
+    expect(await listSales(db)).toMatchObject([{ payState: "WAITING" }]);
+
+    network = "up";
+    expect(await checkPayment(db, api, sale.id)).toBe("PAID");
+    expect(await listSales(db)).toMatchObject([{ payState: "PAID" }]);
+  });
+
   it("never takes Paid from anything but the server's own word", async () => {
     const db = await shopDb();
     const { api } = fakeApi((path) =>

@@ -34,6 +34,8 @@ export interface ShopPayView {
   business: string;
   maxAmount: string;
   minAmount: string;
+  /** Mobile money is paused across Omari: the page says so instead of asking. */
+  paused: boolean;
 }
 
 /**
@@ -76,6 +78,11 @@ export interface PayView {
   /** What is being bought, as the cashier rang it up. Empty for an amount alone. */
   items: { count: string; lineTotal: string; name: string }[];
   number: string;
+  /**
+   * Mobile money is paused across Omari (design 7.11): nothing new can be
+   * paid here for now, and the page says so instead of asking.
+   */
+  paused: boolean;
   /** A sale, or what a customer owes the business (design 7.17). */
   purpose: "CREDIT_REPAYMENT" | "SALE";
   /** Once paid: the path of the sale's receipt. */

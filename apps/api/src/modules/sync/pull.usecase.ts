@@ -12,6 +12,7 @@ import { z } from "zod";
 import type { DeviceContext } from "../devices";
 
 import { type Tx, withTenant } from "../../platform/db";
+import { setting } from "../../platform/settings";
 
 /** The most rows one answer carries. */
 export const PULL_PAGE = 500;
@@ -392,6 +393,7 @@ export async function pull(
       settings: {
         discountLimitBp: settings?.discountLimitBp ?? 500,
         offlineWindowDays: settings?.offlineWindowDays ?? 7,
+        providerPaused: (await setting("pay.provider_paused")) === 1,
       },
       staff,
     };
