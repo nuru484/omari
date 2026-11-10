@@ -8,6 +8,7 @@ import {
   zReturnInput,
   zSalesFilter,
   zSummaryFilter,
+  zExpiryCheck,
 } from "@omari/core";
 import { Router } from "express";
 import { z } from "zod";
@@ -18,6 +19,7 @@ import { personOf, requirePerson } from "../identity";
 import { deviceOf, requireDevice } from "../devices";
 import { requireCurrentApp } from "../release";
 import { attachAtCounter, attachByMember } from "./attach-details.usecase";
+import { expiredAtCounter } from "./batches";
 import { createDigitalSale } from "./create-digital-sale.usecase";
 import { cancelDigitalSale } from "./end-digital-sale.usecase";
 import { giveOverride } from "./override.usecase";
@@ -85,6 +87,18 @@ export function salesRoutes(config: { minimumAppVersion: string }): Router {
     async (req, res) => {
       const input = zOverrideRequest.parse(req.body);
       res.status(201).json(await giveOverride(deviceOf(res), input));
+    },
+  );
+
+  // Asked by a counter before it sells: would any of this take stock past
+  // its date? Online, a cashier is then stopped until a manager approves.
+  router.post(
+    "/sales/expiry-check",
+    access("device"),
+    requireDevice,
+    async (req, res) => {
+      const { lines } = zExpiryCheck.parse(req.body);
+      res.json({ expired: await expiredAtCounter(deviceOf(res), lines) });
     },
   );
 

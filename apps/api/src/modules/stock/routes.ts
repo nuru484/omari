@@ -5,12 +5,21 @@ import {
   zReceiptInput,
   zStockFilter,
   zThreshold,
+  zBatchCorrection,
+  zBatchFilter,
+  zWriteOffInput,
 } from "@omari/core";
 import { Router } from "express";
 import { z } from "zod";
 
 import { access } from "../../platform/access";
 import { personOf, requirePerson } from "../identity";
+import {
+  batchBuyers,
+  correctBatch,
+  listBatches,
+  writeOff,
+} from "./batches.usecase";
 import {
   adjustStock,
   receiveStock,
@@ -27,6 +36,8 @@ import {
 const zBusiness = z.strictObject({ businessId: zId });
 const zVariant = z.strictObject({ businessId: zId, variantId: zId });
 const zReceipt = z.strictObject({ businessId: zId, receiptId: zId });
+const zBatch = z.strictObject({ batchId: zId, businessId: zId });
+const zAfter = z.strictObject({ after: zId.optional() });
 const zReceiptFilter = z.strictObject({
   after: zId.optional(),
   branchId: zId.optional(),
@@ -54,6 +65,46 @@ export function stockRoutes(): Router {
       }),
     );
   });
+
+  // Batches (design 7.6). Before the routes that take a variant's id, so
+  // these words are never read as one.
+  router.get(`${base}/batches`, VIEW, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    const filter = zBatchFilter.parse(req.query);
+    res.json(await listBatches(personOf(res), businessId, filter));
+  });
+  router.put(
+    `${base}/batches/:batchId`,
+    ADJUST,
+    requirePerson,
+    async (req, res) => {
+      const { batchId, businessId } = zBatch.parse(req.params);
+      const { expiresOn } = zBatchCorrection.parse(req.body);
+      res.json(
+        await correctBatch(personOf(res), businessId, batchId, expiresOn),
+      );
+    },
+  );
+  router.get(
+    `${base}/batches/:batchId/buyers`,
+    VIEW,
+    requirePerson,
+    async (req, res) => {
+      const { batchId, businessId } = zBatch.parse(req.params);
+      const { after } = zAfter.parse(req.query);
+      res.json(await batchBuyers(personOf(res), businessId, batchId, after));
+    },
+  );
+  router.post(
+    `${base}/write-offs`,
+    access("stock.write_off"),
+    requirePerson,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      const input = zWriteOffInput.parse(req.body);
+      res.status(201).json(await writeOff(personOf(res), businessId, input));
+    },
+  );
 
   // Before the routes that take a variant's id, so these words are never read as one.
   router.get(`${base}/movements`, VIEW, requirePerson, async (req, res) => {

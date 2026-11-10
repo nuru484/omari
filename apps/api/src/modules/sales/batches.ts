@@ -1,7 +1,9 @@
 import { newId } from "@omari/core";
 
-import type { Tx } from "../../platform/db";
-import type { Sold } from "../stock";
+import type { DeviceContext } from "../devices";
+
+import { type Tx, withTenant } from "../../platform/db";
+import { type Sold, wouldSellExpired } from "../stock";
 
 /*
  * What a sale keeps about the batches its goods came from (design 7.6).
@@ -111,3 +113,37 @@ export async function returnPlan(
   }
   return plan;
 }
+
+/**
+ * Which of these variants a counter would sell stock past its date of, if
+ * it sold so much now at its branch (design 7.6). The phone asks before it
+ * sells, while it has a network.
+ */
+export const expiredAtCounter = (
+  device: DeviceContext,
+  lines: readonly { quantity: bigint; variantId: string }[],
+): Promise<string[]> =>
+  withTenant(device.businessId, async (tx) => {
+    const expired = new Set<string>();
+    // What one sale would take of a variant, over all its lines.
+    const wanted = new Map<string, bigint>();
+    for (const line of lines)
+      wanted.set(
+        line.variantId,
+        (wanted.get(line.variantId) ?? 0n) + line.quantity,
+      );
+    for (const [variantId, quantity] of wanted)
+      if (
+        await wouldSellExpired(
+          tx,
+          {
+            branchId: device.branchId,
+            businessId: device.businessId,
+            variantId,
+          },
+          quantity,
+        )
+      )
+        expired.add(variantId);
+    return [...expired];
+  });

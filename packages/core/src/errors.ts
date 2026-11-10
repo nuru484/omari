@@ -94,6 +94,11 @@ export const ERRORS = {
     message: "Not enough SMS credits. Buy more to send.",
     status: 402,
   },
+  EXPIRED_STOCK: {
+    message:
+      "Only stock past its date is left of something here. A manager must approve selling it.",
+    status: 409,
+  },
   INSUFFICIENT_STOCK: {
     message: "There is not enough stock for this item.",
     status: 409,

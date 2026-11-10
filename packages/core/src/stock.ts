@@ -135,6 +135,8 @@ export const zAdjustmentInput = z
     branchId: zId,
     id: zId,
     note: zNote.nullable(),
+    /** The batch the change is to, for a product that tracks batches. Absent for stock with no batch. */
+    batchId: zId.nullable().default(null),
     /** Signed thousandths of the base unit: "-2000" takes two away. */
     quantity: zQuantity.refine((n) => n !== 0n, "Cannot be nothing"),
     reason: z.enum(ADJUSTMENT_REASONS),
@@ -251,3 +253,96 @@ export const reasonWord = (reason: AdjustmentReason): string =>
 /** "36 piece", "2.5 kg", "-3 piece": a quantity beside what it is counted in. */
 export const quantityWords = (wire: string, baseUnit: string): string =>
   `${Quantity.format(Quantity.fromWire(wire))} ${baseUnit}`;
+
+/** How close a batch is to its last day. */
+export type BatchState = "EXPIRED" | "KEEPS" | "OK" | "SOON";
+
+/**
+ * Where a batch stands on a day (design 7.6): past its last day, within
+ * `soonDays` of it, good for longer, or goods that do not expire. `days`
+ * is how many are left, below nothing once it is past. Both dates are
+ * YYYY-MM-DD in Ghana, which keeps UTC.
+ */
+export function batchState(
+  expiresOn: null | string,
+  today: string,
+  soonDays = 30,
+): { days: null | number; state: BatchState } {
+  if (expiresOn === null) return { days: null, state: "KEEPS" };
+  const days = Math.round(
+    (Date.parse(`${expiresOn}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) /
+      86_400_000,
+  );
+  return {
+    days,
+    state: days < 0 ? "EXPIRED" : days <= soonDays ? "SOON" : "OK",
+  };
+}
+
+/** In plain words: "Expired 3 days ago", "Expires today", "Expires in 12 days". */
+export function batchWord(expiresOn: null | string, today: string): string {
+  const { days } = batchState(expiresOn, today);
+  if (days === null) return "Does not expire";
+  if (days < 0)
+    return `Expired ${String(-days)} ${days === -1 ? "day" : "days"} ago`;
+  if (days === 0) return "Expires today";
+  return `Expires in ${String(days)} ${days === 1 ? "day" : "days"}`;
+}
+
+/** A batch at a branch. Quantities in thousandths of the base unit. */
+export interface BatchRow {
+  baseUnit: string;
+  branchId: string;
+  /** The last day it may be sold, as YYYY-MM-DD; null for goods that do not expire. */
+  expiresOn: null | string;
+  id: string;
+  number: string;
+  onHand: string;
+  product: string;
+  variant: null | string;
+  variantId: string;
+}
+
+export const zBatchFilter = z.strictObject({
+  branchId: zId,
+  /** Only batches past their last day. */
+  expired: z.literal("1").optional(),
+  variantId: zId.optional(),
+  /** Only batches whose last day is within so many days, the expired among them. */
+  within: z.coerce.number().int().min(0).max(366).optional(),
+});
+
+/** Expired stock taken off the book, batch by batch (design 7.6). */
+export const zWriteOffInput = z.strictObject({
+  batchId: zId,
+  branchId: zId,
+  /** Made by whoever writes it off, so sending it twice writes off once. */
+  id: zId,
+  note: zNote.nullable(),
+  /** Thousandths of the base unit to take off: "3000" is three. */
+  quantity: positive,
+});
+export type WriteOffInput = z.infer<typeof zWriteOffInput>;
+
+/** A batch's last day put right, when it was entered wrongly. */
+export const zBatchCorrection = z.strictObject({
+  expiresOn: z.iso.date().nullable(),
+});
+
+/** A sale that took goods from a batch, for "who bought batch X". */
+export interface BatchBuyerRow {
+  /** The customer on the sale, where one was recorded and the reader may see customers. */
+  customer: null | { name: string; phone: string };
+  occurredAt: string;
+  /** Thousandths of the base unit of this batch on the sale. */
+  quantity: string;
+  sale: { id: string; number: string };
+}
+
+/** What a counter asks before selling: would any of this take stock past its date? */
+export const zExpiryCheck = z.strictObject({
+  lines: z
+    .array(z.strictObject({ quantity: positive, variantId: zId }))
+    .min(1)
+    .max(200),
+});

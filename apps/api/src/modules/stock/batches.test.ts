@@ -1,4 +1,6 @@
 import {
+  type BatchBuyerRow,
+  type BatchRow,
   newId,
   type ReceiptView,
   type SaleRecord2Wire,
@@ -6,7 +8,7 @@ import {
 } from "@omari/core";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { caller } from "../../../test/person";
+import { caller, signedUp } from "../../../test/person";
 import { createApp } from "../../app";
 import { createDemoShop, type DemoShop } from "../../dev/demo-shop";
 import { appDb, opsDb, withTenant } from "../../platform/db";
@@ -80,11 +82,16 @@ const receive = (
 
 let seq = 0;
 /** A cash sale of `count` units that each hold `factor` of the base unit. */
-async function sell(shop: DemoShop, count: string, factor = "1000") {
+async function sell(
+  shop: DemoShop,
+  count: string,
+  factor = "1000",
+  customerId: null | string = null,
+) {
   seq++;
   const total = String((4500n * BigInt(count) * BigInt(factor)) / 1_000_000n);
   const record: SaleRecord2Wire = {
-    customerId: null,
+    customerId,
     kind: "BASKET",
     lines: [
       {
@@ -442,5 +449,344 @@ describe("receiving a batch", () => {
     expect(batches).toHaveLength(1);
     // What one piece cost when the batch first came in, kept for reference.
     expect(batches[0]?.unitCost).toBe(300_000n);
+  });
+});
+
+describe("working with batches", () => {
+  const at = (shop: DemoShop, rest: string) =>
+    `/businesses/${shop.businessId}/stock${rest}`;
+  const listed = async (shop: DemoShop, query = "") =>
+    (
+      (
+        await ownerOf(shop)
+          .get(at(shop, `/batches?branchId=${shop.branchId}${query}`))
+          .expect(200)
+      ).body as { batches: BatchRow[] }
+    ).batches;
+  const batchId = async (shop: DemoShop, number: string) =>
+    (
+      await withTenant(shop.businessId, (tx) =>
+        tx.batch.findFirstOrThrow({ where: { number } }),
+      )
+    ).id;
+  /** Someone else working at the shop, in the role given. */
+  async function colleague(shop: DemoShop, role: "CASHIER" | "STOCK_KEEPER") {
+    const person = await signedUp(app);
+    const id = newId();
+    await opsDb.membership.create({
+      data: {
+        businessId: shop.businessId,
+        id,
+        name: role,
+        personId: person.personId,
+        role,
+      },
+    });
+    return { ...person, membershipId: id };
+  }
+
+  it("lists what a branch holds by last day, and what is past its date or close to it", async () => {
+    const shop = await batchShop();
+    await receive(shop, [
+      { expiresOn: null, number: "KEEPS", pieces: 5 },
+      { expiresOn: day(200), number: "LATER", pieces: 5 },
+      { expiresOn: day(-3), number: "GONE", pieces: 5 },
+      { expiresOn: day(12), number: "SOON", pieces: 5 },
+    ]).expect(201);
+    const all = await listed(shop);
+    expect(all.map((one) => one.number)).toEqual([
+      "GONE",
+      "SOON",
+      "LATER",
+      "KEEPS",
+    ]);
+    expect(all[0]).toMatchObject({
+      branchId: shop.branchId,
+      expiresOn: day(-3),
+      onHand: "5000",
+      variantId: shop.variantId,
+    });
+    expect((await listed(shop, "&within=30")).map((one) => one.number)).toEqual(
+      ["GONE", "SOON"],
+    );
+    expect((await listed(shop, "&expired=1")).map((one) => one.number)).toEqual(
+      ["GONE"],
+    );
+    // A batch sold out is no longer held.
+    await sell(shop, "5000");
+    expect((await listed(shop)).map((one) => one.number)).not.toContain("SOON");
+    // Another business's branch opens nothing.
+    const other = await createDemoShop(opsDb);
+    expect(
+      (await ownerOf(other).get(at(shop, `/batches?branchId=${shop.branchId}`)))
+        .status,
+    ).toBe(404);
+    await ownerOf(shop).get(at(shop, "/batches")).expect(400);
+  });
+
+  it("writes off expired stock a batch at a time, once, for a manager", async () => {
+    const shop = await batchShop();
+    await receive(shop, [
+      { expiresOn: day(-1), number: "GONE", pieces: 6 },
+      { expiresOn: day(30), number: "GOOD", pieces: 6 },
+    ]).expect(201);
+    const gone = await batchId(shop, "GONE");
+    const input = {
+      batchId: gone,
+      branchId: shop.branchId,
+      id: newId(),
+      note: "Found at the back of the shelf",
+      quantity: "4000",
+    };
+    const cashier = await colleague(shop, "CASHIER");
+    const keeper = await colleague(shop, "STOCK_KEEPER");
+    expect((await cashier.as.post(at(shop, "/write-offs"), input)).status).toBe(
+      403,
+    );
+    expect((await keeper.as.post(at(shop, "/write-offs"), input)).status).toBe(
+      403,
+    );
+    // More than it holds, and a batch still good, are refused.
+    await ownerOf(shop)
+      .post(at(shop, "/write-offs"), {
+        ...input,
+        id: newId(),
+        quantity: "6001",
+      })
+      .expect(400);
+    expect(
+      (
+        await ownerOf(shop).post(at(shop, "/write-offs"), {
+          ...input,
+          batchId: await batchId(shop, "GOOD"),
+          id: newId(),
+        })
+      ).status,
+    ).toBe(409);
+    expect(await held(shop)).toMatchObject({ onHand: 12_000n });
+
+    const done = await ownerOf(shop)
+      .post(at(shop, "/write-offs"), input)
+      .expect(201);
+    expect(done.body).toEqual({ onHand: "2000" });
+    // Sent again, it is the same write-off.
+    await ownerOf(shop).post(at(shop, "/write-offs"), input).expect(201);
+    expect(await held(shop)).toEqual({
+      batches: { GONE: 2000n, GOOD: 6000n },
+      onHand: 8000n,
+    });
+    expect(await movementsOf(shop, input.id)).toEqual([
+      ["EXPIRY_WRITE_OFF", "GONE", -4000n],
+    ]);
+    const audit = await opsDb.auditEvent.findFirst({
+      where: { action: "stock.written_off", businessId: shop.businessId },
+    });
+    expect(audit).not.toBeNull();
+  });
+
+  it("puts a wrong last day right, which changes what sells first and nothing already sold", async () => {
+    const shop = await batchShop();
+    await receive(shop, [
+      { expiresOn: day(20), number: "A", pieces: 5 },
+      { expiresOn: day(40), number: "B", pieces: 5 },
+    ]).expect(201);
+    const before = await sell(shop, "2000");
+    expect(await takenFor(shop, before.lines[0]?.id ?? "")).toEqual([
+      ["A", 2000n],
+    ]);
+
+    // B's date was typed wrongly: it is the one that goes first.
+    const b = await batchId(shop, "B");
+    const cashier = await colleague(shop, "CASHIER");
+    expect(
+      (await cashier.as.put(at(shop, `/batches/${b}`), { expiresOn: day(5) }))
+        .status,
+    ).toBe(403);
+    await ownerOf(shop)
+      .put(at(shop, `/batches/${b}`), { expiresOn: "soon" })
+      .expect(400);
+    const fixed = await ownerOf(shop)
+      .put(at(shop, `/batches/${b}`), { expiresOn: day(5) })
+      .expect(200);
+    expect(fixed.body).toEqual({ expiresOn: day(5) });
+    const after = await sell(shop, "2000");
+    expect(await takenFor(shop, after.lines[0]?.id ?? "")).toEqual([
+      ["B", 2000n],
+    ]);
+    expect(await takenFor(shop, before.lines[0]?.id ?? "")).toEqual([
+      ["A", 2000n],
+    ]);
+    const audit = await opsDb.auditEvent.findFirstOrThrow({
+      where: { action: "batch.expiry_corrected", resourceId: b },
+    });
+    expect([audit.before, audit.after]).toEqual([
+      { expiresOn: day(40) },
+      { expiresOn: day(5) },
+    ]);
+    expect(
+      (
+        await ownerOf(shop).put(at(shop, `/batches/${newId()}`), {
+          expiresOn: null,
+        })
+      ).status,
+    ).toBe(404);
+  });
+
+  it("changes one batch by hand, and never below what it holds", async () => {
+    const shop = await batchShop();
+    await receive(shop, [
+      { expiresOn: day(30), number: "A", pieces: 5 },
+    ]).expect(201);
+    const a = await batchId(shop, "A");
+    const adjust = (change: object) =>
+      ownerOf(shop).post(at(shop, "/adjustments"), {
+        batchId: a,
+        branchId: shop.branchId,
+        id: newId(),
+        note: null,
+        quantity: "-2000",
+        reason: "DAMAGE",
+        variantId: shop.variantId,
+        ...change,
+      });
+    await adjust({}).expect(201);
+    expect(await held(shop)).toEqual({ batches: { A: 3000n }, onHand: 3000n });
+    await adjust({ quantity: "-3001" }).expect(400);
+    // A batch of something else is not this variant's.
+    const other = await batchShop();
+    await receive(other, [{ expiresOn: null, number: "Z", pieces: 1 }]).expect(
+      201,
+    );
+    await adjust({ batchId: await batchId(other, "Z") }).expect(400);
+    expect(await held(shop)).toEqual({ batches: { A: 3000n }, onHand: 3000n });
+  });
+
+  it("says who bought a batch, with the customer where the sale has one and the reader may see customers", async () => {
+    const shop = await batchShop();
+    await receive(shop, [
+      { expiresOn: day(30), number: "RECALL", pieces: 10 },
+    ]).expect(201);
+    const customerId = newId();
+    await withTenant(shop.businessId, (tx) =>
+      tx.customer.create({
+        data: {
+          businessId: shop.businessId,
+          id: customerId,
+          name: "Kwame Mensah",
+          phone: "+233201234567",
+        },
+      }),
+    );
+    const walkIn = await sell(shop, "2000");
+    const named = await sell(shop, "3000", "1000", customerId);
+    const id = await batchId(shop, "RECALL");
+    const buyers = async (who: ReturnType<typeof ownerOf>) =>
+      (
+        (await who.get(at(shop, `/batches/${id}/buyers`)).expect(200)).body as {
+          buyers: BatchBuyerRow[];
+        }
+      ).buyers;
+    expect(await buyers(ownerOf(shop))).toMatchObject([
+      {
+        customer: { name: "Kwame Mensah", phone: "020 123 4567" },
+        quantity: "3000",
+        sale: { id: named.saleId, number: named.number },
+      },
+      { customer: null, quantity: "2000", sale: { id: walkIn.saleId } },
+    ]);
+    // A stock keeper sees the sales, not who the customers are.
+    const keeper = await colleague(shop, "STOCK_KEEPER");
+    expect((await buyers(keeper.as)).map((one) => one.customer)).toEqual([
+      null,
+      null,
+    ]);
+    expect(
+      (await ownerOf(shop).get(at(shop, `/batches/${newId()}/buyers`))).status,
+    ).toBe(404);
+  });
+});
+
+describe("stock past its date at the counter", () => {
+  it("is told to a counter that asks before it sells", async () => {
+    const shop = await batchShop();
+    await receive(shop, [
+      { expiresOn: day(-1), number: "GONE", pieces: 5 },
+      { expiresOn: day(30), number: "GOOD", pieces: 2 },
+    ]).expect(201);
+    const check = async (quantity: string) =>
+      (
+        (
+          await ownerOf(shop)
+            .post("/sales/expiry-check", {
+              lines: [{ quantity, variantId: shop.variantId }],
+            })
+            .expect(200)
+        ).body as { expired: string[] }
+      ).expired;
+    expect(await check("2000")).toEqual([]);
+    expect(await check("2001")).toEqual([shop.variantId]);
+    // A product that tracks no batches never has any.
+    const plain = await createDemoShop(opsDb);
+    const none = await ownerOf(plain)
+      .post("/sales/expiry-check", {
+        lines: [{ quantity: "99000", variantId: plain.variantId }],
+      })
+      .expect(200);
+    expect(none.body).toEqual({ expired: [] });
+    await ownerOf(shop).post("/sales/expiry-check", { lines: [] }).expect(400);
+  });
+
+  it("stops a cashier's mobile money sale online, and lets a manager's through", async () => {
+    const shop = await batchShop();
+    await receive(shop, [
+      { expiresOn: day(-1), number: "GONE", pieces: 5 },
+    ]).expect(201);
+    const person = await signedUp(app);
+    const cashier = newId();
+    await opsDb.membership.create({
+      data: {
+        businessId: shop.businessId,
+        id: cashier,
+        name: "Esi",
+        personId: person.personId,
+        role: "CASHIER",
+      },
+    });
+    const digital = (staffId?: string) => ({
+      customerId: null,
+      kind: "BASKET",
+      lines: [
+        {
+          count: "2000",
+          discount: "0",
+          factor: "1000",
+          id: newId(),
+          lineTotal: "9000",
+          name: "Milo 400g",
+          unitId: shop.variantId,
+          unitPrice: "4500",
+          variantId: shop.variantId,
+        },
+      ],
+      note: null,
+      number: `B7-${String(900_000 + ++seq)}`,
+      overrideId: null,
+      saleId: newId(),
+      sellAnyway: false,
+      ...(staffId ? { staffId } : {}),
+      tenders: [{ amount: "9000", id: newId(), method: "QR", reference: null }],
+      total: "9000",
+    });
+    const refused = await ownerOf(shop).post(
+      "/sales/digital",
+      digital(cashier),
+    );
+    expect([refused.status, (refused.body as { code: string }).code]).toEqual([
+      409,
+      "EXPIRED_STOCK",
+    ]);
+    expect(await withTenant(shop.businessId, (tx) => tx.sale.count())).toBe(0);
+    // The owner sells it on their own word; the sale will say what it took.
+    await ownerOf(shop).post("/sales/digital", digital()).expect(201);
   });
 });

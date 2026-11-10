@@ -344,8 +344,31 @@ export const adjustStock = (
     if (variant?.product.kind !== "STOCKED")
       throw new AppError("VALIDATION_FAILED", "not counted stock");
 
+    // A change to one batch: it must be this variant's, and a batch never
+    // holds less than nothing.
+    if (input.batchId) {
+      const batch = await tx.batch.findFirst({
+        select: { id: true },
+        where: { businessId, id: input.batchId, variantId },
+      });
+      if (!batch) throw new AppError("VALIDATION_FAILED", "not its batch");
+      const held = await tx.stockBatchPosition.findUnique({
+        select: { onHand: true },
+        where: {
+          businessId_branchId_batchId: {
+            batchId: input.batchId,
+            branchId,
+            businessId,
+          },
+        },
+      });
+      if ((held?.onHand ?? 0n) + input.quantity < 0n)
+        throw new AppError("VALIDATION_FAILED", "more than the batch holds");
+    }
+
     const now = new Date();
     const moved = await moveStock(tx, {
+      batchId: input.batchId,
       branchId,
       businessId,
       occurredAt: now,

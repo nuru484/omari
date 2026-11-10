@@ -1,5 +1,6 @@
 import {
   AppError,
+  can,
   checkDigitalSale,
   type DigitalSaleRecord,
   discountNeedsApproval,
@@ -16,7 +17,7 @@ import { writeAudit } from "../../platform/audit";
 import { isUniqueViolation, withTenant } from "../../platform/db";
 import { setting } from "../../platform/settings";
 import { resolveCustomer } from "../customers";
-import { holdStock } from "../stock";
+import { holdStock, wouldSellExpired } from "../stock";
 import { businessDate } from "./domain/business-date";
 import { approved, variantsOf } from "./record-sale.usecase";
 import { sellerOf } from "./seller";
@@ -137,11 +138,26 @@ export async function createDigitalSale(
           settings?.discountLimitBp ?? 500,
         ),
       );
-      if (
-        over &&
-        !(await approved(tx, businessId, record, seller.membershipId, now))
-      )
-        flags.add("DISCOUNT_UNAPPROVED");
+      // Online, someone who cannot approve an override may not sell stock
+      // past its date alone (design 7.6): a manager's PIN lets it through.
+      let stale = false;
+      if (!can(seller.role, "sale.approve_override"))
+        for (const line of lines) {
+          if (known.get(line.variantId)?.product.kind !== "STOCKED") continue;
+          stale ||= await wouldSellExpired(
+            tx,
+            { branchId, businessId, variantId: line.variantId },
+            line.amounts.baseQuantity,
+            now,
+          );
+        }
+      // One approval covers the sale, whatever it was needed for.
+      const cleared =
+        (over || stale) &&
+        (await approved(tx, businessId, record, seller.membershipId, now));
+      if (stale && !cleared)
+        throw new AppError("EXPIRED_STOCK", `sale ${record.saleId}`);
+      if (over && !cleared) flags.add("DISCOUNT_UNAPPROVED");
 
       // The sale first, then its holds, which point at it. Positions are
       // taken in one order, like everything that touches stock.
