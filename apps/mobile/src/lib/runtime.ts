@@ -17,6 +17,7 @@ import { type Api, createApi } from "./api";
 import type { Db } from "./db/db";
 import { openDb } from "./db/expo";
 import { getMeta, setMeta } from "./db/schema";
+import { createCatalogue } from "./catalogue";
 import { createManage } from "./manage";
 import { createOnboarding, placeFor } from "./onboarding";
 import { checkRelease, type Release } from "./release";
@@ -139,6 +140,7 @@ export const api: Api = {
 
 export const onboarding = createOnboarding(session);
 export const manage = createManage(session);
+export const catalogue = createCatalogue(session);
 
 const DEVICE_ITEM = "device";
 

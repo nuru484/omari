@@ -166,12 +166,12 @@ This applies to **every** item in this plan. An item is not done until all of it
 **Goal:** a merchant's products and stock are in Omari and on the phone, and every stock change can explain itself.
 
 ### 2.1 Catalogue
-- [ ] `product`, `variant`, `selling_unit`, prices with history, branch override, categories
-- [ ] Kinds `STOCKED`, `UNTRACKED` now, `RECIPE` arrives in 5.4. Do not build recipe logic here
-- [ ] Barcodes per selling unit, unique per business
-- [ ] Product images: upload, resize with `sharp`, public prefix, off on mobile data by default
-- [ ] Archive, never delete, once referenced
-- [ ] Add and edit on phone and web
+- [x] `product`, `variant`, `selling_unit`, prices with history, branch override, categories. A product has variants; each variant has a base unit and the units it is sold in, each with a factor in thousandths of the base unit, a price and an optional barcode. A change replaces the product from the version it was read at and loses to a change made since. Every price a unit has had is in `selling_unit_price` (append-only), a branch's own price in `branch_price_override`. Categories keep the business's own order. The one price a variant had in the walking skeleton moved onto a unit of one piece, and the phone is sent the smallest unit's price until sync carries units (2.4)
+- [x] Kinds `STOCKED`, `UNTRACKED` now, `RECIPE` arrives in 5.4. Do not build recipe logic here. The API refuses any other kind
+- [x] Barcodes per selling unit, unique per business: among active units, by a partial unique index, with a refusal that names the product already holding it. A product may move its own barcode between its units in one change
+- [~] Product images: upload, resize with `sharp`, public prefix, off on mobile data by default. A picture is read by what its bytes are, scanned, turned upright, shrunk to 640 pixels and kept as WebP under a random public address served by the API; the public R2 prefix is 9.0. The phone's setting to skip pictures on mobile data belongs with the phone's own catalogue (2.4)
+- [x] Archive, never delete, once referenced. Nothing in the catalogue is deleted at all: a product is archived and brought back, and a variant or unit a change leaves out is archived. An archived product keeps its barcodes
+- [~] Add and edit on phone and web. Web: Products, Product record, Product form and Categories (UI-SPEC items 77 to 80) at `/app/b/<business>/products`, walked at 1440, 1024, 768, 390 and 344 with the longest names (10 Nov 2026); categories reorder with Move up and Move down in place of dragging. Phone: Products, Product record and one form for the product, its variants and what each is sold as (items 63 to 67), online, with the form's rules shared with the web in `packages/core`; `catalogue/phone.e2e.test.ts` runs the phone's code against the API. The scan button and category filter on the phone come with the scanner and the phone's own catalogue (2.2, 2.4); stock per branch and cost on the record come with 2.3. Open: the walk on a real phone **(owner walks)**
 
 ### 2.2 Import
 - [ ] CSV template, preview with row-level errors, then commit, on web

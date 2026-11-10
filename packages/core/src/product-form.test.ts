@@ -1,5 +1,8 @@
-import { newId, type ProductView } from "@omari/core";
 import { describe, expect, it } from "vitest";
+
+import type { ProductView } from "./catalogue";
+
+import { newId } from "./codes";
 
 import {
   draftOf,

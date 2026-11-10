@@ -61,6 +61,12 @@ const MANAGE: {
   title: string;
 }[] = [
   {
+    detail: "Add what you sell, set prices and barcodes",
+    href: "/manage/products",
+    permission: "catalogue.manage",
+    title: "Products",
+  },
+  {
     detail: "Invite people, change what they can do, reset a PIN",
     href: "/manage/staff",
     permission: "staff.manage",

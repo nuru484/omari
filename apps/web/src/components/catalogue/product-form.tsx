@@ -1,10 +1,19 @@
 "use client";
 
 import {
+  draftOf,
+  emptyDraft,
   type MembershipView,
+  newUnit,
+  newVariant,
   PRODUCT_KINDS,
+  type ProductDraft,
+  type ProductFormProblems as Problems,
   type ProductView,
+  readDraft,
+  type UnitDraft,
   unitExample,
+  type VariantDraft,
 } from "@omari/core";
 import { useRouter } from "next/navigation";
 import { type SubmitEvent, useId, useState } from "react";
@@ -26,17 +35,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import {
-  draftOf,
-  emptyDraft,
-  newUnit,
-  newVariant,
-  type Problems,
-  type ProductDraft,
-  readDraft,
-  type UnitDraft,
-  type VariantDraft,
-} from "@/lib/product-form";
 import {
   useCategoriesQuery,
   useProductQuery,

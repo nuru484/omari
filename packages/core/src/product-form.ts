@@ -1,13 +1,15 @@
+import { z } from "zod";
+
+import { Money, Quantity } from "./amounts";
 import {
   BASE_FACTOR,
-  Money,
   type ProductKind,
   type ProductView,
-  Quantity,
   zProductInput,
-} from "@omari/core";
+} from "./catalogue";
 
-import type { ProductBody } from "@/redux/catalogue-api";
+/** A product as a form sends it: amounts as digits, in pesewas and thousandths. */
+export type ProductBody = z.input<typeof zProductInput>;
 
 /** A selling unit as it is typed: every field a string until the form is checked. */
 export interface UnitDraft {
@@ -90,7 +92,7 @@ export const draftOf = (product: ProductView): ProductDraft => ({
 });
 
 /** Where a problem sits: a field of the product, of a variant, or of a unit. */
-export type Problems = Record<string, string>;
+export type ProductFormProblems = Record<string, string>;
 
 const typed = (read: () => bigint): null | string => {
   try {
@@ -106,8 +108,10 @@ const typed = (read: () => bigint): null | string => {
  */
 export function readDraft(
   draft: ProductDraft,
-): { body: ProductBody; ok: true } | { ok: false; problems: Problems } {
-  const problems: Problems = {};
+):
+  | { body: ProductBody; ok: true }
+  | { ok: false; problems: ProductFormProblems } {
+  const problems: ProductFormProblems = {};
   const several = draft.variants.length > 1;
   const variants = draft.variants.map((variant, v) => {
     const at = `v${String(v)}`;

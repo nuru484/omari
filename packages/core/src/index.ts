@@ -80,6 +80,18 @@ export {
   zLegalPublish,
 } from "./legal";
 export {
+  draftOf,
+  emptyDraft,
+  newUnit,
+  newVariant,
+  type ProductBody,
+  type ProductDraft,
+  type ProductFormProblems,
+  readDraft,
+  type UnitDraft,
+  type VariantDraft,
+} from "./product-form";
+export {
   type ApplicationFacts,
   BUSINESS_CATEGORIES,
   BUSINESS_REGISTRATIONS,

@@ -56,6 +56,9 @@ const COUNTER = ["index", "sell", "sales", "pay/[id]", "update"];
 // person is the one active on the phone: a colleague who took it over by
 // their own PIN sells, and manages nothing.
 const MANAGING = [
+  "manage/products",
+  "manage/product",
+  "manage/product-edit",
   "manage/staff",
   "manage/invite",
   "manage/member",

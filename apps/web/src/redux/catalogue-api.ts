@@ -2,31 +2,12 @@ import type {
   CatalogueStatus,
   CategoryView,
   PriceChangeView,
+  ProductBody,
   ProductRow,
   ProductView,
 } from "@omari/core";
 
 import { apiSlice } from "./api-slice";
-
-/** A product as its form sends it: amounts as digits, in pesewas and thousandths. */
-export interface ProductBody {
-  categoryId: null | string;
-  kind: ProductView["kind"];
-  name: string;
-  tracksBatches: boolean;
-  variants: {
-    baseUnit: string;
-    id?: string;
-    name: null | string;
-    units: {
-      barcode: null | string;
-      factor: string;
-      id?: string;
-      name: string;
-      price: string;
-    }[];
-  }[];
-}
 
 export interface ProductFilter {
   after?: string;
