@@ -197,6 +197,8 @@ enum OtpPurpose {
   SIGN_IN
   PASSWORD_RESET
   STEP_UP
+  /// Proves a payout wallet's number belongs to whoever is applying.
+  WALLET
 }
 
 /// The global login: one per phone number (design 7.1). Memberships connect
@@ -211,6 +213,7 @@ model Person {
   credential     PersonCredential?
   deviceSessions DeviceSession[]
   webSessions    WebSession[]
+  memberships    Membership[]
 
   @@map("person")
 }
@@ -301,24 +304,160 @@ model LoginAttempt {
   @@map("login_attempt")
 }
 
-/// The tenant. Its id is the business_id every tenant table carries.
-model Business {
-  id           String         @id @db.Uuid
-  name         String         @db.VarChar(120)
-  /// Seven digits, the last a Luhn check digit (design 4.7).
-  merchantCode String         @unique @map("merchant_code") @db.Char(7)
-  status       BusinessStatus @default(DRAFT)
-  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+enum BusinessCategory {
+  RETAIL
+  PHARMACY
+  MARKET
+  FOOD
+  OTHER
+}
 
-  branches Branch[]
+enum BusinessRegistration {
+  REGISTERED
+  INFORMAL
+}
+
+/// Fixed roles (design A5). The catalogue of what each may do is in code.
+enum MemberRole {
+  OWNER
+  MANAGER
+  CASHIER
+  STOCK_KEEPER
+}
+
+enum DocumentKind {
+  GHANA_CARD_FRONT
+  GHANA_CARD_BACK
+  SELFIE
+  CERTIFICATE
+  TRADING_PLACE
+}
+
+/// The tenant. Its id is the business_id every tenant table carries. A
+/// trigger allows only the status moves of design 4.6.
+model Business {
+  id           String               @id @db.Uuid
+  name         String               @db.VarChar(120)
+  /// Seven digits, the last a Luhn check digit (design 4.7).
+  merchantCode String               @unique @map("merchant_code") @db.Char(7)
+  status       BusinessStatus       @default(DRAFT)
+  category     BusinessCategory     @default(OTHER)
+  registration BusinessRegistration @default(INFORMAL)
+  tin          String?              @db.VarChar(20)
+  version      Int                  @default(1)
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branches         Branch[]
+  memberships      Membership[]
+  verificationCase VerificationCase?
+  settings         BusinessSettings?
 
   @@map("business")
 }
 
+/// Connects a person to a business with one role. A partial unique index in
+/// the migration allows one OWNER per business. A second policy lets a
+/// person read their own rows across businesses (design 3.6).
+model Membership {
+  businessId String     @map("business_id") @db.Uuid
+  id         String     @db.Uuid
+  personId   String     @map("person_id") @db.Uuid
+  role       MemberRole
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  person   Person   @relation(fields: [personId], references: [id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@unique([businessId, personId])
+  @@index([personId])
+  @@map("membership")
+}
+
+/// A business's application to use Omari: one per business, kept for good.
+model VerificationCase {
+  businessId       String        @id @map("business_id") @db.Uuid
+  /// AES-256-GCM, bound to this business (design 6.13). Never logged.
+  ghanaCardEnc     String?       @map("ghana_card_enc") @db.VarChar(200)
+  walletMsisdn     String?       @map("wallet_msisdn") @db.VarChar(16)
+  walletNetwork    PayerNetwork? @map("wallet_network")
+  /// When the code texted to the wallet's number came back.
+  walletVerifiedAt DateTime?     @map("wallet_verified_at") @db.Timestamptz(6)
+  termsVersion     String?       @map("terms_version") @db.VarChar(20)
+  termsAcceptedAt  DateTime?     @map("terms_accepted_at") @db.Timestamptz(6)
+  submissions      Int           @default(0)
+  submittedAt      DateTime?     @map("submitted_at") @db.Timestamptz(6)
+  decidedAt        DateTime?     @map("decided_at") @db.Timestamptz(6)
+  /// What the reviewer asked for, or why the application was not approved.
+  reviewNote       String?       @map("review_note") @db.VarChar(500)
+  /// The steps reopened to the owner while more information is needed.
+  reopenedSteps    String[]      @default([]) @map("reopened_steps")
+
+  business  Business               @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  documents VerificationDocument[]
+  checks    VerificationCheck[]
+
+  @@map("verification_case")
+}
+
+/// A file of an application. A replaced file keeps its row and its bytes:
+/// every submission is kept (design 7.2).
+model VerificationDocument {
+  businessId  String       @map("business_id") @db.Uuid
+  id          String       @db.Uuid
+  kind        DocumentKind
+  /// <business id>/verification/<id>.<ext> in private storage.
+  storageKey  String       @map("storage_key") @db.VarChar(120)
+  contentType String       @map("content_type") @db.VarChar(40)
+  size        Int
+  sha256      String       @db.Char(64)
+  uploadedBy  String       @map("uploaded_by") @db.Uuid
+  uploadedAt  DateTime     @default(now()) @map("uploaded_at") @db.Timestamptz(6)
+  replacedAt  DateTime?    @map("replaced_at") @db.Timestamptz(6)
+
+  case VerificationCase @relation(fields: [businessId], references: [businessId], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, kind])
+  @@map("verification_document")
+}
+
+/// One finding about an application, by the system or an operator. Append-only.
+model VerificationCheck {
+  businessId String   @map("business_id") @db.Uuid
+  id         String   @db.Uuid
+  kind       String   @db.VarChar(40)
+  passed     Boolean
+  detail     String?  @db.VarChar(200)
+  /// The operator who checked; null when the system did.
+  checkedBy  String?  @map("checked_by") @db.Uuid
+  checkedAt  DateTime @default(now()) @map("checked_at") @db.Timestamptz(6)
+
+  case VerificationCase @relation(fields: [businessId], references: [businessId], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@map("verification_check")
+}
+
+/// What a business may change about how Omari works for it (design 6.1).
+model BusinessSettings {
+  businessId        String   @id @map("business_id") @db.Uuid
+  /// How long a phone may sell without reaching the server (design 6.2).
+  offlineWindowDays Int      @default(7) @map("offline_window_days")
+  updatedAt         DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  @@map("business_settings")
+}
+
 model Branch {
-  businessId String @map("business_id") @db.Uuid
-  id         String @db.Uuid
-  name       String @db.VarChar(120)
+  businessId     String  @map("business_id") @db.Uuid
+  id             String  @db.Uuid
+  name           String  @db.VarChar(120)
+  location       String? @db.VarChar(200)
+  /// GhanaPost digital address, where the owner has one.
+  digitalAddress String? @map("digital_address") @db.VarChar(16)
 
   business       Business        @relation(fields: [businessId], references: [id], onDelete: Restrict)
   devices        Device[]

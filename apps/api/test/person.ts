@@ -1,0 +1,73 @@
+import type { AppSession } from "@omari/core";
+import type { Express } from "express";
+
+import { randomInt, randomUUID } from "node:crypto";
+import request from "supertest";
+
+import { sentSms } from "../src/platform/sms";
+
+export const newPhone = (): string =>
+  `+2332${String(randomInt(10 ** 8)).padStart(8, "0")}`;
+
+/** The last six-digit code texted to a number. */
+export function lastCode(phone: string): string {
+  const text = sentSms.filter((sms) => sms.to === phone).at(-1)?.text ?? "";
+  const code = /\d{6}/.exec(text)?.[0];
+  if (!code) throw new Error(`no code was texted to ${phone}`);
+  return code;
+}
+
+export const wrongCode = (code: string): string =>
+  code === "000000" ? "000001" : "000000";
+
+export interface TestPerson {
+  /** Requests as this person, from their own address. */
+  as: ReturnType<typeof caller>;
+  personId: string;
+  phone: string;
+  session: AppSession;
+}
+
+/**
+ * Sends requests from one address with one set of headers, so the per-IP
+ * limits of one test never meet another's.
+ */
+export function caller(app: Express, headers: Record<string, string> = {}) {
+  const ip = `10.${String(randomInt(256))}.${String(randomInt(256))}.${String(randomInt(1, 255))}`;
+  const send = (method: "get" | "post" | "put", path: string) =>
+    request(app)[method](`/v1${path}`).set("X-Forwarded-For", ip).set(headers);
+  return {
+    get: (path: string) => send("get", path),
+    ip,
+    post: (path: string, body?: object) => send("post", path).send(body),
+    put: (path: string, body?: object) => send("put", path).send(body),
+    /** Sends a file as the request body. */
+    upload: (path: string, bytes: Buffer, type = "image/jpeg") =>
+      send("put", path).set("Content-Type", type).send(bytes),
+  };
+}
+
+/** A person signed up through the API, on one phone. */
+export async function signedUp(app: Express): Promise<TestPerson> {
+  const phone = newPhone();
+  const installationId = randomUUID();
+  const anyone = caller(app);
+  await anyone
+    .post("/auth/otp", { installationId, phone, purpose: "SIGN_UP" })
+    .expect(202);
+  const response = await anyone
+    .post("/auth/sign-up", {
+      code: lastCode(phone),
+      installationId,
+      password: "kofi1234",
+      phone,
+    })
+    .expect(201);
+  const session = response.body as AppSession;
+  return {
+    as: caller(app, { Authorization: `Bearer ${session.accessToken}` }),
+    personId: session.person.id,
+    phone,
+    session,
+  };
+}

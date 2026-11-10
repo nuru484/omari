@@ -3,6 +3,7 @@ import { AppError, newId, type PayerNetwork, type PayView } from "@omari/core";
 import { env } from "../../platform/config";
 import { isUniqueViolation, withTenant } from "../../platform/db";
 import { reportError } from "../../platform/logging";
+import { readBusiness } from "../businesses";
 import { charge, PROVIDER } from "./infra/memory-provider";
 import { readPayment, scopeOfToken } from "./pay-view.usecase";
 
@@ -26,6 +27,10 @@ export async function startAttempt(
   const { businessId, saleId } = await scopeOfToken(payToken);
 
   const attempt = await withTenant(businessId, async (tx) => {
+    // INV-15: a business suspended after the sale was made takes no payment.
+    const business = await readBusiness(tx, businessId);
+    if (business.status !== "APPROVED")
+      throw new AppError("SALE_NOT_PAYABLE", `business is ${business.status}`);
     const payment = await readPayment(tx, saleId);
     if (!payment) throw new AppError("NOT_FOUND", "sale takes no payment");
     const { state } = payment.view;

@@ -60,7 +60,7 @@ function phone(options: { baseUrl?: string } = {}) {
   const clock = { ahead: 0 };
   const calls: string[] = [];
   const installationId = randomUUID();
-  const make = (url: string) =>
+  const make = (url: string, timeoutMs = 15_000) =>
     createSession({
       api: createApi({
         appVersion: "0.1.0",
@@ -71,7 +71,7 @@ function phone(options: { baseUrl?: string } = {}) {
           headers.set("X-Forwarded-For", ip);
           return fetch(input, { ...init, headers });
         },
-        timeoutMs: 2_000,
+        timeoutMs,
       }),
       installationId: () => Promise.resolve(installationId),
       now: () => Date.now() + clock.ahead,
@@ -81,7 +81,7 @@ function phone(options: { baseUrl?: string } = {}) {
     calls,
     clock,
     /** The same phone with no network: nothing listens at this address. */
-    offline: () => make("http://127.0.0.1:9"),
+    offline: () => make("http://127.0.0.1:9", 500),
     session: make(options.baseUrl ?? baseUrl),
     /** The app restarted: a new session object over the same secure store. */
     restart: () => make(options.baseUrl ?? baseUrl),

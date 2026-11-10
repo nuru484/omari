@@ -16,6 +16,14 @@ export const ERRORS = {
     message: "A payment is already in progress. Wait for it to finish.",
     status: 409,
   },
+  APPLICATION_INCOMPLETE: {
+    message: "Finish every step before you send your application.",
+    status: 422,
+  },
+  APPLICATION_LOCKED: {
+    message: "Your application is being reviewed. You cannot change it now.",
+    status: 409,
+  },
   BUSINESS_NOT_APPROVED: {
     message: "Your business is not approved yet.",
     status: 403,
@@ -35,6 +43,10 @@ export const ERRORS = {
   DEVICE_REVOKED: {
     message: "This phone has been removed from the business.",
     status: 403,
+  },
+  FILE_REJECTED: {
+    message: "This file cannot be used. Take the photo again.",
+    status: 422,
   },
   FORBIDDEN: { message: "You do not have permission to do this.", status: 403 },
   CSRF_FAILED: {

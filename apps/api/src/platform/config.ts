@@ -11,6 +11,16 @@ const Env = z.object({
   /** Signs access tokens and derives CSRF tokens. Rotating it signs everyone out. */
   AUTH_SECRET: z.string().min(32),
   DATABASE_URL: z.url(),
+  /**
+   * Seals fields such as the Ghana Card number: 32 random bytes in base64
+   * (openssl rand -base64 32). Losing it loses those fields.
+   */
+  FIELD_ENCRYPTION_KEY: z
+    .string()
+    .refine(
+      (value) => Buffer.from(value, "base64").length === 32,
+      "FIELD_ENCRYPTION_KEY must be 32 bytes in base64",
+    ),
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .default("info"),
@@ -31,6 +41,8 @@ const Env = z.object({
   REDIS_URL: z.url(),
   /** Read by Sentry with SENTRY_ENVIRONMENT and SENTRY_RELEASE. Unset turns it off. */
   SENTRY_DSN: optional(z.url()),
+  /** Where private files are kept on this machine, relative to the API. */
+  STORAGE_DIR: z.string().min(1).default(".storage"),
   /** Proxy hops in front of the API, so req.ip is the client's address. */
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
 });

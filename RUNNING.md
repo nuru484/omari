@@ -30,6 +30,16 @@ npm run worker                           # outbox relay and scheduled jobs
 
 `AUTH_SECRET` in `.env` signs access tokens and derives CSRF tokens. Each environment has its own value of at least 32 characters (`openssl rand -base64 48`); changing it signs everyone out.
 
+`FIELD_ENCRYPTION_KEY` seals the Ghana Card number in the database: 32 random bytes in base64 (`openssl rand -base64 32`), its own value in each environment. Without it those fields cannot be read, so it is backed up apart from the database. Verification documents are kept on this machine under `apps/api/.storage` (`STORAGE_DIR`) until a private bucket replaces it at deployment.
+
+Until the operator console exists (build plan 1.4), an application sent from the app is decided from the terminal. Each command acts on the application sent most recently:
+
+```bash
+npm run review -w @omari/api -- approve
+npm run review -w @omari/api -- more SELFIE,WALLET "The selfie is too dark. Take it again in daylight."
+npm run review -w @omari/api -- reject "The Ghana Card does not match the selfie."
+```
+
 There is no SMS provider yet (build plan 6.4). Locally the API prints each text message, sign-in codes included, to its own terminal as `[sms to +233...] ...`. Tests collect them in memory. Production refuses to send.
 
 `db:setup` connects with the default `psql` login, which must be a superuser on the local cluster. It is safe to run again.

@@ -1,3 +1,4 @@
+export { checkOtp, issueOtp, otpError } from "./otp";
 export {
   personOf,
   type PersonSession,
