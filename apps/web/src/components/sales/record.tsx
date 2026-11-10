@@ -190,17 +190,26 @@ export function SaleRecord({
           <div className="grid gap-2">
             <h2 className="type-section-title">What was sold</h2>
             {sale.kind === "AMOUNT_ONLY" ? (
-              <>
-                <p className="type-body max-w-prose [overflow-wrap:anywhere]">
-                  {sale.note ?? "An amount with no items."}
-                </p>
-                <p className="type-help">
-                  A quick sale: it took nothing from stock.
-                </p>
-              </>
-            ) : (
+              <p className="type-body max-w-prose [overflow-wrap:anywhere]">
+                {sale.note ?? "A quick sale: an amount with no items."}
+              </p>
+            ) : null}
+            {sale.lines.length > 0 ? (
               <Lines sale={sale} />
+            ) : (
+              <p className="type-help max-w-prose">
+                {sale.needsDetails
+                  ? "No products are attached yet, so it has taken nothing from stock. Attach them from the phone: open the sale under Sales."
+                  : "It took nothing from stock."}
+              </p>
             )}
+            {sale.details ? (
+              <p className="type-help [overflow-wrap:anywhere]">
+                Products attached {when(sale.details.at)}
+                {sale.details.by ? ` by ${sale.details.by}` : ""}. Stock left on
+                the day of the sale.
+              </p>
+            ) : null}
           </div>
           <div className="grid gap-2">
             <h2 className="type-section-title">How it was paid</h2>

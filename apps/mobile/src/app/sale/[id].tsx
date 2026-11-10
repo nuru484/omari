@@ -64,7 +64,7 @@ export default function SaleRecord() {
       ) : null}
       {record === null ? (
         <Body muted>Sold before this phone kept each sale's lines.</Body>
-      ) : record.kind === "AMOUNT_ONLY" ? (
+      ) : record.lines.length === 0 ? (
         <Body>{record.note ?? "Quick sale, no items"}</Body>
       ) : (
         record.lines.map((line) => (
@@ -99,6 +99,17 @@ export default function SaleRecord() {
           <SectionTitle>Customer</SectionTitle>
           <Body>{customer}</Body>
         </>
+      ) : null}
+      {sale.sync === "synced" &&
+      record?.kind === "AMOUNT_ONLY" &&
+      record.lines.length === 0 ? (
+        <Button
+          label="Attach products"
+          tone="secondary"
+          onPress={() => {
+            router.push(`/sale/attach?id=${sale.id}`);
+          }}
+        />
       ) : null}
       {sale.sync === "synced" && sale.payState === null ? (
         <Button

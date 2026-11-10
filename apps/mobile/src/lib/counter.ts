@@ -259,6 +259,23 @@ export const stillDue = (total: Money, tenders: readonly DraftTender[]) =>
 export const lineName = (line: { name: string; unit: string }): string =>
   `${line.name}, ${line.unit}`;
 
+/** A basket's lines as a sale records them: each with its share of every discount. */
+export const recordLines = (
+  draft: SaleDraft,
+  totals: DraftTotals = draftTotals(draft),
+): SaleRecord2Wire["lines"] =>
+  draft.lines.map((line, at) => ({
+    count: line.count,
+    discount: Money.toWire(totals.lines[at]?.discount ?? Money.of(0n)),
+    factor: line.factor,
+    id: line.id,
+    lineTotal: Money.toWire(totals.lines[at]?.total ?? Money.of(0n)),
+    name: lineName(line),
+    unitId: line.unitId,
+    unitPrice: line.unitPrice,
+    variantId: line.variantId,
+  }));
+
 /**
  * Completes the sale on this phone, online or not (design 7.10): the sale,
  * its lines and the operation that carries it to the server are saved
@@ -284,19 +301,7 @@ export async function completeSale(
     const record: SaleRecord2Wire = {
       customerId: draft.customerId,
       kind: draft.kind,
-      lines: basket
-        ? draft.lines.map((line, at) => ({
-            count: line.count,
-            discount: Money.toWire(totals.lines[at]?.discount ?? Money.of(0n)),
-            factor: line.factor,
-            id: line.id,
-            lineTotal: Money.toWire(totals.lines[at]?.total ?? Money.of(0n)),
-            name: lineName(line),
-            unitId: line.unitId,
-            unitPrice: line.unitPrice,
-            variantId: line.variantId,
-          }))
-        : [],
+      lines: basket ? recordLines(draft, totals) : [],
       note: basket ? null : draft.note.trim() || null,
       number: `${deviceCode}-${String(counter).padStart(6, "0")}`,
       overrideId: draft.override?.id ?? null,

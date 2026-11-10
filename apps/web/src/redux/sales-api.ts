@@ -76,6 +76,7 @@ export const salesApi = tagged.injectEndpoints({
         date?: string;
         flagged?: "1";
         method?: TenderMethod;
+        needsDetails?: "1";
       }
     >({
       providesTags: ["Sales"],

@@ -12,6 +12,7 @@ import {
   completeSale,
   draftTotals,
   emptyDraft,
+  saleDetail,
   writeDraft,
 } from "../../../../mobile/src/lib/counter";
 import { addCustomer } from "../../../../mobile/src/lib/customers";
@@ -32,6 +33,7 @@ import {
 import { readShop, syncNow } from "../../../../mobile/src/lib/sync";
 import { newPhone } from "../../../test/person";
 import { approvedShop, phoneAt } from "../../../test/phones";
+import { attachGap, sendAttachment } from "../../../../mobile/src/lib/attach";
 import { createApp } from "../../app";
 import { appDb, opsDb, withTenant } from "../../platform/db";
 import { mountRoutes } from "../../routes";
@@ -364,6 +366,42 @@ describe("an owner and a cashier on their phones", () => {
         }),
       ),
     ).toEqual({ balance: 0n });
+
+    // A quick sale of GHS 90.00 in the rush, with no items; later the
+    // owner says what it was: two Milo. The amount must match exactly.
+    await writeDraft(owner.db, {
+      ...emptyDraft(),
+      amount: "9000",
+      kind: "AMOUNT_ONLY",
+      note: "Rush hour",
+    });
+    const quick = await completeSale(owner.db, device.code, [
+      { amount: "9000", id: newId(), method: "CASH", reference: null },
+    ]);
+    await syncNow(owner.db, owner.api);
+    expect((await saleForReturn(owner.api, quick.id)).needsDetails).toBe(true);
+    const one = addItem(emptyDraft(), milo);
+    expect(attachGap(one, quick.total)).toBe(4500n);
+    await expect(
+      sendAttachment(owner.db, owner.api, quick.id, newId(), one),
+    ).rejects.toMatchObject({ code: "AMOUNT_MISMATCH" });
+    const two = addItem(one, milo);
+    expect(attachGap(two, quick.total)).toBe(0n);
+    const attachmentId = newId();
+    await sendAttachment(owner.db, owner.api, quick.id, attachmentId, two);
+    await sendAttachment(owner.db, owner.api, quick.id, attachmentId, two);
+    const attached = await saleForReturn(owner.api, quick.id);
+    expect(attached).toMatchObject({
+      lines: [{ count: "2000", lineTotal: "9000", name: "Milo 400g, piece" }],
+      needsDetails: false,
+      total: "9000",
+    });
+    // The phone's own copy of the sale shows the products too.
+    expect((await saleDetail(owner.db, quick.id))?.record?.lines).toHaveLength(
+      1,
+    );
+    await syncNow(owner.db, owner.api);
+    expect((await searchLocal(owner.db, "milo"))[0]?.onHand).toBe("16000");
 
     // A manager's PIN approves a discount while online; a wrong one does not.
     expect(await askOverride(owner.db, owner.api, "482915")).toMatchObject({

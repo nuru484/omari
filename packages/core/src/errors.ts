@@ -41,6 +41,10 @@ export const ERRORS = {
     message: "Your application is being reviewed. You cannot change it now.",
     status: 409,
   },
+  ATTACH_WINDOW_CLOSED: {
+    message: "It is too late to attach products to this sale.",
+    status: 409,
+  },
   BARCODE_TAKEN: {
     message: "That barcode is already on another product.",
     status: 409,

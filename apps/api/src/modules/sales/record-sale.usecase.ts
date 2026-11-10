@@ -57,6 +57,37 @@ async function approved(
 }
 
 /**
+ * The variants a sale's lines name, each with what kind of product it is.
+ * A variant or a selling unit the business does not have refuses the sale
+ * whole: a line is never recorded against goods that are not there.
+ */
+export async function variantsOf(
+  tx: Tx,
+  businessId: string,
+  saleId: string,
+  lines: readonly { unitId: null | string; variantId: string }[],
+) {
+  const variantIds = [...new Set(lines.map((line) => line.variantId))];
+  const variants = await tx.variant.findMany({
+    select: {
+      id: true,
+      product: { select: { kind: true } },
+      units: { select: { id: true } },
+    },
+    where: { businessId, id: { in: variantIds } },
+  });
+  const known = new Map(variants.map((variant) => [variant.id, variant]));
+  for (const line of lines) {
+    const variant = known.get(line.variantId);
+    if (!variant)
+      throw new AppError("NOT_FOUND", `a variant of sale ${saleId}`);
+    if (line.unitId && !variant.units.some((unit) => unit.id === line.unitId))
+      throw new AppError("NOT_FOUND", `a unit of sale ${saleId}`);
+  }
+  return known;
+}
+
+/**
  * Completes a sale the phone recorded at the counter, inside the caller's
  * transaction (design 7.9, 4.2). The phone asserts what happened: the
  * prices, discounts and tenders it took stand. The server decides what it
@@ -92,23 +123,7 @@ export async function completeSale(
   });
   if (existing) throw new SaleAlreadyRecorded();
 
-  const variantIds = [...new Set(record.lines.map((line) => line.variantId))];
-  const variants = await tx.variant.findMany({
-    select: {
-      id: true,
-      product: { select: { kind: true } },
-      units: { select: { id: true } },
-    },
-    where: { businessId, id: { in: variantIds } },
-  });
-  const known = new Map(variants.map((variant) => [variant.id, variant]));
-  for (const line of record.lines) {
-    const variant = known.get(line.variantId);
-    if (!variant)
-      throw new AppError("NOT_FOUND", `a variant of sale ${record.saleId}`);
-    if (line.unitId && !variant.units.some((unit) => unit.id === line.unitId))
-      throw new AppError("NOT_FOUND", `a unit of sale ${record.saleId}`);
-  }
+  const known = await variantsOf(tx, businessId, record.saleId, record.lines);
 
   const seller = await sellerOf(tx, device, record.staffId, vouched);
   const customerId = record.customerId

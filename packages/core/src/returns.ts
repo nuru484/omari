@@ -192,9 +192,12 @@ export function returnNeedsApproval(
   return age > input.windowDays * 24 * 60 * 60_000 || input.total > input.limit;
 }
 
-/** A sale as the server shows it, as far as returning it goes: wire strings. */
+/**
+ * A sale as the server shows it, as far as returning it goes: wire
+ * strings. One with no lines is an amount alone that nobody has attached
+ * products to: it comes back whole.
+ */
 export interface ReturnableSale {
-  kind: "AMOUNT_ONLY" | "BASKET";
   lines: readonly {
     count: string;
     id: string;
@@ -218,7 +221,7 @@ export function returnWorth(
   method: Exclude<RefundMethod, "CREDIT_REDUCTION">,
 ): { refunds: { amount: Money; method: RefundMethod }[]; total: Money } {
   const total =
-    sale.kind === "AMOUNT_ONLY"
+    sale.lines.length === 0
       ? Money.of(
           BigInt(sale.total) -
             sale.returns.reduce((sum, one) => sum + BigInt(one.total), 0n),
@@ -256,7 +259,7 @@ export const canStillReturn = (
   sale: Omit<ReturnableSale, "refundRoom"> & { status: string },
 ): boolean =>
   sale.status === "COMPLETED" &&
-  (sale.kind === "AMOUNT_ONLY"
+  (sale.lines.length === 0
     ? sale.returns.length === 0 && sale.total !== "0"
     : sale.lines.some((line) => BigInt(line.returned) < BigInt(line.count)));
 

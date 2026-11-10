@@ -148,6 +148,10 @@ export {
   type SaleRecord2,
   type SaleRecord2Wire,
   upgradeSaleRecord,
+  type AttachInput,
+  type AttachInputWire,
+  checkAttachment,
+  zAttachInput,
   zSaleRecord2,
 } from "./sale-record";
 export {

@@ -1,4 +1,5 @@
 import {
+  zAttachInput,
   zDigitalSale,
   zId,
   zOverrideRequest,
@@ -14,6 +15,7 @@ import { personOf, requirePerson } from "../identity";
 
 import { deviceOf, requireDevice } from "../devices";
 import { requireCurrentApp } from "../release";
+import { attachAtCounter, attachByMember } from "./attach-details.usecase";
 import { createDigitalSale } from "./create-digital-sale.usecase";
 import { giveOverride } from "./override.usecase";
 import {
@@ -30,6 +32,7 @@ const zSale = z.strictObject({ businessId: zId, saleId: zId });
 const zCounterSale = z.strictObject({ saleId: zId });
 /** A return from a phone also says who was active on it. */
 const zCounterReturn = zReturnInput.extend({ staffId: zId.optional() });
+const zCounterAttach = zAttachInput.extend({ staffId: zId.optional() });
 const zReceipt = z.strictObject({
   token: z.string().regex(/^[0-9A-Za-z]{22}$/),
 });
@@ -89,6 +92,18 @@ export function salesRoutes(config: { minimumAppVersion: string }): Router {
     },
   );
 
+  router.post(
+    "/sales/:saleId/details",
+    access("device"),
+    requireDevice,
+    async (req, res) => {
+      const { saleId } = zCounterSale.parse(req.params);
+      const { staffId, ...input } = zCounterAttach.parse(req.body);
+      await attachAtCounter(deviceOf(res), saleId, input, staffId);
+      res.status(204).end();
+    },
+  );
+
   const sales = "/businesses/:businessId/sales";
   const VIEW = access("sale.view_own");
   router.get(sales, VIEW, requirePerson, async (req, res) => {
@@ -119,6 +134,18 @@ export function salesRoutes(config: { minimumAppVersion: string }): Router {
       res
         .status(201)
         .json(await returnByMember(personOf(res), businessId, saleId, input));
+    },
+  );
+
+  router.post(
+    `${sales}/:saleId/details`,
+    access("sale.attach_details"),
+    requirePerson,
+    async (req, res) => {
+      const { businessId, saleId } = zSale.parse(req.params);
+      const input = zAttachInput.parse(req.body);
+      await attachByMember(personOf(res), businessId, saleId, input);
+      res.status(204).end();
     },
   );
 

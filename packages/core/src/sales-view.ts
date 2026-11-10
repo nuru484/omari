@@ -33,6 +33,8 @@ export const zSalesFilter = z.strictObject({
   flagged: z.literal("1").optional(),
   /** Only sales paid, in whole or in part, this way. */
   method: z.enum(TENDER_METHODS).optional(),
+  /** "1" lists only sales recorded as an amount that still have no products. */
+  needsDetails: z.literal("1").optional(),
 });
 
 export const zSummaryFilter = z.strictObject({
@@ -49,6 +51,8 @@ export interface SaleRow {
   id: string;
   kind: "AMOUNT_ONLY" | "BASKET";
   methods: TenderMethod[];
+  /** An amount alone, with no products attached yet and nothing returned. */
+  needsDetails: boolean;
   number: string;
   occurredAt: string;
   seller: null | string;
@@ -81,6 +85,8 @@ export interface SaleTenderView {
 
 /** A sale, whole. */
 export interface SaleView extends SaleRow {
+  /** When products were attached to a sale recorded as an amount, and by whom. */
+  details: { at: string; by: null | string } | null;
   lines: SaleLineView[];
   note: null | string;
   /** The path of its receipt page, to share with the customer. */

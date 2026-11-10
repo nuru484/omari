@@ -25,6 +25,7 @@ interface Session {
 }
 
 const ROW = {
+  _count: { select: { lines: true, returns: true } },
   branchId: true,
   customer: { select: { name: true } },
   flags: true,
@@ -47,6 +48,11 @@ const toRow = (sale: Kept): SaleRow => ({
   id: sale.id,
   kind: sale.kind,
   methods: [...new Set(sale.tenders.map((tender) => tender.method))],
+  needsDetails:
+    sale.kind === "AMOUNT_ONLY" &&
+    sale.status === "COMPLETED" &&
+    sale._count.lines === 0 &&
+    sale._count.returns === 0,
   number: sale.number,
   occurredAt: sale.occurredAt.toISOString(),
   seller: sale.seller
@@ -89,6 +95,7 @@ export const listSales = (
     date?: string;
     flagged?: "1";
     method?: TenderMethod;
+    needsDetails?: "1";
   },
 ): Promise<{ next: null | string; sales: SaleRow[] }> =>
   withActor(session, businessId, "sale.view_own", async (tx, actor) => {
@@ -102,6 +109,14 @@ export const listSales = (
         ...(filter.flagged ? { NOT: { flags: { isEmpty: true } } } : {}),
         ...(filter.method
           ? { tenders: { some: { method: filter.method } } }
+          : {}),
+        ...(filter.needsDetails
+          ? {
+              kind: "AMOUNT_ONLY" as const,
+              lines: { none: {} },
+              returns: { none: {} },
+              status: "COMPLETED" as const,
+            }
           : {}),
         ...(filter.after ? { id: { lt: filter.after } } : {}),
       },
@@ -122,6 +137,14 @@ async function saleWhole(
   const sale = await tx.sale.findFirst({
     select: {
       ...ROW,
+      details: {
+        select: {
+          attacher: {
+            select: { name: true, person: { select: { phone: true } } },
+          },
+          createdAt: true,
+        },
+      },
       lines: {
         include: { returned: { select: { count: true } } },
         orderBy: { id: "asc" },
@@ -136,6 +159,14 @@ async function saleWhole(
   const room = await refundRoom(tx, where.businessId, sale);
   return {
     ...toRow(sale),
+    details: sale.details
+      ? {
+          at: sale.details.createdAt.toISOString(),
+          by:
+            sale.details.attacher.name ??
+            localPhone(sale.details.attacher.person.phone),
+        }
+      : null,
     lines: sale.lines.map((line) => ({
       count: line.count.toString(),
       discount: line.discount.toString(),

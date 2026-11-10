@@ -170,7 +170,6 @@ export async function returnSale(
       branchId: true,
       customerId: true,
       id: true,
-      kind: true,
       lines: {
         select: {
           costSnapshot: true,
@@ -199,7 +198,10 @@ export async function returnSale(
   const ids = input.lines.map((line) => line.saleLineId);
   if (new Set(ids).size !== ids.length)
     throw new AppError("VALIDATION_FAILED", "a line is returned once a time");
-  if ((sale.kind === "AMOUNT_ONLY") !== (input.lines.length === 0))
+  // A sale with no lines is an amount alone that has had no products
+  // attached: it comes back whole. Any other names what comes back.
+  const lineless = sale.lines.length === 0;
+  if (lineless !== (input.lines.length === 0))
     throw new AppError("VALIDATION_FAILED", "a return names its lines");
 
   const lines = input.lines.map((line) => {
@@ -231,11 +233,10 @@ export async function returnSale(
   });
   // A sale with no lines comes back whole, and only once.
   const alreadyBack = sale.returns.reduce((sum, one) => sum + one.total, 0n);
-  const total =
-    sale.kind === "AMOUNT_ONLY"
-      ? Money.of(sale.total - alreadyBack)
-      : Money.sum(lines.map((line) => line.amount));
-  if (sale.kind === "AMOUNT_ONLY" && total <= 0n)
+  const total = lineless
+    ? Money.of(sale.total - alreadyBack)
+    : Money.sum(lines.map((line) => line.amount));
+  if (lineless && total <= 0n)
     throw new AppError("RETURN_EXCEEDS_SALE", `sale ${sale.id}`);
 
   const wrong = checkRefunds(

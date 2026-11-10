@@ -25,7 +25,7 @@ const zText = (max: number) =>
     .transform((text) => text.replace(/\s+/g, " ").trim())
     .pipe(z.string().max(max));
 
-const zSaleLine2 = z.strictObject({
+export const zSaleLine2 = z.strictObject({
   /** How many of the selling unit, in thousandths. */
   count: zQuantity,
   /** Pesewas off the line. */
@@ -113,6 +113,38 @@ export function checkSaleRecord2(sale: SaleRecord2): ErrorCode | null {
   ];
   if (new Set(ids).size !== ids.length) return "VALIDATION_FAILED";
   return checkTenders(sale.total, sale.tenders, sale.customerId !== null);
+}
+
+/**
+ * The products of a sale that was recorded as an amount alone, attached
+ * afterwards (design 7.9): the only thing ever added to a completed sale.
+ * The lines must come to the sale's total exactly; its money is untouched.
+ */
+export const zAttachInput = z.strictObject({
+  /** Made by whoever attaches, so sending it twice attaches once. */
+  id: zId,
+  lines: z.array(zSaleLine2).min(1).max(200),
+});
+export type AttachInput = z.output<typeof zAttachInput>;
+export type AttachInputWire = z.input<typeof zAttachInput>;
+
+/** Whether lines being attached agree with themselves and come to the sale's total. */
+export function checkAttachment(
+  total: Money,
+  lines: AttachInput["lines"],
+): ErrorCode | null {
+  for (const line of lines) {
+    try {
+      if (lineAmounts(line).total !== line.lineTotal) return "AMOUNT_MISMATCH";
+    } catch {
+      return "AMOUNT_MISMATCH";
+    }
+  }
+  if (new Set(lines.map((line) => line.id)).size !== lines.length)
+    return "VALIDATION_FAILED";
+  return Money.sum(lines.map((line) => line.lineTotal)) === total
+    ? null
+    : "AMOUNT_MISMATCH";
 }
 
 /**

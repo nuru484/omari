@@ -122,6 +122,7 @@ export function SalesRegister({ me }: { me: MembershipView }) {
   // "Sales to look at" on Needs attention opens the register already narrowed.
   const asked = useSearchParams().get("flagged") === "1";
   const [flagged, setFlagged] = useState(asked);
+  const [needsDetails, setNeedsDetails] = useState(false);
   const [after, setAfter] = useState<string>();
   const found = useSalesQuery({
     businessId,
@@ -129,6 +130,7 @@ export function SalesRegister({ me }: { me: MembershipView }) {
     ...(date ? { date } : {}),
     ...(method ? { method } : {}),
     ...(flagged ? { flagged: "1" as const } : {}),
+    ...(needsDetails ? { needsDetails: "1" as const } : {}),
     ...(after ? { after } : {}),
   });
   const rows = found.data?.sales ?? [];
@@ -204,6 +206,15 @@ export function SalesRegister({ me }: { me: MembershipView }) {
           />
           Only sales to look at
         </label>
+        <label className="type-body flex min-h-11 items-center gap-2">
+          <Checkbox
+            checked={needsDetails}
+            onCheckedChange={(checked) => {
+              first(setNeedsDetails)(checked);
+            }}
+          />
+          Only quick sales with no products yet
+        </label>
         {date ? (
           <Button
             type="button"
@@ -237,7 +248,7 @@ export function SalesRegister({ me }: { me: MembershipView }) {
         onRetry={() => void found.refetch()}
         empty={
           found.data && rows.length === 0
-            ? date === today() && !method && !flagged
+            ? date === today() && !method && !flagged && !needsDetails
               ? "No sales yet today."
               : "No sales match."
             : undefined
@@ -265,8 +276,13 @@ export function SalesRegister({ me }: { me: MembershipView }) {
                   {name(row.branchId)}
                   {row.customer ? `, for ${row.customer}` : ""}
                 </p>
-                {row.status !== "COMPLETED" || row.flags.length > 0 ? (
+                {row.status !== "COMPLETED" ||
+                row.flags.length > 0 ||
+                row.needsDetails ? (
                   <div className="flex flex-wrap items-center gap-2">
+                    {row.needsDetails ? (
+                      <Badge variant="info">Needs details</Badge>
+                    ) : null}
                     {row.status !== "COMPLETED" ? (
                       <Badge variant="secondary">
                         {STATUS_WORDS[row.status]}
@@ -334,6 +350,8 @@ export function SalesRegister({ me }: { me: MembershipView }) {
                           {flags(row)}
                         </span>
                       </>
+                    ) : row.needsDetails ? (
+                      <Badge variant="info">Needs details</Badge>
                     ) : (
                       STATUS_WORDS[row.status]
                     )}

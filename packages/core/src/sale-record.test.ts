@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 
+import { Money } from "./amounts";
 import {
+  checkAttachment,
   checkSaleRecord2,
   type SaleRecord2Wire,
   upgradeSaleRecord,
+  zAttachInput,
   zSaleRecord2,
 } from "./sale-record";
 import { checkSaleRecord, zSaleRecord } from "./sync";
@@ -221,5 +224,44 @@ describe("upgrading a version 1 sale", () => {
         ),
       ).success,
     ).toBe(true);
+  });
+});
+
+describe("products attached to a sale recorded as an amount", () => {
+  const sold = (
+    n: number,
+    count: string,
+    lineTotal: string,
+    discount = "0",
+  ) => ({
+    count,
+    discount,
+    factor: "1000",
+    id: id(n),
+    lineTotal,
+    name: "Milo 400g, piece",
+    unitId: id(50),
+    unitPrice: "4500",
+    variantId: id(60),
+  });
+  const check = (total: bigint, lines: ReturnType<typeof sold>[]) =>
+    checkAttachment(
+      Money.of(total),
+      zAttachInput.parse({ id: id(99), lines }).lines,
+    );
+
+  it("must come to the sale exactly, each line agreeing with itself", () => {
+    expect(check(9000n, [sold(1, "2000", "9000")])).toBeNull();
+    expect(
+      check(9000n, [sold(1, "1000", "4500"), sold(2, "1500", "4500", "2250")]),
+    ).toBeNull();
+    expect(check(9000n, [sold(1, "1000", "4500")])).toBe("AMOUNT_MISMATCH");
+    expect(check(9000n, [sold(1, "2000", "9001")])).toBe("AMOUNT_MISMATCH");
+    expect(
+      check(9000n, [sold(1, "1000", "4500"), sold(1, "1000", "4500")]),
+    ).toBe("VALIDATION_FAILED");
+    expect(zAttachInput.safeParse({ id: id(99), lines: [] }).success).toBe(
+      false,
+    );
   });
 });

@@ -1,9 +1,11 @@
 import {
+  type AttachInputWire,
   newId,
   type OverrideGiven,
   type ReturnInputWire,
   type ReturnView,
   type SaleRecord2Wire,
+  type SaleRow,
   type SaleView,
   type SyncOpResult,
 } from "@omari/core";
@@ -637,5 +639,251 @@ describe("who may take a return", () => {
       .post(`${shop.path}/sales/${sale.saleId}/returns`, { ...input, extra: 1 })
       .expect(400);
     expect((await book(at)).position.onHand).toBe(6_000n);
+  });
+});
+
+describe("attaching products to a sale recorded as an amount (S7)", () => {
+  const quickSale = (
+    at: Counter,
+    occurredAt = new Date(Date.now() - 86_400_000),
+  ) =>
+    sell(at, at.shop.owner, {
+      kind: "AMOUNT_ONLY",
+      lines: [],
+      note: "Paid at the door",
+      occurredAt,
+      tenders: [
+        { amount: "9000", id: newId(), method: "CASH", reference: null },
+      ],
+      total: "9000",
+    });
+  const products = (
+    at: Counter,
+    pieces: number,
+    discount = "0",
+  ): AttachInputWire => ({
+    id: newId(),
+    lines: [
+      {
+        count: String(pieces * 1000),
+        discount,
+        factor: "1000",
+        id: newId(),
+        lineTotal: String(pieces * 4500 - Number(discount)),
+        name: "Milo 400g, piece",
+        unitId: at.piece,
+        unitPrice: "4500",
+        variantId: at.variantId,
+      },
+    ],
+  });
+  const attach = (
+    who: TestMember,
+    shop: TestShop,
+    saleId: string,
+    input: AttachInputWire,
+  ) => who.as.post(`${shop.path}/sales/${saleId}/details`, input);
+  const needing = async (who: TestMember, shop: TestShop) =>
+    (
+      (await who.as.get(`${shop.path}/sales?needsDetails=1`).expect(200))
+        .body as { sales: SaleRow[] }
+    ).sales.map((row) => row.id);
+
+  it("adds lines that come to the sale exactly, moves stock at the sale's date, and leaves its money alone", async () => {
+    const at = await counter();
+    const { cashier, shop } = at;
+    const soldAt = new Date(Date.now() - 86_400_000);
+    const sale = await quickSale(at, soldAt);
+    const before = await saleView(shop.owner, shop, sale.saleId);
+    expect(before).toMatchObject({ details: null, needsDetails: true });
+    expect(await needing(shop.owner, shop)).toEqual([sale.saleId]);
+    expect((await book(at)).position.onHand).toBe(10_000n);
+
+    // The lines must come to GHS 90.00: one piece does not, three do not.
+    for (const pieces of [1, 3])
+      expect(
+        code(
+          await attach(
+            shop.owner,
+            shop,
+            sale.saleId,
+            products(at, pieces),
+          ).expect(422),
+        ),
+      ).toBe("AMOUNT_MISMATCH");
+    // Three at 45.00 less 45.00 does.
+    const input = products(at, 3, "4500");
+    await attach(shop.owner, shop, sale.saleId, input).expect(204);
+
+    // Stock left on the day of the sale, not today.
+    expect((await book(at)).position.onHand).toBe(7_000n);
+    const movement = await withTenant(shop.businessId, (tx) =>
+      tx.stockMovement.findFirstOrThrow({ where: { type: "SALE" } }),
+    );
+    expect(movement).toMatchObject({
+      occurredAt: soldAt,
+      quantity: -3000n,
+      sourceId: sale.saleId,
+      sourceLineId: input.lines[0]?.id,
+    });
+
+    // The sale's money, tenders, time and number are what they were.
+    const after = await saleView(shop.owner, shop, sale.saleId);
+    expect(after).toMatchObject({
+      details: { by: "Adwoa" },
+      kind: "AMOUNT_ONLY",
+      needsDetails: false,
+      note: "Paid at the door",
+      number: before.number,
+      occurredAt: before.occurredAt,
+      total: "9000",
+    });
+    expect(after.tenders).toEqual(before.tenders);
+    expect(after.lines).toMatchObject([
+      {
+        costSnapshot: "3500000",
+        count: "3000",
+        discount: "4500",
+        lineTotal: "9000",
+        returned: "0",
+      },
+    ]);
+    expect(await needing(shop.owner, shop)).toEqual([]);
+
+    // Once: the same attachment again changes nothing, another is refused.
+    await attach(shop.owner, shop, sale.saleId, input).expect(204);
+    expect(
+      code(
+        await attach(shop.owner, shop, sale.saleId, products(at, 2)).expect(
+          409,
+        ),
+      ),
+    ).toBe("CONFLICT");
+    expect((await book(at)).position.onHand).toBe(7_000n);
+
+    // With its products, the sale is returned by line like any other.
+    await send(
+      cashier,
+      shop,
+      sale.saleId,
+      returning({ ...sale, lines: input.lines }, "1000", [["CASH", "3000"]]),
+    ).expect(201);
+    expect((await book(at)).position.onHand).toBe(8_000n);
+    const trail = await opsDb.auditEvent.count({
+      where: { action: "sale.details_attached", businessId: shop.businessId },
+    });
+    expect(trail).toBe(1);
+  });
+
+  it("is refused for a sale that has lines, was returned, is too old, or is another business's", async () => {
+    const at = await counter();
+    const { cashier, shop } = at;
+    const other = await counter();
+    const keeper = await shop.join("STOCK_KEEPER");
+
+    const basket = await sell(at, shop.owner);
+    expect(
+      code(
+        await attach(shop.owner, shop, basket.saleId, products(at, 2)).expect(
+          409,
+        ),
+      ),
+    ).toBe("CONFLICT");
+
+    const returned = await quickSale(at);
+    await send(shop.owner, shop, returned.saleId, {
+      id: newId(),
+      lines: [],
+      note: null,
+      overrideId: null,
+      reason: "MISTAKE",
+      refunds: [{ amount: "9000", id: newId(), method: "CASH" }],
+    }).expect(201);
+    expect(
+      code(
+        await attach(shop.owner, shop, returned.saleId, products(at, 2)).expect(
+          409,
+        ),
+      ),
+    ).toBe("CONFLICT");
+
+    // Sold six days ago: still in the week. Eight days ago: too late.
+    const DAY = 86_400_000;
+    const recent = await quickSale(at, new Date(Date.now() - 6 * DAY));
+    const old = await quickSale(at, new Date(Date.now() - 8 * DAY));
+    expect(
+      code(
+        await attach(shop.owner, shop, old.saleId, products(at, 2)).expect(409),
+      ),
+    ).toBe("ATTACH_WINDOW_CLOSED");
+
+    // A cashier attaches at the counter; a stock keeper may not.
+    expect(
+      code(
+        await attach(keeper, shop, recent.saleId, products(at, 2)).expect(403),
+      ),
+    ).toBe("FORBIDDEN");
+    await attach(other.shop.owner, shop, recent.saleId, products(at, 2)).expect(
+      404,
+    );
+    expect(
+      code(
+        await attach(
+          other.shop.owner,
+          other.shop,
+          recent.saleId,
+          products(other, 2),
+        ).expect(404),
+      ),
+    ).toBe("NOT_FOUND");
+    // Another business's product is not this one's to attach.
+    expect(
+      code(
+        await attach(
+          shop.owner,
+          shop,
+          recent.saleId,
+          products(other, 2),
+        ).expect(404),
+      ),
+    ).toBe("NOT_FOUND");
+    await cashier.as
+      .post(`/sales/${recent.saleId}/details`, products(at, 2))
+      .expect(204);
+    // Nothing but the cashier's attachment moved stock: 2 + 2 pieces sold.
+    expect((await book(at)).position.onHand).toBe(6_000n);
+    expect(await needing(shop.owner, shop)).toEqual([old.saleId]);
+  });
+
+  it("lets stock go below nothing, with an exception for a manager and the sale's row untouched", async () => {
+    const at = await counter();
+    const { shop } = at;
+    const big = await sell(at, shop.owner, {
+      kind: "AMOUNT_ONLY",
+      lines: [],
+      tenders: [
+        { amount: "54000", id: newId(), method: "CASH", reference: null },
+      ],
+      total: "54000",
+    });
+    await attach(shop.owner, shop, big.saleId, products(at, 12)).expect(204);
+    expect((await book(at)).position.onHand).toBe(-2_000n);
+    expect(
+      await withTenant(shop.businessId, (tx) =>
+        tx.stockException.findMany({ select: { kind: true } }),
+      ),
+    ).toEqual([{ kind: "NEGATIVE_STOCK" }]);
+    // A completed sale's own row never changes, not even its flags (INV-3).
+    expect((await saleView(shop.owner, shop, big.saleId)).flags).toEqual([]);
+    await expect(
+      withTenant(shop.businessId, (tx) =>
+        tx.sale.update({
+          data: { flags: ["NEGATIVE_STOCK"] },
+          where: {
+            businessId_id: { businessId: shop.businessId, id: big.saleId },
+          },
+        }),
+      ),
+    ).rejects.toThrow(/cannot change/);
   });
 });

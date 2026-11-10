@@ -512,13 +512,14 @@ model Membership {
   createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime         @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  business Business           @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  person   Person             @relation(fields: [personId], references: [id], onDelete: Restrict)
+  business Business               @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  person   Person                 @relation(fields: [personId], references: [id], onDelete: Restrict)
   branches MembershipBranch[]
   sales    Sale[]
-  returns  SaleReturn[]       @relation("ReturnCreator")
-  syncOps  SyncOp[]           @relation("SyncOpMember")
-  reviewed SyncOp[]           @relation("SyncOpReviewer")
+  returns  SaleReturn[]           @relation("ReturnCreator")
+  attached SaleDetailAttachment[] @relation("DetailAttacher")
+  syncOps  SyncOp[]               @relation("SyncOpMember")
+  reviewed SyncOp[]               @relation("SyncOpReviewer")
 
   @@id([businessId, id])
   @@unique([businessId, personId])
@@ -659,6 +660,9 @@ model BusinessSettings {
   /// How long after a sale a seller may take it back alone, and up to what
   /// value in pesewas; past either, a manager approves (design 6.4).
   returnWindowDays  Int      @default(7) @map("return_window_days")
+  /// How long after a sale recorded as an amount its products may still be
+  /// attached (design 7.9).
+  attachWindowDays  Int      @default(7) @map("attach_window_days")
   returnLimit       BigInt   @default(20000) @map("return_limit")
   /// The most a seller may take off a line without a manager, in
   /// hundredths of a percent (design 6.4): 500 is 5%.
@@ -1127,15 +1131,16 @@ model Sale {
   /// A manager's approval of a discount over the seller's limit.
   overrideId   String?    @map("override_id") @db.Uuid
 
-  branch   Branch        @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
-  device   Device        @relation(fields: [businessId, deviceId], references: [businessId, id], onDelete: Restrict)
-  seller   Membership?   @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: Restrict)
-  customer Customer?     @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
+  branch   Branch                @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  device   Device                @relation(fields: [businessId, deviceId], references: [businessId, id], onDelete: Restrict)
+  seller   Membership?           @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: Restrict)
+  customer Customer?             @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
   credit   CreditEntry[]
   receipt  Receipt?
   lines    SaleLine[]
   tenders  SaleTender[]
   returns  SaleReturn[]
+  details  SaleDetailAttachment?
 
   @@id([businessId, id])
   @@unique([businessId, number])
@@ -1227,6 +1232,26 @@ model CreditEntry {
   @@id([businessId, id])
   @@index([businessId, customerId, occurredAt])
   @@map("credit_entry")
+}
+
+/// The products of a sale recorded as an amount alone, attached afterwards
+/// (design 7.9): the only addition to a completed sale (INV-3). The lines
+/// themselves are sale lines; this row says they were added later, when
+/// and by whom. One a sale.
+model SaleDetailAttachment {
+  businessId String   @map("business_id") @db.Uuid
+  id         String   @db.Uuid
+  saleId     String   @map("sale_id") @db.Uuid
+  /// The member who attached them.
+  attachedBy String   @map("attached_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  sale     Sale       @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)
+  attacher Membership @relation("DetailAttacher", fields: [businessId, attachedBy], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@unique([businessId, saleId])
+  @@map("sale_detail_attachment")
 }
 
 enum ReturnReason {
