@@ -5,6 +5,11 @@ import { useEffect } from "react";
 
 import { useMembershipsQuery } from "@/redux/business-api";
 
+import { Categories } from "@/components/catalogue/categories";
+import { EditProduct, NewProduct } from "@/components/catalogue/product-form";
+import { ProductRecord } from "@/components/catalogue/product-record";
+import { ProductRegister } from "@/components/catalogue/product-register";
+
 import { AuditTrail } from "./audit-trail";
 import { BranchRegister } from "./branch-register";
 import { BusinessShell, tabsFor } from "./business-shell";
@@ -33,6 +38,50 @@ export function DevicesPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <DeviceRegister me={me} />}
+    </BusinessShell>
+  );
+}
+
+const useProductId = () => useParams<{ productId: string }>().productId;
+
+export function ProductsPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <ProductRegister me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function NewProductPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <NewProduct me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function ProductPage() {
+  const productId = useProductId();
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <ProductRecord me={me} productId={productId} />}
+    </BusinessShell>
+  );
+}
+
+export function EditProductPage() {
+  const productId = useProductId();
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <EditProduct me={me} productId={productId} />}
+    </BusinessShell>
+  );
+}
+
+export function CategoriesPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <Categories me={me} />}
     </BusinessShell>
   );
 }

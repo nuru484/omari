@@ -78,6 +78,7 @@ export function ChooseBusiness() {
 }
 
 const TABS: { href: string; label: string; permission: Permission }[] = [
+  { href: "products", label: "Products", permission: "business.view" },
   { href: "staff", label: "Staff", permission: "staff.manage" },
   { href: "branches", label: "Branches", permission: "business.view" },
   { href: "devices", label: "Phones", permission: "device.manage" },
