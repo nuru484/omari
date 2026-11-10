@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { boot } from "../lib/runtime";
+import { boot, startSyncTriggers } from "../lib/runtime";
 import { ConfirmHost } from "../ui/confirm";
 import { Banner, Loading, Screen } from "../ui/kit";
 import { FONTS } from "../ui/text";
@@ -22,8 +22,10 @@ export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(FONTS);
 
   useEffect(() => {
+    let stop: (() => void) | undefined;
     boot().then(
       () => {
+        stop = startSyncTriggers();
         setGate("ready");
       },
       (error: unknown) => {
@@ -32,6 +34,7 @@ export default function RootLayout() {
         });
       },
     );
+    return () => stop?.();
   }, []);
 
   return (

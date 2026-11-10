@@ -7,6 +7,32 @@ import type { Db } from "./db";
  */
 export const MIGRATIONS: string[] = [
   `CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
+  // Selling offline (design 7.10). Money and quantities are kept as strings
+  // of digits, as on the wire: SQLite hands integers back as doubles.
+  // Foreign keys are declared for the reader; pulled rows arrive in the
+  // server's order, so they are not enforced.
+  `
+  CREATE TABLE variants (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, price TEXT NOT NULL,
+    on_hand TEXT NOT NULL
+  );
+  CREATE TABLE sales (
+    id TEXT PRIMARY KEY, number TEXT NOT NULL UNIQUE, total TEXT NOT NULL,
+    occurred_at TEXT NOT NULL, sync TEXT NOT NULL DEFAULT 'waiting',
+    reject_code TEXT
+  );
+  CREATE TABLE sale_lines (
+    id TEXT PRIMARY KEY, sale_id TEXT NOT NULL REFERENCES sales(id),
+    variant_id TEXT NOT NULL, name TEXT NOT NULL, quantity TEXT NOT NULL,
+    unit_price TEXT NOT NULL, line_total TEXT NOT NULL
+  );
+  CREATE INDEX sale_lines_sale ON sale_lines(sale_id);
+  CREATE TABLE ops (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT, op_id TEXT NOT NULL UNIQUE,
+    type TEXT NOT NULL, schema_version INTEGER NOT NULL,
+    occurred_at TEXT NOT NULL, payload TEXT NOT NULL
+  );
+  `,
 ];
 
 export async function migrate(

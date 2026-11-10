@@ -93,6 +93,8 @@ The phone runs a development build: the app with its native parts (SQLCipher, Se
 
 4. On Home, open Phone checks. Every line must say Passed: the encrypted store, the sale rules on the phone's own engine, and the server. Kit reference shows each component in each state.
 
+5. Sell: run `npm run seed -w @omari/api` and restart the bundler, so the phone has its token. Home then shows the shop's name. Open Sell, tap Milo 400g twice, take cash. Sales shows the sale as Recorded, and the server has it within a moment. Then turn on airplane mode, sell again (the sale shows Waiting to sync and Home counts it), turn airplane mode off: it syncs by itself.
+
 To see the update gate: set `MIN_APP_VERSION=9.0.0` in `apps/api/.env`, restart the API, pull down on Home. The banner appears and stays through airplane mode. Set it back to `0.0.0` and pull again to clear it.
 
 Tests cover `src/lib` only, on Node's SQLite. Screens and native modules are walked on the phone.

@@ -33,6 +33,8 @@ export function createApi(options: {
   baseUrl: string;
   fetch?: typeof fetch;
   timeoutMs?: number;
+  /** The device's bearer token, once the phone has one. */
+  token?: string;
 }): Api {
   const send = options.fetch ?? fetch;
   const base = options.baseUrl.replace(/\/+$/, "");
@@ -51,6 +53,9 @@ export function createApi(options: {
           signal: controller.signal,
           headers: {
             "X-App-Version": options.appVersion,
+            ...(options.token
+              ? { Authorization: `Bearer ${options.token}` }
+              : {}),
             ...(body === undefined
               ? {}
               : { "Content-Type": "application/json" }),

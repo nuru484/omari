@@ -7,6 +7,7 @@ import {
   Clock,
   CloudOff,
   type LucideIcon,
+  Minus,
   Pencil,
   ShieldCheck,
 } from "./icons";
@@ -348,6 +349,12 @@ const STATUS = {
     icon: CircleX,
     word: "Failed",
   },
+  attention: {
+    bg: color.waitingSoft,
+    fg: color.waiting,
+    icon: CircleAlert,
+    word: "Needs attention",
+  },
   unsynced: {
     bg: color.surface,
     fg: color.muted,
@@ -430,6 +437,94 @@ export function Row({
       </View>
       <ChevronRight size={20} color={color.muted} />
     </Pressable>
+  );
+}
+
+/**
+ * What the cashier taps to sell one. The name takes up to two lines and the
+ * price is never cut. In the basket it carries its count and a way back.
+ */
+export function ProductRow({
+  count,
+  name,
+  onAdd,
+  onRemove,
+  price,
+  stock,
+  stockTone = "normal",
+}: {
+  count: number;
+  name: string;
+  onAdd: () => void;
+  onRemove: () => void;
+  price: string;
+  stock: string;
+  stockTone?: "normal" | "negative";
+}) {
+  return (
+    <View style={[s.product, count > 0 && s.productIn]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Add ${name}, ${price}`}
+        onPress={onAdd}
+        style={({ pressed }) => [s.productMain, pressed && s.pressed]}
+      >
+        <View style={s.rowText}>
+          <Text style={s.rowTitle} numberOfLines={2}>
+            {name}
+          </Text>
+          <Text style={[s.help, stockTone === "negative" && s.negative]}>
+            {stock}
+          </Text>
+        </View>
+        <Text style={s.productPrice}>{price}</Text>
+      </Pressable>
+      {count > 0 ? (
+        <View style={s.productCount}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Remove one ${name}`}
+            onPress={onRemove}
+            style={({ pressed }) => [s.countButton, pressed && s.pressed]}
+          >
+            <Minus size={20} color={color.primary} />
+          </Pressable>
+          <Text
+            style={s.countText}
+            accessibilityLabel={`${String(count)} in basket`}
+          >
+            {count}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** A sale in a list: number and time, then the amount and where it stands. */
+export function SaleRow({
+  amount,
+  children,
+  number,
+  time,
+}: {
+  amount: string;
+  /** Its status badges. */
+  children: ReactNode;
+  number: string;
+  time: string;
+}) {
+  return (
+    <View style={s.sale}>
+      <View style={s.saleTop}>
+        <Text style={s.saleNumber}>{number}</Text>
+        <Text style={s.moneyAmount}>{amount}</Text>
+      </View>
+      <View style={s.saleBottom}>
+        <Text style={s.help}>{time}</Text>
+        <View style={s.saleBadges}>{children}</View>
+      </View>
+    </View>
   );
 }
 
@@ -618,6 +713,78 @@ const s = StyleSheet.create({
   rowPressed: { backgroundColor: color.primarySoft },
   rowText: { flex: 1, minWidth: 0 },
   rowTitle: { fontSize: font.body, fontWeight: "600", color: color.text },
+  product: {
+    flexDirection: "row",
+    alignItems: "stretch",
+    minHeight: 56,
+    backgroundColor: color.surface,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    borderColor: color.line,
+  },
+  productIn: { borderColor: color.primary, backgroundColor: color.primarySoft },
+  productMain: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.lg,
+  },
+  productPrice: {
+    flexShrink: 0,
+    fontSize: font.body,
+    fontWeight: "700",
+    color: color.text,
+    fontVariant: ["tabular-nums"],
+  },
+  productCount: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.xs,
+    paddingRight: space.md,
+  },
+  countButton: {
+    width: touch,
+    height: touch,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  countText: {
+    minWidth: 24,
+    textAlign: "center",
+    fontSize: font.section,
+    fontWeight: "700",
+    color: color.primary,
+  },
+  negative: { color: color.danger, fontWeight: "600" },
+  sale: {
+    gap: space.xs,
+    paddingVertical: space.md,
+    paddingHorizontal: space.lg,
+    backgroundColor: color.surface,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    borderColor: color.line,
+  },
+  saleTop: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    gap: space.md,
+  },
+  saleBottom: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space.md,
+  },
+  saleBadges: { flexDirection: "row", flexWrap: "wrap", gap: space.xs },
+  saleNumber: {
+    fontFamily: "monospace",
+    fontSize: font.body,
+    color: color.text,
+  },
   section: { fontSize: font.section, fontWeight: "700", color: color.text },
   text: { fontSize: font.body, lineHeight: 23, color: color.text },
   mutedText: { color: color.muted },

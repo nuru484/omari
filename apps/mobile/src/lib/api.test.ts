@@ -32,6 +32,21 @@ describe("the phone's API client", () => {
     expect(new Headers(init?.headers).get("x-app-version")).toBe("1.2.3");
   });
 
+  it("carries the device token when the phone has one", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(() =>
+      Promise.resolve(json(200, {})),
+    );
+    const api = createApi({
+      appVersion: "1.0.0",
+      baseUrl: "http://api.test",
+      fetch,
+      token: "tok_123",
+    });
+    await api.request("GET", "/sync/pull");
+    const headers = new Headers(fetch.mock.calls[0]?.[1]?.headers);
+    expect(headers.get("authorization")).toBe("Bearer tok_123");
+  });
+
   it("sends a body as JSON", async () => {
     const { api, fetch } = apiWith(() => Promise.resolve(json(200, {})));
     await api.request("POST", "/things", { a: 1 });
