@@ -4,7 +4,8 @@ import type { Tx } from "../../platform/db";
 
 import { writeAudit } from "../../platform/audit";
 import { appendEvent } from "../../platform/outbox";
-import { moveStock } from "../stock";
+import { sellStock, type Sold } from "../stock";
+import { batchFlags, keepAllocations } from "./batches";
 
 /**
  * Whether an expired sale can still be completed by a payment that came
@@ -79,31 +80,33 @@ export async function completeLateSale(
   if (payment.amount !== sale.total)
     throw new AppError("AMOUNT_MISMATCH", "the payment is not the sale's");
 
-  let negative = false;
+  const flags = new Set(sale.flags);
+  const taken = new Map<string, Sold>();
   const counted = sale.lines
     .filter((line) => line.variant.product.kind === "STOCKED")
     .sort((a, b) => a.variantId.localeCompare(b.variantId));
   for (const line of counted) {
-    const moved = await moveStock(tx, {
+    const moved = await sellStock(tx, {
       branchId,
       businessId,
       ...(sale.deviceId ? { deviceId: sale.deviceId } : {}),
       occurredAt: now,
-      quantity: 0n - line.quantity,
+      quantity: line.quantity,
       sourceId: saleId,
       sourceLineId: line.id,
       sourceType: "sale",
       type: "SALE",
       variantId: line.variantId,
     });
-    if (moved.onHand < 0n) negative = true;
+    taken.set(line.id, moved);
+    if (moved.onHand < 0n) flags.add("NEGATIVE_STOCK");
+    for (const flag of batchFlags(moved)) flags.add(flag);
   }
+  await keepAllocations(tx, businessId, taken);
   await tx.sale.updateMany({
     data: {
       completedAt: now,
-      flags: negative
-        ? [...new Set([...sale.flags, "NEGATIVE_STOCK"])].sort()
-        : sale.flags,
+      flags: [...flags].sort(),
       status: "COMPLETED",
     },
     where: { id: saleId },

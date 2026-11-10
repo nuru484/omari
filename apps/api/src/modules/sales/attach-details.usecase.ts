@@ -13,7 +13,8 @@ import { writeAudit } from "../../platform/audit";
 import { authorize, requireApproved, withActor } from "../../platform/authz";
 import { type Tx, withTenant } from "../../platform/db";
 import { appendEvent } from "../../platform/outbox";
-import { moveStock } from "../stock";
+import { sellStock, type Sold } from "../stock";
+import { keepAllocations } from "./batches";
 import { variantsOf } from "./record-sale.usecase";
 import { sellerOf } from "./seller";
 
@@ -101,16 +102,19 @@ export async function attachDetails(
   }));
 
   const costs = new Map<string, bigint | null>();
+  const taken = new Map<string, Sold>();
   const counted = lines
     .filter((line) => known.get(line.variantId)?.product.kind === "STOCKED")
     .sort((a, b) => a.variantId.localeCompare(b.variantId));
   for (const line of counted) {
-    const moved = await moveStock(tx, {
+    // A completed sale's own flags never change (INV-3): stock past its
+    // date, or more than the batches held, is said by a stock exception.
+    const moved = await sellStock(tx, {
       branchId: sale.branchId,
       businessId,
       ...(by.deviceId ? { deviceId: by.deviceId } : {}),
       occurredAt: sale.occurredAt,
-      quantity: 0n - line.amounts.baseQuantity,
+      quantity: line.amounts.baseQuantity,
       sourceId: sale.id,
       sourceLineId: line.id,
       sourceType: "sale",
@@ -118,6 +122,7 @@ export async function attachDetails(
       variantId: line.variantId,
     });
     costs.set(line.id, moved.averageCost);
+    taken.set(line.id, moved);
   }
   await tx.saleLine.createMany({
     data: lines.map((line) => ({
@@ -136,6 +141,7 @@ export async function attachDetails(
       variantId: line.variantId,
     })),
   });
+  await keepAllocations(tx, businessId, taken);
   await tx.saleDetailAttachment.create({
     data: {
       attachedBy: by.membershipId,

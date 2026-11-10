@@ -131,9 +131,11 @@ export interface SaleReceiptView {
 }
 
 const FLAG_WORDS: Record<string, string> = {
+  BATCH_SHORT: "Sold more than the batches on record held",
   CLOCK_AHEAD: "The phone's clock was ahead",
   CLOCK_BEHIND: "Sold long before the phone sent it",
   DISCOUNT_UNAPPROVED: "Discount over the limit, not approved",
+  EXPIRED_STOCK: "Sold stock past its date",
   NEGATIVE_STOCK: "Sold more than the book held",
 };
 /** A flag in plain words; one nobody wrote words for reads as its own name. */

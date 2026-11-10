@@ -836,6 +836,8 @@ model Variant {
   adjustments     StockAdjustment[]
   stockExceptions StockException[]
 
+  batches Batch[]
+
   @@id([businessId, id])
   @@index([businessId, productId])
   @@index([businessId, updatedAt, id])
@@ -947,14 +949,18 @@ model StockMovement {
   /// The line that caused it, or the source itself where there is no line.
   sourceLineId String       @map("source_line_id") @db.Uuid
   deviceId     String?      @map("device_id") @db.Uuid
+  /// The batch the goods are of, for a product that tracks batches.
+  batchId      String?      @map("batch_id") @db.Uuid
   occurredAt   DateTime     @map("occurred_at") @db.Timestamptz(6)
   recordedAt   DateTime     @default(now()) @map("recorded_at") @db.Timestamptz(6)
 
   branch  Branch  @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
   variant Variant @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict)
+  batch   Batch?  @relation(fields: [businessId, batchId], references: [businessId, id], onDelete: Restrict)
 
   @@id([businessId, id])
-  @@unique([businessId, sourceType, sourceLineId, type, variantId])
+  // One movement a source line, type, variant and batch (INV-5): a unique
+  // index made by hand in SQL, since a batch may be absent.
   @@index([businessId, branchId, variantId, occurredAt])
   @@index([businessId, variantId])
   @@map("stock_movement")
@@ -974,6 +980,10 @@ enum StockExceptionKind {
   NEGATIVE_STOCK
   /// A position no longer equals the sum of its movements (INV-4).
   LEDGER_MISMATCH
+  /// Stock past its date was sold: nothing unexpired was left to take.
+  EXPIRED_STOCK_SOLD
+  /// More was sold than the batches on record held (design 7.6).
+  BATCH_SHORT
 }
 
 /// Stock that came in at a branch (design 7.5). Its lines never change.
@@ -1015,7 +1025,11 @@ model StockReceiptLine {
   onHandAfter   BigInt  @map("on_hand_after")
   averageAfter  BigInt? @map("average_after")
 
+  /// The batch it came in as, for a product that tracks batches.
+  batchId String? @map("batch_id") @db.Uuid
+
   receipt StockReceipt @relation(fields: [businessId, receiptId], references: [businessId, id], onDelete: Restrict)
+  batch   Batch?       @relation(fields: [businessId, batchId], references: [businessId, id], onDelete: Restrict)
   variant Variant      @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict)
   unit    SellingUnit  @relation(fields: [businessId, sellingUnitId], references: [businessId, id], onDelete: Restrict)
 
@@ -1193,9 +1207,10 @@ model SaleLine {
   /// product that is not counted.
   costSnapshot  BigInt? @map("cost_snapshot")
 
-  sale     Sale             @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)
-  variant  Variant          @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict)
-  returned SaleReturnLine[]
+  sale        Sale                 @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)
+  variant     Variant              @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict)
+  returned    SaleReturnLine[]
+  allocations SaleLineAllocation[]
 
   @@id([businessId, id])
   @@index([businessId, saleId])
@@ -1928,4 +1943,67 @@ model CreditRepayment {
   @@id([businessId, id])
   @@index([businessId, customerId])
   @@map("credit_repayment")
+}
+
+/// A lot of a variant, with its number and the last day it may be sold
+/// (design 7.6). Only for a product that tracks batches.
+model Batch {
+  businessId String    @map("business_id") @db.Uuid
+  id         String    @db.Uuid
+  variantId  String    @map("variant_id") @db.Uuid
+  number     String    @db.VarChar(60)
+  /// The last day it may be sold, a date in Ghana. Null for goods that do
+  /// not expire.
+  expiresOn  DateTime? @map("expires_on") @db.Date
+  /// What one base unit cost when the batch first came in, in thousandths
+  /// of a pesewa: for reference only, the average cost is what counts (A10).
+  unitCost   BigInt?   @map("unit_cost")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  variant      Variant              @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict)
+  positions    StockBatchPosition[]
+  movements    StockMovement[]
+  receiptLines StockReceiptLine[]
+  allocations  SaleLineAllocation[]
+
+  @@id([businessId, id])
+  @@unique([businessId, variantId, number])
+  @@index([businessId, expiresOn])
+  @@map("batch")
+}
+
+/// How much of a batch a branch holds, in thousandths of the base unit.
+/// Never below nothing: a sale takes from a batch only what it holds.
+model StockBatchPosition {
+  businessId String   @map("business_id") @db.Uuid
+  branchId   String   @map("branch_id") @db.Uuid
+  batchId    String   @map("batch_id") @db.Uuid
+  variantId  String   @map("variant_id") @db.Uuid
+  onHand     BigInt   @default(0) @map("on_hand")
+  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  batch Batch @relation(fields: [businessId, batchId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, branchId, batchId])
+  @@index([businessId, branchId, variantId])
+  @@map("stock_batch_position")
+}
+
+/// Which batch a sold line's goods came from (design 7.6): one row a batch,
+/// and one with no batch for what the batches on record did not cover.
+model SaleLineAllocation {
+  businessId String  @map("business_id") @db.Uuid
+  id         String  @db.Uuid
+  saleLineId String  @map("sale_line_id") @db.Uuid
+  batchId    String? @map("batch_id") @db.Uuid
+  /// Thousandths of the base unit taken from the batch.
+  quantity   BigInt
+
+  line  SaleLine @relation(fields: [businessId, saleLineId], references: [businessId, id], onDelete: Restrict)
+  batch Batch?   @relation(fields: [businessId, batchId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, saleLineId])
+  @@index([businessId, batchId])
+  @@map("sale_line_allocation")
 }

@@ -171,7 +171,10 @@ describe("INVARIANT (INV-4): on hand equals the sum of the movements", () => {
         }),
       );
 
-    expect(await receive()).toEqual({ averageCost: 100_000n, onHand: 5000n });
+    expect(await receive()).toMatchObject({
+      averageCost: 100_000n,
+      onHand: 5000n,
+    });
     await expect(receive()).rejects.toMatchObject({ code: "P2002" });
     const position = await opsDb.stockPosition.findFirstOrThrow({
       where: { variantId },

@@ -12,6 +12,8 @@ import { alert } from "../../platform/logging";
 import { appendEvent } from "../../platform/outbox";
 
 export interface Movement {
+  /** The batch the goods are of, for a product that tracks batches. */
+  batchId?: null | string;
   branchId: string;
   businessId: string;
   deviceId?: string;
@@ -30,6 +32,8 @@ export interface Movement {
 
 export interface Moved {
   averageCost: bigint | null;
+  /** The movement written. */
+  movementId: string;
   onHand: bigint;
 }
 
@@ -68,8 +72,24 @@ export async function moveStock(tx: Tx, movement: Movement): Promise<Moved> {
 
   const id = newId();
   const unitCost = quantity > 0n ? (movement.unitCost ?? null) : null;
+  const batchId = movement.batchId ?? null;
+  if (batchId) {
+    // The batch's own position moves with the branch's, under its lock. It
+    // never goes below nothing: callers take from a batch only what it holds.
+    await tx.$executeRaw`
+      INSERT INTO stock_batch_position (business_id, branch_id, batch_id, variant_id)
+      VALUES (${businessId}::uuid, ${branchId}::uuid, ${batchId}::uuid, ${variantId}::uuid)
+      ON CONFLICT DO NOTHING`;
+    await tx.stockBatchPosition.update({
+      data: { onHand: { increment: quantity }, updatedAt: new Date() },
+      where: {
+        businessId_branchId_batchId: { batchId, branchId, businessId },
+      },
+    });
+  }
   await tx.stockMovement.create({
     data: {
+      batchId,
       branchId,
       businessId,
       deviceId: movement.deviceId ?? null,
@@ -141,7 +161,145 @@ export async function moveStock(tx: Tx, movement: Movement): Promise<Moved> {
       },
       type: "stock.below_threshold",
     });
-  return { averageCost, onHand };
+  return { averageCost, movementId: id, onHand };
+}
+
+/** What a sale took from one batch, or from stock with no batch on record. */
+export interface Allocation {
+  batchId: null | string;
+  movementId: string;
+  /** Thousandths of the base unit, positive. */
+  quantity: bigint;
+}
+
+export interface Sold extends Moved {
+  /** One a batch taken from; a single one with no batch where none are tracked. */
+  allocations: Allocation[];
+  /** Stock past its date was taken: nothing unexpired was left. */
+  expired: boolean;
+  /** More was taken than the batches on record held. */
+  short: boolean;
+}
+
+/** Today's date in Ghana, which keeps UTC: what a batch's last day is compared with. */
+const dayOf = (at: Date): Date =>
+  new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()));
+
+/**
+ * Takes sold goods out of stock (design 7.6). For a product that tracks
+ * batches, the goods come from stock received before batches were kept,
+ * then from the batch that expires first, and so on: one movement a batch
+ * (S16). When nothing unexpired is left, expired stock is taken and said
+ * so; when the batches hold less than was sold, the rest leaves with no
+ * batch and is said so. A sale is never refused for stock (A11): the phone
+ * may have sold it hours ago.
+ *
+ * `movement.quantity` is what was sold, positive.
+ */
+export async function sellStock(
+  tx: Tx,
+  movement: Omit<Movement, "batchId" | "unitCost">,
+): Promise<Sold> {
+  const { branchId, businessId, quantity, variantId } = movement;
+  if (quantity <= 0n) throw new Error("a sale takes a positive quantity");
+  const variant = await tx.variant.findFirst({
+    select: { product: { select: { tracksBatches: true } } },
+    where: { businessId, id: variantId },
+  });
+  if (!variant?.product.tracksBatches) {
+    const moved = await moveStock(tx, { ...movement, quantity: 0n - quantity });
+    return {
+      ...moved,
+      allocations: [{ batchId: null, movementId: moved.movementId, quantity }],
+      expired: false,
+      short: false,
+    };
+  }
+
+  // The branch's position is locked first, as every movement locks it, so
+  // two sales of the same goods allocate one after the other.
+  await tx.$executeRaw`
+    INSERT INTO stock_position (business_id, branch_id, variant_id)
+    VALUES (${businessId}::uuid, ${branchId}::uuid, ${variantId}::uuid)
+    ON CONFLICT DO NOTHING`;
+  const [position] = await tx.$queryRaw<{ on_hand: bigint }[]>`
+    SELECT on_hand FROM stock_position
+    WHERE business_id = ${businessId}::uuid AND branch_id = ${branchId}::uuid
+      AND variant_id = ${variantId}::uuid
+    FOR UPDATE`;
+  const batches = await tx.stockBatchPosition.findMany({
+    orderBy: [{ batch: { expiresOn: "asc" } }, { batchId: "asc" }],
+    select: {
+      batch: { select: { expiresOn: true } },
+      batchId: true,
+      onHand: true,
+    },
+    where: { branchId, businessId, onHand: { gt: 0n }, variantId },
+  });
+  const today = dayOf(movement.occurredAt);
+  const good = (batch: (typeof batches)[number]) =>
+    batch.batch.expiresOn === null || batch.batch.expiresOn >= today;
+  // Goods that do not expire wait behind those that do.
+  const fefo = [
+    ...batches.filter((one) => good(one) && one.batch.expiresOn !== null),
+    ...batches.filter((one) => one.batch.expiresOn === null),
+  ];
+  const stale = batches.filter((one) => !good(one));
+  const inBatches = batches.reduce((sum, one) => sum + one.onHand, 0n);
+  // On hand with no batch on record: received before batches were kept.
+  const loose = (position?.on_hand ?? 0n) - inBatches;
+
+  const takes: { batchId: null | string; quantity: bigint }[] = [];
+  let left = quantity;
+  const take = (batchId: null | string, held: bigint) => {
+    const taken = held < left ? held : left;
+    if (taken <= 0n) return;
+    takes.push({ batchId, quantity: taken });
+    left -= taken;
+  };
+  take(null, loose);
+  for (const batch of fefo) take(batch.batchId, batch.onHand);
+  const beforeStale = left;
+  for (const batch of stale) take(batch.batchId, batch.onHand);
+  const expired = left < beforeStale;
+  const short = left > 0n;
+  if (short) {
+    // The rest joins what already leaves with no batch.
+    const first = takes.find((one) => one.batchId === null);
+    if (first) first.quantity += left;
+    else takes.push({ batchId: null, quantity: left });
+  }
+
+  const allocations: Allocation[] = [];
+  let last: Moved | undefined;
+  for (const one of takes) {
+    last = await moveStock(tx, {
+      ...movement,
+      batchId: one.batchId,
+      quantity: 0n - one.quantity,
+    });
+    allocations.push({ ...one, movementId: last.movementId });
+  }
+  if (!last) throw new Error("a sale that took nothing");
+  for (const kind of [
+    ...(expired ? (["EXPIRED_STOCK_SOLD"] as const) : []),
+    ...(short ? (["BATCH_SHORT"] as const) : []),
+  ])
+    await tx.stockException.create({
+      data: {
+        branchId,
+        businessId,
+        detail: {
+          quantity: quantity.toString(),
+          sourceId: movement.sourceId,
+          sourceType: movement.sourceType,
+        },
+        id: newId(),
+        kind,
+        variantId,
+      },
+    });
+  return { ...last, allocations, expired, short };
 }
 
 /**
@@ -199,6 +357,57 @@ export async function checkLedger(db: Db = opsDb): Promise<number> {
       onHand: found.on_hand.toString(),
     });
   }
+  // Each batch's position against the movements of that batch at the branch.
+  const batchDrift = await db.$queryRaw<
+    {
+      batch_id: string;
+      branch_id: string;
+      business_id: string;
+      moved: bigint;
+      on_hand: bigint;
+      variant_id: string;
+    }[]
+  >`
+    SELECT p.business_id, p.branch_id, p.batch_id, p.variant_id, p.on_hand,
+           COALESCE(SUM(m.quantity), 0)::bigint AS moved
+    FROM stock_batch_position p
+    LEFT JOIN stock_movement m
+      ON m.business_id = p.business_id AND m.branch_id = p.branch_id
+     AND m.batch_id = p.batch_id
+    GROUP BY p.business_id, p.branch_id, p.batch_id, p.variant_id, p.on_hand
+    HAVING p.on_hand <> COALESCE(SUM(m.quantity), 0)`;
+  for (const found of batchDrift) {
+    const where = {
+      branchId: found.branch_id,
+      businessId: found.business_id,
+      variantId: found.variant_id,
+    };
+    const open = await db.stockException.count({
+      where: {
+        ...where,
+        detail: { equals: found.batch_id, path: ["batchId"] },
+        kind: "LEDGER_MISMATCH",
+        resolvedAt: null,
+      },
+    });
+    if (open > 0) continue;
+    await db.stockException.create({
+      data: {
+        ...where,
+        detail: {
+          batchId: found.batch_id,
+          movements: found.moved.toString(),
+          onHand: found.on_hand.toString(),
+        },
+        id: newId(),
+        kind: "LEDGER_MISMATCH",
+      },
+    });
+    alert("batch position does not equal its movements", {
+      ...where,
+      batchId: found.batch_id,
+    });
+  }
   // What a position says is held must be what its live holds add up to.
   const drifted = await db.$queryRaw<
     {
@@ -244,5 +453,5 @@ export async function checkLedger(db: Db = opsDb): Promise<number> {
       reserved: found.reserved.toString(),
     });
   }
-  return mismatches.length + drifted.length;
+  return mismatches.length + batchDrift.length + drifted.length;
 }

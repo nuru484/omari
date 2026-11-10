@@ -23,6 +23,7 @@ import { authorize, requireApproved, withActor } from "../../platform/authz";
 import { type Tx, withTenant } from "../../platform/db";
 import { appendEvent } from "../../platform/outbox";
 import { moveStock } from "../stock";
+import { returnPlan } from "./batches";
 import { sellerOf } from "./seller";
 
 const PERMISSION = "sale.return_within_limit";
@@ -329,19 +330,27 @@ export async function returnSale(
     )
     .sort((a, b) => a.sold.variantId.localeCompare(b.sold.variantId));
   for (const line of back)
-    await moveStock(tx, {
-      branchId: sale.branchId,
+    // Back to the batches the line was sold from (design 7.6).
+    for (const part of await returnPlan(
+      tx,
       businessId,
-      ...(by.deviceId ? { deviceId: by.deviceId } : {}),
-      occurredAt: now,
-      quantity: line.baseQuantity,
-      sourceId: input.id,
-      sourceLineId: line.id,
-      sourceType: "sale_return",
-      type: "RETURN",
-      unitCost: line.sold.costSnapshot,
-      variantId: line.sold.variantId,
-    });
+      line.saleLineId,
+      line.baseQuantity,
+    ))
+      await moveStock(tx, {
+        batchId: part.batchId,
+        branchId: sale.branchId,
+        businessId,
+        ...(by.deviceId ? { deviceId: by.deviceId } : {}),
+        occurredAt: now,
+        quantity: part.quantity,
+        sourceId: input.id,
+        sourceLineId: line.id,
+        sourceType: "sale_return",
+        type: "RETURN",
+        unitCost: line.sold.costSnapshot,
+        variantId: line.sold.variantId,
+      });
 
   const offCredit = Money.sum(
     input.refunds

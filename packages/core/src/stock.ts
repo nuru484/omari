@@ -77,6 +77,14 @@ const zNote = z
   .transform((text) => text.replace(/\s+/g, " ").trim())
   .pipe(z.string().max(300));
 
+/** A batch as it is written on the goods: a number, and a last day if they expire. */
+export const zBatchInput = z.strictObject({
+  /** The last day it may be sold, as YYYY-MM-DD. Null for goods that do not expire. */
+  expiresOn: z.iso.date().nullable(),
+  number: z.string().trim().min(1).max(60),
+});
+export type BatchInput = z.infer<typeof zBatchInput>;
+
 /**
  * Stock that came in. The phone or browser makes the ids, so a receipt sent
  * twice over a bad network is kept once.
@@ -88,6 +96,12 @@ export const zReceiptInput = z
     lines: z
       .array(
         z.strictObject({
+          /**
+           * The batch the goods are of, for a product that tracks batches
+           * (design 7.6): its number, and the last day it may be sold, or
+           * null for goods that do not expire. Absent for any other product.
+           */
+          batch: zBatchInput.nullable().default(null),
           /** What one of the unit cost, in pesewas. Null when it is not known. */
           cost: zMoney
             .refine((n) => n >= 0n, "Cannot be below zero")
@@ -191,6 +205,8 @@ export interface ReceiptLineView {
   averageCost?: null | string;
   baseQuantity: string;
   baseUnit: string;
+  /** The batch it came in as, for a product that tracks batches. */
+  batch: null | { expiresOn: null | string; id: string; number: string };
   cost: null | string;
   count: string;
   id: string;

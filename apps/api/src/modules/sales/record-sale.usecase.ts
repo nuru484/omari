@@ -18,7 +18,8 @@ import { writeAudit } from "../../platform/audit";
 import { type Tx } from "../../platform/db";
 import { appendEvent } from "../../platform/outbox";
 import { resolveCustomer } from "../customers";
-import { moveStock } from "../stock";
+import { sellStock, type Sold } from "../stock";
+import { batchFlags, keepAllocations } from "./batches";
 import { businessDate } from "./domain/business-date";
 import { sellerOf } from "./seller";
 
@@ -169,16 +170,18 @@ export async function completeSale(
   // Positions are taken in one order by everything that moves stock, so
   // two sales of the same goods wait for each other instead of deadlocking.
   const costs = new Map<string, bigint | null>();
+  const taken = new Map<string, Sold>();
   const counted = lines
     .filter((line) => known.get(line.variantId)?.product.kind === "STOCKED")
     .sort((a, b) => a.variantId.localeCompare(b.variantId));
   for (const line of counted) {
-    const moved = await moveStock(tx, {
+    // Earliest expiry first where the product tracks batches (design 7.6).
+    const moved = await sellStock(tx, {
       branchId,
       businessId,
       deviceId,
       occurredAt,
-      quantity: 0n - line.amounts.baseQuantity,
+      quantity: line.amounts.baseQuantity,
       sourceId: record.saleId,
       sourceLineId: line.id,
       sourceType: "sale",
@@ -186,7 +189,9 @@ export async function completeSale(
       variantId: line.variantId,
     });
     costs.set(line.id, moved.averageCost);
+    taken.set(line.id, moved);
     if (moved.onHand < 0n) flags.add("NEGATIVE_STOCK");
+    for (const flag of batchFlags(moved)) flags.add(flag);
   }
 
   await tx.sale.create({
@@ -226,6 +231,7 @@ export async function completeSale(
       variantId: line.variantId,
     })),
   });
+  await keepAllocations(tx, businessId, taken);
   // What stands behind each tender is set here and never changes (INV-9).
   await tx.saleTender.createMany({
     data: record.tenders.map((tender) => ({

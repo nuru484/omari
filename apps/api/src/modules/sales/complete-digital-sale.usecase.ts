@@ -4,7 +4,8 @@ import type { Tx } from "../../platform/db";
 
 import { writeAudit } from "../../platform/audit";
 import { appendEvent } from "../../platform/outbox";
-import { endHolds, moveStock } from "../stock";
+import { endHolds, sellStock, type Sold } from "../stock";
+import { batchFlags, keepAllocations } from "./batches";
 
 /**
  * Completes a sale whose digital payment a provider confirmed, inside the
@@ -53,32 +54,34 @@ export async function completeDigitalSale(
   // What was held leaves the shelf now. A sale never refused for stock:
   // one let through short takes the position below zero, and is flagged.
   await endHolds(tx, businessId, saleId, "CONVERTED", now);
-  let negative = false;
+  const flags = new Set(sale.flags);
+  const taken = new Map<string, Sold>();
   const counted = sale.lines
     .filter((line) => line.variant.product.kind === "STOCKED")
     .sort((a, b) => a.variantId.localeCompare(b.variantId));
   for (const line of counted) {
-    const moved = await moveStock(tx, {
+    const moved = await sellStock(tx, {
       branchId,
       businessId,
       ...(sale.deviceId ? { deviceId: sale.deviceId } : {}),
       occurredAt: now,
-      quantity: 0n - line.quantity,
+      quantity: line.quantity,
       sourceId: saleId,
       sourceLineId: line.id,
       sourceType: "sale",
       type: "SALE",
       variantId: line.variantId,
     });
-    if (moved.onHand < 0n) negative = true;
+    taken.set(line.id, moved);
+    if (moved.onHand < 0n) flags.add("NEGATIVE_STOCK");
+    for (const flag of batchFlags(moved)) flags.add(flag);
   }
+  await keepAllocations(tx, businessId, taken);
 
   await tx.sale.updateMany({
     data: {
       completedAt: now,
-      flags: negative
-        ? [...new Set([...sale.flags, "NEGATIVE_STOCK"])].sort()
-        : sale.flags,
+      flags: [...flags].sort(),
       status: "COMPLETED",
     },
     where: { id: saleId },

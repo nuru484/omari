@@ -1,4 +1,5 @@
 import {
+  type BatchInput,
   type AdjustmentInput,
   AppError,
   can,
@@ -10,6 +11,7 @@ import {
   type ReceiptInput,
   type ReceiptView,
   toBaseQuantity,
+  newId,
 } from "@omari/core";
 
 import { writeAudit } from "../../platform/audit";
@@ -60,6 +62,7 @@ export async function readReceipt(
     include: {
       lines: {
         include: {
+          batch: { select: { expiresOn: true, id: true, number: true } },
           unit: { select: { name: true } },
           variant: {
             select: {
@@ -90,6 +93,11 @@ export async function readReceipt(
       ...(costs ? { averageCost: wire(line.averageAfter) } : {}),
       baseQuantity: line.baseQuantity.toString(),
       baseUnit: line.variant.baseUnit,
+      batch: line.batch && {
+        expiresOn: line.batch.expiresOn?.toISOString().slice(0, 10) ?? null,
+        id: line.batch.id,
+        number: line.batch.number,
+      },
       cost: wire(line.cost),
       count: line.count.toString(),
       id: line.id,
@@ -103,6 +111,54 @@ export async function readReceipt(
     receivedAt: receipt.receivedAt.toISOString(),
     supplier: receipt.supplier,
   };
+}
+
+/**
+ * The batch a received line belongs to, made the first time its number is
+ * seen for the variant. A number seen before must carry the same last day:
+ * a date is changed by correcting the batch, never by receiving against it.
+ */
+async function batchOf(
+  tx: Tx,
+  businessId: string,
+  variantId: string,
+  batch: BatchInput,
+  about: { line: number; unitCost: bigint | null },
+): Promise<string> {
+  const expiresOn = batch.expiresOn
+    ? new Date(`${batch.expiresOn}T00:00:00.000Z`)
+    : null;
+  const found = await tx.batch.findUnique({
+    select: { expiresOn: true, id: true },
+    where: {
+      businessId_variantId_number: {
+        businessId,
+        number: batch.number,
+        variantId,
+      },
+    },
+  });
+  if (!found) {
+    const id = newId();
+    await tx.batch.create({
+      data: {
+        businessId,
+        expiresOn,
+        id,
+        number: batch.number,
+        unitCost: about.unitCost,
+        variantId,
+      },
+    });
+    return id;
+  }
+  if ((found.expiresOn?.getTime() ?? null) !== (expiresOn?.getTime() ?? null))
+    throw new AppError(
+      "VALIDATION_FAILED",
+      "the batch is on record with another last day",
+      { line: about.line },
+    );
+  return found.id;
 }
 
 /**
@@ -132,7 +188,9 @@ export const receiveStock = (
         variant: {
           select: {
             id: true,
-            product: { select: { kind: true, status: true } },
+            product: {
+              select: { kind: true, status: true, tracksBatches: true },
+            },
             status: true,
           },
         },
@@ -153,6 +211,16 @@ export const receiveStock = (
         throw new AppError("VALIDATION_FAILED", "a line is not counted stock", {
           line: position + 1,
         });
+      // A product that tracks batches comes in as a batch, and no other does.
+      const tracked = unit.variant.product.tracksBatches;
+      if (tracked !== (line.batch !== null))
+        throw new AppError(
+          "VALIDATION_FAILED",
+          tracked
+            ? "a line needs its batch"
+            : "a line names a batch it has none of",
+          { line: position + 1 },
+        );
       const factor = Quantity.of(unit.factor);
       return {
         ...line,
@@ -188,7 +256,14 @@ export const receiveStock = (
     );
     let value = 0n;
     for (const line of ordered) {
+      const batchId = line.batch
+        ? await batchOf(tx, businessId, line.variantId, line.batch, {
+            line: line.position + 1,
+            unitCost: line.unitCost,
+          })
+        : null;
       const moved = await moveStock(tx, {
+        batchId,
         branchId: input.branchId,
         businessId,
         occurredAt: now,
@@ -204,6 +279,7 @@ export const receiveStock = (
         data: {
           averageAfter: moved.averageCost,
           baseQuantity: line.baseQuantity,
+          batchId,
           businessId,
           cost: line.cost,
           count: line.count,
