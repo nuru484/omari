@@ -1,6 +1,7 @@
 import {
   Money,
   newId,
+  type PhoneTax,
   type SaleReceiptView,
   type SaleRecord2Wire,
   type SaleView,
@@ -356,5 +357,58 @@ describe("a sale that carries tax", () => {
     expect(new Set(parts.map((part) => part.name))).toEqual(
       new Set(["VAT", "GETFund Levy", "NHIL"]),
     );
+  });
+});
+
+describe("the tax a phone is sent", () => {
+  it("is every category's rules and each product's category, and nothing while tax is off", async () => {
+    const pull = async (shop: DemoShop) =>
+      (
+        await request(app)
+          .get("/v1/sync/pull")
+          .set("Authorization", `Bearer ${shop.deviceToken}`)
+          .expect(200)
+      ).body as {
+        changes: { products: { id: string; taxCategoryId: null | string }[] };
+        settings: { tax: PhoneTax };
+      };
+    const off = await createDemoShop(opsDb);
+    expect((await pull(off)).settings.tax).toEqual({
+      categories: [],
+      enabled: false,
+      inclusive: true,
+    });
+
+    const { exemptId, rates, shop } = await taxedShop(false);
+    const { productId } = await withTenant(shop.businessId, (tx) =>
+      tx.variant.findFirstOrThrow({
+        select: { productId: true },
+        where: { id: shop.variantId },
+      }),
+    );
+    await asOwner(shop)
+      .put(`/products/${productId}/tax-category`, { categoryId: exemptId })
+      .expect(204);
+    const page = await pull(shop);
+    expect(page.settings.tax).toMatchObject({
+      enabled: true,
+      inclusive: false,
+    });
+    expect(
+      page.settings.tax.categories.map((category) => [
+        category.isDefault,
+        category.rules.map(({ id, name, rateBp }) => ({ id, name, rateBp })),
+      ]),
+    ).toEqual([
+      [true, rates],
+      [false, []],
+    ]);
+    expect(page.settings.tax.categories[0]?.rules[0]).toMatchObject({
+      effectiveFrom: "2026-01-01",
+      effectiveTo: null,
+    });
+    expect(
+      page.changes.products.find((product) => product.id === productId),
+    ).toMatchObject({ taxCategoryId: exemptId });
   });
 });

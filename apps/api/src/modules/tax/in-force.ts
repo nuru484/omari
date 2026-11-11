@@ -1,4 +1,4 @@
-import type { TaxRate } from "@omari/core";
+import { NO_PHONE_TAX, type PhoneTax, type TaxRate } from "@omari/core";
 
 import type { Tx } from "../../platform/db";
 
@@ -74,5 +74,58 @@ export async function taxInForce(
       return categoryId ? (rules.get(categoryId) ?? []) : standard;
     },
     standard,
+  };
+}
+
+/** How long after a rule ends a phone still holds it: a sale made offline may be dated back that far. */
+const HELD_DAYS = 30;
+
+/**
+ * The tax a phone holds to charge with no network (design 7.23): every
+ * category with the rules that are in force, still to come, or ended not
+ * long ago, in the order they are always listed.
+ */
+export async function phoneTax(tx: Tx, businessId: string): Promise<PhoneTax> {
+  const settings = await tx.businessSettings.findUnique({
+    select: { taxEnabled: true, taxInclusive: true },
+    where: { businessId },
+  });
+  if (!settings?.taxEnabled)
+    return { ...NO_PHONE_TAX, inclusive: settings?.taxInclusive ?? true };
+  const since = new Date(Date.now() - HELD_DAYS * 86_400_000);
+  const categories = await tx.taxCategory.findMany({
+    orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }, { id: "asc" }],
+    select: {
+      id: true,
+      isDefault: true,
+      rules: {
+        orderBy: [{ rateBp: "desc" }, { name: "asc" }, { id: "asc" }],
+        select: {
+          effectiveFrom: true,
+          effectiveTo: true,
+          id: true,
+          name: true,
+          rateBp: true,
+        },
+        where: { OR: [{ effectiveTo: null }, { effectiveTo: { gte: since } }] },
+      },
+    },
+    where: { businessId },
+  });
+  const day = (date: Date) => date.toISOString().slice(0, 10);
+  return {
+    categories: categories.map((category) => ({
+      id: category.id,
+      isDefault: category.isDefault,
+      rules: category.rules.map((rule) => ({
+        effectiveFrom: day(rule.effectiveFrom),
+        effectiveTo: rule.effectiveTo ? day(rule.effectiveTo) : null,
+        id: rule.id,
+        name: rule.name,
+        rateBp: rule.rateBp,
+      })),
+    })),
+    enabled: true,
+    inclusive: settings.taxInclusive,
   };
 }

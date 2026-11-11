@@ -122,6 +122,15 @@ function Lines({ counter }: { counter: Counter }) {
           {totals.discount > 0n ? (
             <MoneyLine label="Discount" amount={`-${cedis(totals.discount)}`} />
           ) : null}
+          {/* UI-SPEC item 90: the tax, where the business charges it. */}
+          {totals.tax > 0n ? (
+            <MoneyLine
+              label={
+                totals.taxInclusive ? "Tax, inside the prices" : "Tax, added"
+              }
+              amount={cedis(totals.tax)}
+            />
+          ) : null}
           <MoneyLine label="Total" amount={cedis(totals.total)} total />
           <Button
             label="Empty the basket"

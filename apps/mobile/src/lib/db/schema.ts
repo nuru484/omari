@@ -97,6 +97,11 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE sales ADD COLUMN customer_id TEXT;
   ALTER TABLE sale_lines ADD COLUMN unit_id TEXT;
   `,
+  // What a product is taxed under (design 7.23): none for the business's
+  // default category. The rules themselves are kept with the settings.
+  `
+  ALTER TABLE products ADD COLUMN tax_category_id TEXT;
+  `,
 ];
 
 export async function migrate(

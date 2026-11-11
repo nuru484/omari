@@ -297,6 +297,12 @@ function Paying({ counter }: { counter: Counter }) {
           amount={`-${Money.format(totals.discount)}`}
         />
       ) : null}
+      {totals.tax > 0n ? (
+        <MoneyLine
+          label={totals.taxInclusive ? "Tax, inside the prices" : "Tax, added"}
+          amount={Money.format(totals.tax)}
+        />
+      ) : null}
 
       {waitsForExpired && !counter.needsApproval ? (
         <>

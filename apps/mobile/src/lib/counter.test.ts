@@ -1,4 +1,10 @@
-import { checkSaleRecord2, Money, zSaleRecord2, zSyncOp } from "@omari/core";
+import {
+  checkSaleRecord2,
+  Money,
+  type PhoneTax,
+  zSaleRecord2,
+  zSyncOp,
+} from "@omari/core";
 import { describe, expect, it } from "vitest";
 
 import { testDb } from "../../test/node-db";
@@ -19,13 +25,16 @@ import {
   draftTotals,
   emptyDraft,
   readDraft,
+  readTax,
   saleDetail,
   stillDue,
+  TAX,
   writeDraft,
   expiredInDraft,
 } from "./counter";
 import { addCustomer, settleCustomer } from "./customers";
 import type { Db } from "./db/db";
+import { setMeta } from "./db/schema";
 import { listSales, queuedOps } from "./sales";
 
 const id = (n: number) =>
@@ -312,5 +321,170 @@ describe("completing a sale", () => {
     await expect(completeSale(db, "K7", [], at)).rejects.toThrow();
     expect(await listSales(db)).toEqual([]);
     expect(await queuedOps(db)).toEqual([]);
+  });
+});
+
+describe("a counter that charges tax", () => {
+  const RULES = [
+    { id: id(71), name: "VAT", rateBp: 1500 },
+    { id: id(72), name: "GETFund Levy", rateBp: 250 },
+    { id: id(73), name: "NHIL", rateBp: 250 },
+  ].map((rule) => ({
+    ...rule,
+    effectiveFrom: "2026-01-01",
+    effectiveTo: null,
+  }));
+  const VAT = {
+    effectiveFrom: "2026-01-01",
+    effectiveTo: null,
+    id: id(71),
+    name: "VAT",
+    rateBp: 1500,
+  };
+  /** The tax a sync brings: the default category at 20%, and one that is exempt. */
+  const phoneTax = (inclusive: boolean): PhoneTax => ({
+    categories: [
+      { id: id(81), isDefault: true, rules: RULES },
+      { id: id(82), isDefault: false, rules: [] },
+    ],
+    enabled: true,
+    inclusive,
+  });
+  const withTax = async (db: Db, inclusive: boolean) => {
+    await setMeta(db, TAX, JSON.stringify(phoneTax(inclusive)));
+    return db;
+  };
+
+  it("adds the tax on top of the basket where prices do not hold it", async () => {
+    const db = await withTax(await shopDb(), false);
+    // 2 Milo at GHS 4.50: GHS 9.00, and 20% on top is GHS 1.80.
+    const draft = addItem(
+      addItem(emptyDraft(), await item(db, "milo")),
+      await item(db, "milo"),
+    );
+    const totals = draftTotals(draft, await readTax(db), at);
+    expect(totals).toMatchObject({
+      subtotal: 900n,
+      tax: 180n,
+      taxInclusive: false,
+      total: 1080n,
+    });
+    expect(
+      totals.lines[0]?.taxParts.map((part) => [part.name, part.amount]),
+    ).toEqual([
+      ["VAT", 135n],
+      ["GETFund Levy", 23n],
+      ["NHIL", 22n],
+    ]);
+  });
+
+  it("finds the tax inside the prices where they hold it, and none on an exempt product", async () => {
+    const db = await withTax(await shopDb(), true);
+    await db.run("UPDATE products SET tax_category_id = ? WHERE id = ?", [
+      id(82),
+      id(2),
+    ]);
+    const draft = addItem(
+      addItem(emptyDraft(), await item(db, "milo")),
+      await item(db, "rice"),
+    );
+    const totals = draftTotals(draft, await readTax(db), at);
+    // GHS 4.50 of Milo holds 75 pesewas; the rice, exempt, holds none.
+    expect(totals).toMatchObject({
+      tax: 75n,
+      taxInclusive: true,
+      total: 1655n,
+    });
+    expect(totals.lines.map((line) => line.taxParts.length)).toEqual([3, 0]);
+  });
+
+  it("charges by the rules in force on the day, and none before a sync has brought any", async () => {
+    const db = await shopDb();
+    const draft = addItem(emptyDraft(), await item(db, "milo"));
+    expect(draftTotals(draft, await readTax(db), at).tax).toBe(0n);
+    const dated: PhoneTax = {
+      ...phoneTax(false),
+      categories: [
+        {
+          id: id(81),
+          isDefault: true,
+          rules: [
+            { ...VAT, effectiveTo: "2026-11-09" },
+            { ...VAT, effectiveFrom: "2026-11-10", id: id(74), rateBp: 1750 },
+          ],
+        },
+      ],
+    };
+    const on = (day: string) =>
+      draftTotals(draft, dated, new Date(`${day}T09:30:00Z`)).tax;
+    // GHS 4.50 at 15% the day before the change, at 17.5% from the day of it.
+    expect([on("2026-11-09"), on("2026-11-10")]).toEqual([68n, 79n]);
+  });
+
+  it("sends a sale whose tax the server's own check passes, on random baskets (parity)", async () => {
+    let seed = 20_261_111;
+    const next = (below: number) => {
+      seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+      return seed % below;
+    };
+    for (let round = 0; round < 60; round++) {
+      const inclusive = next(2) === 0;
+      const db = await withTax(await shopDb(), inclusive);
+      if (next(3) === 0)
+        await db.run("UPDATE products SET tax_category_id = ? WHERE id = ?", [
+          id(82),
+          id(2),
+        ]);
+      let draft = emptyDraft();
+      for (let add = 0; add < 1 + next(6); add++)
+        draft = addItem(draft, await item(db, next(2) === 0 ? "milo" : "rice"));
+      draft = { ...draft, discount: String(next(300)) };
+      await writeDraft(db, draft);
+      const totals = draftTotals(draft, await readTax(db), at);
+      const sale = await completeSale(
+        db,
+        "K7",
+        [tender("CASH", Money.toWire(totals.total))],
+        at,
+      );
+      const [op] = await queuedOps(db);
+      const record = zSaleRecord2.parse(op?.payload);
+      expect(checkSaleRecord2(record)).toBeNull();
+      expect(record.taxInclusive).toBe(inclusive);
+      expect(sale.total).toBe(Money.toWire(totals.total));
+      expect(
+        record.lines.reduce(
+          (sum, line) =>
+            sum +
+            line.taxParts.reduce((s, part) => s + BigInt(part.amount), 0n),
+          0n,
+        ),
+      ).toBe(totals.tax);
+    }
+  });
+
+  it("holds the tax of an amount alone inside the amount", async () => {
+    const db = await withTax(await shopDb(), false);
+    await writeDraft(db, {
+      ...emptyDraft(),
+      amount: "6000",
+      kind: "AMOUNT_ONLY",
+      note: "Paid at the door",
+    });
+    const totals = draftTotals(await readDraft(db), await readTax(db), at);
+    expect(totals).toMatchObject({
+      tax: 1000n,
+      taxInclusive: true,
+      total: 6000n,
+    });
+    await completeSale(db, "K7", [tender("CASH", "6000")], at);
+    const [op] = await queuedOps(db);
+    const record = zSaleRecord2.parse(op?.payload);
+    expect(checkSaleRecord2(record)).toBeNull();
+    expect(record.taxParts.map((part) => part.amount)).toEqual([
+      "750",
+      "125",
+      "125",
+    ]);
   });
 });

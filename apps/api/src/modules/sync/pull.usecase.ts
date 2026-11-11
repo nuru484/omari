@@ -13,6 +13,7 @@ import type { DeviceContext } from "../devices";
 
 import { type Tx, withTenant } from "../../platform/db";
 import { setting } from "../../platform/settings";
+import { phoneTax } from "../tax";
 
 /** The most rows one answer carries. */
 export const PULL_PAGE = 500;
@@ -119,7 +120,7 @@ async function read(
     categories: `SELECT c.id, ${stamp("c")}, c.name, c.position,
         c.deleted_at IS NOT NULL AS deleted
       FROM category c WHERE ${changed("c")}`,
-    products: `SELECT p.id, ${stamp("p")}, p.name, p.kind, p.category_id, p.status, p.image_key
+    products: `SELECT p.id, ${stamp("p")}, p.name, p.kind, p.category_id, p.status, p.image_key, p.tax_category_id
       FROM product p WHERE ${changed("p")}`,
     stock: `SELECT s.variant_id AS id, ${stamp("s")}, s.on_hand::text, s.reorder_at::text,
         s.average_cost::text
@@ -191,6 +192,7 @@ function place(
         kind: row.kind as "RECIPE" | "STOCKED" | "UNTRACKED",
         name: text("name"),
         status: row.status as "ACTIVE" | "ARCHIVED",
+        taxCategoryId: or("tax_category_id"),
       });
       break;
     case "stock":
@@ -396,6 +398,7 @@ export async function pull(
         discountLimitBp: settings?.discountLimitBp ?? 500,
         offlineWindowDays: settings?.offlineWindowDays ?? 7,
         providerPaused: (await setting("pay.provider_paused")) === 1,
+        tax: await phoneTax(tx, device.businessId),
       },
       staff,
     };

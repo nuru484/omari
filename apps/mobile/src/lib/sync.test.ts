@@ -1,4 +1,4 @@
-import type { PullPage, SyncOpResult } from "@omari/core";
+import { NO_PHONE_TAX, type PullPage, type SyncOpResult } from "@omari/core";
 import { describe, expect, it, vi } from "vitest";
 
 import { testDb } from "../../test/node-db";
@@ -13,6 +13,7 @@ import {
   sellingStopped,
   writeDraft,
   readCounter,
+  readTax,
 } from "./counter";
 import {
   attentionSales,
@@ -206,6 +207,7 @@ const page = (
     discountLimitBp: 500,
     offlineWindowDays: 7,
     providerPaused: false,
+    tax: NO_PHONE_TAX,
   },
   staff: [],
   ...rest,
@@ -221,6 +223,7 @@ const milo = (change: { onHand?: string; price?: string } = {}) => ({
       kind: "STOCKED" as const,
       name: "Milo 400g",
       status: "ACTIVE" as const,
+      taxCategoryId: null,
     },
   ],
   stock: [
@@ -241,6 +244,59 @@ const milo = (change: { onHand?: string; price?: string } = {}) => ({
 });
 
 describe("pullChanges", () => {
+  it("keeps the tax the business charges and what each product is taxed under", async () => {
+    const db = await shopWithSales(0);
+    const tax = {
+      categories: [
+        {
+          id: "01900000-0000-7000-8000-000000000081",
+          isDefault: true,
+          rules: [
+            {
+              effectiveFrom: "2026-01-01",
+              effectiveTo: null,
+              id: "01900000-0000-7000-8000-000000000071",
+              name: "VAT",
+              rateBp: 1500,
+            },
+          ],
+        },
+        {
+          id: "01900000-0000-7000-8000-000000000082",
+          isDefault: false,
+          rules: [],
+        },
+      ],
+      enabled: true,
+      inclusive: false,
+    };
+    const stocked = milo();
+    const exempt = {
+      ...stocked,
+      products: stocked.products.map((product) => ({
+        ...product,
+        taxCategoryId: "01900000-0000-7000-8000-000000000082",
+      })),
+    };
+    expect(await readTax(db)).toEqual(NO_PHONE_TAX);
+    await pullChanges(db, {
+      request: () =>
+        Promise.resolve(
+          page(exempt, {
+            settings: {
+              discountLimitBp: 500,
+              offlineWindowDays: 7,
+              providerPaused: false,
+              tax,
+            },
+          }),
+        ),
+    });
+    expect(await readTax(db)).toEqual(tax);
+    const [found] = await searchLocal(db, "milo");
+    expect(found?.taxCategoryId).toBe("01900000-0000-7000-8000-000000000082");
+  });
+
   it("stores the shop and what it sells, replacing what the phone held", async () => {
     const db = await shopWithSales(0);
     const request = vi.fn<Api["request"]>(() => Promise.resolve(page(milo())));
@@ -573,6 +629,7 @@ describe("syncNow", () => {
                   discountLimitBp: 500,
                   offlineWindowDays: 3,
                   providerPaused: true,
+                  tax: NO_PHONE_TAX,
                 },
               }),
         ),

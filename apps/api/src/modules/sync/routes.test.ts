@@ -542,6 +542,7 @@ describe("GET /v1/sync/pull", () => {
             kind: "STOCKED",
             name: "Milo 400g",
             status: "ACTIVE",
+            taxCategoryId: null,
           },
         ],
         stock: [
@@ -582,6 +583,7 @@ describe("GET /v1/sync/pull", () => {
         discountLimitBp: 500,
         offlineWindowDays: 7,
         providerPaused: false,
+        tax: { categories: [], enabled: false, inclusive: true },
       },
       // Nobody has set a PIN yet, so nobody can be switched to.
       staff: [],

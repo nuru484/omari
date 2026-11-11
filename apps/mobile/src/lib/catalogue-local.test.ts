@@ -49,6 +49,7 @@ describe("finding what the phone holds", () => {
       onHand: "12000",
       price: "10000",
       productId: id(7),
+      taxCategoryId: null,
       unit: "carton",
       unitId: id(100_007),
       variantId: id(7),

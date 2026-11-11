@@ -9,6 +9,7 @@ import {
   LAST_SYNC,
   OFFLINE_WINDOW,
   PROVIDER_PAUSED,
+  TAX,
 } from "./counter";
 import { settleCustomer } from "./customers";
 import { countQueued, queuedOps } from "./sales";
@@ -160,8 +161,16 @@ async function keep(db: Db, page: PullPage): Promise<void> {
       );
   for (const row of products)
     await db.run(
-      "INSERT INTO products (id, name, kind, category_id, status, image_url) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, kind = excluded.kind, category_id = excluded.category_id, status = excluded.status, image_url = excluded.image_url",
-      [row.id, row.name, row.kind, row.categoryId, row.status, row.imageUrl],
+      "INSERT INTO products (id, name, kind, category_id, status, image_url, tax_category_id) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, kind = excluded.kind, category_id = excluded.category_id, status = excluded.status, image_url = excluded.image_url, tax_category_id = excluded.tax_category_id",
+      [
+        row.id,
+        row.name,
+        row.kind,
+        row.categoryId,
+        row.status,
+        row.imageUrl,
+        row.taxCategoryId,
+      ],
     );
   // A new variant has no name, price or stock of its own yet: they are
   // worked out below, once its product and units are here.
@@ -259,6 +268,8 @@ export async function pullChanges(db: Db, api: Api): Promise<void> {
         PROVIDER_PAUSED,
         page.settings.providerPaused ? "1" : "0",
       );
+      // The rules the counter charges tax by, with no network.
+      await setMeta(db, TAX, JSON.stringify(page.settings.tax));
       await saveStaff(db, page.me, page.staff);
       await keep(db, page);
       await setMeta(db, CURSOR, page.cursor);

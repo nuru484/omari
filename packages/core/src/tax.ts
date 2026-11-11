@@ -113,6 +113,59 @@ export const rulesOn = <T extends DatedRule>(
       (rule.effectiveTo === null || day <= rule.effectiveTo),
   );
 
+/**
+ * The tax a phone holds to charge with no network: whether the business
+ * charges it, how its prices are set, and each category's dated rules,
+ * the default category first known by its mark.
+ */
+export const zPhoneTax = z.object({
+  categories: z.array(
+    z.object({
+      id: zId,
+      isDefault: z.boolean(),
+      rules: z.array(
+        z.object({
+          effectiveFrom: z.iso.date(),
+          effectiveTo: z.iso.date().nullable(),
+          id: zId,
+          name: z.string(),
+          rateBp: z.number().int(),
+        }),
+      ),
+    }),
+  ),
+  enabled: z.boolean(),
+  inclusive: z.boolean(),
+});
+export type PhoneTax = z.infer<typeof zPhoneTax>;
+
+export const NO_PHONE_TAX: PhoneTax = {
+  categories: [],
+  enabled: false,
+  inclusive: true,
+};
+
+/**
+ * The rates a product is charged by on a day: its category's rules in
+ * force, or the default category's where it has none or its category is
+ * not known. None where the business charges no tax.
+ */
+export function ratesFor(
+  tax: PhoneTax,
+  categoryId: null | string,
+  day: string,
+): TaxRate[] {
+  if (!tax.enabled) return [];
+  const category =
+    tax.categories.find((one) => one.id === categoryId) ??
+    tax.categories.find((one) => one.isDefault);
+  return rulesOn(category?.rules ?? [], day).map(({ id, name, rateBp }) => ({
+    id,
+    name,
+    rateBp,
+  }));
+}
+
 export type TaxRuleState = "ENDED" | "IN_FORCE" | "TO_COME";
 export const ruleState = (rule: DatedRule, today: string): TaxRuleState =>
   rule.effectiveFrom > today

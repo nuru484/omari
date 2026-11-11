@@ -16,6 +16,8 @@ export interface LocalItem {
   /** Pesewas at this branch. */
   price: string;
   productId: string;
+  /** What it is taxed under; null for the business's default category. */
+  taxCategoryId: null | string;
   unit: string;
   unitId: string;
   variantId: string;
@@ -24,6 +26,7 @@ export interface LocalItem {
 const ITEM = `
   SELECT u.id AS unitId, u.name AS unit, u.factor, u.price, u.barcode,
          v.id AS variantId, v.name, v.base_unit AS baseUnit, p.id AS productId,
+         p.tax_category_id AS taxCategoryId,
          (p.kind = 'STOCKED') AS counted,
          CAST(CAST(v.on_hand AS INTEGER) - COALESCE((
            SELECT SUM(CAST(l.quantity AS INTEGER)) FROM sale_lines l

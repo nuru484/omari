@@ -4,6 +4,7 @@ import { z } from "zod";
 import { Money } from "./amounts";
 import type { ErrorCode } from "./errors";
 import { zId, zMoney, zQuantity } from "./schemas";
+import { NO_PHONE_TAX, zPhoneTax } from "./tax";
 
 /*
  * What a phone pushes and the server applies (design 7.10). Both ends parse
@@ -162,6 +163,8 @@ const zPulledProduct = z.object({
   kind: z.enum(["STOCKED", "UNTRACKED", "RECIPE"]),
   name: z.string(),
   status: zStatus,
+  /** What it is taxed under; null for the business's default, and from a server that does not send it yet. */
+  taxCategoryId: zId.nullable().default(null),
 });
 const zPulledVariant = z.object({
   baseUnit: z.string(),
@@ -233,6 +236,8 @@ export const zPullPage = z.object({
      * cashier tries it. Absent from a server that does not send it yet.
      */
     providerPaused: z.boolean().default(false),
+    /** The tax the counter charges with no network. Absent from a server that does not send it yet: none. */
+    tax: zPhoneTax.default(NO_PHONE_TAX),
   }),
   staff: z.array(
     z.object({

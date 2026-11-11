@@ -10,12 +10,19 @@ import {
   Money,
   newId,
   newToken,
+  NO_PHONE_TAX,
   type OverrideGiven,
+  type PhoneTax,
   Quantity,
+  ratesFor,
   SALE_RECORD_VERSION,
   type SaleRecord2Wire,
   spreadDiscount,
+  taxOf,
+  type TaxPart,
+  taxPartToWire,
   toBaseQuantity,
+  zPhoneTax,
   zSaleRecord2,
 } from "@omari/core";
 
@@ -41,6 +48,8 @@ export interface DraftLine {
   factor: string;
   id: string;
   name: string;
+  /** What it is taxed under; null, or left out by a basket begun before tax, for the business's default. */
+  taxCategoryId?: null | string;
   unit: string;
   unitId: string;
   unitPrice: string;
@@ -87,6 +96,16 @@ export const DISCOUNT_LIMIT = "discount_limit_bp";
 export const OFFLINE_WINDOW = "offline_window_days";
 /** "1" while mobile money is paused across Omari, as of the last sync. */
 export const PROVIDER_PAUSED = "provider_paused";
+/** The tax the business charges, as the last sync brought it. */
+export const TAX = "tax";
+
+/** The tax to charge with no network: none until a sync has brought some. */
+export async function readTax(db: Db): Promise<PhoneTax> {
+  const kept = await getMeta(db, TAX);
+  if (!kept) return NO_PHONE_TAX;
+  const parsed = zPhoneTax.safeParse(JSON.parse(kept));
+  return parsed.success ? parsed.data : NO_PHONE_TAX;
+}
 /** When the phone last finished a whole sync. */
 export const LAST_SYNC = "last_sync_at";
 
@@ -127,6 +146,7 @@ const lineOf = (item: LocalItem, id: string, count: string): DraftLine => ({
   factor: item.factor,
   id,
   name: item.name,
+  taxCategoryId: item.taxCategoryId,
   unit: item.unit,
   unitId: item.unitId,
   unitPrice: item.price,
@@ -190,9 +210,25 @@ export function changeLine(
 export interface DraftTotals {
   /** Everything taken off, in pesewas. */
   discount: Money;
-  /** Each line with its share of the whole-basket discount added to its own. */
-  lines: { discount: Money; gross: Money; id: string; total: Money }[];
+  /**
+   * Each line with its share of the whole-basket discount added to its own,
+   * and its tax by rule. Its total is what the customer pays for it: with
+   * the tax on top where the business's prices do not hold it.
+   */
+  lines: {
+    discount: Money;
+    gross: Money;
+    id: string;
+    taxParts: TaxPart[];
+    total: Money;
+  }[];
   subtotal: Money;
+  /** The tax in the sale; nothing where the business charges none. */
+  tax: Money;
+  /** True when prices hold the tax; false when it is added on top. */
+  taxInclusive: boolean;
+  /** For a sale that is only an amount: the tax held in it, by rule. */
+  taxParts: TaxPart[];
   total: Money;
 }
 
@@ -201,10 +237,25 @@ export interface DraftTotals {
  * lines to the pesewa, so the lines add up to the total on the phone and on
  * the server alike. One larger than the basket takes it to nothing.
  */
-export function draftTotals(draft: SaleDraft): DraftTotals {
+export function draftTotals(
+  draft: SaleDraft,
+  tax: PhoneTax = NO_PHONE_TAX,
+  now: Date = new Date(),
+): DraftTotals {
+  const day = now.toISOString().slice(0, 10);
   if (draft.kind === "AMOUNT_ONLY") {
     const total = Money.fromWire(draft.amount);
-    return { discount: Money.of(0n), lines: [], subtotal: total, total };
+    // An amount alone holds its tax inside it, by the default category's rules.
+    const held = taxOf(total, ratesFor(tax, null, day), true);
+    return {
+      discount: Money.of(0n),
+      lines: [],
+      subtotal: total,
+      tax: held.tax,
+      taxInclusive: true,
+      taxParts: held.parts,
+      total,
+    };
   }
   const own = draft.lines.map((line) => ({
     gross: Money.times(
@@ -220,12 +271,31 @@ export function draftTotals(draft: SaleDraft): DraftTotals {
   const lines = draft.lines.map((line, at) => {
     const gross = own[at]?.gross ?? Money.of(0n);
     const discount = Money.of((own[at]?.off ?? 0n) + (shares[at] ?? 0n));
-    return { discount, gross, id: line.id, total: Money.of(gross - discount) };
+    const net = Money.of(gross - discount);
+    // Tax is worked out on what the line costs after every discount, by
+    // the rules of its product's category in force today.
+    const charged = taxOf(
+      net,
+      ratesFor(tax, line.taxCategoryId ?? null, day),
+      tax.inclusive,
+    );
+    return {
+      discount,
+      gross,
+      id: line.id,
+      taxParts: charged.parts,
+      total: Money.of(tax.inclusive ? net : net + charged.tax),
+    };
   });
   return {
     discount: Money.sum(lines.map((line) => line.discount)),
     lines,
     subtotal: Money.sum(lines.map((line) => line.gross)),
+    tax: Money.sum(
+      lines.flatMap((line) => line.taxParts.map((part) => part.amount)),
+    ),
+    taxInclusive: tax.inclusive,
+    taxParts: [],
     total: Money.sum(lines.map((line) => line.total)),
   };
 }
@@ -275,6 +345,7 @@ export const recordLines = (
     id: line.id,
     lineTotal: Money.toWire(totals.lines[at]?.total ?? Money.of(0n)),
     name: lineName(line),
+    taxParts: (totals.lines[at]?.taxParts ?? []).map(taxPartToWire),
     unitId: line.unitId,
     unitPrice: line.unitPrice,
     variantId: line.variantId,
@@ -297,7 +368,7 @@ export async function completeSale(
     if (await sellingStopped(db, now))
       throw new Error("OFFLINE_WINDOW_EXCEEDED");
     const draft = await readDraft(db);
-    const totals = draftTotals(draft);
+    const totals = draftTotals(draft, await readTax(db), now);
     const basket = draft.kind === "BASKET";
     const counter = Number((await getMeta(db, "sale_counter")) ?? "0") + 1;
     await setMeta(db, "sale_counter", String(counter));
@@ -312,6 +383,8 @@ export async function completeSale(
       receiptToken: newToken(),
       saleId: newId(now.getTime()),
       ...(staffId ? { staffId } : {}),
+      taxInclusive: totals.taxInclusive,
+      taxParts: totals.taxParts.map(taxPartToWire),
       tenders: tenders.map((tender) => ({
         ...tender,
         reference: tender.reference?.trim() ? tender.reference.trim() : null,
@@ -438,7 +511,7 @@ export async function readCounter(db: Db): Promise<Counter> {
     momoPaused: (await getMeta(db, PROVIDER_PAUSED)) === "1",
     seller: staff?.name ?? null,
     stopped: await sellingStopped(db),
-    totals: draftTotals(draft),
+    totals: draftTotals(draft, await readTax(db)),
   };
 }
 

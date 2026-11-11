@@ -6,6 +6,7 @@ import {
   newId,
   type PayState,
   type SalePaymentView,
+  taxPartToWire,
   zDigitalSale,
   zDigitalSaleRecord,
 } from "@omari/core";
@@ -17,6 +18,7 @@ import {
   type DraftTender,
   draftTotals,
   readDraft,
+  readTax,
   recordLines,
   stillDue,
 } from "./counter";
@@ -80,7 +82,7 @@ export async function createDigitalFromDraft(
 ): Promise<LocalSale> {
   const { draft, record } = await db.tx(async () => {
     const draft = await readDraft(db);
-    const totals = draftTotals(draft);
+    const totals = draftTotals(draft, await readTax(db), now);
     const basket = draft.kind === "BASKET";
     const rest = stillDue(totals.total, taken);
     // A number is used once even when its sale is refused: gaps are allowed.
@@ -97,6 +99,8 @@ export async function createDigitalFromDraft(
       saleId: newId(now.getTime()),
       sellAnyway: options.sellAnyway ?? false,
       ...(staffId ? { staffId } : {}),
+      taxInclusive: totals.taxInclusive,
+      taxParts: totals.taxParts.map(taxPartToWire),
       tenders: [
         ...taken.map((tender) => ({ ...tender })),
         {
