@@ -5,7 +5,12 @@ import {
   comesTo,
   lineProblems,
   type ReceiptLineDraft,
+  arrivalLines,
+  sentLine,
   stockLine,
+  transferLine,
+  transferProblems,
+  transferTitle,
   typedDay,
   writeOffQuantity,
 } from "./stock";
@@ -122,5 +127,73 @@ describe("a batch at a branch", () => {
     expect(writeOffQuantity("6.001", "6000")).toBeNull();
     expect(writeOffQuantity("0", "6000")).toBeNull();
     expect(writeOffQuantity("all", "6000")).toBeNull();
+  });
+});
+
+describe("a transfer on the phone", () => {
+  const sent = {
+    baseQuantity: "72000",
+    baseUnit: "piece",
+    batch: null,
+    count: "3000",
+    id: "l1",
+    product: "Milo",
+    reason: null,
+    received: null,
+    unit: "carton",
+    variant: null,
+    variantId: "v",
+  };
+
+  it("is said the way it was packed", () => {
+    expect(sentLine(sent)).toBe("3 carton (72 piece)");
+    expect(sentLine({ ...sent, baseQuantity: "3000", unit: "piece" })).toBe(
+      "3 piece",
+    );
+    const row = {
+      from: { id: "a", name: "Main shop" },
+      lines: 1,
+      number: "T-076417",
+      status: "SENT" as const,
+      to: { id: "b", name: "Kejetia" },
+    };
+    expect(transferTitle(row)).toBe("T-076417, Main shop to Kejetia");
+    expect(transferLine(row)).toBe("1 item. On its way");
+    expect(transferLine({ ...row, lines: 3, status: "CANCELLED" })).toBe(
+      "3 items. Called back",
+    );
+  });
+
+  it("needs a count on each line it sends", () => {
+    const draft = {
+      baseUnit: "piece",
+      batch: null,
+      count: "3",
+      id: "l",
+      name: "Milo",
+      unit: { factor: "24000", id: "u", name: "carton" },
+    };
+    expect(transferProblems(draft)).toEqual({});
+    expect(Object.keys(transferProblems({ ...draft, count: "0" }))).toEqual([
+      "count",
+    ]);
+    expect(Object.keys(transferProblems({ ...draft, count: "" }))).toEqual([
+      "count",
+    ]);
+  });
+
+  it("names only the lines that arrived different, each with its reason", () => {
+    const transfer = { lines: [sent, { ...sent, id: "l2" }] };
+    expect(arrivalLines(transfer, { l1: "3", l2: "3" }, {})).toEqual([]);
+    expect(arrivalLines(transfer, {}, {})).toEqual([]);
+    expect(
+      arrivalLines(transfer, { l1: "2", l2: " 3 " }, { l1: "DAMAGE" }),
+    ).toEqual([{ count: "2000", id: "l1", reason: "DAMAGE" }]);
+    // None at all arrived, and no reason was chosen: a count put right.
+    expect(arrivalLines(transfer, { l2: "0" }, {})).toEqual([
+      { count: "0", id: "l2", reason: "CORRECTION" },
+    ]);
+    expect(arrivalLines(transfer, { l1: "two" }, {})).toBeNull();
+    expect(arrivalLines(transfer, { l1: "-1" }, {})).toBeNull();
   });
 });

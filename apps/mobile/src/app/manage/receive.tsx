@@ -1,18 +1,9 @@
-import {
-  Cost,
-  Money,
-  newId,
-  type ProductRow,
-  Quantity,
-  type ReceiptView,
-  unitExample,
-} from "@omari/core";
+import { Cost, Money, newId, Quantity, type ReceiptView } from "@omari/core";
 import { router } from "expo-router";
 import { useState } from "react";
 
 import { failureText } from "../../lib/auth-form";
-import { priceLine } from "../../lib/catalogue";
-import { catalogue, stock, useDevice } from "../../lib/runtime";
+import { stock, useDevice } from "../../lib/runtime";
 import {
   comesTo,
   lineProblems,
@@ -24,120 +15,11 @@ import {
   Body,
   Button,
   Field,
-  Loading,
-  Row,
   Screen,
   SectionTitle,
 } from "../../ui/kit";
-import { useBusiness, useRemote } from "../../ui/manage";
-
-/** Finds a product, then one of the ways it is sold, to add to the receipt. */
-function Picker({
-  businessId,
-  onCancel,
-  onPick,
-}: {
-  businessId: string;
-  onCancel: () => void;
-  onPick: (line: ReceiptLineDraft) => void;
-}) {
-  const [typed, setTyped] = useState("");
-  const [search, setSearch] = useState("");
-  const [chosen, setChosen] = useState<null | ProductRow>(null);
-  const found = useRemote(
-    () => catalogue.products(businessId, search ? { search } : {}),
-    `${businessId}|${search}`,
-  );
-  const product = useRemote(
-    async () =>
-      chosen ? await catalogue.product(businessId, chosen.id) : null,
-    `${businessId}|${chosen?.id ?? ""}`,
-  );
-  const rows = (found.data?.products ?? []).filter(
-    (row) => row.kind === "STOCKED",
-  );
-
-  if (chosen)
-    return (
-      <Screen
-        title="How did it come?"
-        subtitle={chosen.name}
-        onBack={() => {
-          setChosen(null);
-        }}
-      >
-        {product.problem ? (
-          <Banner tone="danger" text={product.problem} />
-        ) : null}
-        {product.data ? (
-          product.data.variants.flatMap((variant) =>
-            variant.units.map((unit) => (
-              <Row
-                key={unit.id}
-                title={[variant.name, unit.name].filter(Boolean).join(", ")}
-                detail={
-                  unitExample(unit, variant.baseUnit) ?? `1 ${variant.baseUnit}`
-                }
-                onPress={() => {
-                  onPick(
-                    newLine({
-                      baseUnit: variant.baseUnit,
-                      name: variant.name
-                        ? `${chosen.name}, ${variant.name}`
-                        : chosen.name,
-                      tracksBatches: product.data?.tracksBatches ?? false,
-                      unit: {
-                        factor: unit.factor,
-                        id: unit.id,
-                        name: unit.name,
-                      },
-                    }),
-                  );
-                }}
-              />
-            )),
-          )
-        ) : product.problem ? null : (
-          <Loading label="Opening" />
-        )}
-      </Screen>
-    );
-
-  return (
-    <Screen title="What came in?" onBack={onCancel}>
-      <Field
-        label="Name or barcode"
-        value={typed}
-        onChangeText={setTyped}
-        onSubmitEditing={() => {
-          setSearch(typed.trim());
-        }}
-        returnKeyType="search"
-        autoCorrect={false}
-        maxLength={120}
-      />
-      {found.problem ? <Banner tone="danger" text={found.problem} /> : null}
-      {found.data === null ? (
-        found.problem ? null : (
-          <Loading label="Finding your products" />
-        )
-      ) : rows.length === 0 ? (
-        <Body muted>No counted product matches.</Body>
-      ) : (
-        rows.map((row) => (
-          <Row
-            key={row.id}
-            title={row.name}
-            detail={priceLine(row)}
-            onPress={() => {
-              setChosen(row);
-            }}
-          />
-        ))
-      )}
-    </Screen>
-  );
-}
+import { useBusiness } from "../../ui/manage";
+import { UnitPicker } from "../../ui/unit-picker";
 
 /** UI-SPEC 4.2 item 73: what each line made the branch's stock. */
 function Confirmation({ receipt }: { receipt: ReceiptView }) {
@@ -198,13 +80,14 @@ export default function ReceiveStock() {
   if (saved) return <Confirmation receipt={saved} />;
   if (picking)
     return (
-      <Picker
+      <UnitPicker
         businessId={id}
+        title="What came in?"
         onCancel={() => {
           setPicking(false);
         }}
-        onPick={(line) => {
-          setLines((now) => [...now, line]);
+        onPick={({ variantId: _variantId, ...picked }) => {
+          setLines((now) => [...now, newLine(picked)]);
           setPicking(false);
         }}
       />

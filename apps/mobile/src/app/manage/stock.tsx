@@ -105,6 +105,13 @@ export default function Stock() {
         maxLength={120}
       />
       <Row
+        title="Transfers"
+        detail="Stock sent to and from other branches"
+        onPress={() => {
+          router.push("/manage/stock-transfers");
+        }}
+      />
+      <Row
         title="Expiry"
         detail="What is past its date, or close to it"
         onPress={() => {

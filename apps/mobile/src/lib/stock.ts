@@ -3,6 +3,11 @@ import {
   type BatchRow,
   batchWord,
   Money,
+  type TransferLineView,
+  type TransferRow,
+  type TransferStatus,
+  type TransferView,
+  transferWord,
   type MovementView,
   newId,
   Quantity,
@@ -76,7 +81,9 @@ export function lineProblems(line: ReceiptLineDraft): {
 }
 
 /** How many base units a typed count of a unit comes to, in words; null when it does not read. */
-export function comesTo(line: ReceiptLineDraft): null | string {
+export function comesTo(
+  line: Pick<ReceiptLineDraft, "baseUnit" | "count" | "unit">,
+): null | string {
   const count = typed(Quantity.parse, line.count);
   if (count === null || count <= 0n) return null;
   const base = (count * BigInt(line.unit.factor) + 500n) / 1000n;
@@ -180,6 +187,65 @@ export function createStock(session: Pick<Session, "request">) {
         note: null,
         supplier: receipt.supplier.trim() || null,
       })) as ReceiptView,
+    /** A manager calls a transfer back before it has arrived. */
+    cancelTransfer: async (
+      businessId: string,
+      transferId: string,
+      reason: string,
+    ) =>
+      (await session.request(
+        "POST",
+        at(businessId, `/transfers/${transferId}/cancel`),
+        { reason },
+      )) as TransferView,
+    /** Confirms what arrived: only the lines that differ are named, each with why. */
+    receiveTransfer: async (
+      businessId: string,
+      transferId: string,
+      lines: readonly { count: string; id: string; reason: AdjustmentReason }[],
+    ) =>
+      (await session.request(
+        "POST",
+        at(businessId, `/transfers/${transferId}/receive`),
+        { lines },
+      )) as TransferView,
+    /** Sends stock to another branch. `transferId` is made once per form. */
+    sendTransfer: async (
+      businessId: string,
+      transfer: {
+        fromBranchId: string;
+        lines: readonly TransferLineDraft[];
+        note: string;
+        toBranchId: string;
+        transferId: string;
+      },
+    ) =>
+      (await session.request("POST", at(businessId, "/transfers"), {
+        fromBranchId: transfer.fromBranchId,
+        id: transfer.transferId,
+        lines: transfer.lines.map((line) => ({
+          batchId: line.batch?.id ?? null,
+          count: Quantity.toWire(Quantity.parse(line.count)),
+          id: line.id,
+          unitId: line.unit.id,
+        })),
+        note: transfer.note.trim() || null,
+        toBranchId: transfer.toBranchId,
+      })) as TransferView,
+    transfer: async (businessId: string, transferId: string) =>
+      (await session.request(
+        "GET",
+        at(businessId, `/transfers/${transferId}`),
+      )) as TransferView,
+    /** Transfers out of and into a branch, newest first. */
+    transfers: async (
+      businessId: string,
+      filter: { after?: string; branchId: string; status?: TransferStatus },
+    ) =>
+      (await session.request(
+        "GET",
+        at(businessId, `/transfers${query(filter)}`),
+      )) as { next: null | string; transfers: TransferRow[] },
     /** Takes expired stock of one batch off the book. `id` is made once per try. */
     writeOff: async (
       businessId: string,
@@ -251,4 +317,68 @@ export function stockLine(row: StockRow): string {
   ]
     .filter(Boolean)
     .join(", ");
+}
+
+/** A line of a transfer as it is typed on the phone. */
+export interface TransferLineDraft {
+  baseUnit: string;
+  /** The batch it goes from, for a product that keeps batches; null for stock with none. */
+  batch: null | { id: string; number: string };
+  /** How many of the unit, as typed. */
+  count: string;
+  id: string;
+  name: string;
+  unit: { factor: string; id: string; name: string };
+}
+
+/** What is wrong with a transfer line as typed; empty when it reads. */
+export function transferProblems(line: TransferLineDraft): { count?: string } {
+  const count = typed(Quantity.parse, line.count);
+  return count === null || count <= 0n
+    ? { count: "Enter how many, such as 3 or 0.5." }
+    : {};
+}
+
+/** "T-076417, Main shop to Kejetia": a transfer in a line. */
+export const transferTitle = (
+  row: Pick<TransferRow, "from" | "number" | "to">,
+) => `${row.number}, ${row.from.name} to ${row.to.name}`;
+
+/** "3 items. On its way": where a transfer stands, in a line. */
+export const transferLine = (row: Pick<TransferRow, "lines" | "status">) =>
+  `${String(row.lines)} ${row.lines === 1 ? "item" : "items"}. ${transferWord(row.status)}`;
+
+/** "3 carton (72 piece)": what a line sent, the way it was packed. */
+export function sentLine(line: TransferLineView): string {
+  const of = (wire: string, unit: string) =>
+    `${Quantity.format(Quantity.fromWire(wire))} ${unit}`;
+  return line.count === line.baseQuantity
+    ? of(line.count, line.unit)
+    : `${of(line.count, line.unit)} (${of(line.baseQuantity, line.baseUnit)})`;
+}
+
+/**
+ * What arrived, from what was typed against each line: the lines that
+ * differ from what was sent, each with its reason, ready to send. Null
+ * when a count does not read. A line left as sent is not named.
+ */
+export function arrivalLines(
+  transfer: Pick<TransferView, "lines">,
+  counts: Readonly<Record<string, string>>,
+  reasons: Readonly<Record<string, AdjustmentReason>>,
+): { count: string; id: string; reason: AdjustmentReason }[] | null {
+  const lines = [];
+  for (const line of transfer.lines) {
+    const text = counts[line.id];
+    if (text === undefined) continue;
+    const count = typed(Quantity.parse, text.trim());
+    if (count === null || count < 0n) return null;
+    if (count === BigInt(line.count)) continue;
+    lines.push({
+      count: Quantity.toWire(count),
+      id: line.id,
+      reason: reasons[line.id] ?? "CORRECTION",
+    });
+  }
+  return lines;
 }

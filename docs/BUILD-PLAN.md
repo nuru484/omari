@@ -358,9 +358,9 @@ Where the exit criteria stand (10 Nov 2026): importing 2,000 products takes a fe
 - [x] S16 passes (`stock/batches.test.ts`)
 
 ### 5.2 Stock transfers
-- [ ] `stock_transfer`, lines, states. In-transit holding
-- [ ] Source cost and batches carried. Variance on receipt with a reason
-- [ ] Manager cancel of a sent transfer
+- [~] `stock_transfer`, lines, states. In-transit holding. Sending takes the stock out of the source branch at once (`TRANSFER_OUT`); until the branch it is going to confirms it, it is in neither branch's count. States are SENT, RECEIVED and CANCELLED, and a database trigger refuses any other change. A stock keeper sends from and confirms at their own branch; a branch cannot close while a transfer to or from it is on its way. Web: Stock, Transfers, with the register and each transfer's record (UI-SPEC items 171 to 174), walked at 1440, 1024, 768, 390 and 344 (11 Nov 2026). Phone: Stock, Transfers, to send, confirm and call back. Sending and confirming need the network. Open: the phone walk **(owner walks)**. Sending is on the phone only, as UI-SPEC has it
+- [x] Source cost and batches carried. Variance on receipt with a reason. It arrives at the cost it left at and in the batches it left in. Whoever confirms changes a count only where it differs and says why; the difference is an adjustment at the destination with that reason, so the ledger explains all of it
+- [x] Manager cancel of a sent transfer. Calling it back puts the stock into the source branch's count again, once, with a reason, audited, and only while it is still on its way (`stock/transfers.test.ts`)
 
 ### 5.3 Stocktakes
 - [ ] `stocktake`, lines, blind count, whole or by category, barcode counting

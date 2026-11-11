@@ -27,6 +27,7 @@ import {
   Receipts,
   ReceiveStock,
 } from "@/components/stock/receipts";
+import { TransferRecord, Transfers } from "@/components/stock/transfers";
 
 import { AuditTrail } from "./audit-trail";
 import { BranchRegister } from "./branch-register";
@@ -200,6 +201,22 @@ export function MovementsPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <Movements me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function TransfersPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <Transfers me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function TransferPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <TransferRecord me={me} />}
     </BusinessShell>
   );
 }

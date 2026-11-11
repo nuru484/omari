@@ -7,12 +7,14 @@ import type {
   ReceiptRow,
   ReceiptView,
   StockRow,
+  TransferRow,
+  TransferView,
 } from "@omari/core";
 
 import { apiSlice } from "./api-slice";
 
 const tagged = apiSlice.enhanceEndpoints({
-  addTagTypes: ["Stock", "Movements", "Receipts", "Batches"],
+  addTagTypes: ["Stock", "Movements", "Receipts", "Batches", "Transfers"],
 });
 
 const at = (businessId: string, rest: string) =>
@@ -75,6 +77,48 @@ export const stockApi = tagged.injectEndpoints({
         method: "PUT",
         url: at(businessId, `/batches/${batchId}`),
       }),
+    }),
+    cancelTransfer: build.mutation<
+      TransferView,
+      { businessId: string; reason: string; transferId: string }
+    >({
+      invalidatesTags: ["Transfers", "Stock", "Movements", "Batches"],
+      query: ({ businessId, reason, transferId }) => ({
+        body: { reason },
+        method: "POST",
+        url: at(businessId, `/transfers/${transferId}/cancel`),
+      }),
+    }),
+    receiveTransfer: build.mutation<
+      TransferView,
+      {
+        businessId: string;
+        lines: { count: string; id: string; reason: AdjustmentReason }[];
+        transferId: string;
+      }
+    >({
+      invalidatesTags: ["Transfers", "Stock", "Movements", "Batches"],
+      query: ({ businessId, lines, transferId }) => ({
+        body: { lines },
+        method: "POST",
+        url: at(businessId, `/transfers/${transferId}/receive`),
+      }),
+    }),
+    transfer: build.query<
+      TransferView,
+      { businessId: string; transferId: string }
+    >({
+      providesTags: ["Transfers"],
+      query: ({ businessId, transferId }) =>
+        at(businessId, `/transfers/${transferId}`),
+    }),
+    transfers: build.query<
+      { next: null | string; transfers: TransferRow[] },
+      { after?: string; branchId?: string; businessId: string; status?: string }
+    >({
+      providesTags: ["Transfers"],
+      query: ({ businessId, ...filter }) =>
+        at(businessId, `/transfers${query(filter)}`),
     }),
     writeOff: build.mutation<
       { onHand: string },
@@ -192,6 +236,10 @@ export const stockApi = tagged.injectEndpoints({
 
 export const {
   useAdjustStockMutation,
+  useCancelTransferMutation,
+  useReceiveTransferMutation,
+  useTransferQuery,
+  useTransfersQuery,
   useBatchBuyersQuery,
   useBatchesQuery,
   useCorrectBatchMutation,
