@@ -10,11 +10,17 @@ import {
   type ReturnInput,
   returnNeedsApproval,
   returnValue,
+  splitTax,
+  sumTaxParts,
+  taxPartFromWire,
+  taxPartToWire,
   type ReturnView,
   toBaseQuantity,
+  zTaxPartWire,
 } from "@omari/core";
+import { z } from "zod";
 
-import type { Prisma } from "../../../generated/prisma/client";
+import { Prisma } from "../../../generated/prisma/client";
 
 import type { DeviceContext } from "../devices";
 
@@ -186,6 +192,8 @@ export async function returnSale(
           factor: true,
           id: true,
           lineTotal: true,
+          tax: true,
+          taxParts: true,
           recipeVersion: {
             select: {
               components: { select: { quantity: true, variantId: true } },
@@ -200,6 +208,8 @@ export async function returnSale(
       occurredAt: true,
       returns: { select: { total: true } },
       status: true,
+      tax: true,
+      taxParts: true,
       total: true,
     },
     where: { businessId, id: saleId },
@@ -237,6 +247,16 @@ export async function returnSale(
         },
         line.count,
       ),
+      // Its share of the line's tax, by the same running-total sum: over
+      // several returns the tax that goes back is the tax that was charged.
+      tax: returnValue(
+        {
+          count: Quantity.of(sold.count),
+          lineTotal: Money.of(sold.tax),
+          returned,
+        },
+        line.count,
+      ),
       // The same running-total sum as the amount, so what goes back on
       // the shelf over several returns is what left it, exactly.
       baseQuantity:
@@ -252,6 +272,18 @@ export async function returnSale(
     : Money.sum(lines.map((line) => line.amount));
   if (lineless && total <= 0n)
     throw new AppError("RETURN_EXCEEDS_SALE", `sale ${sale.id}`);
+
+  // The tax that goes back, by rule: each line's share split over the
+  // rules it was charged by, or all of it for a sale with no lines.
+  const partsOf = (value: unknown) => z.array(zTaxPartWire).parse(value ?? []);
+  const backParts = lineless
+    ? partsOf(sale.taxParts).map(taxPartFromWire)
+    : sumTaxParts(
+        lines.map(
+          (line) => splitTax(line.tax, partsOf(line.sold.taxParts)).parts,
+        ),
+      );
+  const taxBack = backParts.reduce((sum, part) => sum + part.amount, 0n);
 
   const wrong = checkRefunds(
     total,
@@ -308,6 +340,11 @@ export async function returnSale(
       note: input.note,
       reason: input.reason,
       saleId: sale.id,
+      tax: taxBack,
+      taxParts:
+        taxBack === 0n
+          ? Prisma.DbNull
+          : (backParts.map(taxPartToWire) as unknown as Prisma.InputJsonValue),
       total,
     },
   });
@@ -327,6 +364,7 @@ export async function returnSale(
             : line.restock,
         returnId: input.id,
         saleLineId: line.saleLineId,
+        tax: line.tax,
       },
     });
   if (input.refunds.length > 0)

@@ -3,6 +3,7 @@ import {
   type ErrorCode,
   ERRORS,
   methodWord,
+  rateWord,
   Money,
   PAYER_NETWORKS,
   type PayerNetwork,
@@ -326,6 +327,23 @@ export function receiptPage(receipt: SaleReceiptView): string {
         ? `<p class="help" style="margin-top:4px">For the customer on <span class="id">${e(receipt.phone)}</span></p>`
         : ""
     }${lines}<section style="margin-top:24px"><h2>How it was paid</h2>${paid}</section>${
+      receipt.tax
+        ? `<section style="margin-top:24px"><h2>Tax</h2><ul>${receipt.tax.parts
+            .map(
+              (part) =>
+                `<li><span>${e(part.name)}, ${e(rateWord(part.rateBp))}</span><span>${e(money(part.amount))}</span></li>`,
+            )
+            .join("")}<li><span><strong>Tax in all</strong><small>${
+            receipt.tax.inclusive
+              ? "Inside the prices: the total already holds it"
+              : "Added on top of the prices, and part of the total"
+          }</small></span><span><strong>${e(money(receipt.tax.total))}</strong></span></li></ul>${
+            receipt.tin
+              ? `<p class="help" style="margin-top:8px">TIN <span class="id">${e(receipt.tin)}</span></p>`
+              : ""
+          }</section>`
+        : ""
+    }${
       receipt.footer
         ? `<p style="margin-top:24px;overflow-wrap:anywhere">${e(receipt.footer)}</p>`
         : ""

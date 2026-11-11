@@ -51,7 +51,17 @@ export function taxOf(
   const all = rates.reduce((sum, rate) => sum + BigInt(rate.rateBp), 0n);
   if (amount <= 0n || all === 0n) return NONE;
   const over = inclusive ? 10_000n + all : 10_000n;
-  const tax = (amount * all + over / 2n) / over;
+  return splitTax(Money.of((amount * all + over / 2n) / over), rates);
+}
+
+/**
+ * Shares an amount of tax over the rules it was charged by, in proportion
+ * to their rates, to the pesewa: the shares add up to it exactly. Used for
+ * a sale's tax, and for the part of it that goes back with a return.
+ */
+export function splitTax(tax: Money, rates: readonly TaxRate[]): TaxAmounts {
+  const all = rates.reduce((sum, rate) => sum + BigInt(rate.rateBp), 0n);
+  if (tax <= 0n || all === 0n) return NONE;
   const shares = rates.map((rate, index) => {
     const exact = tax * BigInt(rate.rateBp);
     return { floor: exact / all, index, left: exact % all, rate };

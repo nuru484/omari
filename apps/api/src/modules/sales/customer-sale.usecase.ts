@@ -1,10 +1,13 @@
 import { AppError, newId, newToken } from "@omari/core";
+
+import { Prisma } from "../../../generated/prisma/client";
 import { randomInt } from "node:crypto";
 
 import type { Tx } from "../../platform/db";
 
 import { writeAudit } from "../../platform/audit";
 import { businessDate } from "./domain/business-date";
+import { amountTax } from "./tax";
 
 /**
  * Creates the sale behind a payment a customer starts themselves, from a
@@ -37,6 +40,9 @@ export async function createCustomerSale(
   if (number === "") throw new AppError("CONFLICT", "no free sale number");
   const saleId = newId();
   const payToken = newToken();
+  // Nobody at a counter priced this: where the business charges tax, it is
+  // inside what the customer typed.
+  const tax = await amountTax(tx, businessId, amount, now, Prisma.DbNull);
   await tx.sale.create({
     data: {
       branchId,
@@ -53,6 +59,8 @@ export async function createCustomerSale(
       payToken,
       source: "CUSTOMER_INITIATED",
       status: "AWAITING_PAYMENT",
+      tax: tax.tax,
+      taxParts: tax.parts,
       total: amount,
     },
   });

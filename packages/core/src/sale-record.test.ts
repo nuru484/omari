@@ -4,12 +4,14 @@ import { Money } from "./amounts";
 import {
   checkAttachment,
   checkSaleRecord2,
+  lineWithTax,
   type SaleRecord2Wire,
   upgradeSaleRecord,
   zAttachInput,
   zSaleRecord2,
 } from "./sale-record";
 import { checkSaleRecord, zSaleRecord } from "./sync";
+import { taxOf, taxPartToWire } from "./tax";
 
 const id = (n: number) =>
   `01900000-0000-7000-8000-${String(n).padStart(12, "0")}`;
@@ -263,5 +265,132 @@ describe("products attached to a sale recorded as an amount", () => {
     expect(zAttachInput.safeParse({ id: id(99), lines: [] }).success).toBe(
       false,
     );
+  });
+});
+
+describe("a sale that carries tax", () => {
+  const RATES = [
+    { id: id(71), name: "VAT", rateBp: 1500 },
+    { id: id(72), name: "GETFund Levy", rateBp: 250 },
+    { id: id(73), name: "NHIL", rateBp: 250 },
+  ];
+  /** The parts a phone sends for an amount: worked out by the one function both ends share. */
+  const partsOf = (amount: bigint, inclusive: boolean) =>
+    taxOf(Money.of(amount), RATES, inclusive).parts.map(taxPartToWire);
+  const check = (change: object) =>
+    checkSaleRecord2(zSaleRecord2.parse(sale(change)));
+
+  it("adds the tax on top of each line where prices do not hold it", () => {
+    // 2 at GHS 45.00 is GHS 90.00, and 20% on top is GHS 18.00.
+    const taxed = {
+      lines: [line({ lineTotal: "10800", taxParts: partsOf(9000n, false) })],
+      taxInclusive: false,
+      tenders: [cash("10800")],
+      total: "10800",
+    };
+    expect(check(taxed)).toBeNull();
+    // The line's total without its tax, or with the wrong tax, is refused.
+    expect(
+      check({ ...taxed, lines: [line({ taxParts: partsOf(9000n, false) })] }),
+    ).toBe("AMOUNT_MISMATCH");
+    const [vat, ...levies] = partsOf(9000n, false);
+    expect(
+      check({
+        ...taxed,
+        lines: [
+          line({
+            lineTotal: "10800",
+            taxParts: [{ ...vat, amount: "1349" }, ...levies],
+          }),
+        ],
+      }),
+    ).toBe("AMOUNT_MISMATCH");
+  });
+
+  it("finds the tax inside each line where prices hold it", () => {
+    expect(
+      check({ lines: [line({ taxParts: partsOf(9000n, true) })] }),
+    ).toBeNull();
+    // Parts worked out as if added on top do not agree with a price that holds them.
+    expect(check({ lines: [line({ taxParts: partsOf(9000n, false) })] })).toBe(
+      "AMOUNT_MISMATCH",
+    );
+    // The same rule twice on one line is refused.
+    const [vat] = partsOf(9000n, true);
+    expect(check({ lines: [line({ taxParts: [vat, vat] })] })).toBe(
+      "AMOUNT_MISMATCH",
+    );
+  });
+
+  it("holds the tax of a sale that is only an amount in the amount, and never on attached lines", () => {
+    const amount = {
+      kind: "AMOUNT_ONLY",
+      lines: [],
+      taxParts: partsOf(9000n, true),
+    };
+    expect(check(amount)).toBeNull();
+    expect(check({ ...amount, taxParts: partsOf(9000n, false) })).toBe(
+      "AMOUNT_MISMATCH",
+    );
+    // A basket's tax is on its lines, never on the sale.
+    expect(check({ taxParts: partsOf(9000n, true) })).toBe("AMOUNT_MISMATCH");
+    const attached = zAttachInput.parse({
+      id: id(81),
+      lines: [line({ taxParts: partsOf(9000n, true) })],
+    });
+    expect(checkAttachment(Money.of(9000n), attached.lines)).toBe(
+      "AMOUNT_MISMATCH",
+    );
+  });
+
+  it("agrees between the phone and the server on random baskets (parity)", () => {
+    let seed = 7_230_000;
+    const next = (below: number) => {
+      seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+      return seed % below;
+    };
+    for (let round = 0; round < 2_000; round++) {
+      const inclusive = next(2) === 0;
+      const rates = RATES.slice(0, 1 + next(3)).map((rate) => ({
+        ...rate,
+        rateBp: 1 + next(2_500),
+      }));
+      // The phone's side: each line priced and taxed by the shared functions.
+      const lines = Array.from({ length: 1 + next(5) }, (_, index) => {
+        const count = BigInt(1 + next(12_000));
+        const unitPrice = BigInt(1 + next(500_000));
+        const gross = (unitPrice * count + 500n) / 1000n;
+        const discount = gross === 0n ? 0n : BigInt(next(Number(gross) + 1));
+        const net = gross - discount;
+        // One line in five is exempt: it names no rule.
+        const taxed = next(5) === 0 ? [] : rates;
+        const tax = taxOf(Money.of(net), taxed, inclusive);
+        return {
+          ...line({
+            count: count.toString(),
+            discount: discount.toString(),
+            id: id(100 + index),
+            lineTotal: (inclusive ? net : net + tax.tax).toString(),
+            taxParts: tax.parts.map(taxPartToWire),
+            unitPrice: unitPrice.toString(),
+          }),
+        };
+      });
+      const total = lines
+        .reduce((sum, one) => sum + BigInt(one.lineTotal), 0n)
+        .toString();
+      // The server's side: the record parsed and checked as it arrives.
+      const record = zSaleRecord2.parse(
+        sale({ lines, taxInclusive: inclusive, tenders: [cash(total)], total }),
+      );
+      expect(checkSaleRecord2(record)).toBeNull();
+      for (const one of record.lines) {
+        const worked = lineWithTax(one, inclusive);
+        expect(worked.total).toBe(one.lineTotal);
+        expect(
+          worked.tax.parts.reduce((sum, part) => sum + part.amount, 0n),
+        ).toBe(worked.tax.tax);
+      }
+    }
   });
 });

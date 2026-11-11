@@ -10,6 +10,7 @@ import {
   payoutWord,
   receiptSmsWord,
   Quantity,
+  rateWord,
   refundWord,
   returnReasonWord,
   type SaleView,
@@ -240,6 +241,37 @@ export function SaleRecord({
               </p>
             ) : null}
           </div>
+          {sale.tax ? (
+            <div className="grid gap-2">
+              <h2 className="type-section-title">Tax</h2>
+              <ul className="grid gap-1 sm:max-w-xl">
+                {sale.tax.parts.map((part) => (
+                  <li
+                    key={part.name}
+                    className="flex items-baseline justify-between gap-3"
+                  >
+                    <span className="type-body min-w-0 [overflow-wrap:anywhere]">
+                      {part.name}, {rateWord(part.rateBp)}
+                    </span>
+                    <span className="type-body flex-none">
+                      {money(part.amount)}
+                    </span>
+                  </li>
+                ))}
+                <li className="flex items-baseline justify-between gap-3 border-t pt-1">
+                  <span className="type-body font-semibold">Tax in all</span>
+                  <span className="type-body flex-none font-semibold">
+                    {money(sale.tax.total)}
+                  </span>
+                </li>
+              </ul>
+              <p className="type-help">
+                {sale.tax.inclusive
+                  ? "It is inside the prices: the total already holds it."
+                  : "It was added on top of the prices, and is part of the total."}
+              </p>
+            </div>
+          ) : null}
           <div className="grid gap-2">
             <h2 className="type-section-title">How it was paid</h2>
             {sale.tenders.length === 0 ? (

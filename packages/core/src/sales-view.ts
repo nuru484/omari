@@ -94,6 +94,14 @@ export interface SaleTenderView {
   payout: null | { at: null | string; state: PayoutState };
 }
 
+/** The tax a sale carried, by rule (design 7.23). Amounts in pesewas. */
+export interface SaleTaxView {
+  /** True when the prices held the tax; false when it was added on top of them. */
+  inclusive: boolean;
+  parts: { amount: string; name: string; rateBp: number }[];
+  total: string;
+}
+
 /** A sale, whole. */
 export interface SaleView extends SaleRow {
   /** When products were attached to a sale recorded as an amount, and by whom. */
@@ -108,6 +116,8 @@ export interface SaleView extends SaleRow {
   refundRoom: { credit: string; paid: string };
   /** What has come back, oldest first. */
   returns: ReturnView[];
+  /** The tax it carried; null when it carried none. */
+  tax: null | SaleTaxView;
   tenders: SaleTenderView[];
 }
 
@@ -171,6 +181,10 @@ export interface SaleReceiptView {
   footer: null | string;
   /** Part of the customer's number, where the sale has one: "024 *** 4567". */
   phone: null | string;
+  /** The tax it carried; null when it carried none. */
+  tax: null | SaleTaxView;
+  /** The business's TIN, on a sale that carried tax. */
+  tin: null | string;
   lines: { count: string; lineTotal: string; name: string }[];
   number: string;
   occurredAt: string;
@@ -186,6 +200,7 @@ const FLAG_WORDS: Record<string, string> = {
   DISCOUNT_UNAPPROVED: "Discount over the limit, not approved",
   EXPIRED_STOCK: "Sold stock past its date",
   INGREDIENT_SHORT: "An ingredient ran short of what the book held",
+  TAX_DIFFERS: "Charged tax by rules that were not the ones in force",
   LATE_AFTER_STOCKTAKE:
     "Sold before a stock count, and arrived after it was posted",
   NEGATIVE_STOCK: "Sold more than the book held",

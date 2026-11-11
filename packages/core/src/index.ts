@@ -222,7 +222,9 @@ export {
   type ReconciliationRunView,
 } from "./payments";
 export {
+  amountOnlyTax,
   checkSaleRecord2,
+  lineWithTax,
   COUNTER_TENDERS,
   type CounterTender,
   SALE_RECORD_VERSION,
@@ -274,6 +276,7 @@ export {
   type SaleLineView,
   type SaleReceiptView,
   type SaleRow,
+  type SaleTaxView,
   type SaleTenderView,
   type SaleView,
   zOverrideRequest,
@@ -552,6 +555,7 @@ export {
   rateWord,
   rulesOn,
   ruleState,
+  splitTax,
   sumTaxParts,
   type TaxAmounts,
   type TaxCategoryView,

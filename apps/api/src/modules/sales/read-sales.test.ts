@@ -323,7 +323,9 @@ describe("a sale's receipt", () => {
       number: record.number,
       occurredAt: expect.any(String) as string,
       phone: "024 *** 4567",
+      tax: null,
       tenders: [{ amount: "9000", method: "CASH", verified: false }],
+      tin: null,
       total: "9000",
     });
     expect(opened.text).not.toContain("Ama");

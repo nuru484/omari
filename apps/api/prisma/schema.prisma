@@ -1185,6 +1185,13 @@ model Sale {
   status        SaleStatus
   /// Pesewas.
   total         BigInt
+  /// The tax it carried, in pesewas (design 7.23): the sum of its lines',
+  /// or, for a sale that is only an amount, the tax held in the amount.
+  tax           BigInt     @default(0)
+  /// True when its prices held the tax; false when it was added on top.
+  taxInclusive  Boolean    @default(true) @map("tax_inclusive")
+  /// What each rule came to over the whole sale; none when it carried no tax.
+  taxParts      Json?      @map("tax_parts")
   /// The phone it was made on. Null for a sale the customer started
   /// themselves, from a shop's own QR or by USSD.
   deviceId      String?    @map("device_id") @db.Uuid
@@ -1246,6 +1253,12 @@ model SaleLine {
   /// Pesewas.
   unitPrice       BigInt  @map("unit_price")
   lineTotal       BigInt  @map("line_total")
+  /// The tax on the line as it was charged: all of it, the part of it that
+  /// was added on top of the price (none where prices hold the tax), and
+  /// what each rule came to. A snapshot: later rules never change it.
+  tax             BigInt  @default(0)
+  taxAdded        BigInt  @default(0) @map("tax_added")
+  taxParts        Json?   @map("tax_parts")
   /// The selling unit it was sold by. Null for a line recorded before sales named units.
   sellingUnitId   String? @map("selling_unit_id") @db.Uuid
   /// How many of the selling unit, in thousandths, and what one held.
@@ -1438,6 +1451,10 @@ model SaleReturn {
   note       String?      @db.VarChar(300)
   /// Pesewas given back in all: the sum of the lines, and of the refunds.
   total      BigInt
+  /// The tax that went back with it, and by rule: its share of the tax of
+  /// the lines returned.
+  tax        BigInt       @default(0)
+  taxParts   Json?        @map("tax_parts")
   /// The member who recorded it.
   createdBy  String       @map("created_by") @db.Uuid
   /// The manager whose PIN allowed it, where one was needed.
@@ -1466,6 +1483,8 @@ model SaleReturnLine {
   baseQuantity BigInt  @map("base_quantity")
   /// Pesewas: this part's share of what the line cost.
   amount       BigInt
+  /// Its share of the sale line's tax.
+  tax          BigInt  @default(0)
   /// False for goods that came back damaged: no stock moves.
   restocked    Boolean
 

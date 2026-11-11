@@ -9,6 +9,8 @@ import {
   lineAmounts,
   newToken,
 } from "@omari/core";
+
+import { Prisma } from "../../../generated/prisma/client";
 import { randomInt } from "node:crypto";
 
 import type { DeviceContext } from "../devices";
@@ -21,6 +23,7 @@ import { holdStock, recipeInForce, wouldSellExpired } from "../stock";
 import { businessDate } from "./domain/business-date";
 import { approved, variantsOf } from "./record-sale.usecase";
 import { sellerOf } from "./seller";
+import { saleTax } from "./tax";
 
 export interface CreatedDigitalSale {
   expiresAt: string;
@@ -158,6 +161,10 @@ export async function createDigitalSale(
       if (stale && !cleared)
         throw new AppError("EXPIRED_STOCK", `sale ${record.saleId}`);
       if (over && !cleared) flags.add("DISCOUNT_UNAPPROVED");
+      // The tax as the phone charged it is kept; charged by rules that are
+      // not the ones in force, the sale says so.
+      const tax = await saleTax(tx, businessId, now, record, Prisma.DbNull);
+      if (tax.differs) flags.add("TAX_DIFFERS");
 
       // The sale first, then its holds, which point at it. Positions are
       // taken in one order, like everything that touches stock.
@@ -184,6 +191,9 @@ export async function createDigitalSale(
           payToken,
           saleCode,
           status: "AWAITING_PAYMENT",
+          tax: tax.sale.tax,
+          taxInclusive: tax.inclusive,
+          taxParts: tax.sale.parts,
           total: record.total,
         },
       });
@@ -237,6 +247,9 @@ export async function createDigitalSale(
           recipeVersionId: recipes.get(line.id) ?? null,
           saleId: record.saleId,
           sellingUnitId: line.unitId,
+          tax: tax.lines.get(line.id)?.tax ?? 0n,
+          taxAdded: tax.lines.get(line.id)?.added ?? 0n,
+          taxParts: tax.lines.get(line.id)?.parts ?? Prisma.DbNull,
           unitPrice: line.unitPrice,
           variantId: line.variantId,
         })),

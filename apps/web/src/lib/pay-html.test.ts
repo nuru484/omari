@@ -196,10 +196,12 @@ describe("the receipt", () => {
     number: "K7-000123",
     occurredAt: "2026-11-09T14:05:00.000Z",
     phone: null,
+    tax: null,
     tenders: [
       { amount: "20000", method: "QR", verified: true },
       { amount: "5000", method: "CASH", verified: false },
     ],
+    tin: null,
     total: "25000",
   };
 
@@ -228,6 +230,29 @@ describe("the receipt", () => {
     expect(text(html)).toContain("For the customer on 024 *** 4567");
     expect(text(html)).toContain("No returns after 7 days <script>");
     expect(html).not.toMatch(/<script/i);
+  });
+
+  it("shows the tax by rule with the TIN, on a sale that carried tax", () => {
+    expect(text(receiptPage(receipt))).not.toContain("Tax in all");
+    const html = receiptPage({
+      ...receipt,
+      tax: {
+        inclusive: false,
+        parts: [
+          { amount: "3125", name: "VAT <i>", rateBp: 1500 },
+          { amount: "521", name: "NHIL", rateBp: 250 },
+        ],
+        total: "3646",
+      },
+      tin: "C0012345678",
+    });
+    expect(dom(html).querySelector("i")).toBeNull();
+    expect(text(html)).toContain("VAT <i>, 15%");
+    expect(text(html)).toContain("GHS 31.25");
+    expect(text(html)).toContain("NHIL, 2.5%");
+    expect(text(html)).toContain("Tax in all");
+    expect(text(html)).toContain("Added on top of the prices");
+    expect(text(html)).toContain("TIN C0012345678");
   });
 
   it("says so when there was nothing to pay or nothing listed", () => {

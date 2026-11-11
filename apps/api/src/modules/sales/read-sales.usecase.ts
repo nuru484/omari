@@ -6,10 +6,13 @@ import {
   maskWallet,
   type SaleReceiptView,
   type SaleRow,
+  type SaleTaxView,
   type SaleView,
   TENDER_METHODS,
   type TenderMethod,
+  zTaxPartWire,
 } from "@omari/core";
+import { z } from "zod";
 
 import type { Prisma } from "../../../generated/prisma/client";
 
@@ -155,6 +158,23 @@ export const listSales = (
     };
   });
 
+/** The tax a sale carried, by rule; null when it carried none. */
+const taxView = (sale: {
+  tax: bigint;
+  taxInclusive: boolean;
+  taxParts: Prisma.JsonValue;
+}): null | SaleTaxView =>
+  sale.tax === 0n
+    ? null
+    : {
+        inclusive: sale.taxInclusive,
+        parts: z
+          .array(zTaxPartWire)
+          .parse(sale.taxParts)
+          .map(({ amount, name, rateBp }) => ({ amount, name, rateBp })),
+        total: sale.tax.toString(),
+      };
+
 /** One sale, whole, as found by `where`. What it cost is included only when asked. */
 async function saleWhole(
   tx: Tx,
@@ -181,6 +201,9 @@ async function saleWhole(
       },
       note: true,
       receipt: { select: { sms: true, token: true } },
+      tax: true,
+      taxInclusive: true,
+      taxParts: true,
       tenders: { orderBy: { id: "asc" } },
     },
     where,
@@ -235,6 +258,7 @@ async function saleWhole(
       paid: room.paid.toString(),
     },
     returns: await returnsOf(tx, where.businessId, sale.id),
+    tax: taxView(sale),
     tenders: sale.tenders.map((tender) => {
       const verified =
         tender.evidenceClass === "PROVIDER_VERIFIED" &&
@@ -397,14 +421,22 @@ export async function receiptByToken(token: string): Promise<SaleReceiptView> {
         lines: { orderBy: { id: "asc" } },
         number: true,
         occurredAt: true,
+        tax: true,
+        taxInclusive: true,
+        taxParts: true,
         tenders: { orderBy: { id: "asc" } },
         total: true,
       },
       where: { id: receipt.saleId },
     });
     const business = await tx.business.findFirstOrThrow({
-      select: { name: true, settings: { select: { receiptFooter: true } } },
+      select: {
+        name: true,
+        settings: { select: { receiptFooter: true } },
+        tin: true,
+      },
     });
+    const tax = taxView(sale);
     return {
       branch: sale.branch.name,
       business: business.name,
@@ -421,6 +453,9 @@ export async function receiptByToken(token: string): Promise<SaleReceiptView> {
         sale.customer && !sale.customer.anonymisedAt
           ? maskWallet(sale.customer.phone)
           : null,
+      tax,
+      // A receipt that shows tax names who charged it.
+      tin: tax ? business.tin : null,
       tenders: sale.tenders
         .filter((tender) => tender.status !== "ABANDONED")
         .map((tender) => ({

@@ -11,6 +11,7 @@ import {
 } from "./sale-rules";
 import { zId, zMoney, zQuantity } from "./schemas";
 import type { DigitalSale, SaleRecord } from "./sync";
+import { type TaxAmounts, taxOf, type TaxPartWire, zTaxPartWire } from "./tax";
 
 /*
  * A sale as the phone records it and the server keeps it, version 2
@@ -43,11 +44,63 @@ export const zSaleLine2 = z.strictObject({
   lineTotal: zMoney,
   /** The name as the cashier saw it, with its unit. */
   name: z.string().min(1).max(250),
+  /**
+   * The tax on the line, where the business charges it (design 7.23): the
+   * rules it was charged by and what each came to. Left out, there is none.
+   */
+  taxParts: z.array(zTaxPartWire).max(8).default([]),
   /** Null for a line recorded before sales named units. */
   unitId: zId.nullable(),
   unitPrice: zMoney,
   variantId: zId,
 });
+
+/** The tax parts as sent, worked out again from the rates they name; null when they do not agree. */
+function agreedTax(
+  amount: Money,
+  parts: readonly TaxPartWire[],
+  inclusive: boolean,
+): null | TaxAmounts {
+  if (new Set(parts.map((part) => part.id)).size !== parts.length) return null;
+  const worked = taxOf(amount, parts, inclusive);
+  // With nothing to tax no part is sent; otherwise each part is the share
+  // its rate comes to, to the pesewa.
+  if (worked.parts.length === 0) return parts.length === 0 ? worked : null;
+  return worked.parts.every(
+    (part, index) => part.amount.toString() === parts[index]?.amount,
+  )
+    ? worked
+    : null;
+}
+
+/**
+ * What a line comes to with its tax (design 7.23). The tax is worked out
+ * again here from the rates the line names, on what the line costs after
+ * its discount: inside that amount where the business's prices hold the
+ * tax, on top of it where they do not. Throws when the line's own numbers
+ * do not agree.
+ */
+export function lineWithTax(
+  line: Parameters<typeof lineAmounts>[0] & {
+    taxParts: readonly TaxPartWire[];
+  },
+  inclusive: boolean,
+): { amounts: ReturnType<typeof lineAmounts>; tax: TaxAmounts; total: Money } {
+  const amounts = lineAmounts(line);
+  const tax = agreedTax(amounts.net, line.taxParts, inclusive);
+  if (!tax) throw new Error("the line's tax does not agree with its rates");
+  return {
+    amounts,
+    tax,
+    total: Money.of(inclusive ? amounts.net : amounts.net + tax.tax),
+  };
+}
+
+/** The tax inside a sale that is only an amount: always held in the amount. */
+export const amountOnlyTax = (
+  total: Money,
+  parts: readonly TaxPartWire[],
+): null | TaxAmounts => agreedTax(total, parts, true);
 
 export const zSaleRecord2 = z.strictObject({
   /** Required when any tender is credit. */
@@ -76,6 +129,13 @@ export const zSaleRecord2 = z.strictObject({
   saleId: zId,
   /** The membership of whoever was active on the phone (design 6.2). */
   staffId: zId.optional(),
+  /**
+   * True when line totals already hold their tax; false when the tax was
+   * added on top of each line. It says nothing where no line has tax.
+   */
+  taxInclusive: z.boolean().default(true),
+  /** For a sale that is only an amount: the tax held in it. Lines carry their own. */
+  taxParts: z.array(zTaxPartWire).max(8).default([]),
   tenders: z
     .array(
       z.strictObject({
@@ -104,11 +164,13 @@ export function checkSaleRecord2(
 ): ErrorCode | null {
   if (sale.kind === "AMOUNT_ONLY") {
     if (sale.lines.length > 0 || sale.total <= 0n) return "AMOUNT_MISMATCH";
+    if (!amountOnlyTax(sale.total, sale.taxParts)) return "AMOUNT_MISMATCH";
   } else {
-    if (sale.lines.length === 0) return "AMOUNT_MISMATCH";
+    if (sale.lines.length === 0 || sale.taxParts.length > 0)
+      return "AMOUNT_MISMATCH";
     for (const line of sale.lines) {
       try {
-        if (lineAmounts(line).total !== line.lineTotal)
+        if (lineWithTax(line, sale.taxInclusive).total !== line.lineTotal)
           return "AMOUNT_MISMATCH";
       } catch {
         return "AMOUNT_MISMATCH";
@@ -144,6 +206,8 @@ export function checkAttachment(
   lines: AttachInput["lines"],
 ): ErrorCode | null {
   for (const line of lines) {
+    // The sale's tax was settled when it was recorded: attached lines carry none.
+    if (line.taxParts.length > 0) return "AMOUNT_MISMATCH";
     try {
       if (lineAmounts(line).total !== line.lineTotal) return "AMOUNT_MISMATCH";
     } catch {
@@ -173,6 +237,7 @@ export function upgradeSaleRecord(old: SaleRecord): SaleRecord2 {
       id: line.id,
       lineTotal: line.lineTotal,
       name: line.name,
+      taxParts: [],
       unitId: null,
       unitPrice: line.unitPrice,
       variantId: line.variantId,
@@ -182,6 +247,8 @@ export function upgradeSaleRecord(old: SaleRecord): SaleRecord2 {
     overrideId: null,
     saleId: old.saleId,
     ...(old.staffId ? { staffId: old.staffId } : {}),
+    taxInclusive: true,
+    taxParts: [],
     tenders: old.tenders.map((tender) => ({ ...tender, reference: null })),
     total: old.total,
   };

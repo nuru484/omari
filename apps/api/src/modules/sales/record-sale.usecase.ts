@@ -11,6 +11,8 @@ import {
   upgradeSaleRecord,
 } from "@omari/core";
 
+import { Prisma } from "../../../generated/prisma/client";
+
 import type { DeviceContext } from "../devices";
 
 import { writeAudit } from "../../platform/audit";
@@ -22,6 +24,7 @@ import { batchFlags, keepAllocations } from "./batches";
 import { businessDate } from "./domain/business-date";
 import { sellerOf } from "./seller";
 import { issueReceipt } from "./receipt";
+import { saleTax } from "./tax";
 
 /** The sale is already on the server: a retry, or the same sale under another operation. */
 export class SaleAlreadyRecorded extends Error {}
@@ -194,6 +197,12 @@ export async function completeSale(
   for (const moved of taken.values())
     for (const flag of batchFlags(moved)) flags.add(flag);
 
+  // The tax as the phone charged it is what is kept. Charged by rules
+  // that were not the ones in force that day, the sale still stands, and
+  // says so.
+  const tax = await saleTax(tx, businessId, occurredAt, record, Prisma.DbNull);
+  if (tax.differs) flags.add("TAX_DIFFERS");
+
   await tx.sale.create({
     data: {
       branchId,
@@ -211,6 +220,9 @@ export async function completeSale(
       occurredAt,
       overrideId: override ? record.overrideId : null,
       status: "COMPLETED",
+      tax: tax.sale.tax,
+      taxInclusive: tax.inclusive,
+      taxParts: tax.sale.parts,
       total: record.total,
     },
   });
@@ -228,6 +240,9 @@ export async function completeSale(
       recipeVersionId: taken.get(line.id)?.recipeVersionId ?? null,
       saleId: record.saleId,
       sellingUnitId: line.unitId,
+      tax: tax.lines.get(line.id)?.tax ?? 0n,
+      taxAdded: tax.lines.get(line.id)?.added ?? 0n,
+      taxParts: tax.lines.get(line.id)?.parts ?? Prisma.DbNull,
       unitPrice: line.unitPrice,
       variantId: line.variantId,
     })),
