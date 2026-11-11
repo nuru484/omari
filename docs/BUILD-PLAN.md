@@ -53,7 +53,7 @@ This applies to **every** item in this plan. An item is not done until all of it
 - [ ] OMARI sender ID application submitted to the SMS providers **(client)**
 
 ### 0.2 Provider proof **(owner, with the client's sandbox keys)**
-- [ ] Read the provider's live documentation first (design 8.3 notes it could not be opened during planning)
+- [~] Read the provider's live documentation first (design 8.3 notes it could not be opened during planning). 11 Nov 2026: paystack.com still refuses automated readers from here, so the owner reads the live pages in a browser. What its public API specification and its own pages, through search, say is now in design 8.3: what `percentage_charge`, `transaction_charge` and `bearer` mean, Ghana's provider codes, how a subaccount names where it is paid, that settlements map to transactions by API, and how webhooks are signed and sent again. Two things there change the adapter to be written: Omari's fee travels as `transaction_charge`, and webhooks are checked with a signing secret of their own. None of it replaces the sandbox proof below
 - [ ] Throwaway script outside the app: create subaccounts for two test wallets, charge with a split and platform fee, capture each webhook payload and status response
 - [ ] Prove `percentage_charge`, `transaction_charge` and `bearer` semantics, and record the net amounts
 - [ ] Prove refund behaviour on a split, if the sandbox allows
