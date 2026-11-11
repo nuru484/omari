@@ -177,9 +177,29 @@ export interface Sold extends Moved {
   allocations: Allocation[];
   /** Stock past its date was taken: nothing unexpired was left. */
   expired: boolean;
+  /**
+   * The sale is dated before a count of this item that has since been
+   * posted: the count already saw the goods gone, so the book now has them
+   * gone twice (S19). A manager decides whether to correct it.
+   */
+  late: boolean;
   /** More was taken than the batches on record held. */
   short: boolean;
 }
+
+/** Whether a posted stocktake counted this item after the moment given. */
+const countedSince = async (
+  tx: Tx,
+  about: Pick<Movement, "branchId" | "businessId" | "occurredAt" | "variantId">,
+): Promise<boolean> =>
+  (await tx.stocktakeLine.count({
+    where: {
+      businessId: about.businessId,
+      countedAt: { gt: about.occurredAt },
+      stocktake: { branchId: about.branchId, status: "POSTED" },
+      variantId: about.variantId,
+    },
+  })) > 0;
 
 /** Today's date in Ghana, which keeps UTC: what a batch's last day is compared with. */
 const dayOf = (at: Date): Date =>
@@ -202,6 +222,7 @@ export async function sellStock(
 ): Promise<Sold> {
   const { branchId, businessId, quantity, variantId } = movement;
   if (quantity <= 0n) throw new Error("a sale takes a positive quantity");
+  const late = await countedSince(tx, movement);
   const variant = await tx.variant.findFirst({
     select: { product: { select: { tracksBatches: true } } },
     where: { businessId, id: variantId },
@@ -212,6 +233,7 @@ export async function sellStock(
       ...moved,
       allocations: [{ batchId: null, movementId: moved.movementId, quantity }],
       expired: false,
+      late,
       short: false,
     };
   }
@@ -299,7 +321,7 @@ export async function sellStock(
         variantId,
       },
     });
-  return { ...last, allocations, expired, short };
+  return { ...last, allocations, expired, late, short };
 }
 
 /**

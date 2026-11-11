@@ -476,3 +476,141 @@ export interface TransferView extends Omit<TransferRow, "lines"> {
   note: null | string;
   sentBy: null | string;
 }
+
+export const STOCKTAKE_STATUSES = [
+  "COUNTING",
+  "IN_REVIEW",
+  "POSTED",
+  "CANCELLED",
+] as const;
+export type StocktakeStatus = (typeof STOCKTAKE_STATUSES)[number];
+
+const STOCKTAKE_WORDS: Record<StocktakeStatus, string> = {
+  CANCELLED: "Cancelled",
+  COUNTING: "Counting",
+  IN_REVIEW: "Waiting for review",
+  POSTED: "Posted",
+};
+export const stocktakeWord = (status: StocktakeStatus): string =>
+  STOCKTAKE_WORDS[status];
+
+/**
+ * A count of what a branch holds (design 7.8): the whole branch, or only
+ * the categories named. `id` is made by whoever starts it, so starting it
+ * twice starts one.
+ */
+export const zStocktakeInput = z.strictObject({
+  branchId: zId,
+  /** The categories to count; none is the whole branch. */
+  categoryIds: z.array(zId).max(50).default([]),
+  id: zId,
+  note: zNote.nullable().default(null),
+});
+export type StocktakeInput = z.infer<typeof zStocktakeInput>;
+
+/**
+ * What was counted, sent from the phone that counted it. One count an item,
+ * or one a batch for a product that keeps batches. `countedAt` is when the
+ * shelf was looked at: the book is read as it stood then, so selling goes
+ * on during a count. A later count of the same thing replaces an earlier one.
+ */
+export const zStocktakeCounts = z
+  .strictObject({
+    counts: z
+      .array(
+        z.strictObject({
+          /** The batch counted; null for stock with no batch. */
+          batchId: zId.nullable().default(null),
+          /** Thousandths of the base unit found. Nothing is "0". */
+          counted: zQuantity.refine((n) => n >= 0n, "Cannot be below zero"),
+          countedAt: z.iso.datetime(),
+          variantId: zId,
+        }),
+      )
+      .min(1)
+      .max(500),
+  })
+  .superRefine((input, ctx) => {
+    const keys = input.counts.map(
+      (one) => `${one.variantId}|${one.batchId ?? ""}`,
+    );
+    if (new Set(keys).size !== keys.length)
+      ctx.addIssue({
+        code: "custom",
+        message: "An item is there twice",
+        path: ["counts"],
+      });
+  });
+export type StocktakeCounts = z.infer<typeof zStocktakeCounts>;
+
+export const zStocktakeCancel = z.strictObject({
+  reason: z.string().trim().min(3).max(300),
+});
+
+export const zStocktakeFilter = z.strictObject({
+  after: zId.optional(),
+  branchId: zId.optional(),
+  status: z.enum(STOCKTAKE_STATUSES).optional(),
+});
+
+/** A stocktake in a list. */
+export interface StocktakeRow {
+  branch: { id: string; name: string };
+  /** When it was posted or cancelled. */
+  closedAt: null | string;
+  /** How many counts it holds. */
+  counted: number;
+  id: string;
+  number: string;
+  startedAt: string;
+  status: StocktakeStatus;
+  /** The whole branch, not only some categories. */
+  whole: boolean;
+}
+
+/** One count. Quantities in thousandths of the base unit. */
+export interface StocktakeLineView {
+  baseUnit: string;
+  batch: null | { expiresOn: null | string; id: string; number: string };
+  counted: string;
+  countedAt: string;
+  countedBy: null | string;
+  /**
+   * What the book said at the moment of the count, the difference, and what
+   * the difference is worth at cost (signed pesewas; null with no cost on
+   * record). Only for someone who may post: counting is blind.
+   */
+  figures?: { book: string; value: null | string; variance: string };
+  id: string;
+  product: string;
+  variant: null | string;
+  variantId: string;
+}
+
+/** A stocktake, whole. */
+export interface StocktakeView extends StocktakeRow {
+  cancelReason: null | string;
+  /** The categories it covers; none is the whole branch. */
+  categories: { id: string; name: string }[];
+  closedBy: null | string;
+  /** How many items it covers in all. */
+  inScope: number;
+  /** The first 500: for someone who may post, the largest differences first. */
+  lines: StocktakeLineView[];
+  /** There are more lines than are listed here. */
+  more: boolean;
+  note: null | string;
+  /**
+   * The reader counted every line, in a business with others who count
+   * stock: posting your own count is allowed, and worth a second look.
+   */
+  soleCounter: boolean;
+  startedBy: null | string;
+  submittedAt: null | string;
+  /**
+   * What the count found, over every line: how many differ from the book,
+   * and what was found missing and extra at cost, in pesewas. Only for
+   * someone who may post.
+   */
+  summary?: { differ: number; down: string; matched: number; up: string };
+}

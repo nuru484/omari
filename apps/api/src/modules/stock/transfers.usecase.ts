@@ -124,10 +124,15 @@ async function readTransfer(
 }
 
 /** A branch that is open, of a business in good standing, where the member may do this. */
-async function openBranch(
+export async function openBranch(
   tx: Tx,
   actor: Actor,
-  permission: "stock.adjust" | "transfer.create" | "transfer.receive",
+  permission:
+    | "stock.adjust"
+    | "stock.count"
+    | "stocktake.post"
+    | "transfer.create"
+    | "transfer.receive",
   branchId: string,
 ): Promise<void> {
   requireApproved(actor);

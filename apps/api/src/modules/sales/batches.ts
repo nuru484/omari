@@ -16,6 +16,7 @@ import { type Sold, wouldSellExpired } from "../stock";
 export const batchFlags = (sold: Sold): string[] => [
   ...(sold.expired ? ["EXPIRED_STOCK"] : []),
   ...(sold.short ? ["BATCH_SHORT"] : []),
+  ...(sold.late ? ["LATE_AFTER_STOCKTAKE"] : []),
 ];
 
 /**

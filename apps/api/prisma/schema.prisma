@@ -702,6 +702,7 @@ model Branch {
 
   transfersOut StockTransfer[] @relation("transferFrom")
   transfersIn  StockTransfer[] @relation("transferTo")
+  stocktakes   Stocktake[]
 
   @@id([businessId, id])
   @@map("branch")
@@ -841,7 +842,8 @@ model Variant {
 
   batches Batch[]
 
-  transferLines StockTransferLine[]
+  transferLines  StockTransferLine[]
+  stocktakeLines StocktakeLine[]
 
   @@id([businessId, id])
   @@index([businessId, productId])
@@ -1973,7 +1975,8 @@ model Batch {
   receiptLines StockReceiptLine[]
   allocations  SaleLineAllocation[]
 
-  transferLines StockTransferLine[]
+  transferLines  StockTransferLine[]
+  stocktakeLines StocktakeLine[]
 
   @@id([businessId, id])
   @@unique([businessId, variantId, number])
@@ -2089,4 +2092,70 @@ model StockTransferLine {
   @@id([businessId, id])
   @@index([businessId, transferId])
   @@map("stock_transfer_line")
+}
+
+enum StocktakeStatus {
+  COUNTING
+  IN_REVIEW
+  POSTED
+  CANCELLED
+}
+
+/// A count of what a branch holds (design 7.8): the whole branch, or only
+/// some categories. Posting it writes the differences into the ledger.
+model Stocktake {
+  businessId   String          @map("business_id") @db.Uuid
+  id           String          @db.Uuid
+  /// C and six digits, to say which one over the phone.
+  number       String          @db.VarChar(12)
+  branchId     String          @map("branch_id") @db.Uuid
+  status       StocktakeStatus @default(COUNTING)
+  /// The categories it covers; none is the whole branch.
+  categoryIds  String[]        @map("category_ids") @db.Uuid
+  note         String?         @db.VarChar(300)
+  startedBy    String          @map("started_by") @db.Uuid
+  startedAt    DateTime        @default(now()) @map("started_at") @db.Timestamptz(6)
+  /// When counting ended and it went to a manager.
+  submittedAt  DateTime?       @map("submitted_at") @db.Timestamptz(6)
+  /// Who posted or cancelled it, and when.
+  closedBy     String?         @map("closed_by") @db.Uuid
+  closedAt     DateTime?       @map("closed_at") @db.Timestamptz(6)
+  cancelReason String?         @map("cancel_reason") @db.VarChar(300)
+
+  branch Branch          @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  lines  StocktakeLine[]
+
+  @@id([businessId, id])
+  @@unique([businessId, number])
+  @@index([businessId, branchId, startedAt])
+  @@map("stocktake")
+}
+
+/// One thing counted: an item, or one batch of an item that keeps batches.
+/// It holds what was found and what the book said at that moment, so
+/// selling goes on during a count.
+model StocktakeLine {
+  businessId  String   @map("business_id") @db.Uuid
+  id          String   @db.Uuid
+  stocktakeId String   @map("stocktake_id") @db.Uuid
+  variantId   String   @map("variant_id") @db.Uuid
+  batchId     String?  @map("batch_id") @db.Uuid
+  /// Thousandths of the base unit found on the shelf.
+  counted     BigInt
+  /// Thousandths of the base unit the book held when it was counted.
+  book        BigInt
+  countedAt   DateTime @map("counted_at") @db.Timestamptz(6)
+  countedBy   String   @map("counted_by") @db.Uuid
+  /// What one base unit cost when it was last looked at, in thousandths of
+  /// a pesewa: what the difference is valued at.
+  unitCost    BigInt?  @map("unit_cost")
+
+  stocktake Stocktake @relation(fields: [businessId, stocktakeId], references: [businessId, id], onDelete: Restrict)
+  variant   Variant   @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict)
+  batch     Batch?    @relation(fields: [businessId, batchId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, stocktakeId])
+  @@index([businessId, variantId, countedAt])
+  @@map("stocktake_line")
 }

@@ -8,6 +8,10 @@ import {
   zBatchCorrection,
   zBatchFilter,
   zWriteOffInput,
+  zStocktakeCancel,
+  zStocktakeCounts,
+  zStocktakeFilter,
+  zStocktakeInput,
   zTransferCancel,
   zTransferFilter,
   zTransferInput,
@@ -18,6 +22,15 @@ import { z } from "zod";
 
 import { access } from "../../platform/access";
 import { personOf, requirePerson } from "../identity";
+import {
+  cancelStocktake,
+  countStocktake,
+  getStocktake,
+  listStocktakes,
+  postStocktake,
+  startStocktake,
+  submitStocktake,
+} from "./stocktakes.usecase";
 import {
   cancelTransfer,
   getTransfer,
@@ -49,6 +62,7 @@ const zVariant = z.strictObject({ businessId: zId, variantId: zId });
 const zReceipt = z.strictObject({ businessId: zId, receiptId: zId });
 const zBatch = z.strictObject({ batchId: zId, businessId: zId });
 const zTransfer = z.strictObject({ businessId: zId, transferId: zId });
+const zStocktake = z.strictObject({ businessId: zId, stocktakeId: zId });
 const zAfter = z.strictObject({ after: zId.optional() });
 const zReceiptFilter = z.strictObject({
   after: zId.optional(),
@@ -167,6 +181,72 @@ export function stockRoutes(): Router {
       const { reason } = zTransferCancel.parse(req.body);
       res.json(
         await cancelTransfer(personOf(res), businessId, transferId, reason),
+      );
+    },
+  );
+
+  const stocktakes = `${base}/stocktakes`;
+  const COUNT = access("stock.count");
+  router.get(stocktakes, VIEW, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    const filter = zStocktakeFilter.parse(req.query);
+    res.json(await listStocktakes(personOf(res), businessId, filter));
+  });
+  router.post(stocktakes, COUNT, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    const input = zStocktakeInput.parse(req.body);
+    res
+      .status(201)
+      .json(await startStocktake(personOf(res), businessId, input));
+  });
+  router.get(
+    `${stocktakes}/:stocktakeId`,
+    VIEW,
+    requirePerson,
+    async (req, res) => {
+      const { businessId, stocktakeId } = zStocktake.parse(req.params);
+      res.json(await getStocktake(personOf(res), businessId, stocktakeId));
+    },
+  );
+  router.put(
+    `${stocktakes}/:stocktakeId/counts`,
+    COUNT,
+    requirePerson,
+    async (req, res) => {
+      const { businessId, stocktakeId } = zStocktake.parse(req.params);
+      const input = zStocktakeCounts.parse(req.body);
+      res.json(
+        await countStocktake(personOf(res), businessId, stocktakeId, input),
+      );
+    },
+  );
+  router.post(
+    `${stocktakes}/:stocktakeId/submit`,
+    COUNT,
+    requirePerson,
+    async (req, res) => {
+      const { businessId, stocktakeId } = zStocktake.parse(req.params);
+      res.json(await submitStocktake(personOf(res), businessId, stocktakeId));
+    },
+  );
+  router.post(
+    `${stocktakes}/:stocktakeId/post`,
+    access("stocktake.post"),
+    requirePerson,
+    async (req, res) => {
+      const { businessId, stocktakeId } = zStocktake.parse(req.params);
+      res.json(await postStocktake(personOf(res), businessId, stocktakeId));
+    },
+  );
+  router.post(
+    `${stocktakes}/:stocktakeId/cancel`,
+    COUNT,
+    requirePerson,
+    async (req, res) => {
+      const { businessId, stocktakeId } = zStocktake.parse(req.params);
+      const { reason } = zStocktakeCancel.parse(req.body);
+      res.json(
+        await cancelStocktake(personOf(res), businessId, stocktakeId, reason),
       );
     },
   );
