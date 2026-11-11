@@ -196,15 +196,15 @@ describe("plans in the console", () => {
       })
       .expect(204);
 
+    // The list leads with the plan new businesses start on. The test
+    // database keeps every test's plans, so this one is read by its id.
     const { plans } = (await operator.as.get("/plans").expect(200)).body as {
       plans: PlanRow[];
     };
-    expect(plans.find((row) => row.id === added.id)).toMatchObject({
-      businesses: 1,
-      maxBranches: 3,
-      name,
-      price: "17500",
-    });
+    expect(plans[0]?.isDefault).toBe(true);
+    expect(
+      await opsDb.plan.findUniqueOrThrow({ where: { id: added.id } }),
+    ).toMatchObject({ maxBranches: 3, name, price: 17_500n });
     expect(
       (
         (await operator.as.get(`/businesses/${shop.businessId}`).expect(200))

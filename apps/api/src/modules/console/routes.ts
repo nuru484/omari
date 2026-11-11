@@ -15,6 +15,8 @@ import {
   zSmsComplaint,
   zPlanChange,
   zPlanInput,
+  zSubscriptionPayment,
+  zSubscriptionTime,
   zSmsCreditGrant,
   zSmsPackInput,
   zWalletDecision,
@@ -60,7 +62,13 @@ import { decideWalletChange, walletCase, walletQueue } from "./wallets.usecase";
 import { decideSenderId, senderIdQueue } from "./sender-ids.usecase";
 import { pauseMessages, recordComplaint } from "./messages.usecase";
 import { grantSmsCredits, saveSmsPack, smsPacks } from "./sms-credits.usecase";
-import { listPlans, moveToPlan, savePlan } from "./plans.usecase";
+import {
+  giveSubscriptionTime,
+  listPlans,
+  moveToPlan,
+  recordSubscriptionPayment,
+  savePlan,
+} from "./plans.usecase";
 import {
   CONSOLE_COOKIE,
   consoleCookieOf,
@@ -300,6 +308,29 @@ export function consoleRoutes(): Router {
         businessId,
         zPlanChange.parse(req.body),
       );
+      res.status(204).end();
+    },
+  );
+
+  router.post(
+    "/console/businesses/:businessId/subscription/payments",
+    PLANS,
+    requireOperator,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      const input = zSubscriptionPayment.parse(req.body);
+      await recordSubscriptionPayment(operatorOf(res), businessId, input);
+      res.status(204).end();
+    },
+  );
+  router.post(
+    "/console/businesses/:businessId/subscription/time",
+    PLANS,
+    requireOperator,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      const input = zSubscriptionTime.parse(req.body);
+      await giveSubscriptionTime(operatorOf(res), businessId, input);
       res.status(204).end();
     },
   );

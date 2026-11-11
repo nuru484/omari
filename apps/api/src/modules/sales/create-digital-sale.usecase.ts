@@ -19,6 +19,7 @@ import { writeAudit } from "../../platform/audit";
 import { isUniqueViolation, withTenant } from "../../platform/db";
 import { setting } from "../../platform/settings";
 import { resolveCustomer } from "../customers";
+import { refuseWhileSuspended } from "../plans";
 import { holdStock, recipeInForce, wouldSellExpired } from "../stock";
 import { businessDate } from "./domain/business-date";
 import { approved, variantsOf } from "./record-sale.usecase";
@@ -100,6 +101,9 @@ export async function createDigitalSale(
         };
       }
 
+      // A subscription suspended for want of paying takes no mobile money;
+      // cash still works.
+      await refuseWhileSuspended(tx, businessId);
       // No wallet in use, no digital sale: there is nowhere for the money
       // to go (design 7.12). Cash still works.
       const wallet = await tx.settlementAccount.count({

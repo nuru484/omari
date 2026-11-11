@@ -398,6 +398,13 @@ export async function pull(
         discountLimitBp: settings?.discountLimitBp ?? 500,
         offlineWindowDays: settings?.offlineWindowDays ?? 7,
         providerPaused: (await setting("pay.provider_paused")) === 1,
+        subscriptionSuspended:
+          (
+            await tx.subscription.findUnique({
+              select: { status: true },
+              where: { businessId: device.businessId },
+            })
+          )?.status === "SUSPENDED",
         tax: await phoneTax(tx, device.businessId),
       },
       staff,

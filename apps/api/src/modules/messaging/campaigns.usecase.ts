@@ -134,7 +134,15 @@ async function stoppedByOmari(
     select: { smsPausedAt: true, smsPausedReason: true },
     where: { businessId },
   });
-  return settings?.smsPausedAt ? (settings.smsPausedReason ?? "") : null;
+  if (settings?.smsPausedAt) return settings.smsPausedReason ?? "";
+  // A subscription suspended for want of paying stops them too (design 7.25).
+  const subscription = await tx.subscription.findUnique({
+    select: { status: true },
+    where: { businessId },
+  });
+  return subscription?.status === "SUSPENDED"
+    ? "Your Omari plan is not paid. Messages to customers start again once it is."
+    : null;
 }
 
 const nameOf = async (tx: Tx, businessId: string): Promise<string> =>

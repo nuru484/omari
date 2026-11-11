@@ -7,6 +7,7 @@ import {
   type MemberRole,
   type MembershipStatus,
   type PayerNetwork,
+  type SubscriptionStatus,
 } from "@omari/core";
 
 import type { Prisma } from "../../../generated/prisma/client";
@@ -80,6 +81,7 @@ export interface BusinessProfile extends BusinessRow {
   /** Whether a request to change the owner waits for an operator. */
   ownerChangePending: boolean;
   plan: { id: string; name: string };
+  subscription: { paidThrough: null | string; status: SubscriptionStatus };
   phones: number;
   registration: BusinessRegistration;
   staff: number;
@@ -149,6 +151,15 @@ export const businessProfile = (
           id,
           name,
         })),
+        subscription: await tx.subscription
+          .findUnique({
+            select: { paidThrough: true, status: true },
+            where: { businessId },
+          })
+          .then((sub) => ({
+            paidThrough: sub?.paidThrough?.toISOString() ?? null,
+            status: sub?.status ?? "TRIAL",
+          })),
         staff: _count.memberships,
       };
     },

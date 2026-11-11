@@ -54,3 +54,46 @@ export const zPlanChange = z.strictObject({
   planId: zId,
   reason: z.string().trim().min(3).max(300),
 });
+
+export type SubscriptionStatus =
+  "ACTIVE" | "CANCELLED" | "PAST_DUE" | "SUSPENDED" | "TRIAL";
+
+/** A month of a plan, to pay or paid. */
+export interface InvoiceView {
+  /** Pesewas. */
+  amount: string;
+  createdAt: string;
+  id: string;
+  number: string;
+  paidAt: null | string;
+  /** Where it is paid: Omari's payment page, on the web. */
+  payPath: string;
+  plan: string;
+  state: "CANCELLED" | "EXPIRED" | "OPEN" | "PAID";
+}
+
+/** What a business is on, where its paying stands, and its invoices. */
+export interface SubscriptionView {
+  /** Newest first, the last twelve. */
+  invoices: InvoiceView[];
+  /** The end of the trial or of the months paid; null until approved. */
+  paidThrough: null | string;
+  plan: Omit<
+    PlanRow,
+    "active" | "businesses" | "id" | "isDefault" | "position"
+  >;
+  status: SubscriptionStatus;
+  /** While past due: when mobile money and messages to customers stop. */
+  suspendsAt: null | string;
+}
+
+/** A person at Omari records a month paid some other way, saying how. */
+export const zSubscriptionPayment = z.strictObject({
+  reason: z.string().trim().min(3).max(300),
+});
+
+/** A person at Omari gives a business days, saying why. */
+export const zSubscriptionTime = z.strictObject({
+  days: z.number().int().min(1).max(366),
+  reason: z.string().trim().min(3).max(300),
+});

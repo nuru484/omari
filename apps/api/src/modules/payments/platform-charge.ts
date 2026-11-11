@@ -11,6 +11,7 @@ import { requireApproved, withActor } from "../../platform/authz";
 import { opsDb, type Tx } from "../../platform/db";
 import { setting } from "../../platform/settings";
 import { addCredits } from "../messaging";
+import { paySubscription } from "../plans";
 import { type AttemptStatus, payState } from "./domain/pay-state";
 
 /*
@@ -74,6 +75,7 @@ export async function readCharge(
   now: Date = new Date(),
 ): Promise<{ amount: bigint; view: PayView } | null> {
   const charge = await tx.platformCharge.findFirst({
+    include: { plan: { select: { name: true } } },
     where: { id: platformChargeId },
   });
   if (!charge) return null;
@@ -92,7 +94,9 @@ export async function readCharge(
         {
           count: "1000",
           lineTotal: charge.amount.toString(),
-          name: `${(charge.credits ?? 0).toLocaleString("en-GH")} SMS credits`,
+          name: charge.plan
+            ? `${charge.plan.name} plan, one month`
+            : `${(charge.credits ?? 0).toLocaleString("en-GH")} SMS credits`,
         },
       ],
       number: charge.number,
@@ -124,6 +128,10 @@ export async function completeCharge(
   const charge = await tx.platformCharge.findFirstOrThrow({
     where: { id: platformChargeId },
   });
+  if (charge.kind === "SUBSCRIPTION") {
+    await paySubscription(tx, charge.businessId, now);
+    return true;
+  }
   await addCredits(tx, "PURCHASE", {
     actorId: charge.createdBy,
     businessId: charge.businessId,

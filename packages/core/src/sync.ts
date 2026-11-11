@@ -236,6 +236,12 @@ export const zPullPage = z.object({
      * cashier tries it. Absent from a server that does not send it yet.
      */
     providerPaused: z.boolean().default(false),
+    /**
+     * This business's subscription is suspended for want of paying: mobile
+     * money is off for it until it is paid. Absent from a server that does
+     * not send it yet.
+     */
+    subscriptionSuspended: z.boolean().default(false),
     /** The tax the counter charges with no network. Absent from a server that does not send it yet: none. */
     tax: zPhoneTax.default(NO_PHONE_TAX),
   }),

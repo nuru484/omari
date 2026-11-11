@@ -29,6 +29,15 @@ export async function closeIn(
     where: { businessId, status: { not: "REVOKED" } },
   });
   const offers = await tx.invitation.updateMany({ data: ended, where: open });
+  // Nothing more is owed to Omari, and nothing more is raised.
+  await tx.subscription.updateMany({
+    data: { status: "CANCELLED", updatedAt: new Date() },
+    where: { businessId },
+  });
+  await tx.platformCharge.updateMany({
+    data: { status: "CANCELLED" },
+    where: { businessId, kind: "SUBSCRIPTION", status: "OPEN" },
+  });
   await tx.ownershipTransfer.updateMany({ data: ended, where: open });
   await appendEvent(tx, {
     aggregateId: businessId,

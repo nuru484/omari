@@ -159,6 +159,27 @@ export const SETTINGS = {
     max: 20,
     min: 3,
   },
+  "subscription.grace_days": {
+    default: 7,
+    description:
+      "Days a business keeps everything after its paid time ends, before mobile money and messages to customers stop.",
+    max: 60,
+    min: 0,
+  },
+  "subscription.invoice_days": {
+    default: 7,
+    description:
+      "Days before a business's paid time ends that its next month's invoice is raised and texted to the owner.",
+    max: 28,
+    min: 1,
+  },
+  "subscription.trial_days": {
+    default: 30,
+    description:
+      "Days a newly approved business uses Omari before its first invoice is due.",
+    max: 365,
+    min: 0,
+  },
   "wallet.cooling_hours": {
     default: 24,
     description:

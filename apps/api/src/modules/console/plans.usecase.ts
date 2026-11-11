@@ -1,6 +1,6 @@
 import { AppError, newId, type PlanInput, type PlanRow } from "@omari/core";
 
-import { planOf } from "../plans";
+import { giveTime, planOf, recordPayment } from "../plans";
 import { auditAs, type OperatorContext, withOperatorScope } from "./operator";
 
 /*
@@ -110,6 +110,12 @@ export const moveToPlan = (
       if (!plan) throw new AppError("NOT_FOUND", "no such plan");
       if (!plan.active) throw new AppError("CONFLICT", "plan is not offered");
       const before = await planOf(tx, businessId);
+      // An invoice raised at the old plan's price is no longer owed; the
+      // next is raised at the new one's.
+      await tx.platformCharge.updateMany({
+        data: { status: "CANCELLED" },
+        where: { businessId, kind: "SUBSCRIPTION", status: "OPEN" },
+      });
       await tx.subscription.upsert({
         create: { businessId, planId: change.planId },
         update: { planId: change.planId, updatedAt: new Date() },
@@ -121,6 +127,44 @@ export const moveToPlan = (
         before: { plan: before.name },
         reason: change.reason,
         resource: { id: businessId, type: "business" },
+      });
+    },
+  );
+
+/** Records a month the business paid some other way, saying how. */
+export const recordSubscriptionPayment = (
+  operator: OperatorContext,
+  businessId: string,
+  input: { reason: string },
+): Promise<void> =>
+  withOperatorScope(
+    operator,
+    { businessId, permission: "plan.manage" },
+    async (tx) => {
+      if ((await tx.business.count({ where: { id: businessId } })) === 0)
+        throw new AppError("NOT_FOUND", "no such business");
+      await recordPayment(tx, businessId, new Date(), {
+        operatorId: operator.id,
+        reason: input.reason,
+      });
+    },
+  );
+
+/** Gives a business days of its plan, saying why. */
+export const giveSubscriptionTime = (
+  operator: OperatorContext,
+  businessId: string,
+  input: { days: number; reason: string },
+): Promise<void> =>
+  withOperatorScope(
+    operator,
+    { businessId, permission: "plan.manage" },
+    async (tx) => {
+      if ((await tx.business.count({ where: { id: businessId } })) === 0)
+        throw new AppError("NOT_FOUND", "no such business");
+      await giveTime(tx, businessId, input.days, new Date(), {
+        operatorId: operator.id,
+        reason: input.reason,
       });
     },
   );

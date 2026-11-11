@@ -2504,6 +2504,8 @@ model SmsCreditPack {
 
 enum PlatformChargeKind {
   SMS_CREDITS
+  /// A month of the business's plan: its invoice.
+  SUBSCRIPTION
 }
 
 enum PlatformChargeStatus {
@@ -2527,12 +2529,16 @@ model PlatformCharge {
   /// For SMS credits: the pack bought and the credits it gives.
   packId     String?              @map("pack_id") @db.Uuid
   credits    Int?
-  createdBy  String               @map("created_by") @db.Uuid
+  /// For a month of a plan: the plan, at the price it had when the invoice was raised.
+  planId     String?              @map("plan_id") @db.Uuid
+  /// The member who started it; null for an invoice Omari raised.
+  createdBy  String?              @map("created_by") @db.Uuid
   createdAt  DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
   expiresAt  DateTime             @map("expires_at") @db.Timestamptz(6)
   paidAt     DateTime?            @map("paid_at") @db.Timestamptz(6)
 
   attempts PaymentAttempt[]
+  plan     Plan?            @relation(fields: [planId], references: [id], onDelete: Restrict)
 
   @@id([businessId, id])
   @@index([businessId, createdAt])
@@ -2863,17 +2869,38 @@ model Plan {
   updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   subscriptions Subscription[]
+  invoices      PlatformCharge[]
 
   @@map("plan")
 }
 
-/// The plan a business is on (design 7.25). Made with the business, on the
-/// plan new businesses start on; a business with no row is on that plan.
+/// Where a business's subscription stands (design 4.6).
+enum SubscriptionStatus {
+  /// Free until the trial ends.
+  TRIAL
+  /// Paid through a day still to come.
+  ACTIVE
+  /// The paid time ended; everything works for the grace days.
+  PAST_DUE
+  /// Grace ran out: mobile money and messages to customers are off. Cash,
+  /// credit, reading and export never are.
+  SUSPENDED
+  /// The business closed.
+  CANCELLED
+}
+
+/// The plan a business is on and where its paying stands (design 7.25).
+/// Made with the business, on the plan new businesses start on; a business
+/// with no row is on that plan.
 model Subscription {
-  businessId String   @id @map("business_id") @db.Uuid
-  planId     String   @map("plan_id") @db.Uuid
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  businessId  String             @id @map("business_id") @db.Uuid
+  planId      String             @map("plan_id") @db.Uuid
+  status      SubscriptionStatus @default(TRIAL)
+  /// The end of the time it has: the trial, or the months paid. Null until
+  /// the business is approved and the trial starts.
+  paidThrough DateTime?          @map("paid_through") @db.Timestamptz(6)
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime           @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
   plan     Plan     @relation(fields: [planId], references: [id], onDelete: Restrict)

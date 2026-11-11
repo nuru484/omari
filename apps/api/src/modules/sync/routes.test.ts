@@ -583,6 +583,7 @@ describe("GET /v1/sync/pull", () => {
         discountLimitBp: 500,
         offlineWindowDays: 7,
         providerPaused: false,
+        subscriptionSuspended: false,
         tax: { categories: [], enabled: false, inclusive: true },
       },
       // Nobody has set a PIN yet, so nobody can be switched to.

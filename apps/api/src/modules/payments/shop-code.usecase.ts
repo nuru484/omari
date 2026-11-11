@@ -16,6 +16,7 @@ import { authorize, requireApproved, withActor } from "../../platform/authz";
 import { opsDb, type Tx, withTenant } from "../../platform/db";
 import { currentContext } from "../../platform/logging";
 import { setting } from "../../platform/settings";
+import { refuseWhileSuspended } from "../plans";
 import { createCustomerSale } from "../sales";
 import { dialOf } from "./pay-view.usecase";
 import {
@@ -248,6 +249,8 @@ export async function openCustomerSale(
       wallet === 0
     )
       throw new AppError("NO_ACTIVE_SETTLEMENT_ACCOUNT", `shop ${businessId}`);
+    // Before a sale is made that nothing could then pay.
+    await refuseWhileSuspended(tx, businessId);
     return createCustomerSale(tx, {
       amount,
       branchId,

@@ -14,6 +14,7 @@ import { messagingRoutes } from "./modules/messaging";
 import { reportRoutes } from "./modules/reports";
 import { taxRoutes } from "./modules/tax";
 import { paymentRoutes } from "./modules/payments";
+import { plansRoutes } from "./modules/plans";
 import { releaseRoutes } from "./modules/release/routes";
 import { salesRoutes } from "./modules/sales";
 import { staffRoutes } from "./modules/staff";
@@ -37,6 +38,7 @@ export function mountRoutes(app: Express): void {
   v1.use(stockRoutes());
   v1.use(customerRoutes());
   v1.use(messagingRoutes());
+  v1.use(plansRoutes());
   v1.use(expenseRoutes());
   v1.use(taxRoutes());
   v1.use(reportRoutes());

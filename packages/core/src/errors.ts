@@ -105,6 +105,11 @@ export const ERRORS = {
       "Your plan has room for no more staff. Remove someone, or ask Omari about a bigger plan.",
     status: 403,
   },
+  SUBSCRIPTION_SUSPENDED: {
+    message:
+      "Mobile money and messages to customers are off for this business until its Omari plan is paid. Cash and credit still work.",
+    status: 402,
+  },
   INSUFFICIENT_SMS_CREDITS: {
     message: "Not enough SMS credits. Buy more to send.",
     status: 402,

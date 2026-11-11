@@ -13,7 +13,7 @@ import { isUniqueViolation, opsDb, withTenant } from "../../platform/db";
 import { currentContext, reportError } from "../../platform/logging";
 import { setting } from "../../platform/settings";
 import { readBusiness } from "../businesses";
-import { planOf } from "../plans";
+import { planOf, refuseWhileSuspended } from "../plans";
 import { waitForPayment } from "../sales";
 import { collectionProvider, notifyUrl } from "./infra/providers";
 import { readPayable, scopeOfToken } from "./pay-view.usecase";
@@ -122,6 +122,8 @@ export async function startAttempt(
     const business = await readBusiness(tx, businessId);
     if (business.status !== "APPROVED")
       throw new AppError("SALE_NOT_PAYABLE", `business is ${business.status}`);
+    // What a business pays Omari is the way out of a suspension.
+    if (!platformChargeId) await refuseWhileSuspended(tx, businessId);
     const payment = await readPayable(tx, target);
     if (!payment) throw new AppError("NOT_FOUND", "nothing to pay");
     const { state } = payment.view;
