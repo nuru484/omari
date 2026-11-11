@@ -21,6 +21,12 @@ import { setting } from "../../platform/settings";
 import { checkOtp, issueOtp, otpError } from "./otp";
 import { appSession, openDeviceSession, openWebSession } from "./sessions";
 
+/** How a session ended that means its phone or browser is trusted no longer. */
+const PROVES_AGAIN = new Set<string>([
+  "LOCKED",
+  "REFRESH_REUSED",
+] satisfies RevokedReason[]);
+
 interface Credentials {
   code?: string | undefined;
   password: string;
@@ -80,6 +86,7 @@ async function checkPassword({
     select: {
       credential: { select: { passwordHash: true } },
       id: true,
+      lockedAt: true,
       phone: true,
     },
     where: { deletedAt: null, phone },
@@ -88,6 +95,12 @@ async function checkPassword({
     ? await verifyPassword(password, person.credential.passwordHash)
     : await verifyAgainstNothing(password);
   if (!person || !succeeded) throw new AppError("INVALID_CREDENTIALS");
+  // Locked by Omari: said only to whoever knows the password, and the try
+  // is neither a wrong one nor a sign-in.
+  if (person.lockedAt !== null) {
+    await appDb.loginAttempt.delete({ where: { id: tryId } });
+    throw new AppError("ACCOUNT_LOCKED", `person ${person.id}`);
+  }
   await appDb.$transaction([
     appDb.loginAttempt.delete({ where: { id: tryId } }),
     appDb.loginAttempt.create({
@@ -151,10 +164,9 @@ export async function signInApp(
     input,
     {
       hash: installationHash,
-      // A phone whose token was copied proves itself again.
-      known:
-        last !== null &&
-        last.revokedReason !== ("REFRESH_REUSED" satisfies RevokedReason),
+      // A phone whose token was copied, or whose owner was locked, proves
+      // itself again.
+      known: last !== null && !PROVES_AGAIN.has(last.revokedReason ?? ""),
       realm: "APP",
     },
     (tx) => openDeviceSession(tx, person.id, installationHash),
@@ -185,11 +197,17 @@ export async function signInWeb(
   browserToken: string | undefined,
 ): Promise<SignInResult<WebSignedIn>> {
   const person = await checkPassword(input);
+  const lastHere =
+    browserToken === undefined
+      ? null
+      : await appDb.webSession.findFirst({
+          orderBy: { createdAt: "desc" },
+          select: { revokedReason: true },
+          where: { browserHash: hashToken(browserToken), personId: person.id },
+        });
+  // A browser used before, unless its last session ended in a lock.
   const known =
-    browserToken !== undefined &&
-    (await appDb.webSession.count({
-      where: { browserHash: hashToken(browserToken), personId: person.id },
-    })) > 0;
+    lastHere !== null && !PROVES_AGAIN.has(lastHere.revokedReason ?? "");
   const browser = browserToken ?? newToken();
   const result = await proveAndOpen(
     person,

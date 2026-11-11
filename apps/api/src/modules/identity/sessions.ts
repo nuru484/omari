@@ -12,6 +12,7 @@ import {
 /** Why a session ended. REFRESH_REUSED also makes the phone prove itself again. */
 export type RevokedReason =
   | "ACCOUNT_DELETED"
+  | "LOCKED"
   | "PASSWORD_RESET"
   | "REFRESH_REUSED"
   | "REPLACED"

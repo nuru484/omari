@@ -36,6 +36,7 @@ import {
   usePauseMessagesMutation,
   useRecordSubscriptionPaymentMutation,
   useRecordSmsComplaintMutation,
+  useSetPersonLockedMutation,
   useSetSuspendedMutation,
 } from "@/redux/console-api";
 
@@ -199,7 +200,24 @@ export function BusinessList() {
   );
 }
 
-function Record({ record }: { record: BusinessRecord }) {
+function Record({
+  businessId,
+  mayLock,
+  record,
+}: {
+  businessId: string;
+  /** Whether this operator may lock a person's sign-in. */
+  mayLock: boolean;
+  record: BusinessRecord;
+}) {
+  const [setLocked] = useSetPersonLockedMutation();
+  // The record was opened once, for a reason: what is locked or lifted
+  // since is kept here, not asked for again.
+  const [changed, setChanged] = useState<Record<string, boolean>>({});
+  const [acting, setActing] = useState<
+    (BusinessRecord["staff"][number] & { lock: boolean }) | null
+  >(null);
+  const failed = (result: { error?: CallError }) => result.error;
   return (
     <div className="grid gap-6">
       <section className="grid gap-2">
@@ -230,9 +248,67 @@ function Record({ record }: { record: BusinessRecord }) {
               {member.status === "SUSPENDED" ? (
                 <Badge variant="warning">Suspended</Badge>
               ) : null}
+              {(changed[member.personId] ?? member.locked) ? (
+                <Badge variant="destructive">Sign-in locked</Badge>
+              ) : null}
+              {mayLock ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={
+                    (changed[member.personId] ?? member.locked)
+                      ? ""
+                      : "text-destructive"
+                  }
+                  onClick={() => {
+                    setActing({
+                      ...member,
+                      lock: !(changed[member.personId] ?? member.locked),
+                    });
+                  }}
+                >
+                  {(changed[member.personId] ?? member.locked)
+                    ? "Lift the lock"
+                    : "Lock sign-in"}
+                </Button>
+              ) : null}
             </li>
           ))}
         </ul>
+        {acting ? (
+          <ReasonDialog
+            title={
+              acting.lock
+                ? `Lock ${acting.name ?? localPhone(acting.phone)}'s sign-in?`
+                : `Lift the lock on ${acting.name ?? localPhone(acting.phone)}?`
+            }
+            confirmLabel={acting.lock ? "Lock sign-in" : "Lift the lock"}
+            destructive={acting.lock}
+            help="Kept in the audit trail. The business sees that it was done, not why."
+            onClose={() => {
+              setActing(null);
+            }}
+            onConfirm={(reason) =>
+              setLocked({
+                businessId,
+                locked: acting.lock,
+                personId: acting.personId,
+                reason,
+              }).then((result) => {
+                if (!result.error)
+                  setChanged((now) => ({
+                    ...now,
+                    [acting.personId]: acting.lock,
+                  }));
+                return failed(result);
+              })
+            }
+          >
+            {acting.lock
+              ? "For when someone else may hold their number. They are signed out everywhere at once, and nobody can sign in as them or reset their password, in any business they work at, until the lock is lifted."
+              : "Lift it only once you have proven who they are and their number is theirs again. Every phone and browser they use will ask for a code."}
+          </ReasonDialog>
+        ) : null}
       </section>
       <section className="grid gap-2">
         <h3 className="type-card-title">Branches</h3>
@@ -491,7 +567,14 @@ export function BusinessRecordPage() {
       <section className="grid gap-3">
         <h2 className="type-section-title">Staff, phones and payout wallet</h2>
         {opened.data ? (
-          <Record record={opened.data} />
+          <Record
+            businessId={businessId}
+            mayLock={
+              me.data?.operator.permissions.includes("merchant.suspend") ??
+              false
+            }
+            record={opened.data}
+          />
         ) : (
           <>
             <p className="type-help max-w-[60ch]">

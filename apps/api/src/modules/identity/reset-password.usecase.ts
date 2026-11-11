@@ -1,4 +1,4 @@
-import { newId } from "@omari/core";
+import { AppError, newId } from "@omari/core";
 
 import { writeAudit } from "../../platform/audit";
 import { appDb } from "../../platform/db";
@@ -22,10 +22,12 @@ export async function resetPassword(input: {
     const checked = await checkOtp(tx, phone, "PASSWORD_RESET", input.code);
     if (checked !== "OK") return checked;
     const person = await tx.person.findFirst({
-      select: { id: true },
+      select: { id: true, lockedAt: true },
       where: { deletedAt: null, phone },
     });
     if (!person) return "INVALID";
+    // Whoever holds the number of a locked person sets no password.
+    if (person.lockedAt !== null) return "LOCKED";
     const passwordHash = await hashPassword(input.password);
     await tx.personCredential.upsert({
       create: { passwordHash, personId: person.id },
@@ -50,5 +52,6 @@ export async function resetPassword(input: {
     });
     return "OK";
   });
+  if (verdict === "LOCKED") throw new AppError("ACCOUNT_LOCKED");
   if (verdict !== "OK") throw otpError(verdict);
 }

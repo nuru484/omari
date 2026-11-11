@@ -470,14 +470,20 @@ model LegalDocument {
 /// it to businesses. These identity tables carry no business_id and no
 /// row-level security; the grants in the migration bound what omari_app may do.
 model Person {
-  id        String    @id @db.Uuid
+  id           String    @id @db.Uuid
   /// E.164. One live account per number, by a partial unique index in the
   /// migration: a deleted account keeps its number on the records it left.
-  phone     String    @db.VarChar(16)
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  phone        String    @db.VarChar(16)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   /// Set when the person deleted their account (design 11.5). The row stays
   /// because sales, memberships and the audit trail name it (Appendix B).
-  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+  /// Set by an operator when someone else may hold this person's number:
+  /// no session of theirs lives and none can start until it is lifted.
+  lockedAt     DateTime? @map("locked_at") @db.Timestamptz(6)
+  lockedReason String?   @map("locked_reason") @db.VarChar(500)
+  /// The operator who locked it.
+  lockedBy     String?   @map("locked_by") @db.Uuid
 
   credential     PersonCredential?
   deviceSessions DeviceSession[]

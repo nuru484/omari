@@ -158,15 +158,8 @@ Items marked **(9.0)** depend on the real hosts and accounts and are finished wh
 
 **If the intruder controls the number (SIM swap):**
 
-4. The owner cannot win a race of codes. Keep the business suspended. The owner recovers the number from the network first.
-5. The intruder's sessions are ended by the technical owner in the database, as `omari_owner`, until the console has an action for it:
-
-   ```sql
-   UPDATE device_session SET revoked_at = now(), revoked_reason = 'OPERATOR' WHERE person_id = '<id>' AND revoked_at IS NULL;
-   UPDATE web_session SET revoked_at = now() WHERE person_id = '<id>' AND revoked_at IS NULL;
-   ```
-
-   This ends sessions and does not stop a new sign-in by someone who holds the number. Only recovering the number does. **Open decision:** a console action that ends a person's sessions and blocks their sign-in until an operator lifts it does not exist. It is the missing tool for this runbook.
+4. The owner cannot win a race of codes: whoever holds the number receives them. Lock the owner's sign-in: console, Businesses, the business, Open the record, the person, Lock sign-in, with the reason. They are signed out everywhere at once, and nobody can sign in as them or reset their password, in any business they work at. The business's audit trail shows that Omari did it.
+5. The owner recovers the number from the network, then proves who they are to Omari in person or by a means agreed beforehand. Only then lift the lock, on the same page. Every phone and browser they use will ask for a code again, as a new one would.
 
 **Then:**
 

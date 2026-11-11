@@ -114,7 +114,9 @@ export interface BusinessRecord {
     status: DeviceStatus;
   }[];
   staff: {
+    locked: boolean;
     name: null | string;
+    personId: string;
     phone: string;
     role: MemberRole;
     status: MembershipStatus;
@@ -402,6 +404,16 @@ export const consoleApi = tagged.injectEndpoints({
       query: () => "/console/settings",
       transformResponse: (body: { settings: SettingRow[] }) => body.settings,
     }),
+    setPersonLocked: build.mutation<
+      null,
+      { businessId: string; locked: boolean; personId: string; reason: string }
+    >({
+      query: ({ businessId, locked, personId, reason }) =>
+        post(
+          `/console/businesses/${businessId}/people/${personId}/${locked ? "lock" : "unlock"}`,
+          { reason },
+        ),
+    }),
     setSuspended: build.mutation<
       null,
       { businessId: string; reason: string; suspended: boolean }
@@ -679,6 +691,7 @@ export const {
   useCreateBankMutation,
   useSetBankActiveMutation,
   useSetBankUserActiveMutation,
+  useSetPersonLockedMutation,
   usePilotMeasuresQuery,
   useRevenueQuery,
   useStalePhonesQuery,

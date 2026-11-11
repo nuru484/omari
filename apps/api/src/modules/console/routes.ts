@@ -79,6 +79,7 @@ import {
   setBankActive,
   setBankUserActive,
 } from "./banks.usecase";
+import { setPersonLocked } from "./lock-person.usecase";
 import { pilotMeasures, stalePhones } from "./pilot.usecase";
 import { revenue } from "./revenue.usecase";
 import {
@@ -629,6 +630,31 @@ export function consoleRoutes(): Router {
       await openBusinessRecord(operatorOf(res), businessOf(req), reason),
     );
   });
+
+  // A person's sign-in, locked and lifted from a business they work at.
+  for (const [path, locked] of [
+    ["lock", true],
+    ["unlock", false],
+  ] as const)
+    router.post(
+      `${business}/people/:personId/${path}`,
+      access("merchant.suspend"),
+      requireOperator,
+      async (req, res) => {
+        const { businessId, personId } = z
+          .strictObject({ businessId: zId, personId: zId })
+          .parse(req.params);
+        const { reason } = zWithReason.parse(req.body);
+        await setPersonLocked(
+          operatorOf(res),
+          businessId,
+          personId,
+          locked,
+          reason,
+        );
+        res.status(204).end();
+      },
+    );
 
   for (const [path, suspended] of [
     ["suspend", true],

@@ -176,7 +176,10 @@ export interface BusinessRecord {
     status: DeviceStatus;
   }[];
   staff: {
+    /** Whether an operator has locked their sign-in (runbook 7). */
+    locked: boolean;
     name: null | string;
+    personId: string;
     phone: string;
     role: MemberRole;
     status: MembershipStatus;
@@ -218,7 +221,8 @@ export const openBusinessRecord = (
             orderBy: { id: "asc" },
             select: {
               name: true,
-              person: { select: { phone: true } },
+              person: { select: { lockedAt: true, phone: true } },
+              personId: true,
               role: true,
               status: true,
             },
@@ -256,7 +260,9 @@ export const openBusinessRecord = (
           lastSeenAt: phone.lastSeenAt?.toISOString() ?? null,
         })),
         staff: business.memberships.map((member) => ({
+          locked: member.person.lockedAt !== null,
           name: member.name,
+          personId: member.personId,
           phone: member.person.phone,
           role: member.role,
           status: member.status,

@@ -77,6 +77,11 @@ export const ERRORS = {
     message: "This file cannot be used. Take the photo again.",
     status: 422,
   },
+  ACCOUNT_LOCKED: {
+    message:
+      "Omari has locked this account to keep it safe. Call Omari to unlock it.",
+    status: 403,
+  },
   BANK_ACCESS_ENDED: {
     message: "This business no longer authorises your bank to see its records.",
     status: 403,
