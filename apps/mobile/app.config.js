@@ -68,7 +68,12 @@ export default () => ({
         android: {
           minSdkVersion: 24,
           // Phones in the market are ARM; dropping x86 roughly halves the APK.
-          buildArchs: ["armeabi-v7a", "arm64-v8a"],
+          // The development build keeps x86_64 too, so it also runs on an
+          // emulator on a developer's machine.
+          buildArchs:
+            variant.suffix === ".dev"
+              ? ["armeabi-v7a", "arm64-v8a", "x86_64"]
+              : ["armeabi-v7a", "arm64-v8a"],
           enableMinifyInReleaseBuilds: true,
           enableShrinkResourcesInReleaseBuilds: true,
           // The local API is plain http on the LAN; release builds use https.
