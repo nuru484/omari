@@ -35,6 +35,7 @@ import { CustomerRecordPage } from "@/components/customers/record";
 import { Expenses } from "@/components/expenses/expenses";
 import { CampaignRecord, NewCampaign } from "@/components/messages/campaigns";
 import { Messages } from "@/components/messages/messages";
+import { TaxSettings } from "@/components/tax/tax";
 import { StocktakeRecord, Stocktakes } from "@/components/stock/stocktakes";
 import { TransferRecord, Transfers } from "@/components/stock/transfers";
 
@@ -250,6 +251,14 @@ export function ExpensesPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <Expenses me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function TaxPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <TaxSettings me={me} />}
     </BusinessShell>
   );
 }

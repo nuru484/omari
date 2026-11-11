@@ -48,6 +48,7 @@ import {
 } from "@/redux/catalogue-api";
 
 import { KIND_WORDS, money, NativeSelect, Thumb } from "./shared";
+import { ProductTax } from "@/components/tax/tax";
 
 /** A branch's own price for one selling unit: set it, change it, or take it back. */
 function BranchPrice({
@@ -368,6 +369,7 @@ export function ProductRecord({
               ) : null}
             </div>
             <p className="type-help">Last changed {when(product.updatedAt)}</p>
+            <ProductTax me={me} productId={product.id} />
           </div>
         </div>
         {manages && !suspended ? (

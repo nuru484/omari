@@ -28,6 +28,7 @@ describe("the tabs of a business", () => {
       "Branches",
       "Phones",
       "Wallet",
+      "Tax",
       "Audit trail",
     ]);
     expect(labels("MANAGER")).toEqual([

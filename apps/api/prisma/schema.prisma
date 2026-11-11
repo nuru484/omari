@@ -681,6 +681,11 @@ model BusinessSettings {
   /// customers (design 7.20), with why, which the business reads.
   smsPausedAt       DateTime? @map("sms_paused_at") @db.Timestamptz(6)
   smsPausedReason   String?   @map("sms_paused_reason") @db.VarChar(500)
+  /// Whether sales carry tax (design 7.23). Off until a business that is
+  /// registered for VAT turns it on.
+  taxEnabled        Boolean   @default(false) @map("tax_enabled")
+  /// True when prices already hold the tax; false when it is added on top.
+  taxInclusive      Boolean   @default(true) @map("tax_inclusive")
   updatedAt         DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
@@ -824,8 +829,12 @@ model Product {
   createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime        @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  category Category? @relation(fields: [businessId, categoryId], references: [businessId, id], onDelete: Restrict)
-  variants Variant[]
+  /// What it is taxed under; none for the business's default category.
+  taxCategoryId String? @map("tax_category_id") @db.Uuid
+
+  category    Category?    @relation(fields: [businessId, categoryId], references: [businessId, id], onDelete: Restrict)
+  taxCategory TaxCategory? @relation(fields: [businessId, taxCategoryId], references: [businessId, id], onDelete: Restrict)
+  variants    Variant[]
 
   @@id([businessId, id])
   @@index([businessId, status, name])
@@ -2661,4 +2670,44 @@ model Expense {
   @@id([businessId, id])
   @@index([businessId, spentOn, id])
   @@map("expense")
+}
+
+/// What a product is taxed under (design 7.23): the rules of its category
+/// apply to it. A business has one default, which every product is under
+/// unless it says otherwise.
+model TaxCategory {
+  businessId String   @map("business_id") @db.Uuid
+  id         String   @db.Uuid
+  name       String   @db.VarChar(60)
+  isDefault  Boolean  @default(false) @map("is_default")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  rules    TaxRule[]
+  products Product[]
+
+  @@id([businessId, id])
+  @@map("tax_category")
+}
+
+/// A tax: a name and a rate in force from a day (design 7.23). A rule is
+/// never edited, so what was charged can always be explained: a rate
+/// changes by ending the rule and adding another.
+model TaxRule {
+  businessId    String    @map("business_id") @db.Uuid
+  id            String    @db.Uuid
+  categoryId    String    @map("category_id") @db.Uuid
+  name          String    @db.VarChar(40)
+  /// Hundredths of a percent: 1500 is 15%.
+  rateBp        Int       @map("rate_bp")
+  /// The first and last days it is in force, in Ghana; no last day while it runs.
+  effectiveFrom DateTime  @map("effective_from") @db.Date
+  effectiveTo   DateTime? @map("effective_to") @db.Date
+  createdBy     String    @map("created_by") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  category TaxCategory @relation(fields: [businessId, categoryId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, categoryId, effectiveFrom])
+  @@map("tax_rule")
 }

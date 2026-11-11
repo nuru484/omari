@@ -94,6 +94,7 @@ const TABS: { href: string; label: string; permission: Permission }[] = [
   { href: "branches", label: "Branches", permission: "business.view" },
   { href: "devices", label: "Phones", permission: "device.manage" },
   { href: "wallet", label: "Wallet", permission: "settings.business" },
+  { href: "tax", label: "Tax", permission: "settings.business" },
   { href: "audit", label: "Audit trail", permission: "audit.view" },
 ];
 
