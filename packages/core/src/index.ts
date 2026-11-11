@@ -333,6 +333,12 @@ export {
   type BankAuthorisationView,
   type BankAuthoriseInput,
   type BankBusinessRow,
+  bankCoverageNotes,
+  type BankExport,
+  type BankReport,
+  type BankReportMonth,
+  type BankReportWeekday,
+  type BankStockMonth,
   type BankReadView,
   type BankRow,
   type BankScope,
@@ -343,7 +349,9 @@ export {
   type BankUserView,
   zActive,
   zBankAuthorise,
+  zBankExport,
   zBankInput,
+  zBankReportQuery,
   zBankUserInput,
 } from "./bank";
 export { HELP_REPORT, HELP_TOPICS, type HelpTopic } from "./help";

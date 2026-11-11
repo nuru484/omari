@@ -573,11 +573,11 @@ Built ahead of its gate, from 11 Nov 2026, while Phase 9 waits on deployment and
 - [x] Owner sees every read. Each read is a row in `report_access_log`, written in the transaction of the read, with who read, for which bank and when, and it is never changed. The owner's Bank access page lists them, newest first. Walked in a browser from both sides: authorise, read, see the read, end, refused
 
 ### 10.3 Reports
-- [ ] Sales value, frequency, consistency, seasonality, inventory activity
-- [ ] Verified, merchant-reported and business-supplied always separate, with refunds, reversals and adjustments identified, and a coverage statement
-- [ ] No score, rating or recommendation (D22)
-- [ ] Customer contacts excluded by default
-- [ ] Watermarked exports, `report_access_log`, loan application reference
+- [x] Sales value, frequency, consistency, seasonality, inventory activity. 11 Nov 2026: a bank's report on a business (`bank/report.usecase.ts`) gives every month of the reach the business allowed, whether or not anything sold: sales, what they came to, and the days with a sale out of the days in the month; the same by day of the week across the period, with what an average selling day came to; and, only when the business authorised stock, how often each month it received deliveries, finished a stocktake, wrote stock off and how many different items it sold, as counts, never quantities, prices or costs. It is read from the business's own rollups, inside the one function that checks the authorisation
+- [~] Verified, merchant-reported and business-supplied always separate, with refunds, reversals and adjustments identified, and a coverage statement. Every month splits what was paid into what the payment provider confirmed, the business's own record of cash and outside payments, and what was sold on credit: never one figure. Goods returned and refunded, sales entered by mistake and taken back, and payments the provider took back are each counted apart. The coverage statement (`packages/core/src/bank.ts`) leads the page and every copy: the period, when the business first recorded a sale, on how many days it sold, what share the provider confirmed and that Omari cannot check the rest, that unrecorded sales are absent, and any phones not yet synced. Business-supplied is the last item below
+- [x] No score, rating or recommendation (D22). None is computed anywhere, the statement says so in words, and a test fails if the report ever carries one
+- [x] Customer contacts excluded by default. Nothing of any customer is read by the report at all: a test puts a customer in the business and proves no name or number of theirs reaches the bank
+- [x] Watermarked exports, `report_access_log`, loan application reference. A copy, to print or as a sheet, is written down as a copy taken before it is handed over, and carries who took it, for which bank, of which business, when, and the bank's own reference for the application. Each look and each copy is in the owner's list of reads, with that reference. The reference is kept on each read; a register of applications of its own waits for a bank to need one
 - [ ] Business-supplied documents with their own label
 
 ### 10.4 Bank fees

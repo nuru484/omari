@@ -1,6 +1,8 @@
 import {
   type BankSession,
   zBankAuthorise,
+  zBankExport,
+  zBankReportQuery,
   zConsoleSignIn,
   zId,
   zOperatorSetup,
@@ -18,6 +20,7 @@ import {
   bankReads,
   endBankAccess,
 } from "./authorisations.usecase";
+import { bankReport, exportBankReport } from "./report.usecase";
 import {
   BANK_COOKIE,
   bankCookieOf,
@@ -98,6 +101,33 @@ export function bankRoutes(): Router {
     async (req, res) => {
       const { businessId } = zBusiness.parse(req.params);
       res.json(await businessForBank(bankUserOf(res), businessId));
+    },
+  );
+
+  router.get(
+    "/bank/businesses/:businessId/report",
+    access("bank"),
+    requireBankUser,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      const { reference } = zBankReportQuery.parse(req.query);
+      res.json(await bankReport(bankUserOf(res), businessId, reference));
+    },
+  );
+  // A copy to take away: said first, so it is on record before it is handed over.
+  router.post(
+    "/bank/businesses/:businessId/report/export",
+    access("bank"),
+    requireBankUser,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      res.json(
+        await exportBankReport(
+          bankUserOf(res),
+          businessId,
+          zBankExport.parse(req.body),
+        ),
+      );
     },
   );
 

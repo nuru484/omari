@@ -1,5 +1,7 @@
 import type {
   BankBusinessRow,
+  BankExport,
+  BankReport,
   BankSession,
   ConsoleSignInStep,
 } from "@omari/core";
@@ -27,6 +29,24 @@ export const bankApi = apiSlice.injectEndpoints({
     bankBusiness: build.query<BankBusinessRow & { since: string }, string>({
       keepUnusedDataFor: 0,
       query: (businessId) => `/bank/businesses/${businessId}`,
+    }),
+    // Opening the report is a read the owner sees: asked for, never kept.
+    bankReport: build.query<
+      BankReport,
+      { businessId: string; reference?: string }
+    >({
+      keepUnusedDataFor: 0,
+      query: ({ businessId, reference }) => ({
+        params: reference ? { reference } : {},
+        url: `/bank/businesses/${businessId}/report`,
+      }),
+    }),
+    exportBankReport: build.mutation<
+      BankExport,
+      { businessId: string; format: "CSV" | "PRINT"; reference?: string }
+    >({
+      query: ({ businessId, ...body }) =>
+        post(`/bank/businesses/${businessId}/report/export`, body),
     }),
     bankBusinesses: build.query<{ businesses: BankBusinessRow[] }, void>({
       query: () => "/bank/businesses",
@@ -67,6 +87,8 @@ export const bankApi = apiSlice.injectEndpoints({
 /* eslint-enable @typescript-eslint/no-invalid-void-type */
 
 export const {
+  useExportBankReportMutation,
+  useLazyBankReportQuery,
   useBankBusinessQuery,
   useBankBusinessesQuery,
   useBankMeQuery,

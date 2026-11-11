@@ -28,8 +28,19 @@ export function bankCaller(app: Express, headers: Record<string, string> = {}) {
   };
 }
 
+// This database is never emptied, and an owner is offered the banks Omari
+// works with: banks earlier runs made are set aside once, or one day they
+// crowd a new one off the list.
+let setAside: Promise<unknown> | undefined;
+const setAsideOldBanks = () =>
+  (setAside ??= opsDb.bank.updateMany({
+    data: { active: false },
+    where: { active: true, createdAt: { lt: new Date(Date.now() - 600_000) } },
+  }));
+
 /** A bank nobody else in this database is. */
 export async function newBank(): Promise<{ id: string; name: string }> {
+  await setAsideOldBanks();
   const id = newId();
   const name = `Test Bank ${randomBytes(4).toString("hex")}`;
   await opsDb.bank.create({ data: { id, name } });

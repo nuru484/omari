@@ -1,5 +1,5 @@
 import { newId, type SenderIdQueueRow, type SenderIdView } from "@omari/core";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { roleWith, signedInOperator } from "../../../test/console";
 import { ownerDb } from "../../../test/db";
@@ -17,6 +17,23 @@ import { queueSms } from "./sms.usecase";
 const app = createApp({
   mount: mountRoutes,
   ready: () => Promise.resolve(true),
+});
+
+// The queue shows the fifty requests that have waited longest, and this
+// database is never emptied: requests earlier runs left waiting are set
+// aside, or one day they fill the queue and a new request is never seen.
+beforeAll(async () => {
+  await opsDb.senderId.updateMany({
+    data: {
+      decidedAt: new Date(),
+      reason: "Left waiting by an earlier test run",
+      status: "REJECTED",
+    },
+    where: {
+      requestedAt: { lt: new Date(Date.now() - 10 * 60_000) },
+      status: "REQUESTED",
+    },
+  });
 });
 
 afterAll(() =>

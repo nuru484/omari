@@ -15,6 +15,8 @@ import {
 } from "@/components/ui/table";
 import { useBankBusinessesQuery, useBankBusinessQuery } from "@/redux/bank-api";
 
+import { BankReportView } from "./report";
+
 const day = (iso: string) => when(iso).split(",")[0] ?? "";
 const months = (n: number) => (n === 12 ? "year" : `${String(n)} months`);
 
@@ -109,7 +111,7 @@ export function BankBusiness({ businessId }: { businessId: string }) {
   const found = useBankBusinessQuery(businessId);
   const refusal = errorCode(found.error);
   const back = (
-    <p className="type-eyebrow">
+    <p className="type-eyebrow print:hidden">
       <Link href="/bank" className="underline underline-offset-4">
         Businesses
       </Link>
@@ -143,15 +145,18 @@ export function BankBusiness({ businessId }: { businessId: string }) {
         onRetry={() => void found.refetch()}
       />
       {business ? (
-        <div className="grid gap-1">
-          <h1 className="type-page-title [overflow-wrap:anywhere]">
-            {business.name}
-          </h1>
-          <p className="type-help max-w-prose">
-            On Omari since {day(business.since)}. It lets you see:{" "}
-            {termsWords(business)}, until {day(business.expiresAt)}.
-          </p>
-        </div>
+        <>
+          <div className="grid gap-1 print:hidden">
+            <h1 className="type-page-title [overflow-wrap:anywhere]">
+              {business.name}
+            </h1>
+            <p className="type-help max-w-prose">
+              On Omari since {day(business.since)}. It lets you see:{" "}
+              {termsWords(business)}, until {day(business.expiresAt)}.
+            </p>
+          </div>
+          <BankReportView businessId={businessId} />
+        </>
       ) : null}
     </section>
   );

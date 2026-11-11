@@ -15,7 +15,7 @@ const SETUP_TTL_MS = 7 * DAY;
  */
 
 /**
- * The banks, in the order they were added, each with its people.
+ * The banks, the newest first, each with its people.
  *
  * ponytail: every bank at once, to 200, and each bank's first 100 people.
  * A handful of banks is expected; page it if that stops being true.
@@ -25,7 +25,7 @@ export const listBanks = (
 ): Promise<{ banks: BankRow[] }> =>
   withOperatorScope(operator, { permission: "bank.manage" }, async (tx) => {
     const banks = await tx.bank.findMany({
-      orderBy: { id: "asc" },
+      orderBy: { id: "desc" },
       select: {
         active: true,
         id: true,

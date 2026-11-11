@@ -142,3 +142,170 @@ export interface BankBusinessRow {
   name: string;
   scope: BankScope;
 }
+
+/**
+ * One month of a business's sales, as a bank sees it. Money is pesewas.
+ * What was paid is always shown by what stands behind it, never as one
+ * figure: confirmed by the payment provider, the business's own word, or
+ * sold on credit.
+ */
+export interface BankReportMonth {
+  /** Sold on credit. */
+  credit: string;
+  /** The days of this month inside the period. */
+  days: number;
+  /** YYYY-MM. */
+  month: string;
+  /** The business's own record: cash, and payments made outside Omari. */
+  reported: string;
+  /** What returns gave back in this month. */
+  returned: string;
+  returns: number;
+  sales: number;
+  /** Days with at least one sale. */
+  sellingDays: number;
+  total: string;
+  /** Mobile money the payment provider confirmed. */
+  verified: string;
+}
+
+/** A day of the week across the whole period: Monday is 1, Sunday 7. */
+export interface BankReportWeekday {
+  day: number;
+  sales: number;
+  sellingDays: number;
+  total: string;
+}
+
+/** A month of stock activity: counts of what was recorded, never quantities or costs. */
+export interface BankStockMonth {
+  /** Stock written off or corrected by hand. */
+  adjustments: number;
+  /** Stocktakes finished. */
+  counts: number;
+  month: string;
+  /** Different items sold. */
+  productsSold: number;
+  /** Deliveries received. */
+  receipts: number;
+}
+
+/**
+ * What a bank sees of a business (design 7.28, UI-SPEC 4.11 item 268):
+ * evidence of how it trades, and nothing that judges it. No score, rating
+ * or recommendation is here or anywhere (D22), and nothing about any
+ * customer.
+ */
+export interface BankReport {
+  /** What changed sales after they were made, each kind on its own. */
+  adjustments: {
+    /** Sales entered by mistake and taken back. */
+    corrections: { count: number; total: string };
+    /** Goods returned and money given back. */
+    refunds: { count: number; total: string };
+    /** Payments the provider took back after confirming them. */
+    reversals: { count: number; total: string };
+  };
+  business: { name: string; since: string };
+  coverage: {
+    /** The first day the business recorded a sale on Omari, ever. */
+    firstSaleOn: null | string;
+    /** Phones holding sales they have not sent: recent figures may rise. */
+    unsyncedPhones: number;
+    /** When the figures were last worked out. */
+    updatedAt: null | string;
+    /** Days in the period are being worked out again. */
+    updating: boolean;
+  };
+  /** Every month of the period, oldest first, whether or not anything sold. */
+  months: BankReportMonth[];
+  period: { from: string; to: string };
+  /** Null when the business authorised sales only. */
+  stock: BankStockMonth[] | null;
+  terms: { expiresAt: string; historyMonths: number; scope: BankScope };
+  /** Monday to Sunday. */
+  weekdays: BankReportWeekday[];
+}
+
+/** The bank's own reference for the loan application it is reading for. */
+const zReference = z.string().trim().min(1).max(60);
+export const zBankReportQuery = z.strictObject({
+  reference: zReference.optional(),
+});
+export const zBankExport = z.strictObject({
+  format: z.enum(["CSV", "PRINT"]),
+  reference: zReference.optional(),
+});
+
+/** A copy of the report to take away, marked with who took it, of what, and when. */
+export interface BankExport {
+  report: BankReport;
+  watermark: {
+    at: string;
+    bank: string;
+    business: string;
+    reader: string;
+    reference: null | string;
+  };
+}
+
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+/** "13 October 2026" for "2026-10-13". */
+const dayWords = (date: string): string => {
+  const [year, month, day] = date.split("-");
+  return `${String(Number(day))} ${MONTHS[Number(month) - 1] ?? ""} ${year ?? ""}`;
+};
+
+/** A share of a whole, in whole percent; null when there is no whole. */
+const percent = (part: bigint, whole: bigint): null | number =>
+  whole === 0n ? null : Number((part * 100n) / whole);
+
+/**
+ * What the report covers and what it cannot show, in sentences a reader
+ * must not miss (design 7.28: a coverage statement). The same words on the
+ * page and on any copy taken.
+ */
+export function bankCoverageNotes(report: BankReport): string[] {
+  const { coverage, months, period } = report;
+  const sum = (pick: (month: BankReportMonth) => string) =>
+    months.reduce((total, month) => total + BigInt(pick(month)), 0n);
+  const [total, verified] = [sum((m) => m.total), sum((m) => m.verified)];
+  const selling = months.reduce((days, month) => days + month.sellingDays, 0);
+  const days = months.reduce((all, month) => all + month.days, 0);
+  const share = percent(verified, total);
+  return [
+    `This covers ${dayWords(period.from)} to ${dayWords(period.to)}.`,
+    coverage.firstSaleOn === null
+      ? "The business has recorded no sale on Omari."
+      : coverage.firstSaleOn > period.from
+        ? `The business first recorded a sale on Omari on ${dayWords(coverage.firstSaleOn)}. There is nothing before that to show.`
+        : `The business was already recording sales on Omari before ${dayWords(period.from)}.`,
+    `It recorded sales on ${String(selling)} of the ${String(days)} days.`,
+    share === null
+      ? "No sales value is on record for this period."
+      : `${String(share)}% of the sales value was paid by mobile money that the payment provider confirmed. The rest is the business's own record of cash, credit and other payments, which Omari cannot check.`,
+    "Sales the business did not record on Omari are not here.",
+    ...(coverage.unsyncedPhones > 0
+      ? [
+          `${String(coverage.unsyncedPhones)} of its phones ${coverage.unsyncedPhones === 1 ? "holds" : "hold"} sales not yet sent to Omari. Figures for recent days may rise.`,
+        ]
+      : []),
+    ...(coverage.updating
+      ? ["Some days are being worked out again now. Figures may change."]
+      : []),
+    "Omari reports what was recorded. It gives no score, rating or recommendation: the assessment is the bank's own.",
+  ];
+}
