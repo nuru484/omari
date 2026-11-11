@@ -71,7 +71,7 @@ const messageOf = (businessId: string, id: string) =>
  */
 async function sendUntil(businessId: string, id: string) {
   for (let round = 0; round < 50; round++) {
-    await sendQueuedSms(100);
+    await sendQueuedSms(100, new Date(), { businessId });
     const message = await messageOf(businessId, id);
     if (message.status !== "QUEUED" && message.status !== "SENDING")
       return message;
@@ -95,7 +95,10 @@ describe("a business's text message", () => {
       status: "QUEUED",
     });
     // Two workers at once: it is taken by one.
-    await Promise.all([sendQueuedSms(100), sendQueuedSms(100)]);
+    await Promise.all([
+      sendQueuedSms(100, new Date(), shop),
+      sendQueuedSms(100, new Date(), shop),
+    ]);
     const done = await sendUntil(shop.businessId, queued.id);
     expect(done).toMatchObject({ provider: "frog", status: "SENT" });
     expect(done.providerMessageId).toMatch(/^MSG_/);
@@ -103,7 +106,7 @@ describe("a business's text message", () => {
       { body: "Thank you - your receipt: GHS45.00", to },
     ]);
     // Asked again, nothing is sent again.
-    await sendQueuedSms(100);
+    await sendQueuedSms(100, new Date(), shop);
     expect(sent.filter((message) => message.to === to)).toHaveLength(1);
   });
 
@@ -136,7 +139,7 @@ describe("a business's text message", () => {
       error: "Frog did not accept the message (SENDER_ID_NOT_FOUND)",
       status: "FAILED",
     });
-    await sendQueuedSms(100);
+    await sendQueuedSms(100, new Date(), shop);
     expect(asked).toBe(1);
   });
 
@@ -153,7 +156,7 @@ describe("a business's text message", () => {
       },
       where: { id: queued.id },
     });
-    await sendQueuedSms(100);
+    await sendQueuedSms(100, new Date(), shop);
     expect(await messageOf(shop.businessId, queued.id)).toMatchObject({
       status: "FAILED",
     });

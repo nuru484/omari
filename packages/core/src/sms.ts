@@ -76,3 +76,16 @@ export const tidySms = (text: string): string =>
   PLAIN.reduce((out, [from, to]) => out.replace(from, to), text)
     .replace(/\r\n?/g, "\n")
     .trim();
+
+/**
+ * A name cut to fit a text message, at the end of a word where one is
+ * near: "Adwoa and Daughters", never "Adwoa and Daughters Provi".
+ */
+export function shortName(name: string, max: number): string {
+  if (name.length <= max) return name;
+  const cut = name.slice(0, max);
+  const space = cut.lastIndexOf(" ");
+  return (
+    name[max] === " " || space < max / 2 ? cut : cut.slice(0, space)
+  ).replace(/[\s,.;:&-]+$/, "");
+}

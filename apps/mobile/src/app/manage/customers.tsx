@@ -1,5 +1,6 @@
 import {
   ageWord,
+  can,
   CONSENT_WORDING,
   type CreditBookRow,
   type CustomerRow,
@@ -37,6 +38,7 @@ import {
   SectionTitle,
 } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
+import { remindAll } from "../../ui/remind";
 import { toast } from "../../ui/toast";
 
 /**
@@ -212,21 +214,41 @@ export default function Customers() {
             ) : owing.data.length === 0 ? (
               <Body muted>Nobody owes anything.</Body>
             ) : (
-              owing.data.map((customer) => (
-                <Row
-                  key={customer.id}
-                  title={customerLine(customer)}
-                  detail={[
-                    owesLine(customer.balance),
-                    ageWord(customer.owingSince, new Date()),
-                  ]
-                    .filter(Boolean)
-                    .join(". ")}
-                  onPress={() => {
-                    router.push(`/manage/customer?id=${customer.id}`);
-                  }}
-                />
-              ))
+              <>
+                {business?.status === "APPROVED" &&
+                can(business.role, "credit.collect") ? (
+                  <Button
+                    label="Remind everyone who owes"
+                    tone="secondary"
+                    onPress={() => {
+                      setFailure(undefined);
+                      remindAll(business.businessId).then(
+                        (said) => {
+                          if (said) toast(said);
+                        },
+                        (error: unknown) => {
+                          setFailure(failureText(error));
+                        },
+                      );
+                    }}
+                  />
+                ) : null}
+                {owing.data.map((customer) => (
+                  <Row
+                    key={customer.id}
+                    title={customerLine(customer)}
+                    detail={[
+                      owesLine(customer.balance),
+                      ageWord(customer.owingSince, new Date()),
+                    ]
+                      .filter(Boolean)
+                      .join(". ")}
+                    onPress={() => {
+                      router.push(`/manage/customer?id=${customer.id}`);
+                    }}
+                  />
+                ))}
+              </>
             )
           ) : show === "messages" ? (
             agreeing.problem ? (

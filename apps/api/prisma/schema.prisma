@@ -2360,6 +2360,8 @@ model SmsMessage {
   error             String?   @db.VarChar(300)
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   claimedAt         DateTime? @map("claimed_at") @db.Timestamptz(6)
+  /// Not sent before this: a reminder written at night waits for morning.
+  notBefore         DateTime? @map("not_before") @db.Timestamptz(6)
   sentAt            DateTime? @map("sent_at") @db.Timestamptz(6)
   deliveredAt       DateTime? @map("delivered_at") @db.Timestamptz(6)
 

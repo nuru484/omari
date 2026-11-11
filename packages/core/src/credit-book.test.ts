@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   ageWord,
   daysOwing,
+  reminderSmsText,
   termsWord,
   zCreditPayment,
   zCreditTerms,
 } from "./credit-book";
+import { smsStats, tidySms } from "./sms";
 
 const id = "01900000-0000-7000-8000-000000000001";
 const now = new Date("2026-11-11T09:00:00Z");
@@ -68,5 +70,41 @@ describe("what the credit book takes", () => {
     expect(
       zCreditTerms.safeParse({ dueOn: "30/11/2026", limit: "100" }).success,
     ).toBe(false);
+  });
+});
+
+describe("a reminder's text", () => {
+  const url = `https://pay.omari.example/pay/${"a".repeat(22)}`;
+  it("says who from, how much, when it is due and where to pay", () => {
+    expect(
+      reminderSmsText({
+        amount: "GHS 150.00",
+        business: "Adwoa's Provisions",
+        dueOn: "2026-11-05",
+        url,
+      }),
+    ).toBe(
+      `Reminder from Adwoa's Provisions: you owe GHS 150.00, due 5 Nov. Pay: ${url}`,
+    );
+    expect(
+      reminderSmsText({
+        amount: "GHS 9.50",
+        business: "Shop",
+        dueOn: null,
+        url: null,
+      }),
+    ).toBe("Reminder from Shop: you owe GHS 9.50. Please pay at the shop.");
+  });
+
+  it("stays one part whatever the business is called", () => {
+    const text = reminderSmsText({
+      amount: "GHS 1,250,000.50",
+      business:
+        "Adwoa and Daughters Provisions and General Merchandise Enterprise, Makola",
+      dueOn: "2026-12-31",
+      url,
+    });
+    expect(smsStats(tidySms(text)).segments).toBe(1);
+    expect(text.endsWith(url)).toBe(true);
   });
 });

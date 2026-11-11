@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { Money } from "./amounts";
 import { zId, zMoney } from "./schemas";
+import { shortName } from "./sms";
 
 /*
  * The credit book (design 7.17): what a customer owes, entry by entry.
@@ -175,4 +176,71 @@ export function termsWord(
         : `Due ${standing.dueOn}`,
     );
   return parts.join(". ");
+}
+
+/*
+ * Reminders of what is owed (design 7.17). A reminder is a text message
+ * the shop chooses to send, to one customer or to everyone who owes. It is
+ * a service message, so it needs no agreement to offers, and it uses SMS
+ * credits. A customer is reminded at most once a day.
+ */
+
+const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+/** "15 Nov", from a day as YYYY-MM-DD. */
+const dayMonth = (day: string): string =>
+  `${String(Number(day.slice(8, 10)))} ${MONTHS[Number(day.slice(5, 7)) - 1] ?? ""}`;
+
+/** How much of a business's name a reminder carries, so it stays one part. */
+const REMINDER_NAME_MAX = 25;
+
+/**
+ * The text of a reminder: who from, how much, when it is due where a day
+ * was agreed, and the link to pay by mobile money where the shop takes it.
+ */
+export const reminderSmsText = (reminder: {
+  /** "GHS 150.00". */
+  amount: string;
+  business: string;
+  /** YYYY-MM-DD. */
+  dueOn: null | string;
+  url: null | string;
+}): string =>
+  `Reminder from ${shortName(reminder.business, REMINDER_NAME_MAX)}: you owe ${reminder.amount}${
+    reminder.dueOn ? `, due ${dayMonth(reminder.dueOn)}` : ""
+  }. ${reminder.url ? `Pay: ${reminder.url}` : "Please pay at the shop."}`;
+
+/** What reminding one customer would send and cost, before it is sent. */
+export interface ReminderPreview {
+  /** Credits the business can use now. */
+  available: string;
+  /** Credits it uses: a part of the message each. */
+  credits: number;
+  /** When they were last reminded, if within the last day: they cannot be reminded again yet. */
+  remindedAt: null | string;
+  /** When it would go: now, or 8 in the morning. */
+  sendsAt: string;
+  text: string;
+}
+
+/** What reminding everyone who owes would come to. */
+export interface BulkReminderPreview {
+  available: string;
+  credits: string;
+  /** Who would be reminded now. */
+  customers: number;
+  /** More owe than one press reminds: the largest debts go first. */
+  more: boolean;
+  /** Left out because they were reminded in the last day. */
+  reminded: number;
+  sendsAt: string;
+  /** Credits it is short by; "0" when there are enough. */
+  short: string;
+}
+
+/** What a reminder, or a round of them, did. */
+export interface RemindersSent {
+  /** Left out because they were reminded in the last day. */
+  reminded: number;
+  sendsAt: string;
+  sent: number;
 }

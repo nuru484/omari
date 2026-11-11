@@ -1,4 +1,5 @@
 import type {
+  BulkReminderPreview,
   ConsentView,
   CreditAccount,
   CreditBook,
@@ -6,6 +7,8 @@ import type {
   CustomerRecord,
   CustomerRow,
   CustomerSaved,
+  ReminderPreview,
+  RemindersSent,
 } from "@omari/core";
 
 import { apiSlice } from "./api-slice";
@@ -170,6 +173,34 @@ export const customersApi = tagged.injectEndpoints({
         url: at(businessId, `/${customerId}/credit-terms`),
       }),
     }),
+    reminderPreview: build.query<
+      ReminderPreview,
+      { businessId: string; customerId: string }
+    >({
+      // Credits and what is owed move under it: never shown from memory.
+      keepUnusedDataFor: 0,
+      query: ({ businessId, customerId }) =>
+        at(businessId, `/${customerId}/reminder`),
+    }),
+    remindersPreview: build.query<BulkReminderPreview, string>({
+      keepUnusedDataFor: 0,
+      query: (businessId) => `/businesses/${businessId}/credit-reminders`,
+    }),
+    sendReminder: build.mutation<
+      RemindersSent,
+      { businessId: string; customerId: string }
+    >({
+      query: ({ businessId, customerId }) => ({
+        method: "POST",
+        url: at(businessId, `/${customerId}/reminder`),
+      }),
+    }),
+    sendReminders: build.mutation<RemindersSent, string>({
+      query: (businessId) => ({
+        method: "POST",
+        url: `/businesses/${businessId}/credit-reminders`,
+      }),
+    }),
     writeOffCredit: build.mutation<
       CreditAccount,
       {
@@ -213,6 +244,10 @@ export const {
   useImportCustomersMutation,
   useNoteCustomerMutation,
   usePayCreditMutation,
+  useReminderPreviewQuery,
+  useRemindersPreviewQuery,
+  useSendReminderMutation,
+  useSendRemindersMutation,
   useSetConsentMutation,
   useSetCreditTermsMutation,
   useWriteOffCreditMutation,

@@ -94,6 +94,11 @@ export const ERRORS = {
     message: "Not enough SMS credits. Buy more to send.",
     status: 402,
   },
+  ALREADY_REMINDED: {
+    message:
+      "They were reminded in the last day. You can remind them again tomorrow.",
+    status: 409,
+  },
   /** More people than a business may message at once, or in a day. */
   CAMPAIGN_LIMIT: {
     message:

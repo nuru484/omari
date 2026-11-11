@@ -114,7 +114,7 @@ describe("a business's SMS credits", () => {
     const queued = await receipt(shop, "Thank you", to);
     expect((await view(shop)).available).toBe("2");
     for (let round = 0; round < 50; round++) {
-      await sendQueuedSms(100);
+      await sendQueuedSms(100, new Date(), shop);
       const message = await withTenant(shop.businessId, (tx) =>
         tx.smsMessage.findFirstOrThrow({ where: { id: queued.id } }),
       );

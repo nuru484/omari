@@ -379,7 +379,7 @@ describe("a message being sent (S18)", () => {
     useSmsGateway(gateway);
     // Other tests' messages may be waiting too: send until ours are gone.
     for (let round = 0; round < 40; round++) {
-      await sendQueuedSms(100);
+      await sendQueuedSms(100, new Date(), shop);
       if ((await texts(shop)).every((sms) => sms.status !== "QUEUED")) break;
     }
     const delivered = (await texts(shop)).find((sms) => sms.status === "SENT");

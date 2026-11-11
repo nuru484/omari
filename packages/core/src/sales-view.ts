@@ -9,6 +9,7 @@ import {
 import type { PayoutState } from "./payment-issues";
 import type { ReturnView } from "./returns";
 import { zId } from "./schemas";
+import { shortName } from "./sms";
 import { zPin } from "./staff";
 
 /** A manager's PIN, typed at the counter to approve what a seller may not do alone (design 6.4). */
@@ -148,11 +149,7 @@ export const receiptSmsText = (receipt: {
   total: string;
   url: string;
 }): string =>
-  `Receipt from ${
-    receipt.business.length > RECEIPT_NAME_MAX
-      ? receipt.business.slice(0, RECEIPT_NAME_MAX).trimEnd()
-      : receipt.business
-  }: ${receipt.total}, sale ${receipt.number}. ${receipt.url}`;
+  `Receipt from ${shortName(receipt.business, RECEIPT_NAME_MAX)}: ${receipt.total}, sale ${receipt.number}. ${receipt.url}`;
 
 /** Whether receipts are texted, and the line a business adds at the foot of each. */
 export const zReceiptSettings = z.strictObject({

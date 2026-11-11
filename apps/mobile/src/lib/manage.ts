@@ -1,6 +1,7 @@
 import type {
   Audience,
   BranchView,
+  BulkReminderPreview,
   CampaignPreview,
   CampaignRow,
   CampaignStart,
@@ -23,6 +24,8 @@ import type {
   PayoutRow,
   PayoutsPending,
   PayoutView,
+  ReminderPreview,
+  RemindersSent,
   RepaymentView,
   SmsCreditsView,
   StaffView,
@@ -295,6 +298,22 @@ export function createManage(session: Pick<Session, "request">) {
       (await get(
         at(businessId, `/sms-credits${after ? `?after=${after}` : ""}`),
       )) as SmsCreditsView,
+    /** A reminder to one customer as it would read, and what it uses. Nothing is sent. */
+    reminderPreview: async (businessId: string, customerId: string) =>
+      (await get(
+        at(businessId, `/customers/${customerId}/reminder`),
+      )) as ReminderPreview,
+    /** Reminds one customer of what they owe, for a credit. */
+    sendReminder: async (businessId: string, customerId: string) =>
+      (await post(
+        at(businessId, `/customers/${customerId}/reminder`),
+      )) as RemindersSent,
+    /** What reminding everyone who owes would come to. Nothing is sent. */
+    remindersPreview: async (businessId: string) =>
+      (await get(at(businessId, "/credit-reminders"))) as BulkReminderPreview,
+    /** Reminds everyone who owes and was not reminded in the last day. */
+    sendReminders: async (businessId: string) =>
+      (await post(at(businessId, "/credit-reminders"))) as RemindersSent,
     /** Who owes, the largest first, with how long each has been owing. */
     creditBook: async (businessId: string) =>
       (await get(at(businessId, "/customers/credit-book"))) as CreditBook,

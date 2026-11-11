@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { receiptSmsText, zReceiptSettings } from "./sales-view";
-import { smsStats, tidySms } from "./sms";
+import { shortName, smsStats, tidySms } from "./sms";
 
 describe("how a text message is counted", () => {
   it("fits 160 plain characters in one part, and 153 a part beyond that", () => {
@@ -46,6 +46,20 @@ describe("a text made plain before it is counted", () => {
     expect(smsStats(tidySms("Pay \u20B55 today")).encoding).toBe("GSM7");
     expect(tidySms("Yɛ da wo ase")).toBe("Yɛ da wo ase");
     expect(tidySms("one\r\ntwo")).toBe("one\ntwo");
+  });
+});
+
+describe("a name cut to fit a message", () => {
+  it("ends at a word where one is near, and is left alone when it fits", () => {
+    const long =
+      "Adwoa and Daughters Provisions and General Merchandise Enterprise, Makola";
+    expect(shortName("Adwoa's Provisions", 25)).toBe("Adwoa's Provisions");
+    expect(shortName(long, 25)).toBe("Adwoa and Daughters");
+    expect(shortName(long, 30)).toBe("Adwoa and Daughters Provisions");
+    expect(shortName("Supercalifragilisticexpialidocious Shop", 12)).toBe(
+      "Supercalifra",
+    );
+    expect(shortName("Kofi & Sons Trading", 7)).toBe("Kofi");
   });
 });
 

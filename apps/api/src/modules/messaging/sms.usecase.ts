@@ -6,7 +6,7 @@ import {
   tidySms,
 } from "@omari/core";
 
-import type { SmsKind } from "../../../generated/prisma/client";
+import { Prisma, type SmsKind } from "../../../generated/prisma/client";
 
 import { env } from "../../platform/config";
 import { opsDb, type Tx } from "../../platform/db";
@@ -49,6 +49,8 @@ export async function queueSms(
     /** The id it is known by, where the caller already has one for it. */
     id?: string;
     kind: SmsKind;
+    /** Not sent before this; left out, as soon as the worker takes it. */
+    notBefore?: Date | null;
     /** Left out, the business's own approved sender name is used where it has one. */
     senderId?: null | string;
     text: string;
@@ -85,6 +87,7 @@ export async function queueSms(
       customerId: message.customerId ?? null,
       id,
       kind: message.kind,
+      notBefore: message.notBefore ?? null,
       segments,
       senderId:
         message.senderId === undefined
@@ -112,6 +115,8 @@ const callbackUrl = (): string | undefined =>
 export async function sendQueuedSms(
   limit = 50,
   now: Date = new Date(),
+  /** One business's messages only: tests share a queue, production sends everyone's. */
+  scope: { businessId?: string } = {},
 ): Promise<{ failed: number; sent: number }> {
   const stale = await opsDb.smsMessage.updateMany({
     data: {
@@ -121,6 +126,7 @@ export async function sendQueuedSms(
     where: {
       claimedAt: { lt: new Date(now.getTime() - STALE_MS) },
       status: "SENDING",
+      ...(scope.businessId ? { businessId: scope.businessId } : {}),
     },
   });
   if (stale.count > 0)
@@ -140,7 +146,8 @@ export async function sendQueuedSms(
     UPDATE sms_message SET status = 'SENDING', claimed_at = ${now}
     WHERE (business_id, id) IN (
       SELECT business_id, id FROM sms_message
-      WHERE status = 'QUEUED'
+      WHERE status = 'QUEUED' AND (not_before IS NULL OR not_before <= ${now})
+        ${scope.businessId ? Prisma.sql`AND business_id = ${scope.businessId}::uuid` : Prisma.empty}
       ORDER BY created_at, id
       LIMIT ${limit}
       FOR UPDATE SKIP LOCKED

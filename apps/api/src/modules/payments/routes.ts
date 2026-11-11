@@ -26,6 +26,12 @@ import {
   cancelRepayment,
   repaymentOf,
 } from "./repayment.usecase";
+import {
+  reminderPreview,
+  remindersPreview,
+  sendReminder,
+  sendReminders,
+} from "./reminder.usecase";
 import { receiveEvent } from "./receive-event.usecase";
 import {
   cancelWalletChange,
@@ -178,6 +184,25 @@ export function paymentRoutes(): Router {
       res.json(await cancelRepayment(personOf(res), businessId, id));
     },
   );
+  // Reminders of what is owed, to one customer or to everyone who owes (design 7.17).
+  const reminder = "/businesses/:businessId/customers/:id/reminder";
+  router.get(reminder, COLLECT, requirePerson, async (req, res) => {
+    const { businessId, id } = zOne.parse(req.params);
+    res.json(await reminderPreview(personOf(res), businessId, id));
+  });
+  router.post(reminder, COLLECT, requirePerson, async (req, res) => {
+    const { businessId, id } = zOne.parse(req.params);
+    res.status(201).json(await sendReminder(personOf(res), businessId, id));
+  });
+  const reminders = "/businesses/:businessId/credit-reminders";
+  router.get(reminders, COLLECT, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    res.json(await remindersPreview(personOf(res), businessId));
+  });
+  router.post(reminders, COLLECT, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    res.status(201).json(await sendReminders(personOf(res), businessId));
+  });
   // What has reached the wallet, and what has not yet.
   const payouts = "/businesses/:businessId/payouts";
   router.get(payouts, FINANCE, requirePerson, async (req, res) => {

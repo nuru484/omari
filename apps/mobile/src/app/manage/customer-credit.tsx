@@ -28,6 +28,7 @@ import {
   SectionTitle,
 } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
+import { remindOne } from "../../ui/remind";
 import { toast } from "../../ui/toast";
 
 /**
@@ -40,8 +41,8 @@ import { toast } from "../../ui/toast";
  * every entry, cash recorded here, which works with no network, and for a
  * manager a limit, a due date and writing off.
  *
- * ponytail: the link is shared by the phone's own share sheet. Sending it
- * as an SMS from Omari, with its credit use, arrives with messages (6.4).
+ * The link is shared by the phone's own share sheet, and a reminder
+ * (item 194) texts it from Omari for an SMS credit.
  */
 export default function CustomerCredit() {
   const { id: customerId = "" } = useLocalSearchParams<{ id?: string }>();
@@ -433,6 +434,23 @@ export default function CustomerCredit() {
           tone="secondary"
           onPress={() => {
             open("cash");
+          }}
+        />
+      ) : null}
+      {approved && collects && owes ? (
+        <Button
+          label="Send a reminder"
+          tone="secondary"
+          onPress={() => {
+            setFailure(undefined);
+            remindOne(id, customerId).then(
+              (said) => {
+                if (said) toast(said);
+              },
+              (error: unknown) => {
+                setFailure(failureText(error));
+              },
+            );
           }}
         />
       ) : null}

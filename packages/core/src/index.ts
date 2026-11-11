@@ -80,6 +80,10 @@ export {
 } from "./consent";
 export {
   ageWord,
+  type BulkReminderPreview,
+  type ReminderPreview,
+  type RemindersSent,
+  reminderSmsText,
   CREDIT_ENTRY_TYPES,
   type CreditAccount,
   type CreditBook,
@@ -470,6 +474,7 @@ export {
   zProviderRefund,
 } from "./payment-issues";
 export {
+  shortName,
   SMS_MAX_SEGMENTS,
   type SmsEncoding,
   type SmsStats,

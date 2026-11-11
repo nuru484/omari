@@ -2,7 +2,7 @@ import { AppError, newId, newToken, type RepaymentView } from "@omari/core";
 import { randomInt } from "node:crypto";
 
 import { writeAudit } from "../../platform/audit";
-import { requireApproved, withActor } from "../../platform/authz";
+import { type Actor, requireApproved, withActor } from "../../platform/authz";
 import type { Tx } from "../../platform/db";
 import { setting } from "../../platform/settings";
 import { LIVE_ATTEMPT } from "./domain/pay-state";
@@ -117,32 +117,101 @@ export const askRepayment = (
     if (wallet === 0)
       throw new AppError("NO_ACTIVE_SETTLEMENT_ACCOUNT", `shop ${businessId}`);
 
-    await endOpenLink(tx, businessId, customerId);
-    const id = newId();
-    const number = `R-${String(randomInt(1_000_000)).padStart(6, "0")}`;
-    await tx.creditRepayment.create({
-      data: {
-        amount: asked,
-        businessId,
-        createdBy: actor.membershipId,
-        customerId,
-        expiresAt: new Date(
-          now.getTime() + (await setting("credit.link_days")) * DAY_MS,
-        ),
-        id,
-        number,
-        payToken: newToken(),
-      },
-    });
-    await writeAudit(tx, {
-      action: "credit.repayment_link_made",
-      actor: { id: actor.personId, type: "PERSON" },
-      after: { amount: asked.toString(), customerId, number },
-      realm: actor.via,
-      resource: { id, type: "credit_repayment" },
-    });
+    await makeLink(tx, actor, customerId, asked, now);
     return viewOf(tx, businessId, customerId, now);
   });
+
+/** Ends the customer's link, if any, and makes one for `amount`. Returns its pay token. */
+async function makeLink(
+  tx: Tx,
+  actor: Pick<Actor, "businessId" | "membershipId" | "personId" | "via">,
+  customerId: string,
+  amount: bigint,
+  now: Date,
+): Promise<string> {
+  const { businessId } = actor;
+  await endOpenLink(tx, businessId, customerId);
+  const id = newId();
+  const number = `R-${String(randomInt(1_000_000)).padStart(6, "0")}`;
+  const payToken = newToken();
+  await tx.creditRepayment.create({
+    data: {
+      amount,
+      businessId,
+      createdBy: actor.membershipId,
+      customerId,
+      expiresAt: new Date(
+        now.getTime() + (await setting("credit.link_days")) * DAY_MS,
+      ),
+      id,
+      number,
+      payToken,
+    },
+  });
+  await writeAudit(tx, {
+    action: "credit.repayment_link_made",
+    actor: { id: actor.personId, type: "PERSON" },
+    after: { amount: amount.toString(), customerId, number },
+    realm: actor.via,
+    resource: { id, type: "credit_repayment" },
+  });
+  return payToken;
+}
+
+/** The link in use for a customer that a reminder can carry: one that asks for no more than they owe. */
+export async function linkInUse(
+  tx: Tx,
+  businessId: string,
+  customerId: string,
+  balance: bigint,
+  now: Date,
+): Promise<null | string> {
+  const open = await tx.creditRepayment.findFirst({
+    select: { amount: true, payToken: true },
+    where: { businessId, customerId, expiresAt: { gt: now }, status: "OPEN" },
+  });
+  return open && open.amount <= balance ? open.payToken : null;
+}
+
+/** Whether the business has a wallet for a link's money to go to. */
+export const takesMobileMoney = async (
+  tx: Tx,
+  businessId: string,
+): Promise<boolean> =>
+  (await tx.settlementAccount.count({
+    where: { businessId, status: "ACTIVE" },
+  })) > 0;
+
+/**
+ * The pay token a reminder carries: the link in use where it still fits
+ * what is owed, a new one for all of it where the business has a wallet,
+ * and none where it takes no mobile money. A link someone is paying this
+ * second is left alone and carried as it is.
+ */
+export async function linkForReminder(
+  tx: Tx,
+  actor: Pick<Actor, "businessId" | "membershipId" | "personId" | "via">,
+  customerId: string,
+  balance: bigint,
+  now: Date,
+): Promise<null | string> {
+  const { businessId } = actor;
+  const inUse = await linkInUse(tx, businessId, customerId, balance, now);
+  if (inUse) return inUse;
+  if (!(await takesMobileMoney(tx, businessId))) return null;
+  try {
+    return await makeLink(tx, actor, customerId, balance, now);
+  } catch (error) {
+    if (error instanceof AppError && error.code === "ATTEMPT_IN_PROGRESS") {
+      const paying = await tx.creditRepayment.findFirst({
+        select: { payToken: true },
+        where: { businessId, customerId, status: "OPEN" },
+      });
+      return paying?.payToken ?? null;
+    }
+    throw error;
+  }
+}
 
 /** Ends the customer's link: it opens nothing from now on. */
 export const cancelRepayment = (

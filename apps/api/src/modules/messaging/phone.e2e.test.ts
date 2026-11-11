@@ -98,4 +98,62 @@ describe("an owner's phone and a message to customers", () => {
       held: "0",
     });
   });
+
+  it("reminds a customer of what they owe, once a day, and everyone who owes", async () => {
+    const phone = await phoneAt(baseUrl);
+    const { businessId } = await approvedShop(phone.personId);
+    const debtors = [newId(), newId()];
+    await withTenant(businessId, async (tx) => {
+      for (const id of debtors) {
+        await tx.customer.create({
+          data: {
+            balance: 2_500n,
+            businessId,
+            id,
+            name: "Kwame",
+            phone: newPhone(),
+          },
+        });
+        await tx.creditEntry.create({
+          data: {
+            amount: 2_500n,
+            businessId,
+            customerId: id,
+            id: newId(),
+            occurredAt: new Date(),
+            type: "CHARGE",
+          },
+        });
+      }
+      await addCredits(tx, "GRANT", { businessId, credits: 5n });
+    });
+    const [first = ""] = debtors;
+
+    const preview = await phone.manage.reminderPreview(businessId, first);
+    expect(preview).toMatchObject({
+      available: "5",
+      credits: 1,
+      remindedAt: null,
+    });
+    expect(preview.text).toContain("you owe GHS 25.00");
+    expect(await phone.manage.sendReminder(businessId, first)).toMatchObject({
+      sent: 1,
+    });
+    await expect(
+      phone.manage.sendReminder(businessId, first),
+    ).rejects.toMatchObject({ code: "ALREADY_REMINDED" });
+    expect(await phone.manage.remindersPreview(businessId)).toMatchObject({
+      credits: "1",
+      customers: 1,
+      reminded: 1,
+      short: "0",
+    });
+    expect(await phone.manage.sendReminders(businessId)).toMatchObject({
+      reminded: 1,
+      sent: 1,
+    });
+    expect(await phone.manage.smsCredits(businessId)).toMatchObject({
+      available: "3",
+    });
+  });
 });

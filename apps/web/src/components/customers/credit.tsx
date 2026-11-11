@@ -49,6 +49,10 @@ import {
   useCreditAccountQuery,
   useCreditBookQuery,
   usePayCreditMutation,
+  useReminderPreviewQuery,
+  useRemindersPreviewQuery,
+  useSendReminderMutation,
+  useSendRemindersMutation,
   useSetCreditTermsMutation,
   useWriteOffCreditMutation,
 } from "@/redux/customers-api";
@@ -71,7 +75,7 @@ const entryAmount = (entry: CreditEntryView) =>
     ? `${money(entry.amount.slice(1))} off`
     : `${money(entry.amount)} added`;
 
-type Doing = "pay" | "terms" | "write-off" | null;
+type Doing = "pay" | "remind" | "terms" | "write-off" | null;
 
 /** Cash a customer paid, recorded by the shop. */
 function Pay({
@@ -409,6 +413,191 @@ function Terms({
   );
 }
 
+const creditsWord = (n: number | string) =>
+  `${Number(n).toLocaleString("en-GH")} ${Number(n) === 1 ? "credit" : "credits"}`;
+/** "now", or "at 8 in the morning" for one written at night. */
+const goes = (sendsAt: string) =>
+  new Date(sendsAt) > new Date() ? "at 8 in the morning" : "now";
+
+/**
+ * UI-SPEC item 194: a reminder to one customer of what they owe, shown
+ * as it will read, with what it uses, before it is sent.
+ */
+function Remind({
+  businessId,
+  customerId,
+  onClose,
+}: {
+  businessId: string;
+  customerId: string;
+  onClose: () => void;
+}) {
+  const found = useReminderPreviewQuery({ businessId, customerId });
+  const [send, state] = useSendReminderMutation();
+  const view = found.data;
+  const short = view ? BigInt(view.available) < BigInt(view.credits) : false;
+  // Not loaded yet, reminded in the last day, or no credit for it.
+  const blocked = view?.remindedAt !== null || short;
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !state.isLoading) onClose();
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Send a reminder</DialogTitle>
+          <DialogDescription>
+            A text message about what they owe. It is yours to send or not:
+            Omari sends none by itself.
+          </DialogDescription>
+        </DialogHeader>
+        <ListState
+          error={found.error}
+          loading={found.isLoading}
+          onRetry={() => void found.refetch()}
+        />
+        <ChangeError error={state.error} />
+        {view ? (
+          <div className="grid gap-3">
+            <p className="type-body rounded-control border bg-card p-3 [overflow-wrap:anywhere]">
+              {view.text}
+            </p>
+            <p className="type-help">
+              Uses {creditsWord(view.credits)}. You have{" "}
+              {creditsWord(view.available)}. It goes {goes(view.sendsAt)}.
+            </p>
+            {view.remindedAt ? (
+              <p className="type-body text-warning font-semibold">
+                They were reminded on {when(view.remindedAt)}. You can remind
+                them again a day after that.
+              </p>
+            ) : short ? (
+              <p className="type-body text-warning font-semibold">
+                You have no SMS credit for it. Buy credits under Messages.
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+        <DialogFooter>
+          <DialogClose
+            render={<Button variant="outline" />}
+            disabled={state.isLoading}
+          >
+            Cancel
+          </DialogClose>
+          <Button
+            disabled={blocked || state.isLoading}
+            onClick={() => {
+              void send({ businessId, customerId }).then((result) => {
+                if (!result.error) onClose();
+              });
+            }}
+          >
+            {state.isLoading ? "Sending" : "Send the reminder"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** UI-SPEC item 210: a reminder to everyone who owes, with what it comes to first. */
+function RemindAll({
+  businessId,
+  onClose,
+}: {
+  businessId: string;
+  onClose: () => void;
+}) {
+  const found = useRemindersPreviewQuery(businessId);
+  const [send, state] = useSendRemindersMutation();
+  const [sent, setSent] = useState<null | number>(null);
+  const view = found.data;
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !state.isLoading) onClose();
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Remind everyone who owes</DialogTitle>
+          <DialogDescription>
+            Each gets a text message with what they owe, and the link to pay by
+            mobile money where you take it.
+          </DialogDescription>
+        </DialogHeader>
+        <ListState
+          error={found.error}
+          loading={found.isLoading}
+          onRetry={() => void found.refetch()}
+        />
+        <ChangeError error={state.error} />
+        {sent !== null ? (
+          <p role="status" className="type-body font-semibold">
+            {sent === 1 ? "1 customer was" : `${String(sent)} customers were`}{" "}
+            reminded.
+          </p>
+        ) : view ? (
+          <div className="grid gap-2">
+            <p className="type-body">
+              {view.customers === 0
+                ? "There is nobody to remind now."
+                : `${view.customers === 1 ? "1 customer" : `${String(view.customers)} customers`} will be reminded, ${goes(view.sendsAt)}. It uses ${creditsWord(view.credits)}; you have ${creditsWord(view.available)}.`}
+            </p>
+            {view.reminded > 0 ? (
+              <p className="type-help">
+                {view.reminded === 1
+                  ? "1 was reminded in the last day and is left out."
+                  : `${String(view.reminded)} were reminded in the last day and are left out.`}
+              </p>
+            ) : null}
+            {view.more ? (
+              <p className="type-help">
+                The 200 who owe the most go first. Press again for the rest.
+              </p>
+            ) : null}
+            {view.short !== "0" ? (
+              <p className="type-body text-warning font-semibold">
+                You are {creditsWord(view.short)} short, so none would be sent.
+                Buy credits under Messages.
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+        <DialogFooter>
+          <DialogClose
+            render={<Button variant="outline" />}
+            disabled={state.isLoading}
+          >
+            {sent === null ? "Cancel" : "Close"}
+          </DialogClose>
+          {sent === null ? (
+            <Button
+              disabled={
+                !view ||
+                view.customers === 0 ||
+                view.short !== "0" ||
+                state.isLoading
+              }
+              onClick={() => {
+                void send(businessId).then((result) => {
+                  if (result.data) setSent(result.data.sent);
+                });
+              }}
+            >
+              {state.isLoading ? "Sending" : "Send the reminders"}
+            </Button>
+          ) : null}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /**
  * A customer's credit account, on their record: where they stand, every
  * entry newest first, and what the reader may do about it.
@@ -475,6 +664,16 @@ export function CreditSection({
                   }}
                 >
                   Record a payment
+                </Button>
+              ) : null}
+              {collects && BigInt(account.balance) > 0n ? (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setDoing("remind");
+                  }}
+                >
+                  Send a reminder
                 </Button>
               ) : null}
               {setsTerms ? (
@@ -581,6 +780,13 @@ export function CreditSection({
               onClose={close}
             />
           ) : null}
+          {doing === "remind" ? (
+            <Remind
+              businessId={businessId}
+              customerId={customerId}
+              onClose={close}
+            />
+          ) : null}
           {doing === "write-off" ? (
             <WriteOff
               account={account}
@@ -613,6 +819,8 @@ export function CreditBookPage({ me }: { me: MembershipView }) {
   const base = `/app/b/${businessId}/customers`;
   const [show, setShow] = useState<"OWED" | "OWING">("OWING");
   const found = useCreditBookQuery({ businessId, show });
+  const [reminding, setReminding] = useState(false);
+  const reminds = me.status === "APPROVED" && can(me.role, "credit.collect");
   const rows = found.data?.customers ?? [];
   const now = new Date();
   const today = todayInGhana();
@@ -671,6 +879,26 @@ export function CreditBookPage({ me }: { me: MembershipView }) {
               {show === "OWING" ? "owed to you in all" : "you owe in all"}
             </span>
           </p>
+          {show === "OWING" && reminds ? (
+            <div>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setReminding(true);
+                }}
+              >
+                Remind everyone who owes
+              </Button>
+            </div>
+          ) : null}
+          {reminding ? (
+            <RemindAll
+              businessId={businessId}
+              onClose={() => {
+                setReminding(false);
+              }}
+            />
+          ) : null}
           <ul className="grid gap-3 md:hidden">
             {rows.map((row) => (
               <li key={row.id} className="grid gap-0.5 border-b pb-3">
