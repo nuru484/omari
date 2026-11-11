@@ -28,6 +28,7 @@ import {
   ReceiveStock,
 } from "@/components/stock/receipts";
 import { RecipeRecord, Recipes } from "@/components/catalogue/recipes";
+import { CreditBookPage } from "@/components/customers/credit";
 import { Customers } from "@/components/customers/customers";
 import { ImportCustomers } from "@/components/customers/import";
 import { CustomerRecordPage } from "@/components/customers/record";
@@ -222,6 +223,14 @@ export function CustomerPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <CustomerRecordPage me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function CustomerCreditBookPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <CreditBookPage me={me} />}
     </BusinessShell>
   );
 }

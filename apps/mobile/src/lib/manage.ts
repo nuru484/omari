@@ -1,8 +1,9 @@
 import type {
   BranchView,
+  CreditAccount,
+  CreditBook,
   CurrentDevice,
   CustomerRecord,
-  CustomerRow,
   DeviceView,
   InvitationView,
   MemberRole,
@@ -231,12 +232,34 @@ export function createManage(session: Pick<Session, "request">) {
         at(businessId, `/customers/${customerId}/notes`),
         note,
       )) as CustomerRecord,
-    /** The customers who owe something, by name. The first 50. */
-    owing: async (businessId: string) =>
-      (await get(at(businessId, "/customers?owing=1"))) as {
-        customers: CustomerRow[];
-        next: null | string;
-      },
+    /** A customer's credit account: where they stand and the latest entries. */
+    creditAccount: async (businessId: string, customerId: string) =>
+      (await get(
+        at(businessId, `/customers/${customerId}/credit`),
+      )) as CreditAccount,
+    /** Who owes, the largest first, with how long each has been owing. */
+    creditBook: async (businessId: string) =>
+      (await get(at(businessId, "/customers/credit-book"))) as CreditBook,
+    /** Sets the most a customer may owe and the day it is due; either may be none. */
+    setCreditTerms: async (
+      businessId: string,
+      customerId: string,
+      terms: { dueOn: null | string; limit: null | string },
+    ) =>
+      (await put(
+        at(businessId, `/customers/${customerId}/credit-terms`),
+        terms,
+      )) as CreditAccount,
+    /** Forgives some of what a customer owes, with why. `id` is made once a form. */
+    writeOffCredit: async (
+      businessId: string,
+      customerId: string,
+      input: { amount: string; id: string; reason: string },
+    ) =>
+      (await post(
+        at(businessId, `/customers/${customerId}/write-off`),
+        input,
+      )) as CreditAccount,
     /** What a customer owes, and their repayment link if one is in use. */
     repayment: async (businessId: string, customerId: string) =>
       (await get(

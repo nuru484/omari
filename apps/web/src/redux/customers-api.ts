@@ -1,4 +1,6 @@
 import type {
+  CreditAccount,
+  CreditBook,
   CustomerImportPlan,
   CustomerRecord,
   CustomerRow,
@@ -24,6 +26,25 @@ export const customersApi = tagged.injectEndpoints({
         method: "POST",
         url: at(businessId),
       }),
+    }),
+    creditAccount: build.query<
+      CreditAccount,
+      { after?: string; businessId: string; customerId: string }
+    >({
+      providesTags: ["Customers"],
+      query: ({ after, businessId, customerId }) =>
+        at(
+          businessId,
+          `/${customerId}/credit${after ? `?after=${after}` : ""}`,
+        ),
+    }),
+    creditBook: build.query<
+      CreditBook,
+      { businessId: string; show: "OWED" | "OWING" }
+    >({
+      providesTags: ["Customers"],
+      query: ({ businessId, show }) =>
+        at(businessId, `/credit-book?show=${show}`),
     }),
     customer: build.query<
       CustomerRecord,
@@ -92,6 +113,56 @@ export const customersApi = tagged.injectEndpoints({
         ),
       }),
     }),
+    payCredit: build.mutation<
+      CreditAccount,
+      {
+        amount: string;
+        businessId: string;
+        customerId: string;
+        id: string;
+        note: null | string;
+      }
+    >({
+      invalidatesTags: ["Customers"],
+      query: ({ businessId, customerId, ...body }) => ({
+        body,
+        method: "POST",
+        url: at(businessId, `/${customerId}/payments`),
+      }),
+    }),
+    setCreditTerms: build.mutation<
+      CreditAccount,
+      {
+        businessId: string;
+        customerId: string;
+        dueOn: null | string;
+        limit: null | string;
+      }
+    >({
+      invalidatesTags: ["Customers"],
+      query: ({ businessId, customerId, ...body }) => ({
+        body,
+        method: "PUT",
+        url: at(businessId, `/${customerId}/credit-terms`),
+      }),
+    }),
+    writeOffCredit: build.mutation<
+      CreditAccount,
+      {
+        amount: string;
+        businessId: string;
+        customerId: string;
+        id: string;
+        reason: string;
+      }
+    >({
+      invalidatesTags: ["Customers"],
+      query: ({ businessId, customerId, ...body }) => ({
+        body,
+        method: "POST",
+        url: at(businessId, `/${customerId}/write-off`),
+      }),
+    }),
     noteCustomer: build.mutation<
       CustomerRecord,
       { businessId: string; customerId: string; id: string; text: string }
@@ -108,6 +179,8 @@ export const customersApi = tagged.injectEndpoints({
 
 export const {
   useAddCustomerMutation,
+  useCreditAccountQuery,
+  useCreditBookQuery,
   useCustomerQuery,
   useCustomersQuery,
   useEditCustomerMutation,
@@ -115,4 +188,7 @@ export const {
   useForgetCustomerMutation,
   useImportCustomersMutation,
   useNoteCustomerMutation,
+  usePayCreditMutation,
+  useSetCreditTermsMutation,
+  useWriteOffCreditMutation,
 } = customersApi;

@@ -396,11 +396,11 @@ Where the exit criteria stand (10 Nov 2026): importing 2,000 products takes a fe
 - [x] Anonymise on request, keeping financial facts. The owner, after a fresh code and saying who asked, forgets a customer: the name, number and notes go, they leave every list and every phone at its next sync, and their sales and credit book stay under no name. Not while their credit book is not at nothing. The number is then free for someone new. Left as they were, as the provider's own facts: the paying number on a payment attempt and a USSD session (LEGAL-VERIFY)
 
 ### 6.2 Credit book
-- [ ] Entries, balance, nightly proof (INV-11)
-- [ ] Offline cash repayment, flag on a negative balance
-- [ ] Limits, due dates, ageing, write-off with reason
-- [ ] Reminders, single and bulk
-- [ ] Opening balances import
+- [~] Entries, balance, nightly proof (INV-11). A customer's credit account lists every entry newest first, 50 at a time: what it was, how much it added or took off, who wrote it, its sale, its note, and whether a provider confirmed it. Entries are only ever inserted (the database grants nothing else) and the balance moves with each in the same transaction. The worker's nightly `credit-check` compares every balance with the sum of its entries and raises a difference for a person, correcting nothing. Web: Credit book on a customer's record, and the Credit book register (UI-SPEC item 210) with who owes, the largest first, the total, and whom the shop owes; walked at 1440, 1024, 768, 390 and 344 (11 Nov 2026). Phone: the customer's credit screen lists the book (item 192), and Customers, Who owes lists by amount with age (item 197). Open: the phone walk **(owner walks)**
+- [~] Offline cash repayment, flag on a negative balance. Cash is recorded on the web, or on a phone with or without a network: the phone queues a `credit.repayment` operation with an id made once, so however often it is sent it is one payment, dated when it was taken and never later than now (item 193). It is the shop's own word. Paying more than is owed is taken as it happened: the account and the register then say the shop owes the customer. Open: the phone walk **(owner walks)**
+- [~] Limits, due dates, ageing, write-off with reason. A manager sets the most a customer may owe and the day it is due, either or neither. A sale on credit that takes them over the limit goes through and is flagged `CREDIT_OVER_LIMIT`, on every path that charges credit. A debt's age is when what is still owed was first owed, payments settling the oldest credit first, counted in calendar days. A manager forgives some or all of what is owed, never more, once, with a reason kept on the entry and in the trail (item 195). Open: the phone walk **(owner walks)**
+- [ ] Reminders, single and bulk. Wait for SMS and its credits (6.4, 6.5): a reminder is a message that uses a credit (items 194, 197)
+- [x] Opening balances import. The customer sheet may carry an "owes" column in cedis: a customer who comes in owing opens their book with one `OPENING` entry
 
 ### 6.3 Consent
 - [ ] `consent_event` append-only, current state cached

@@ -1,4 +1,4 @@
-import type { CustomerRow, CustomerView } from "@omari/core";
+import { ageWord, type CreditBookRow, type CustomerView } from "@omari/core";
 
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
@@ -32,8 +32,9 @@ import { toast } from "../../ui/toast";
  * customer added offline is sent when the phone next syncs, and is the same
  * customer if another phone added them first.
  *
- * Who owes is the server's to say, so that list needs the network
- * (UI-SPEC 4.7 item 189).
+ * Who owes is the server's to say, the largest debt first with how long
+ * it has been owing, so that list needs the network (UI-SPEC 4.7 items
+ * 189 and 197).
  */
 export default function Customers() {
   const state = useSync();
@@ -54,8 +55,8 @@ export default function Customers() {
   const owing = useRemote(
     async () =>
       show === "owing" && business
-        ? (await manage.owing(business.businessId)).customers
-        : ([] as CustomerRow[]),
+        ? (await manage.creditBook(business.businessId)).customers
+        : ([] as CreditBookRow[]),
     `${business?.businessId ?? ""}|${show}`,
   );
 
@@ -182,7 +183,12 @@ export default function Customers() {
                 <Row
                   key={customer.id}
                   title={customerLine(customer)}
-                  detail={owesLine(customer.balance)}
+                  detail={[
+                    owesLine(customer.balance),
+                    ageWord(customer.owingSince, new Date()),
+                  ]
+                    .filter(Boolean)
+                    .join(". ")}
                   onPress={() => {
                     router.push(`/manage/customer?id=${customer.id}`);
                   }}

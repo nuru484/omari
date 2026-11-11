@@ -303,6 +303,9 @@ export function Customers({ me }: { me: MembershipView }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="type-page-title">Customers</h1>
         <div className="flex flex-wrap gap-2">
+          <ButtonLink variant="outline" href={`${base}/credit-book`}>
+            Credit book
+          </ButtonLink>
           {owner ? (
             <>
               <ButtonLink variant="outline" href={`${base}/import`}>

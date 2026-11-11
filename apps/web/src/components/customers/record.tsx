@@ -42,6 +42,7 @@ import {
   useNoteCustomerMutation,
 } from "@/redux/customers-api";
 
+import { CreditSection } from "./credit";
 import { CustomerFields, customerProblems, owesWords } from "./customers";
 
 function EditCustomer({
@@ -398,6 +399,12 @@ export function CustomerRecordPage({ me }: { me: MembershipView }) {
               ) : null}
             </div>
           )}
+
+          <CreditSection
+            customerId={customer.id}
+            forgotten={customer.anonymised}
+            me={me}
+          />
 
           <section className="grid gap-3 sm:max-w-2xl">
             <h2 className="type-section-title">What they bought</h2>

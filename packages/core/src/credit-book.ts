@@ -134,9 +134,15 @@ export interface CreditBook {
 
 const DAY_MS = 86_400_000;
 
-/** How many whole days something has been owed, as of `now`. */
+/** The day a moment falls on in Ghana, which keeps UTC, as a count of days. */
+const dayNumber = (at: number): number => Math.floor(at / DAY_MS);
+
+/**
+ * How many days something has been owed, by the calendar: a debt from
+ * yesterday evening is a day old this morning.
+ */
 export const daysOwing = (owingSince: string, now: Date): number =>
-  Math.max(0, Math.floor((now.getTime() - Date.parse(owingSince)) / DAY_MS));
+  Math.max(0, dayNumber(now.getTime()) - dayNumber(Date.parse(owingSince)));
 
 /** "Owing 45 days", "Owing since today": how old a debt is, in words. */
 export function ageWord(owingSince: null | string, now: Date): string {

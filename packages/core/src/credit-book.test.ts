@@ -14,6 +14,8 @@ const now = new Date("2026-11-11T09:00:00Z");
 describe("how old a debt is", () => {
   it("counts whole days, and says so", () => {
     expect(daysOwing("2026-11-11T08:00:00Z", now)).toBe(0);
+    // Yesterday evening is a day ago by the calendar, though under 24 hours.
+    expect(daysOwing("2026-11-10T21:00:00Z", now)).toBe(1);
     expect(daysOwing("2026-09-27T09:00:00Z", now)).toBe(45);
     expect(ageWord("2026-11-11T08:00:00Z", now)).toBe("Owing since today");
     expect(ageWord("2026-11-10T08:00:00Z", now)).toBe("Owing 1 day");
