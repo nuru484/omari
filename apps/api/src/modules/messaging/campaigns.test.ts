@@ -593,6 +593,16 @@ describe("a person at Omari", () => {
     });
     expect(kept).toHaveLength(1);
     expect(kept[0]).toMatchObject({ recordedBy: operator.id });
+    expect(
+      ((await operator.as.get(at).expect(200)).body as { messages: object })
+        .messages,
+    ).toEqual({
+      complaints: 1,
+      stopped: {
+        at: expect.any(String) as string,
+        reason: "Three customers say they never agreed",
+      },
+    });
 
     await operator.as
       .post(`${at}/messages`, {

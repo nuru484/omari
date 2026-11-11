@@ -32,6 +32,8 @@ import {
   useConsoleBusinessesQuery,
   useConsoleMeQuery,
   useOpenRecordMutation,
+  usePauseMessagesMutation,
+  useRecordSmsComplaintMutation,
   useSetSuspendedMutation,
 } from "@/redux/console-api";
 
@@ -273,7 +275,15 @@ function Record({ record }: { record: BusinessRecord }) {
   );
 }
 
-type Action = "confirm" | "credits" | "open" | "reinstate" | "suspend";
+type Action =
+  | "allow"
+  | "complaint"
+  | "confirm"
+  | "credits"
+  | "open"
+  | "reinstate"
+  | "stop"
+  | "suspend";
 
 /**
  * UI-SPEC 4.1 items 50 to 52: a business's profile, read-only. The parts
@@ -286,6 +296,8 @@ export function BusinessRecordPage() {
   const [openRecord, opened] = useOpenRecordMutation();
   const [setSuspended] = useSetSuspendedMutation();
   const [confirmOwnerChange] = useConfirmOwnerChangeMutation();
+  const [pauseMessages] = usePauseMessagesMutation();
+  const [recordComplaint] = useRecordSmsComplaintMutation();
   const me = useConsoleMeQuery();
   const givesCredits =
     me.data?.operator.permissions.includes("plan.manage") ?? false;
@@ -319,6 +331,13 @@ export function BusinessRecordPage() {
     ["Staff", String(business.staff)],
     ["Branches", String(business.branches)],
     ["Phones", String(business.phones)],
+    [
+      "Messages to customers",
+      business.messages.stopped
+        ? `Stopped by Omari on ${when(business.messages.stopped.at)}: ${business.messages.stopped.reason}`
+        : "Allowed",
+    ],
+    ["Complaints about its messages", String(business.messages.complaints)],
   ];
 
   return (
@@ -371,6 +390,22 @@ export function BusinessRecordPage() {
             Reinstate
           </Button>
         ) : null}
+        <Button
+          variant="outline"
+          onClick={() => {
+            setAction(business.messages.stopped ? "allow" : "stop");
+          }}
+        >
+          {business.messages.stopped ? "Allow messages" : "Stop messages"}
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() => {
+            setAction("complaint");
+          }}
+        >
+          Record a complaint
+        </Button>
         {givesCredits && business.status === "APPROVED" ? (
           <Button
             variant="outline"
@@ -436,6 +471,49 @@ export function BusinessRecordPage() {
           businessName={business.name}
           onClose={close}
         />
+      ) : null}
+      {action === "stop" ? (
+        <ReasonDialog
+          title={`Stop ${business.name}'s messages to customers?`}
+          confirmLabel="Stop its messages"
+          destructive
+          onClose={close}
+          onConfirm={(reason) =>
+            pauseMessages({ businessId, paused: true, reason }).then(failed)
+          }
+        >
+          Messages it has started wait where they are, and it cannot start
+          another. Receipts and selling are not changed. The business reads your
+          reason.
+        </ReasonDialog>
+      ) : null}
+      {action === "allow" ? (
+        <ReasonDialog
+          title={`Allow ${business.name}'s messages again?`}
+          confirmLabel="Allow its messages"
+          onClose={close}
+          onConfirm={(reason) =>
+            pauseMessages({ businessId, paused: false, reason }).then(failed)
+          }
+        >
+          Messages that were waiting carry on from where they stopped, in the
+          day.
+        </ReasonDialog>
+      ) : null}
+      {action === "complaint" ? (
+        <ReasonDialog
+          title="Record a complaint about its messages"
+          confirmLabel="Keep the complaint"
+          help="Kept for people at Omari. The business does not see it."
+          label="What was said, and by whom"
+          onClose={close}
+          onConfirm={(note) =>
+            recordComplaint({ businessId, note }).then(failed)
+          }
+        >
+          Kept against this business for Omari to see. It stops nothing by
+          itself.
+        </ReasonDialog>
       ) : null}
       {action === "suspend" ? (
         <ReasonDialog

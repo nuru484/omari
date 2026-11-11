@@ -85,6 +85,10 @@ export interface BusinessRow {
 
 export interface BusinessProfile extends BusinessRow {
   branches: number;
+  messages: {
+    complaints: number;
+    stopped: null | { at: string; reason: string };
+  };
   ownerChangePending: boolean;
   phones: number;
   registration: BusinessRegistration;
@@ -478,6 +482,22 @@ export const consoleApi = tagged.injectEndpoints({
       query: ({ businessId, id, ...body }) =>
         post(`/console/sender-ids/${businessId}/${id}/decision`, body),
     }),
+    pauseMessages: build.mutation<
+      null,
+      { businessId: string; paused: boolean; reason: string }
+    >({
+      invalidatesTags: ["ConsoleBusiness"],
+      query: ({ businessId, ...body }) =>
+        post(`/console/businesses/${businessId}/messages`, body),
+    }),
+    recordSmsComplaint: build.mutation<
+      { id: string },
+      { businessId: string; note: string }
+    >({
+      invalidatesTags: ["ConsoleBusiness"],
+      query: ({ businessId, note }) =>
+        post(`/console/businesses/${businessId}/sms-complaints`, { note }),
+    }),
     grantSmsCredits: build.mutation<
       null,
       { businessId: string; credits: number; reason: string }
@@ -543,6 +563,8 @@ export const {
   useDecideSenderIdMutation,
   useSenderIdQueueQuery,
   useGrantSmsCreditsMutation,
+  usePauseMessagesMutation,
+  useRecordSmsComplaintMutation,
   useSaveSmsPackMutation,
   useSmsPacksQuery,
   useWalletQueueQuery,

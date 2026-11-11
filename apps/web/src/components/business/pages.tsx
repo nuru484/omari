@@ -32,6 +32,7 @@ import { CreditBookPage } from "@/components/customers/credit";
 import { Customers } from "@/components/customers/customers";
 import { ImportCustomers } from "@/components/customers/import";
 import { CustomerRecordPage } from "@/components/customers/record";
+import { CampaignRecord, NewCampaign } from "@/components/messages/campaigns";
 import { Messages } from "@/components/messages/messages";
 import { StocktakeRecord, Stocktakes } from "@/components/stock/stocktakes";
 import { TransferRecord, Transfers } from "@/components/stock/transfers";
@@ -240,6 +241,22 @@ export function MessagesPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <Messages me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function NewMessagePage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <NewCampaign me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function MessagePage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <CampaignRecord me={me} />}
     </BusinessShell>
   );
 }

@@ -40,6 +40,8 @@ import {
   useSmsCreditsQuery,
 } from "@/redux/messages-api";
 
+import { CampaignList } from "./campaigns";
+
 const count = (credits: number | string) =>
   Number(credits).toLocaleString("en-GH");
 const credits = (n: number | string) =>
@@ -407,16 +409,14 @@ function Receipts({ me }: { me: MembershipView }) {
 }
 
 /**
- * Messages to customers (design 7.20, 7.21): the credits that pay for
- * them and the name they come from.
- *
- * ponytail: messages to many customers at once join this page with build
- * plan 6.7.
+ * Messages to customers (design 7.20, 7.21): what was sent, the credits
+ * that pay for it, receipts and the name messages come from.
  */
 export function Messages({ me }: { me: MembershipView }) {
   return (
     <div className="grid gap-8">
       <h1 className="type-page-title">Messages</h1>
+      <CampaignList me={me} />
       <Credits me={me} />
       {me.status === "APPROVED" && can(me.role, "settings.business") ? (
         <Receipts me={me} />

@@ -1,5 +1,10 @@
 import type {
+  Audience,
   BranchView,
+  CampaignPreview,
+  CampaignRow,
+  CampaignStart,
+  CampaignView,
   ConsentView,
   CreditAccount,
   CreditBook,
@@ -256,6 +261,35 @@ export function createManage(session: Pick<Session, "request">) {
       (await get(
         at(businessId, `/customers/${customerId}/credit`),
       )) as CreditAccount,
+    /** Messages sent to customers, newest first. */
+    campaigns: async (businessId: string, after?: string) =>
+      (await get(
+        at(businessId, `/campaigns${after ? `?after=${after}` : ""}`),
+      )) as { campaigns: CampaignRow[]; next: null | string },
+    /** One message and what became of it. */
+    campaign: async (businessId: string, id: string) =>
+      (await get(at(businessId, `/campaigns/${id}`))) as CampaignView,
+    /** What a message would come to: how many people and credits. Nothing is sent. */
+    previewCampaign: async (
+      businessId: string,
+      input: { audience: Audience; text: string },
+    ) =>
+      (await post(
+        at(businessId, "/campaigns/preview"),
+        input,
+      )) as CampaignPreview,
+    /** Starts a message. The same id again is the same message. */
+    startCampaign: async (businessId: string, input: CampaignStart) =>
+      (await post(at(businessId, "/campaigns"), input)) as CampaignView,
+    /** Pauses, carries on or cancels a message that is not over. */
+    changeCampaign: async (
+      businessId: string,
+      id: string,
+      action: "cancel" | "pause" | "resume",
+    ) =>
+      (await post(
+        at(businessId, `/campaigns/${id}/${action}`),
+      )) as CampaignView,
     /** SMS credits: what can be used, and what happened to them, newest first. */
     smsCredits: async (businessId: string, after?: string) =>
       (await get(

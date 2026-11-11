@@ -192,7 +192,7 @@ export function campaignWord(
 /** A person at Omari stops or frees a business's messages, saying why. */
 export const zMessagesPause = z.strictObject({
   paused: z.boolean(),
-  reason: z.string().trim().min(5).max(300),
+  reason: z.string().trim().min(5).max(500),
 });
 
 /** A complaint about a business's messages, as a person at Omari heard it. */

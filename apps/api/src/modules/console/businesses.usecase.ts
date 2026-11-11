@@ -71,6 +71,11 @@ export const listBusinesses = (
 
 export interface BusinessProfile extends BusinessRow {
   branches: number;
+  /** Its messages to customers: complaints kept, and whether Omari has stopped them. */
+  messages: {
+    complaints: number;
+    stopped: null | { at: string; reason: string };
+  };
   /** Whether a request to change the owner waits for an operator. */
   ownerChangePending: boolean;
   phones: number;
@@ -114,10 +119,23 @@ export const businessProfile = (
       });
       if (!business) throw new AppError("NOT_FOUND", "no such business");
       const { _count, createdAt, ...rest } = business;
+      const settings = await tx.businessSettings.findUnique({
+        select: { smsPausedAt: true, smsPausedReason: true },
+        where: { businessId },
+      });
       return {
         ...rest,
         branches: _count.branches,
         createdAt: createdAt.toISOString(),
+        messages: {
+          complaints: await tx.smsComplaint.count({ where: { businessId } }),
+          stopped: settings?.smsPausedAt
+            ? {
+                at: settings.smsPausedAt.toISOString(),
+                reason: settings.smsPausedReason ?? "",
+              }
+            : null,
+        },
         ownerChangePending:
           (await tx.ownershipTransfer.count({
             where: { businessId, status: "PENDING" },

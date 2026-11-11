@@ -58,9 +58,9 @@ export const recordComplaint = (
       await tx.smsComplaint.create({
         data: { businessId, id, note, recordedBy: operator.id },
       });
+      // The words stay on the complaint: a business reads its audit trail.
       await auditAs(tx, operator, {
         action: "sms_complaint.recorded",
-        after: { note },
         resource: { id, type: "sms_complaint" },
       });
       return { id };

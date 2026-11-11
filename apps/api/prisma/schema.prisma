@@ -680,7 +680,7 @@ model BusinessSettings {
   /// Set while a person at Omari has stopped this business's messages to
   /// customers (design 7.20), with why, which the business reads.
   smsPausedAt       DateTime? @map("sms_paused_at") @db.Timestamptz(6)
-  smsPausedReason   String?   @map("sms_paused_reason") @db.VarChar(300)
+  smsPausedReason   String?   @map("sms_paused_reason") @db.VarChar(500)
   updatedAt         DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)

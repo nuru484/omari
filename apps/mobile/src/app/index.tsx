@@ -101,6 +101,12 @@ const MANAGE: {
     title: "Customers",
   },
   {
+    detail: "News and offers by text, to customers who agreed",
+    href: "/manage/messages",
+    permission: "campaign.manage",
+    title: "Messages to customers",
+  },
+  {
     detail: "What you have left for text messages to customers",
     href: "/manage/sms-credits",
     permission: "campaign.manage",

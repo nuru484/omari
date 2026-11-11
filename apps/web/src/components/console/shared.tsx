@@ -81,6 +81,7 @@ export function ReasonDialog({
   children,
   confirmLabel,
   destructive = false,
+  help = "Kept in the audit trail. The business can see it.",
   label = "Reason",
   onClose,
   onConfirm,
@@ -90,6 +91,8 @@ export function ReasonDialog({
   children: string;
   confirmLabel: string;
   destructive?: boolean;
+  /** Who will read what is typed. */
+  help?: string;
   label?: string;
   onClose: () => void;
   /** Runs the action; resolves to the call's error, if it failed. */
@@ -149,9 +152,7 @@ export function ReasonDialog({
             {problem ? (
               <FieldError>{problem}</FieldError>
             ) : (
-              <FieldDescription>
-                Kept in the audit trail. The business can see it.
-              </FieldDescription>
+              <FieldDescription>{help}</FieldDescription>
             )}
           </Field>
           <DialogFooter>
