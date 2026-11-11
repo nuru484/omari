@@ -538,8 +538,8 @@ Deferred from earlier phases. None of it starts until the owner says the project
 - [ ] Pilot targets confirmed, city and first merchants (OPEN-3)
 - [ ] Merchant agreement version published, privacy notices live, DPC registration done
 - [ ] Operators trained on console, verification, exceptions
-- [ ] Merchant training material: how to check the name on a QR page, why Paid and Paid out differ, what Omari never asks
-- [ ] Help screens in the app
+- [~] Merchant training material: how to check the name on a QR page, why Paid and Paid out differ, what Omari never asks. 11 Nov 2026: a draft for the client to make its own is in `docs/MERCHANT-TRAINING.md`, one sitting on the shop's own phones, with those three first and the main tasks done once each. Its words are the screens' own and match Help. The client decides who trains, in which language, and the help line's number
+- [x] Help screens in the app. 11 Nov 2026: Help is on the phone (More, and the application screen) and on the web (a page of every business, for every role), from one set of topics in `packages/core/src/help.ts`, so the two cannot drift: selling for cash, taking mobile money, the shop's QR, checking the name on the payment page, Paid and Paid out in two sentences, what Omari never asks, no internet, a return, a lost phone. Each step names what the screen it speaks of is called. On the phone it reads with no internet. The number to call is `SUPPORT_PHONE` on the API, given with `/app-config` and remembered by the phone, so it changes without a new build; until the client names one (9.4) Help says to ask the person at Omari who set the business up. The web page was walked at 1440, 1024, 768, 390 and 344; the phone screen waits for the walk on a real phone with the rest of the app
 
 ### 9.5 Live rehearsal
 - [ ] Design 14.4 run end to end with real money

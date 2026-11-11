@@ -50,6 +50,8 @@ const APPLYING = [
 // the terms they agree to. Open while applying, and at the counter only to
 // the person signed in (a colleague on their PIN manages nothing).
 const ACCOUNT = ["account", "legal"];
+// Open to anyone signed in, whatever they are in the middle of.
+const HELP = ["help"];
 const SETTING_UP = ["setup/index"];
 const COUNTER = [
   "index",
@@ -220,6 +222,11 @@ export default function RootLayout() {
               guard={signedIn && (place === "APPLY" || (ready && self))}
             >
               {ACCOUNT.map((name) => (
+                <Stack.Screen key={name} name={name} />
+              ))}
+            </Stack.Protected>
+            <Stack.Protected guard={signedIn}>
+              {HELP.map((name) => (
                 <Stack.Screen key={name} name={name} />
               ))}
             </Stack.Protected>

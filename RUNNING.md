@@ -68,6 +68,8 @@ A backup is taken as `omari_backup` (`BACKUP_DATABASE_URL`), the only role that 
 
 The stock ledger has a property test (`apps/api/src/modules/stock/property.test.ts`): random sequences of receipts, sales, made-to-order sales, transfers and stocktakes, each checked against a model. The tests run 1,000 sequences every time. The full 10,000 take about four minutes: `npm run test:stock -w @omari/api`.
 
+`SUPPORT_PHONE` is the number Help tells people to call, on the phone and the web. Without it Help names nobody.
+
 The load test (`npm run load -w @omari/api`, or `-- 20` for 20 seconds) starts an API of its own on port 4010 against the test database, makes 60 shops, and sells at the busiest rate the design allows for: 25 sales a second, four in ten by mobile money, beside the phones' sync pulls. It prints each request's timings against the design's targets and checks that no sale or unit of stock went missing; it fails when a target is missed.
 
 ### A schema change

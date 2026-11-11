@@ -80,7 +80,7 @@ export function ChooseBusiness() {
 
 const TABS: {
   /** The heading it sits under in the menu; the pages of every day have none. */
-  group?: "Payments" | "Settings";
+  group?: "Payments" | "Settings" | "Support";
   href: string;
   label: string;
   permission: Permission;
@@ -146,6 +146,13 @@ const TABS: {
     href: "audit",
     label: "Audit trail",
     permission: "audit.view",
+  },
+  // For everyone who works here.
+  {
+    group: "Support",
+    href: "help",
+    label: "Help",
+    permission: "business.view",
   },
 ];
 

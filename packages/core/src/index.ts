@@ -324,6 +324,7 @@ export {
   splitRefund,
   zReturnInput,
 } from "./returns";
+export { HELP_REPORT, HELP_TOPICS, type HelpTopic } from "./help";
 export { zId, zMoney, zPhone, zQuantity } from "./schemas";
 export { isVersionBelow, zAppVersion } from "./versions";
 export {

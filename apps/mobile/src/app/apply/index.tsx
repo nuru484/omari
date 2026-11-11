@@ -65,6 +65,13 @@ function Account() {
         <Body muted>{`Signed in as ${localPhone(person.phone)}`}</Body>
       ) : null}
       <Row
+        title="Help"
+        detail="How Omari works, and whom to call"
+        onPress={() => {
+          router.push("/help");
+        }}
+      />
+      <Row
         title="Close or delete"
         detail="Withdraw your application, or delete your account"
         onPress={() => {

@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 
-import { Money } from "@omari/core";
+import { Money, newId } from "@omari/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { searchLocal } from "../../../../mobile/src/lib/catalogue-local";
@@ -68,7 +68,9 @@ describe("an owner's phone and the business's reports", () => {
     await completeSale(owner.db, device.code, [
       {
         amount: Money.toWire(totals.total),
-        id: draft.lines[0]?.id.replace(/.$/, "f") ?? "",
+        // Its own id: a line's id with the last character changed was the
+        // line's own id one time in sixteen.
+        id: newId(),
         method: "CASH",
         reference: null,
       },

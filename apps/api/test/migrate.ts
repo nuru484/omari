@@ -28,12 +28,15 @@ export default function setup(project: TestProject): void {
      WHERE NOT EXISTS (SELECT 1 FROM legal_document WHERE kind = 'TERMS');`,
   );
   // Every test file pays from the same few scripted numbers into one
-  // database, far more often than a person would: the payment page's
-  // limits are set as wide as they go here. The limits themselves are
-  // tested with the real figures, read without touching this table.
+  // database, far more often than a person would, and many of them from
+  // this machine's one address: the payment page's limits, and the limit
+  // on what one address may send to the open routes, are set as wide as
+  // they go here. The limits themselves are tested with the real figures,
+  // read without touching this table.
   prisma(
     ["db", "execute", "--stdin"],
     `INSERT INTO platform_setting (key, value, updated_at) VALUES
+       ('limits.open_writes_per_minute.address', '100000', now()),
        ('pay.prompts_per_10_minutes.address', '5000', now()),
        ('pay.prompts_per_10_minutes.number', '1000', now()),
        ('pay.prompts_per_10_minutes.sale', '100', now()),

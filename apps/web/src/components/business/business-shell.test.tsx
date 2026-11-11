@@ -33,6 +33,7 @@ describe("the tabs of a business", () => {
       "Plan and billing",
       "Tax",
       "Audit trail",
+      "Help",
     ]);
     expect(labels("MANAGER")).toEqual([
       "Home",
@@ -48,6 +49,7 @@ describe("the tabs of a business", () => {
       "Staff",
       "Branches",
       "Phones",
+      "Help",
     ]);
   });
 
@@ -60,6 +62,7 @@ describe("the tabs of a business", () => {
       "Customers",
       "Reports",
       "Branches",
+      "Help",
     ]);
     expect(labels("STOCK_KEEPER")).toEqual([
       "Home",
@@ -67,6 +70,7 @@ describe("the tabs of a business", () => {
       "Products",
       "Reports",
       "Branches",
+      "Help",
     ]);
   });
 });

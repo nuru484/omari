@@ -1,4 +1,4 @@
-import { zAppVersion } from "@omari/core";
+import { zAppVersion, zPhone } from "@omari/core";
 import { z } from "zod";
 
 const optional = <T extends z.ZodType>(schema: T) =>
@@ -76,6 +76,8 @@ const Env = z.object({
    * address itself is what they must know. Unset, no report is taken.
    */
   SMS_WEBHOOK_SECRET: optional(z.string().min(24)),
+  /** The number Help says to call, on the phone and the web. Unset, Help names none. */
+  SUPPORT_PHONE: optional(zPhone),
   /** Read by Sentry with SENTRY_ENVIRONMENT and SENTRY_RELEASE. Unset turns it off. */
   SENTRY_DSN: optional(z.url()),
   /** Where private files are kept on this machine, relative to the API. */

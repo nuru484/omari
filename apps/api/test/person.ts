@@ -6,8 +6,11 @@ import request from "supertest";
 
 import { sentSms } from "../src/platform/sms";
 
+// Never ending 00 to 09: the memory provider reads those endings of a
+// wallet's or a payer's number as a script (a provider that does not
+// answer, a name that is not given), and a test that wants one says so.
 export const newPhone = (): string =>
-  `+2332${String(randomInt(10 ** 8)).padStart(8, "0")}`;
+  `+2332${String(randomInt(10 ** 6)).padStart(6, "0")}${String(randomInt(10, 100))}`;
 
 /** The last six-digit code texted to a number. */
 export function lastCode(phone: string): string {

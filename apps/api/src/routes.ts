@@ -30,7 +30,12 @@ import { limitOpenWrites } from "./platform/rate-limit";
 export function mountRoutes(app: Express): void {
   const v1 = Router();
   v1.use(limitOpenWrites);
-  v1.use(releaseRoutes({ minimumAppVersion: env.MIN_APP_VERSION }));
+  v1.use(
+    releaseRoutes({
+      minimumAppVersion: env.MIN_APP_VERSION,
+      supportPhone: env.SUPPORT_PHONE,
+    }),
+  );
   v1.use(identityRoutes());
   v1.use(businessRoutes());
   v1.use(accountRoutes());

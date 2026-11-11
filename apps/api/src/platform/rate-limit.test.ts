@@ -1,11 +1,22 @@
 import express from "express";
 import { randomInt, randomUUID } from "node:crypto";
 import request from "supertest";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { errorHandler } from "./errors";
 import { claim, closeRateLimits, limitOpenWrites } from "./rate-limit";
 import { SETTINGS } from "./settings";
+
+// The shared database has this limit as wide as it goes, so the suite's
+// many payments from one address are not stopped; here it is the real one.
+vi.mock("./settings", async (original) => {
+  const actual = await original<typeof import("./settings")>();
+  return {
+    ...actual,
+    setting: (key: Parameters<typeof actual.setting>[0]) =>
+      Promise.resolve(actual.SETTINGS[key].default),
+  };
+});
 
 afterAll(closeRateLimits);
 
@@ -44,15 +55,20 @@ describe("limitOpenWrites", () => {
   const limit = SETTINGS["limits.open_writes_per_minute.address"].default;
 
   it("stops one address past the limit on the routes open to anyone, and no other address", async () => {
-    // The count starts again each minute: a burst is not sent across the turn of one.
-    const left = 60_000 - (Date.now() % 60_000);
-    if (left < 3_000) await new Promise((done) => setTimeout(done, left + 50));
-    const ip = address();
     const send = (from: string) =>
       request(app).post("/auth/sign-in").set("X-Forwarded-For", from);
-    const answers = await Promise.all(
-      Array.from({ length: limit + 10 }, () => send(ip)),
-    );
+    const minute = () => Math.floor(Date.now() / 60_000);
+    // The count starts again each minute. A burst that ran across the turn
+    // of one proves nothing, so it is sent again, from another address.
+    let answers: Awaited<ReturnType<typeof send>>[];
+    for (;;) {
+      const ip = address();
+      const began = minute();
+      answers = await Promise.all(
+        Array.from({ length: limit + 10 }, () => send(ip)),
+      );
+      if (minute() === began) break;
+    }
 
     expect(answers.filter(({ status }) => status === 204)).toHaveLength(limit);
     expect(answers.filter(({ status }) => status === 429)).toHaveLength(10);

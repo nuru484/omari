@@ -173,6 +173,10 @@ export const businessApi = tagged.injectEndpoints({
         url: `/businesses/${businessId}/invitations`,
       }),
     }),
+    // What anyone may know before signing in; Help reads its number to call.
+    appConfig: build.query<{ supportPhone: null | string }, void>({
+      query: () => "/app-config",
+    }),
     memberships: build.query<MembershipView[], void>({
       providesTags: ["Memberships"],
       query: () => "/me/businesses",
@@ -263,6 +267,7 @@ export const businessApi = tagged.injectEndpoints({
 /* eslint-enable @typescript-eslint/no-invalid-void-type */
 
 export const {
+  useAppConfigQuery,
   useSubscriptionQuery,
   useCancelWalletChangeMutation,
   useConfirmWalletChangeMutation,

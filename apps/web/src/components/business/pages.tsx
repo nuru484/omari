@@ -48,6 +48,7 @@ import { BusinessShell, tabsFor } from "./business-shell";
 import { ShopQr } from "./shop-qr";
 import { WalletSettings } from "./wallet";
 import { DeviceRegister } from "./device-register";
+import { Help } from "./help";
 import { StaffRegister } from "./staff-register";
 
 const useBusinessId = () => useParams<{ businessId: string }>().businessId;
@@ -279,6 +280,12 @@ export function ReportPage() {
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <Report me={me} />}
     </BusinessShell>
+  );
+}
+
+export function HelpPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>{() => <Help />}</BusinessShell>
   );
 }
 

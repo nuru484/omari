@@ -125,7 +125,8 @@ export async function createDemoShop(
         activatedAt: new Date(),
         businessId,
         id: newId(),
-        msisdn: `+23324${String(randomInt(10 ** 7)).padStart(7, "0")}`,
+        // Never an ending the memory provider reads as a script.
+        msisdn: `+23324${String(randomInt(10 ** 5)).padStart(5, "0")}${String(randomInt(10, 100))}`,
         network: "MTN",
         provider: "memory",
         // The whole id: a payee is one wallet's, and reconciliation finds

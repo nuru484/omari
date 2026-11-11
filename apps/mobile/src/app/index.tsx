@@ -21,6 +21,7 @@ import { confirm } from "../ui/confirm";
 import {
   Banknote,
   ClipboardCheck,
+  Info,
   LayoutGrid,
   LogOut,
   QrCode,
@@ -328,6 +329,16 @@ export default function Home() {
           }}
         />
       ))}
+
+      <SectionTitle>Help</SectionTitle>
+      <Row
+        icon={Info}
+        title="Help"
+        detail="How to sell, take mobile money, and whom to call"
+        onPress={() => {
+          router.push("/help");
+        }}
+      />
 
       <SectionTitle>Account</SectionTitle>
       {person ? (

@@ -586,19 +586,25 @@ describe("POST /v1/auth/sign-in", () => {
 
 describe("one session's requests", () => {
   it("are stopped past the limit in a minute, and another session's are not", async () => {
-    const [busy, quiet] = [await account(), await account()];
+    const quiet = await account();
     const me = (who: Account) =>
       who.visitor.get("/auth/me", bearer(who.session.accessToken));
     const limit = SETTINGS["limits.requests_per_minute.session"].default;
-    // The count starts again each minute: a burst is not sent across the turn of one.
-    const left = 60_000 - (Date.now() % 60_000);
-    if (left < 5_000) await new Promise((done) => setTimeout(done, left + 50));
+    const minute = () => Math.floor(Date.now() / 60_000);
 
-    const answers = [];
-    for (let sent = 0; sent < limit + 20; sent += 62)
-      answers.push(
-        ...(await Promise.all(Array.from({ length: 62 }, () => me(busy)))),
-      );
+    // The count starts again each minute. A burst that ran across the turn
+    // of one proves nothing, so it is sent again, as someone else.
+    let answers: Awaited<ReturnType<typeof me>>[];
+    for (;;) {
+      const busy = await account();
+      const began = minute();
+      answers = [];
+      for (let sent = 0; sent < limit + 20; sent += 62)
+        answers.push(
+          ...(await Promise.all(Array.from({ length: 62 }, () => me(busy)))),
+        );
+      if (minute() === began) break;
+    }
 
     expect(answers.filter(({ status }) => status === 200)).toHaveLength(limit);
     expect(answers.filter(({ status }) => status === 429)).toHaveLength(20);

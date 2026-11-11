@@ -96,7 +96,11 @@ let state: State = {
   memberships: null,
   membershipsUnknown: false,
   person: null,
-  release: { minimumAppVersion: null, updateRequired: false },
+  release: {
+    minimumAppVersion: null,
+    supportPhone: null,
+    updateRequired: false,
+  },
   shop: null,
   sync: { error: null, ready: false, running: false, waiting: 0 },
   version: 0,
