@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 
-import { Money } from "@omari/core";
+import { Money, newId } from "@omari/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { searchLocal } from "../../../../mobile/src/lib/catalogue-local";
@@ -79,7 +79,7 @@ describe("a phone charging tax at the counter", () => {
       const sale = await completeSale(owner.db, device.code, [
         {
           amount: Money.toWire(totals.total),
-          id: draft.lines[0]?.id.replace(/.$/, "f") ?? "",
+          id: newId(),
           method: "CASH",
           reference: null,
         },

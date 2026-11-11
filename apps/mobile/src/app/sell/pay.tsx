@@ -442,6 +442,12 @@ function Paying({ counter }: { counter: Counter }) {
               tone="warning"
               text="Mobile money is not working right now. Omari has paused it until the payment provider is back. Cash and credit still work."
             />
+          ) : counter.suspended ? (
+            // Says what is off, and never links to or offers buying (design 11.5).
+            <Banner
+              tone="warning"
+              text="Mobile money is off for this business. The owner can see why on the Omari website. Cash and credit still work."
+            />
           ) : null}
           <Button
             icon={QrCode}
@@ -453,9 +459,11 @@ function Paying({ counter }: { counter: Counter }) {
                 ? "Update Omari to take mobile money."
                 : counter.momoPaused
                   ? "Mobile money is paused. Pull down on Home to check again."
-                  : !online
-                    ? "Mobile money needs the internet. Cash still works."
-                    : blocked
+                  : counter.suspended
+                    ? "Mobile money is off for this business. Cash still works."
+                    : !online
+                      ? "Mobile money needs the internet. Cash still works."
+                      : blocked
             }
             onPress={() => {
               guarded(() => {

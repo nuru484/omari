@@ -11,6 +11,7 @@ import type {
   PayCodeView,
   PayerNetwork,
   StaffView,
+  SubscriptionView,
   WalletView,
 } from "@omari/core";
 
@@ -38,6 +39,7 @@ const tagged = apiSlice.enhanceEndpoints({
     "Devices",
     "Wallet",
     "PayCode",
+    "Subscription",
   ],
 });
 
@@ -46,6 +48,10 @@ const tagged = apiSlice.enhanceEndpoints({
 /* eslint-disable @typescript-eslint/no-invalid-void-type */
 export const businessApi = tagged.injectEndpoints({
   endpoints: (build) => ({
+    subscription: build.query<SubscriptionView, string>({
+      providesTags: ["Subscription"],
+      query: (businessId) => `/businesses/${businessId}/subscription`,
+    }),
     auditTrail: build.query<
       { entries: AuditEntryView[]; next: null | string },
       {
@@ -257,6 +263,7 @@ export const businessApi = tagged.injectEndpoints({
 /* eslint-enable @typescript-eslint/no-invalid-void-type */
 
 export const {
+  useSubscriptionQuery,
   useCancelWalletChangeMutation,
   useConfirmWalletChangeMutation,
   useRequestWalletChangeMutation,

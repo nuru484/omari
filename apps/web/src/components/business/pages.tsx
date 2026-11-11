@@ -38,6 +38,7 @@ import { CampaignRecord, NewCampaign } from "@/components/messages/campaigns";
 import { Messages } from "@/components/messages/messages";
 import { ReportPage as Report, ReportsHub } from "@/components/reports/reports";
 import { TaxSettings } from "@/components/tax/tax";
+import { PlanAndBilling } from "./plan";
 import { StocktakeRecord, Stocktakes } from "@/components/stock/stocktakes";
 import { TransferRecord, Transfers } from "@/components/stock/transfers";
 
@@ -277,6 +278,14 @@ export function ReportPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <Report me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function PlanPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <PlanAndBilling me={me} />}
     </BusinessShell>
   );
 }

@@ -631,7 +631,7 @@ describe("syncNow", () => {
                   discountLimitBp: 500,
                   offlineWindowDays: 3,
                   providerPaused: true,
-                  subscriptionSuspended: false,
+                  subscriptionSuspended: true,
                   tax: NO_PHONE_TAX,
                 },
               }),
@@ -639,8 +639,12 @@ describe("syncNow", () => {
     };
     await syncNow(db, api, at);
     const later = (ms: number) => new Date(at.getTime() + ms);
-    // The same sync said mobile money is paused: the counter knows it.
-    expect((await readCounter(db)).momoPaused).toBe(true);
+    // The same sync said mobile money is paused, and that this business's
+    // plan is unpaid: the counter knows both.
+    expect(await readCounter(db)).toMatchObject({
+      momoPaused: true,
+      suspended: true,
+    });
     expect(await sellingStopped(db, later(3 * DAY))).toBe(false);
     expect(await sellingStopped(db, later(3 * DAY + 60_000))).toBe(true);
 

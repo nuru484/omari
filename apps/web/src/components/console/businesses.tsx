@@ -26,6 +26,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  type BusinessProfile,
   type BusinessRecord,
   useBusinessProfileQuery,
   useConfirmOwnerChangeMutation,
@@ -33,6 +34,7 @@ import {
   useConsoleMeQuery,
   useOpenRecordMutation,
   usePauseMessagesMutation,
+  useRecordSubscriptionPaymentMutation,
   useRecordSmsComplaintMutation,
   useSetSuspendedMutation,
 } from "@/redux/console-api";
@@ -45,7 +47,7 @@ import {
   statusWord,
   when,
 } from "./shared";
-import { MoveToPlan } from "./plans";
+import { GiveDays, MoveToPlan } from "./plans";
 import { GrantSmsCredits } from "./sms-packs";
 
 /** UI-SPEC 4.1 item 49: every business, by status and by a search of name or merchant code. */
@@ -276,12 +278,34 @@ function Record({ record }: { record: BusinessRecord }) {
   );
 }
 
+/** Where a business's paying stands, in a few words. */
+function billingWords({
+  paidThrough,
+  status,
+}: BusinessProfile["subscription"]): string {
+  if (status === "CANCELLED") return "Ended: the business closed";
+  if (!paidThrough) return "Trial starts at approval";
+  const until = when(paidThrough);
+  switch (status) {
+    case "TRIAL":
+      return `Trial until ${until}`;
+    case "ACTIVE":
+      return `Paid until ${until}`;
+    case "PAST_DUE":
+      return `Past due since ${until}`;
+    case "SUSPENDED":
+      return `Suspended: unpaid since ${until}`;
+  }
+}
+
 type Action =
   | "allow"
   | "complaint"
   | "confirm"
   | "credits"
+  | "days"
   | "open"
+  | "paid"
   | "plan"
   | "reinstate"
   | "stop"
@@ -299,6 +323,7 @@ export function BusinessRecordPage() {
   const [setSuspended] = useSetSuspendedMutation();
   const [confirmOwnerChange] = useConfirmOwnerChangeMutation();
   const [pauseMessages] = usePauseMessagesMutation();
+  const [recordPayment] = useRecordSubscriptionPaymentMutation();
   const [recordComplaint] = useRecordSmsComplaintMutation();
   const me = useConsoleMeQuery();
   const givesCredits =
@@ -334,6 +359,7 @@ export function BusinessRecordPage() {
     ["Branches", String(business.branches)],
     ["Phones", String(business.phones)],
     ["Plan", business.plan.name],
+    ["Billing", billingWords(business.subscription)],
     [
       "Messages to customers",
       business.messages.stopped
@@ -429,6 +455,26 @@ export function BusinessRecordPage() {
             Change plan
           </Button>
         ) : null}
+        {givesCredits && business.subscription.status !== "CANCELLED" ? (
+          <>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setAction("paid");
+              }}
+            >
+              Record a payment
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setAction("days");
+              }}
+            >
+              Give days
+            </Button>
+          </>
+        ) : null}
         {business.ownerChangePending ? (
           <Button
             variant="outline"
@@ -477,6 +523,29 @@ export function BusinessRecordPage() {
         >
           You are about to see this business's staff, phones and payout wallet.
         </ReasonDialog>
+      ) : null}
+      {action === "paid" ? (
+        <ReasonDialog
+          title={`Record a month paid by ${business.name}?`}
+          confirmLabel="Record the payment"
+          label="How it was paid"
+          onClose={close}
+          onConfirm={(reason) =>
+            recordPayment({ businessId, reason }).then(failed)
+          }
+        >
+          For a month paid some other way than the payment page, such as a bank
+          transfer. The open invoice, or a new one at the plan&apos;s price, is
+          marked paid, and a suspended business has mobile money and messages
+          back at once.
+        </ReasonDialog>
+      ) : null}
+      {action === "days" ? (
+        <GiveDays
+          businessId={businessId}
+          businessName={business.name}
+          onClose={close}
+        />
       ) : null}
       {action === "plan" ? (
         <MoveToPlan

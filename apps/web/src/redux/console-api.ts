@@ -21,6 +21,7 @@ import type {
   SenderIdQueueRow,
   PlanInput,
   PlanRow,
+  SubscriptionStatus,
   SmsPackRow,
   WalletQueueRow,
 } from "@omari/core";
@@ -95,6 +96,7 @@ export interface BusinessProfile extends BusinessRow {
   phones: number;
   plan: { id: string; name: string };
   registration: BusinessRegistration;
+  subscription: { paidThrough: null | string; status: SubscriptionStatus };
   staff: number;
 }
 
@@ -538,6 +540,24 @@ export const consoleApi = tagged.injectEndpoints({
         url: `/console/businesses/${businessId}/plan`,
       }),
     }),
+    giveSubscriptionTime: build.mutation<
+      null,
+      { businessId: string; days: number; reason: string }
+    >({
+      invalidatesTags: ["ConsoleBusiness"],
+      query: ({ businessId, ...body }) =>
+        post(`/console/businesses/${businessId}/subscription/time`, body),
+    }),
+    recordSubscriptionPayment: build.mutation<
+      null,
+      { businessId: string; reason: string }
+    >({
+      invalidatesTags: ["ConsoleBusiness"],
+      query: ({ businessId, reason }) =>
+        post(`/console/businesses/${businessId}/subscription/payments`, {
+          reason,
+        }),
+    }),
     plans: build.query<{ plans: PlanRow[] }, void>({
       providesTags: ["Plans"],
       query: () => "/console/plans",
@@ -601,6 +621,8 @@ export const {
   useSaveSmsPackMutation,
   useSmsPacksQuery,
   useMoveToPlanMutation,
+  useGiveSubscriptionTimeMutation,
+  useRecordSubscriptionPaymentMutation,
   usePlansQuery,
   useSavePlanMutation,
   useWalletQueueQuery,

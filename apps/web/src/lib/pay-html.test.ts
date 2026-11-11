@@ -465,10 +465,11 @@ describe("a business paying Omari for SMS credits", () => {
     expect(text(html)).not.toContain("Verified business");
   });
 
-  it("says the credits were added once it is paid, and what to do when it lapsed", () => {
-    expect(text(payPage(TOKEN, purchase("PAID")))).toContain(
-      "Your SMS credits have been added.",
-    );
+  it("says what was paid for is on the account once it is paid, and what to do when it lapsed", () => {
+    // The same page takes SMS credits and a month of a plan: it names neither.
+    const paid = text(payPage(TOKEN, purchase("PAID")));
+    expect(paid).toContain("What you paid for is on your Omari account now.");
+    expect(paid).not.toContain("SMS credits have been added");
     expect(text(payPage(TOKEN, purchase("EXPIRED")))).toContain(
       "This purchase has expired",
     );

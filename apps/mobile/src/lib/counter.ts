@@ -96,6 +96,8 @@ export const DISCOUNT_LIMIT = "discount_limit_bp";
 export const OFFLINE_WINDOW = "offline_window_days";
 /** "1" while mobile money is paused across Omari, as of the last sync. */
 export const PROVIDER_PAUSED = "provider_paused";
+/** "1" while this business's plan is unpaid and suspended, as of the last sync. */
+export const SUBSCRIPTION_SUSPENDED = "subscription_suspended";
 /** The tax the business charges, as the last sync brought it. */
 export const TAX = "tax";
 
@@ -483,6 +485,8 @@ export interface Counter {
   momoPaused: boolean;
   /** Selling has stopped until the phone reaches the server again. */
   stopped: boolean;
+  /** Mobile money is off for this business, as of the last sync: its plan is unpaid. */
+  suspended: boolean;
   totals: DraftTotals;
 }
 
@@ -511,6 +515,7 @@ export async function readCounter(db: Db): Promise<Counter> {
     momoPaused: (await getMeta(db, PROVIDER_PAUSED)) === "1",
     seller: staff?.name ?? null,
     stopped: await sellingStopped(db),
+    suspended: (await getMeta(db, SUBSCRIPTION_SUSPENDED)) === "1",
     totals: draftTotals(draft, await readTax(db)),
   };
 }

@@ -9,6 +9,7 @@ import {
   LAST_SYNC,
   OFFLINE_WINDOW,
   PROVIDER_PAUSED,
+  SUBSCRIPTION_SUSPENDED,
   TAX,
 } from "./counter";
 import { settleCustomer } from "./customers";
@@ -267,6 +268,11 @@ export async function pullChanges(db: Db, api: Api): Promise<void> {
         db,
         PROVIDER_PAUSED,
         page.settings.providerPaused ? "1" : "0",
+      );
+      await setMeta(
+        db,
+        SUBSCRIPTION_SUSPENDED,
+        page.settings.subscriptionSuspended ? "1" : "0",
       );
       // The rules the counter charges tax by, with no network.
       await setMeta(db, TAX, JSON.stringify(page.settings.tax));

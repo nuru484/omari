@@ -131,6 +131,12 @@ const TABS: {
   },
   {
     group: "Settings",
+    href: "plan",
+    label: "Plan and billing",
+    permission: "subscription.manage",
+  },
+  {
+    group: "Settings",
     href: "tax",
     label: "Tax",
     permission: "settings.business",

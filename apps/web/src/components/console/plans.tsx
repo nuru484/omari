@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  useGiveSubscriptionTimeMutation,
   useMoveToPlanMutation,
   usePlansQuery,
   useSavePlanMutation,
@@ -525,6 +526,105 @@ export function MoveToPlan({
               disabled={state.isLoading || offered.length === 0}
             >
               {state.isLoading ? "Moving" : "Move the business"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** A person at Omari gives a business days of its plan, saying why. */
+export function GiveDays({
+  businessId,
+  businessName,
+  onClose,
+}: {
+  businessId: string;
+  businessName: string;
+  onClose: () => void;
+}) {
+  const id = useId();
+  const [give, state] = useGiveSubscriptionTimeMutation();
+  const [days, setDays] = useState("");
+  const [reason, setReason] = useState("");
+  const [problems, setProblems] = useState<{ days?: string; reason?: string }>(
+    {},
+  );
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const howMany = typedWhole(days, 1, 366);
+    const why = reason.trim();
+    setProblems({
+      ...(howMany === null
+        ? { days: "Enter a whole number of days, from 1 to 366." }
+        : {}),
+      ...(why.length < 3 ? { reason: "Say why, in a few words." } : {}),
+    });
+    if (howMany === null || why.length < 3) return;
+    void give({ businessId, days: howMany, reason: why }).then((result) => {
+      if (!result.error) onClose();
+    });
+  };
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !state.isLoading) onClose();
+      }}
+    >
+      <DialogContent>
+        <form onSubmit={submit} noValidate className="grid gap-5">
+          <DialogHeader>
+            <DialogTitle>Give {businessName} days of its plan?</DialogTitle>
+            <DialogDescription>
+              Added to the time it has, or from today where that has run out. A
+              suspended business has mobile money and messages back at once.
+              Your reason is kept in the audit trail.
+            </DialogDescription>
+          </DialogHeader>
+          <ChangeError error={state.error} />
+          <Field {...(problems.days ? { "data-invalid": true } : {})}>
+            <FieldLabel htmlFor={`${id}-days`}>Days</FieldLabel>
+            <Input
+              id={`${id}-days`}
+              value={days}
+              inputMode="numeric"
+              maxLength={3}
+              autoComplete="off"
+              className="sm:max-w-40"
+              aria-invalid={problems.days ? true : undefined}
+              onChange={(event) => {
+                setDays(event.target.value);
+              }}
+            />
+            {problems.days ? <FieldError>{problems.days}</FieldError> : null}
+          </Field>
+          <Field {...(problems.reason ? { "data-invalid": true } : {})}>
+            <FieldLabel htmlFor={`${id}-reason`}>Reason</FieldLabel>
+            <Textarea
+              id={`${id}-reason`}
+              value={reason}
+              rows={3}
+              maxLength={300}
+              aria-invalid={problems.reason ? true : undefined}
+              onChange={(event) => {
+                setReason(event.target.value);
+              }}
+            />
+            {problems.reason ? (
+              <FieldError>{problems.reason}</FieldError>
+            ) : null}
+          </Field>
+          <DialogFooter>
+            <DialogClose
+              render={<Button variant="outline" />}
+              disabled={state.isLoading}
+            >
+              Cancel
+            </DialogClose>
+            <Button type="submit" disabled={state.isLoading}>
+              {state.isLoading ? "Giving" : "Give the days"}
             </Button>
           </DialogFooter>
         </form>

@@ -253,7 +253,7 @@ export function payPage(
         : ""
     }</section><p style="margin-top:20px">${
       toOmari
-        ? "Your SMS credits have been added. You can close this page and go back to Omari."
+        ? "What you paid for is on your Omari account now. You can close this page and go back to Omari."
         : "The shop has been told. You can close this page."
     }</p>`;
   else {
