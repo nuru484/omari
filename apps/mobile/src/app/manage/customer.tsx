@@ -1,5 +1,7 @@
 import {
   can,
+  CONSENT_WORDING,
+  consentWord,
   type CustomerRecord,
   localPhone,
   Money,
@@ -12,7 +14,8 @@ import { useCallback, useState } from "react";
 import { failureCode, failureText } from "../../lib/auth-form";
 import { owesLine } from "../../lib/credit";
 import { formatDate, formatTime } from "../../lib/format";
-import { manage, sync } from "../../lib/runtime";
+import { manage, sync, useShop } from "../../lib/runtime";
+import { confirm } from "../../ui/confirm";
 import {
   Banner,
   Body,
@@ -58,6 +61,9 @@ export default function Customer() {
   const [problems, setProblems] = useState<{ name?: string; phone?: string }>(
     {},
   );
+  const shop = useShop();
+  // One id an act of consent being recorded: saved twice, it is one event.
+  const [actId, setActId] = useState(newId);
   // One id a note being written: saved twice, it is one note.
   const [noteId, setNoteId] = useState(newId);
   const [note, setNote] = useState("");
@@ -148,6 +154,47 @@ export default function Customer() {
       setNote("");
       setNoteId(newId());
     });
+  };
+
+  /** Staff record what the customer said, after reading the question back. */
+  const sayAbout = async (agreed: boolean) => {
+    const sure = await confirm(
+      agreed
+        ? {
+            title: "Record that they agreed?",
+            body: `Read or show the customer these words, and record it only if they said yes: "${CONSENT_WORDING.text(shop?.business ?? "this shop")}"`,
+            confirm: "They agreed",
+            cancel: "Cancel",
+          }
+        : {
+            title: "Stop their messages?",
+            body: `${customer.name} will get no more offers or news from your business, from this moment. Receipts and reminders of what they owe still reach them.`,
+            confirm: "Stop their messages",
+            cancel: "Cancel",
+          },
+    );
+    if (!sure) return;
+    setBusy(true);
+    setFailure(undefined);
+    manage
+      .setConsent(id, customer.id, {
+        agreed,
+        id: actId,
+        wordingVersion: agreed ? CONSENT_WORDING.version : null,
+      })
+      .then(
+        (consent) => {
+          setChanged({ ...customer, consent });
+          setActId(newId());
+          toast(agreed ? "Recorded." : "Their messages are stopped.");
+        },
+        (error: unknown) => {
+          setFailure(failureText(error));
+        },
+      )
+      .finally(() => {
+        setBusy(false);
+      });
   };
 
   if (editing)
@@ -249,6 +296,37 @@ export default function Customer() {
 
       {customer.anonymised ? null : (
         <>
+          <SectionTitle>Messages</SectionTitle>
+          <Body>
+            {`${consentWord(customer.consent)}${
+              customer.consent.at
+                ? `, ${formatDate(new Date(customer.consent.at))}`
+                : ""
+            }${customer.consent.by ? `, by ${customer.consent.by}` : ""}.`}
+          </Body>
+          <Body muted>
+            Offers go only to customers who agreed. Receipts and reminders of
+            what is owed go to anyone.
+          </Body>
+          {writes && customer.consent.state !== "GRANTED" ? (
+            <Button
+              label="Record that they agreed"
+              tone="secondary"
+              busy={busy}
+              onPress={() => {
+                void sayAbout(true);
+              }}
+            />
+          ) : null}
+          {writes && customer.consent.state !== "WITHDRAWN" ? (
+            <Button
+              label="They asked to stop"
+              tone="text"
+              onPress={() => {
+                void sayAbout(false);
+              }}
+            />
+          ) : null}
           <SectionTitle>Notes</SectionTitle>
           {customer.notes.length === 0 ? (
             <Body muted>No notes yet.</Body>

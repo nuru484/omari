@@ -403,10 +403,10 @@ Where the exit criteria stand (10 Nov 2026): importing 2,000 products takes a fe
 - [x] Opening balances import. The customer sheet may carry an "owes" column in cedis: a customer who comes in owing opens their book with one `OPENING` entry
 
 ### 6.3 Consent
-- [ ] `consent_event` append-only, current state cached
-- [ ] Sources: payment page, USSD, staff, import attestation, and the wording version
-- [ ] Stop link page, inbound keyword if Phase 0 proved it
-- [ ] **INVARIANT (INV-10):** withdrawal stops marketing at once, including mid-send
+- [x] `consent_event` append-only, current state cached. Every act of agreeing to marketing messages, or of withdrawing, is an event the database only lets be inserted, and the customer carries where the events leave them (none, agreed, withdrawn), moved in the same transaction under the customer's row lock. The rule is one pure function (`nextConsent`): a withdrawal always stands, agreeing opts in, and a sheet brought in never overrides someone who said stop
+- [~] Sources: payment page, USSD, staff, import attestation, and the wording version. The box on the payment page (unticked unless the customer ticks it) and the USSD step are recorded for the paying number when the payment is confirmed, once an attempt. Staff record what a customer said, on the web (customer record, Messages) and the phone (item 196), and may tick that the customer agreed while adding them, which works with no network (item 93). A sheet the owner vouched for opts in who it adds. Each agreement keeps the version of the words agreed to; the words live in one place (`CONSENT_WORDING`, version 1, LEGAL-VERIFY) and the payment page shows them. The USSD step says the same in fewer characters. The customer lists filter to who agreed (item 189). Web walked at five widths (11 Nov 2026). Open: the phone walk **(owner walks)**
+- [~] Stop link page, inbound keyword if Phase 0 proved it. A customer's stop link carries a token of 128 random bits, made when first needed. The page is plain HTML with no script (`/stop/<token>`, item 205): opening it changes nothing, so a link scanner stops nothing; one button stops the business's messages and says so with its name; for ten minutes the same page undoes a slip. Walked at 1440, 1024, 768, 390 and 344 (11 Nov 2026). Open: the reply keyword, which waits for an SMS gateway that takes inbound messages (6.4) **(client)**
+- [~] **INVARIANT (INV-10):** withdrawal stops marketing at once, including mid-send. Withdrawing changes the customer's state in the transaction that writes the event, and `mayMarket` is true only for someone who stands as agreed (`customers/consent.test.ts`, `core/consent.test.ts`). Open: the check at the moment of sending, with campaigns (6.7)
 
 ### 6.4 SMS foundation
 - [ ] `SmsGateway` with Frog, Arkesel and failover, from Docavra

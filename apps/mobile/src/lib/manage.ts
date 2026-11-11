@@ -1,9 +1,11 @@
 import type {
   BranchView,
+  ConsentView,
   CreditAccount,
   CreditBook,
   CurrentDevice,
   CustomerRecord,
+  CustomerRow,
   DeviceView,
   InvitationView,
   MemberRole,
@@ -232,6 +234,22 @@ export function createManage(session: Pick<Session, "request">) {
         at(businessId, `/customers/${customerId}/notes`),
         note,
       )) as CustomerRecord,
+    /** The customers who agree to messages, by name. The first 50. */
+    agreeing: async (businessId: string) =>
+      (await get(at(businessId, "/customers?messages=1"))) as {
+        customers: CustomerRow[];
+        next: null | string;
+      },
+    /** Records what a customer said about messages: that they agreed, or to stop. */
+    setConsent: async (
+      businessId: string,
+      customerId: string,
+      record: { agreed: boolean; id: string; wordingVersion: null | number },
+    ) =>
+      (await post(
+        at(businessId, `/customers/${customerId}/consent`),
+        record,
+      )) as ConsentView,
     /** A customer's credit account: where they stand and the latest entries. */
     creditAccount: async (businessId: string, customerId: string) =>
       (await get(

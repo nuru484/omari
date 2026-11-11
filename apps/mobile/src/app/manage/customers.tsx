@@ -1,4 +1,10 @@
-import { ageWord, type CreditBookRow, type CustomerView } from "@omari/core";
+import {
+  ageWord,
+  CONSENT_WORDING,
+  type CreditBookRow,
+  type CustomerRow,
+  type CustomerView,
+} from "@omari/core";
 
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
@@ -11,8 +17,15 @@ import {
   customerLine,
   searchCustomers,
 } from "../../lib/customers";
-import { local, localChanged, manage, sync, useSync } from "../../lib/runtime";
-import { Choice } from "../../ui/apply";
+import {
+  local,
+  localChanged,
+  manage,
+  sync,
+  useShop,
+  useSync,
+} from "../../lib/runtime";
+import { Agree, Choice } from "../../ui/apply";
 import {
   Banner,
   Body,
@@ -51,7 +64,16 @@ export default function Customers() {
   // Read again after each add and each sync, which may bring more.
   const [version, setVersion] = useState(0);
   const business = useBusiness();
-  const [show, setShow] = useState<"all" | "owing">("all");
+  const shop = useShop();
+  const [agreed, setAgreed] = useState(false);
+  const [show, setShow] = useState<"all" | "messages" | "owing">("all");
+  const agreeing = useRemote(
+    async () =>
+      show === "messages" && business
+        ? (await manage.agreeing(business.businessId)).customers
+        : ([] as CustomerRow[]),
+    `${business?.businessId ?? ""}|${show}|messages`,
+  );
   const owing = useRemote(
     async () =>
       show === "owing" && business
@@ -73,12 +95,13 @@ export default function Customers() {
   const save = () => {
     setBusy(true);
     setFailure(undefined);
-    local((db) => addCustomer(db, { name, phone }))
+    local((db) => addCustomer(db, { agreed, name, phone }))
       .then(
         (customer) => {
           setProblems({});
           setName("");
           setPhone("");
+          setAgreed(false);
           setAdding(false);
           setVersion((n) => n + 1);
           toast(`${customer.name} added.`);
@@ -148,6 +171,15 @@ export default function Customers() {
             keyboardType="phone-pad"
             maxLength={16}
           />
+          <Body muted>
+            Tick this only if you read or showed these words to the customer and
+            they said yes. Left unticked, they get no offers.
+          </Body>
+          <Agree
+            label={`The customer agreed: "${CONSENT_WORDING.text(shop?.business ?? "this shop")}"`}
+            checked={agreed}
+            onChange={setAgreed}
+          />
           <Button
             label="Cancel"
             tone="text"
@@ -166,6 +198,7 @@ export default function Customers() {
             options={[
               { label: "Everyone", value: "all" },
               { label: "Who owes", value: "owing" },
+              { label: "Agreed to messages", value: "messages" },
             ]}
           />
           {show === "owing" ? (
@@ -195,6 +228,31 @@ export default function Customers() {
                 />
               ))
             )
+          ) : show === "messages" ? (
+            agreeing.problem ? (
+              <LoadProblem
+                text={agreeing.problem}
+                onRetry={() => void agreeing.reload()}
+              />
+            ) : agreeing.data === null ? (
+              <Loading label="Finding who agreed" />
+            ) : agreeing.data.length === 0 ? (
+              <Body muted>
+                Nobody has agreed to messages yet. A customer agrees on the
+                payment page, or tells your staff.
+              </Body>
+            ) : (
+              agreeing.data.map((customer) => (
+                <Row
+                  key={customer.id}
+                  title={customerLine(customer)}
+                  detail="Agreed to messages"
+                  onPress={() => {
+                    router.push(`/manage/customer?id=${customer.id}`);
+                  }}
+                />
+              ))
+            )
           ) : (
             <Field
               label="Name or number"
@@ -204,7 +262,7 @@ export default function Customers() {
               maxLength={60}
             />
           )}
-          {show === "owing" || found === null ? null : found.length === 0 ? (
+          {show !== "all" || found === null ? null : found.length === 0 ? (
             <Body muted>
               {text.trim()
                 ? "No customer matches."

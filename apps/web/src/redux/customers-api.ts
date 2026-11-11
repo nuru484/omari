@@ -1,4 +1,5 @@
 import type {
+  ConsentView,
   CreditAccount,
   CreditBook,
   CustomerImportPlan,
@@ -55,7 +56,13 @@ export const customersApi = tagged.injectEndpoints({
     }),
     customers: build.query<
       { customers: CustomerRow[]; next: null | string },
-      { after?: string; businessId: string; owing?: "1"; search?: string }
+      {
+        after?: string;
+        businessId: string;
+        messages?: "1";
+        owing?: "1";
+        search?: string;
+      }
     >({
       providesTags: ["Customers"],
       query: ({ businessId, ...filter }) => {
@@ -130,6 +137,23 @@ export const customersApi = tagged.injectEndpoints({
         url: at(businessId, `/${customerId}/payments`),
       }),
     }),
+    setConsent: build.mutation<
+      ConsentView,
+      {
+        agreed: boolean;
+        businessId: string;
+        customerId: string;
+        id: string;
+        wordingVersion: null | number;
+      }
+    >({
+      invalidatesTags: ["Customers"],
+      query: ({ businessId, customerId, ...body }) => ({
+        body,
+        method: "POST",
+        url: at(businessId, `/${customerId}/consent`),
+      }),
+    }),
     setCreditTerms: build.mutation<
       CreditAccount,
       {
@@ -189,6 +213,7 @@ export const {
   useImportCustomersMutation,
   useNoteCustomerMutation,
   usePayCreditMutation,
+  useSetConsentMutation,
   useSetCreditTermsMutation,
   useWriteOffCreditMutation,
 } = customersApi;

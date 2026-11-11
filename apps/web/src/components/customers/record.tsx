@@ -2,6 +2,8 @@
 
 import {
   can,
+  CONSENT_WORDING,
+  consentWord,
   type CustomerRecord,
   localPhone,
   type MembershipView,
@@ -24,6 +26,7 @@ import { statusWord } from "@/components/sales/register";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogClose,
@@ -40,6 +43,7 @@ import {
   useEditCustomerMutation,
   useForgetCustomerMutation,
   useNoteCustomerMutation,
+  useSetConsentMutation,
 } from "@/redux/customers-api";
 
 import { CreditSection } from "./credit";
@@ -231,6 +235,155 @@ function ForgetCustomer({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * Whether a customer agrees to marketing messages, and staff recording
+ * what the customer said (UI-SPEC item 196): agreeing shows the exact
+ * words agreed to; asking to stop takes effect at once.
+ */
+function Messages({
+  business,
+  businessId,
+  customer,
+  writes,
+}: {
+  business: string;
+  businessId: string;
+  customer: CustomerRecord;
+  writes: boolean;
+}) {
+  const id = useId();
+  const [save, state] = useSetConsentMutation();
+  // One id an act being recorded: saved twice, it is one event.
+  const [actId, setActId] = useState(newId);
+  const [asking, setAsking] = useState<"agree" | "stop" | null>(null);
+  const [said, setSaid] = useState(false);
+  const { consent } = customer;
+  const record = (agreed: boolean) => {
+    void save({
+      agreed,
+      businessId,
+      customerId: customer.id,
+      id: actId,
+      wordingVersion: agreed ? CONSENT_WORDING.version : null,
+    }).then((result) => {
+      if (result.error) return;
+      setActId(newId());
+      setAsking(null);
+      setSaid(false);
+    });
+  };
+  return (
+    <section className="grid gap-3 sm:max-w-2xl">
+      <h2 className="type-section-title">Messages</h2>
+      <div className="grid gap-1">
+        <p className="type-body [overflow-wrap:anywhere]">
+          {consentWord(consent)}
+          {consent.at ? `, ${when(consent.at)}` : ""}
+          {consent.by ? `, by ${consent.by}` : ""}.
+        </p>
+        <p className="type-help max-w-prose">
+          Offers and news go only to customers who agreed. Receipts, and
+          reminders of what is owed, are not offers and go to anyone.
+        </p>
+      </div>
+      {writes ? (
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          {consent.state === "GRANTED" ? null : (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setAsking("agree");
+              }}
+            >
+              Record that they agreed
+            </Button>
+          )}
+          {consent.state === "WITHDRAWN" ? null : (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setAsking("stop");
+              }}
+            >
+              They asked to stop
+            </Button>
+          )}
+        </div>
+      ) : null}
+      {asking ? (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open && !state.isLoading) {
+              setAsking(null);
+              setSaid(false);
+            }
+          }}
+        >
+          <DialogContent>
+            <div className="grid gap-5">
+              <DialogHeader>
+                <DialogTitle>
+                  {asking === "agree"
+                    ? "Record that they agreed"
+                    : "Stop their messages?"}
+                </DialogTitle>
+                <DialogDescription>
+                  {asking === "agree"
+                    ? "Read these words to the customer, or show them. Record it only if they said yes: Omari keeps that you recorded it."
+                    : `${customer.name} will get no more offers or news from your business, from this moment. Receipts and reminders of what they owe still reach them.`}
+                </DialogDescription>
+              </DialogHeader>
+              {asking === "agree" ? (
+                <>
+                  <blockquote className="type-body border-l-2 pl-3 [overflow-wrap:anywhere]">
+                    {CONSENT_WORDING.text(business)}
+                  </blockquote>
+                  <label
+                    htmlFor={`${id}-said`}
+                    className="type-body flex min-h-11 items-start gap-2"
+                  >
+                    <Checkbox
+                      id={`${id}-said`}
+                      className="mt-1"
+                      checked={said}
+                      onCheckedChange={(on) => {
+                        setSaid(on);
+                      }}
+                    />
+                    <span>The customer agreed to this.</span>
+                  </label>
+                </>
+              ) : null}
+              <ChangeError error={state.error} />
+              <DialogFooter>
+                <DialogClose
+                  render={<Button variant="outline" />}
+                  disabled={state.isLoading}
+                >
+                  Cancel
+                </DialogClose>
+                <Button
+                  disabled={state.isLoading || (asking === "agree" && !said)}
+                  onClick={() => {
+                    record(asking === "agree");
+                  }}
+                >
+                  {state.isLoading
+                    ? "Saving"
+                    : asking === "agree"
+                      ? "Record their agreement"
+                      : "Stop their messages"}
+                </Button>
+              </DialogFooter>
+            </div>
+          </DialogContent>
+        </Dialog>
+      ) : null}
+    </section>
   );
 }
 
@@ -448,11 +601,19 @@ export function CustomerRecordPage({ me }: { me: MembershipView }) {
           </section>
 
           {customer.anonymised ? null : (
-            <Notes
-              businessId={businessId}
-              customer={customer}
-              writes={writes}
-            />
+            <>
+              <Messages
+                business={me.name}
+                businessId={businessId}
+                customer={customer}
+                writes={writes}
+              />
+              <Notes
+                businessId={businessId}
+                customer={customer}
+                writes={writes}
+              />
+            </>
           )}
 
           {doing === "edit" ? (

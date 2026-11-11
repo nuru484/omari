@@ -4,6 +4,7 @@ import {
   type PayView,
   type SaleReceiptView,
   type ShopPayView,
+  type StopView,
 } from "@omari/core";
 
 const API = (process.env.API_INTERNAL_URL ?? "http://localhost:4000").replace(
@@ -101,4 +102,31 @@ export async function payShop(
   if (response.ok && typeof answer.payToken === "string")
     return { payToken: answer.payToken };
   return { refused: isErrorCode(answer.code) ? answer.code : "INTERNAL" };
+}
+
+/** What a customer's stop link opens, or null when the token is nobody's. */
+export async function readStop(token: string): Promise<null | StopView> {
+  if (!isPayToken(token)) return null;
+  const response = await fetch(`${API}/v1/stop/${token}`, {
+    cache: "no-store",
+  });
+  if (response.status === 404) return null;
+  if (!response.ok)
+    throw new Error(`stop view failed: ${String(response.status)}`);
+  return (await response.json()) as StopView;
+}
+
+/** Stops a business's messages by the customer's link, or undoes that a moment later. */
+export async function pressStop(
+  request: Request,
+  token: string,
+  action: "STOP" | "UNDO",
+): Promise<boolean> {
+  const response = await fetch(`${API}/v1/stop/${token}`, {
+    body: JSON.stringify({ action }),
+    cache: "no-store",
+    headers: { "Content-Type": "application/json", ...forwarded(request) },
+    method: "POST",
+  });
+  return response.ok;
 }

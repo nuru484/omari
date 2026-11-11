@@ -7,6 +7,7 @@ import {
   payPage,
   receiptPage,
   shopPage,
+  stopPage,
   troublePage,
 } from "./pay-html";
 
@@ -399,5 +400,48 @@ describe("while mobile money is paused across Omari", () => {
     expect(page.querySelector("form")).toBeNull();
     expect(text(html)).toMatch(/Mobile money is not available right now/);
     expect(page.querySelector("h1")?.textContent).toBe("Ama's Provisions");
+  });
+});
+
+describe("a customer's stop page", () => {
+  const stop = (change: object = {}) =>
+    stopPage(TOKEN, {
+      business: "Ama's <b>Provisions</b>",
+      canUndo: false,
+      state: "GRANTED",
+      ...change,
+    });
+
+  it("stops by one button that posts, names the business, and runs no script", () => {
+    const page = dom(stop());
+    expect(page.querySelector("h1")?.textContent).toBe(
+      "Stop messages from Ama's <b>Provisions</b>?",
+    );
+    // The name is text, never markup.
+    expect(page.querySelector("h1 b")).toBeNull();
+    const form = page.querySelector("form");
+    expect(form?.getAttribute("method")).toBe("post");
+    expect(form?.getAttribute("action")).toBe(`/stop/${TOKEN}/submit`);
+    expect(
+      form?.querySelector("input[name=action]")?.getAttribute("value"),
+    ).toBe("STOP");
+    expect(page.querySelectorAll("form")).toHaveLength(1);
+    expect(page.querySelector("script")).toBeNull();
+    expect(text(stop())).toContain("Receipts for what you buy");
+  });
+
+  it("says it is done, for this business only, and lets a slip be undone for a moment", () => {
+    const done = dom(stop({ canUndo: true, state: "WITHDRAWN" }));
+    expect(done.querySelector("h1")?.textContent).toContain(
+      "You will get no more offers from",
+    );
+    expect(
+      done.querySelector("input[name=action]")?.getAttribute("value"),
+    ).toBe("UNDO");
+    expect(text(stop({ state: "WITHDRAWN" }))).toContain("only");
+    // Later, there is nothing to press.
+    expect(dom(stop({ state: "WITHDRAWN" })).querySelector("form")).toBeNull();
+    expect(dom(stop({ state: "NONE" })).querySelector("form")).toBeNull();
+    expect(text(notFoundPage("stop"))).toContain("This link does not work");
   });
 });

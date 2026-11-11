@@ -10,6 +10,7 @@ import {
   Quantity,
   type SaleReceiptView,
   type ShopPayView,
+  type StopView,
 } from "@omari/core";
 
 /*
@@ -87,7 +88,7 @@ input[aria-invalid=true]{border:2px solid #b42318}
 .networks label:has(:checked){border:2px solid #27348b;background:#e8eaf7}
 .check{display:flex;align-items:flex-start;gap:10px;font-weight:400}
 .check input{flex:none;width:20px;height:20px;margin:2px 0 0}
-button,.button{display:flex;align-items:center;justify-content:center;height:48px;padding:0 16px;border:0;border-radius:6px;background:#27348b;color:#fff;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
+button,.button{display:flex;align-items:center;justify-content:center;min-height:48px;padding:8px 16px;text-align:center;border:0;border-radius:6px;background:#27348b;color:#fff;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
 button:hover,.button:hover{background:#1f2a73}
 button:focus-visible,.button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #27348b;outline-offset:2px}
 .box.paid .button{margin-top:16px;background:#fff;color:#067647}
@@ -304,16 +305,52 @@ export function receiptPage(receipt: SaleReceiptView): string {
   });
 }
 
+/**
+ * A customer's stop link (design 7.18, UI-SPEC item 205): one press stops
+ * a business's messages, and says so with the business's name. Opening the
+ * page stops nothing, so a link that is only looked at is harmless. Right
+ * after stopping, the same page lets a slip be undone.
+ */
+export function stopPage(token: string, view: StopView): string {
+  const business = e(view.business);
+  const form = (action: "STOP" | "UNDO", label: string, quiet = false) =>
+    `<form method="post" action="/stop/${e(token)}/submit" style="margin-top:20px"><input type="hidden" name="action" value="${action}"><button type="submit"${
+      quiet
+        ? ' style="background:#fff;color:#27348b;border:1px solid #27348b"'
+        : ""
+    }>${label}</button></form>`;
+  const body =
+    view.state === "GRANTED"
+      ? `<h1>Stop messages from ${business}?</h1><p style="margin-top:12px">You will get no more offers or news from ${business} by SMS. Receipts for what you buy, and reminders of anything you owe, are not offers and are not changed by this.</p>${form("STOP", "Stop these messages")}`
+      : view.state === "WITHDRAWN"
+        ? `<h1>You will get no more offers from ${business}</h1><p style="margin-top:12px">It is done. ${business} can no longer send you offers or news by SMS. This is for ${business} only: another shop you buy from is not changed.</p>${
+            view.canUndo
+              ? `<p class="help" style="margin-top:20px">Pressed by mistake?</p>${form("UNDO", "Keep getting these messages", true)}`
+              : ""
+          }`
+        : `<h1>${business} does not send you offers</h1><p style="margin-top:12px">You have not agreed to get offers from ${business}, so there is nothing to stop.</p>`;
+  return page({ body, title: "Stop messages" });
+}
+
 /** A link that opens nothing: said plainly, with what to do. */
-export function notFoundPage(kind: "pay" | "receipt" | "shop"): string {
+export function notFoundPage(
+  kind: "pay" | "receipt" | "shop" | "stop",
+): string {
   return page({
     body:
-      kind === "shop"
-        ? '<h1>This shop code does not work</h1><p style="margin-top:12px">The shop may have replaced it. Nothing was paid. Ask the shop for their new code, or pay another way.</p>'
-        : kind === "pay"
-          ? '<h1>This payment link does not work</h1><p style="margin-top:12px">It may be typed wrongly, or the sale may be closed. Ask the shop for a new link or QR code.</p>'
-          : '<h1>This receipt link does not work</h1><p style="margin-top:12px">It may be typed wrongly, or the shop\'s phone may not have sent the sale yet. Try again in a little while, or ask the shop.</p>',
-    title: kind === "receipt" ? "Your receipt" : "Pay with Omari",
+      kind === "stop"
+        ? '<h1>This link does not work</h1><p style="margin-top:12px">It may be typed wrongly. To stop messages from a shop, open the link at the end of a message it sent you, or tell the shop.</p>'
+        : kind === "shop"
+          ? '<h1>This shop code does not work</h1><p style="margin-top:12px">The shop may have replaced it. Nothing was paid. Ask the shop for their new code, or pay another way.</p>'
+          : kind === "pay"
+            ? '<h1>This payment link does not work</h1><p style="margin-top:12px">It may be typed wrongly, or the sale may be closed. Ask the shop for a new link or QR code.</p>'
+            : '<h1>This receipt link does not work</h1><p style="margin-top:12px">It may be typed wrongly, or the shop\'s phone may not have sent the sale yet. Try again in a little while, or ask the shop.</p>',
+    title:
+      kind === "receipt"
+        ? "Your receipt"
+        : kind === "stop"
+          ? "Stop messages"
+          : "Pay with Omari",
   });
 }
 

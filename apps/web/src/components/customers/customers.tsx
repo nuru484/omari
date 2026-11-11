@@ -278,13 +278,15 @@ export function Customers({ me }: { me: MembershipView }) {
   const base = `/app/b/${businessId}/customers`;
   const [typed, setTyped] = useState("");
   const [search, setSearch] = useState("");
-  const [owing, setOwing] = useState(false);
+  const [show, setShow] = useState<"all" | "messages" | "owing">("all");
+  const owing = show === "owing";
   const [after, setAfter] = useState<string>();
   const [doing, setDoing] = useState<"add" | "export" | null>(null);
   const found = useCustomersQuery({
     businessId,
     ...(search ? { search } : {}),
     ...(owing ? { owing: "1" as const } : {}),
+    ...(show === "messages" ? { messages: "1" as const } : {}),
     ...(after ? { after } : {}),
   });
   const rows = found.data?.customers ?? [];
@@ -361,18 +363,24 @@ export function Customers({ me }: { me: MembershipView }) {
         role="group"
         aria-label="Show"
       >
-        {[false, true].map((option) => (
+        {(
+          [
+            ["all", "Everyone"],
+            ["owing", "Who owes"],
+            ["messages", "Agreed to messages"],
+          ] as const
+        ).map(([option, label]) => (
           <Button
-            key={String(option)}
+            key={option}
             size="sm"
-            variant={owing === option ? "default" : "outline"}
-            aria-pressed={owing === option}
+            variant={show === option ? "default" : "outline"}
+            aria-pressed={show === option}
             onClick={() => {
               setAfter(undefined);
-              setOwing(option);
+              setShow(option);
             }}
           >
-            {option ? "Who owes" : "Everyone"}
+            {label}
           </Button>
         ))}
       </div>
@@ -386,9 +394,11 @@ export function Customers({ me }: { me: MembershipView }) {
               ? "No customer matches. Try part of the name, or the number."
               : owing
                 ? "Nobody owes anything."
-                : after
-                  ? "No more customers."
-                  : "No customers yet. Add one here, or at the counter when you sell."
+                : show === "messages"
+                  ? "Nobody has agreed to messages yet. A customer agrees on the payment page, or tells your staff."
+                  : after
+                    ? "No more customers."
+                    : "No customers yet. Add one here, or at the counter when you sell."
             : undefined
         }
       />

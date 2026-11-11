@@ -29,6 +29,16 @@ describe("customers on the phone", () => {
     });
   });
 
+  it("sends that they agreed to messages only when the box was ticked", async () => {
+    const db = await testDb();
+    await addCustomer(db, { name: "Ama", phone: "0241234567" });
+    await addCustomer(db, { agreed: true, name: "Kofi", phone: "0559876543" });
+    const sent = (await queuedOps(db, 10)).map(
+      (op) => (op.payload as { consent?: unknown }).consent,
+    );
+    expect(sent).toEqual([undefined, { wordingVersion: 1 }]);
+  });
+
   it("never adds a number twice: the customer it has is the customer", async () => {
     const db = await testDb();
     const first = await addCustomer(db, { name: "Ama", phone: "0241234567" });

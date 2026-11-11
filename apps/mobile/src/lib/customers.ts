@@ -1,4 +1,5 @@
 import {
+  CONSENT_WORDING,
   type CustomerView,
   localPhone,
   newId,
@@ -12,21 +13,31 @@ import type { Db } from "./db/db";
  * Adds a customer on this phone, online or not (design 7.10): saved here
  * and queued for the server together, so a customer the cashier added is
  * never lost. A number the phone already holds is the customer it has:
- * nobody is added twice. Throws a ZodError for a name or number that does
- * not read.
+ * nobody is added twice. `agreed` says the customer agreed to messages as
+ * they were added, to the wording the phone showed (design 7.18); left
+ * out, nobody is opted in. Throws a ZodError for a name or number that
+ * does not read.
  */
 export async function addCustomer(
   db: Db,
-  typed: { name: string; phone: string },
+  typed: { agreed?: boolean; name: string; phone: string },
   now: Date = new Date(),
 ): Promise<CustomerView> {
-  const input = zCustomerInput.parse({ ...typed, id: newId(now.getTime()) });
+  const input = zCustomerInput.parse({
+    id: newId(now.getTime()),
+    name: typed.name,
+    phone: typed.phone,
+    ...(typed.agreed
+      ? { consent: { wordingVersion: CONSENT_WORDING.version } }
+      : {}),
+  });
   return db.tx(async () => {
     const held = await db.get<CustomerView>(
       "SELECT id, name, phone FROM customers WHERE phone = ?",
       [input.phone],
     );
     if (held) return held;
+    const customer = { id: input.id, name: input.name, phone: input.phone };
     await db.run("INSERT INTO customers (id, name, phone) VALUES (?, ?, ?)", [
       input.id,
       input.name,
@@ -36,7 +47,7 @@ export async function addCustomer(
       "INSERT INTO ops (op_id, type, schema_version, occurred_at, payload) VALUES (?, 'customer.upsert', 1, ?, ?)",
       [newId(now.getTime()), now.toISOString(), JSON.stringify(input)],
     );
-    return input;
+    return customer;
   });
 }
 
