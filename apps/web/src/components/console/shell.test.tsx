@@ -21,6 +21,7 @@ describe("the console's sections", () => {
     expect(labels("payment.reconcile", "audit.read", "merchant.read")).toEqual([
       "Businesses",
       "Reconciliation",
+      "Revenue",
       "Audit",
     ]);
     // The queues come first: what waits for a person.

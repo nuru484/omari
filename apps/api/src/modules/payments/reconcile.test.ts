@@ -12,6 +12,8 @@ import {
   recordSettlement,
   settleCharge,
 } from "./infra/memory-provider";
+import { onPlan } from "../../../test/shop";
+import { PLATFORM_PAYEE } from "./platform-charge";
 import { reconcile } from "./reconcile.usecase";
 import { openCustomerSale } from "./shop-code.usecase";
 import { startAttempt } from "./start-attempt.usecase";
@@ -393,5 +395,41 @@ describe("a run", () => {
     await expect(
       withTenant(shop.businessId, (tx) => tx.reconciliationItem.findMany()),
     ).rejects.toThrow();
+  });
+});
+
+describe("payouts to Omari's own account (build plan 8.3)", () => {
+  it("are checked against Omari's fees on the payments they name, kept once, and a short one flagged", async () => {
+    const shop = await createDemoShop(opsDb);
+    await onPlan(shop.businessId, { feeBasisPoints: 200 });
+    const paid = [await payment(shop, 10_000n), await payment(shop, 5_000n)];
+    // Omari's 2% of GHS 100.00 and of GHS 50.00.
+    const exact = recordSettlement({
+      amountMinor: 300n,
+      payeeCode: PLATFORM_PAYEE,
+      references: paid.map((one) => one.reference),
+    });
+
+    const first = await run(shop);
+    expect(await itemsOf(first.runId)).toEqual(["OMARI_PAYOUT_MATCHED"]);
+    expect(
+      await opsDb.platformPayout.findUniqueOrThrow({
+        where: {
+          provider_providerBatchId: {
+            provider: "memory",
+            providerBatchId: exact.id,
+          },
+        },
+      }),
+    ).toMatchObject({ amount: 300n, expected: 300n, payments: 2 });
+
+    // A payout that falls short is said; the one already kept is not read again.
+    recordSettlement({
+      amountMinor: 150n,
+      payeeCode: PLATFORM_PAYEE,
+      references: [paid[0]?.reference ?? ""],
+    });
+    const second = await run(shop);
+    expect(await itemsOf(second.runId)).toEqual(["OMARI_PAYOUT_SHORT"]);
   });
 });

@@ -491,10 +491,12 @@ Where the exit criteria stand (10 Nov 2026): importing 2,000 products takes a fe
 - [x] Nothing in the iOS app links to purchase (design 11.5). The app shows an SMS balance and says when mobile money is off, and nothing more: a test reads every source file of the app and fails on any call or path that buys credits or a plan (`mobile/lib/no-purchase.test.ts`). The store review itself is Phase 9
 
 ### 8.3 Revenue reporting
-- [ ] Console figures: subscriptions, platform fees from settlements, SMS margin, by month
-- [ ] Reconcile platform fees against provider settlements to Omari's account
+- [x] Console figures: subscriptions, platform fees from settlements, SMS margin, by month. Revenue in the console, for those who reconcile payments: for each of the last twelve months, subscriptions paid and SMS credits sold to businesses, the parts of messages sent and what they cost at the provider (the setting `sms.cost_per_part_pesewas`, 0 and said to be unset until the client's SMS prices are known), Omari's fee on merchants' confirmed mobile money payments, and what the provider paid into Omari's own account against what its payments come to. Each figure is tested against rows written into a month nothing else writes to (`console/revenue.usecase.ts`, `revenue.test.ts`). Walked at 1440 and 344 (11 Nov 2026)
+- [x] Reconcile platform fees against provider settlements to Omari's account. A payout the provider makes to Omari's own payee is checked in the reconciliation run against the payments it names: Omari's fee on each merchant's payment, and the net of each payment made to Omari itself. Each is kept once in `platform_payout`; one that falls short, comes to more, or names payments Omari cannot place is a finding and an alert, never adjusted (`payments/reconcile.usecase.ts`, `reconcile.test.ts`). How the real provider reports this share waits for its keys (design 8.2)
 
 **Exit criteria:** a suspended merchant can still sell for cash and export everything. Fees on the attempt, in the settlement and in the console agree in a live test. A plan change affects only new attempts.
+
+**Where it stands (11 November 2026):** two of the three criteria run as tests and are green. A suspended merchant sells for cash, reads and exports reports, and takes no mobile money nor sends messages to customers (`plans/subscription.test.ts`). A change of a plan's fee rate reaches the next payment and not one already started (`payments/provider.test.ts`). Fees on the attempt, in a payout to Omari and on the console's Revenue page agree on the memory provider (`reconcile.test.ts`, `revenue.test.ts`); the live test waits for the client's keys and wallets. Open: prices and whether there is a free tier (OPEN-1) **(client)**, which are data set in the console under Plans; the phone walk **(owner walks)**.
 
 ---
 

@@ -42,6 +42,13 @@ export const SETTINGS = {
     max: 20,
     min: 3,
   },
+  "sms.cost_per_part_pesewas": {
+    default: 0,
+    description:
+      "What one part of a text message costs Omari at the SMS provider, in pesewas, for the margin on the Revenue page. 0 until it is known.",
+    max: 1000,
+    min: 0,
+  },
   "sms.campaign_daily": {
     default: 10_000,
     description:

@@ -53,6 +53,11 @@ const SECTIONS: {
     label: "Reconciliation",
     permission: "payment.reconcile",
   },
+  {
+    href: "/console/revenue",
+    label: "Revenue",
+    permission: "payment.reconcile",
+  },
   { href: "/console/audit", label: "Audit", permission: "audit.read" },
   {
     href: "/console/settings",

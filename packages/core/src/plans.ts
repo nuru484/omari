@@ -97,3 +97,24 @@ export const zSubscriptionTime = z.strictObject({
   days: z.number().int().min(1).max(366),
   reason: z.string().trim().min(3).max(300),
 });
+
+/** One month of what Omari earned, from its own records (build plan 8.3). */
+export interface RevenueMonth {
+  /** Omari's fee on merchants' mobile money payments confirmed that month. */
+  fees: { amount: string; payments: number };
+  /** "2026-11". */
+  month: string;
+  /** What the provider paid into Omari's own account, against what it named. */
+  paidToOmari: { amount: string; expected: string; payouts: number };
+  /** Parts of messages sent for businesses: what SMS credits cost Omari. */
+  smsParts: number;
+  smsSold: { amount: string; credits: number };
+  subscriptions: { amount: string; count: number };
+}
+
+export interface RevenueView {
+  /** Newest first, the last twelve months. */
+  months: RevenueMonth[];
+  /** Pesewas one part of a message costs Omari; null until it is set. */
+  smsCostPerPart: null | number;
+}

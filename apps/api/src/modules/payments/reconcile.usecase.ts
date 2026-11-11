@@ -16,6 +16,7 @@ import { alert, reportError } from "../../platform/logging";
 import { setting } from "../../platform/settings";
 import { applySignal, raiseException } from "./apply-signal.usecase";
 import { collectionProvider } from "./infra/providers";
+import { PLATFORM_PAYEE } from "./platform-charge";
 
 /*
  * Reconciliation (design 7.15): Omari's payments against the provider's
@@ -288,11 +289,82 @@ class Run {
   }
 
   /**
+   * A payout to Omari's own account (build plan 8.3): Omari's fee on each
+   * merchant's payment it names, and the net of each payment made to Omari
+   * itself. It is kept once, and one that differs is said, never adjusted.
+   */
+  private async toOmari(payout: ProviderSettlement): Promise<void> {
+    const provider = this.provider.key;
+    const known = await opsDb.platformPayout.count({
+      where: { provider, providerBatchId: payout.id },
+    });
+    if (known > 0) return;
+    const attempts = await opsDb.paymentAttempt.findMany({
+      select: {
+        amount: true,
+        businessId: true,
+        netAmount: true,
+        platformChargeId: true,
+        platformFee: true,
+        status: true,
+      },
+      where: { requestReference: { in: payout.references } },
+    });
+    // A run for one business reads only a payout wholly about it.
+    if (
+      this.only &&
+      (attempts.length === 0 ||
+        attempts.some((one) => !this.inScope(one.businessId)))
+    )
+      return;
+    const expected = attempts
+      .filter((one) => one.status === "SUCCEEDED")
+      .reduce(
+        (sum, one) =>
+          sum +
+          (one.platformChargeId
+            ? (one.netAmount ?? one.amount)
+            : one.platformFee),
+        0n,
+      );
+    await opsDb.platformPayout.create({
+      data: {
+        amount: payout.amountMinor,
+        expected,
+        id: newId(),
+        paidAt: payout.at,
+        payments: attempts.length,
+        provider,
+        providerBatchId: payout.id,
+      },
+    });
+    const unknown = payout.references.length - attempts.length;
+    const detail = {
+      amount: payout.amountMinor.toString(),
+      expected: expected.toString(),
+      unknown,
+    };
+    const finding =
+      payout.amountMinor === expected && unknown === 0
+        ? "OMARI_PAYOUT_MATCHED"
+        : payout.amountMinor < expected
+          ? "OMARI_PAYOUT_SHORT"
+          : "OMARI_PAYOUT_OVER";
+    if (finding !== "OMARI_PAYOUT_MATCHED")
+      alert("payout to Omari differs from what it names", {
+        ...detail,
+        payout: payout.id,
+      });
+    this.found.push({ detail, finding, reference: payout.id });
+  }
+
+  /**
    * One payout: the payments it names are marked paid out, oldest first,
    * for as far as the money goes. What it does not cover is a mismatch
    * (S14). A payout is imported once.
    */
   async payout(payout: ProviderSettlement): Promise<void> {
+    if (payout.payeeCode === PLATFORM_PAYEE) return this.toOmari(payout);
     const provider = this.provider.key;
     const known = await opsDb.settlementBatch.count({
       where: { provider, providerBatchId: payout.id },

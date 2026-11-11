@@ -2908,3 +2908,25 @@ model Subscription {
   @@index([planId])
   @@map("subscription")
 }
+
+/// One payout a provider made to Omari's own account (design 7.25): its
+/// fees on merchants' payments and what businesses paid Omari, and what
+/// the payments it names should have come to. The platform's own.
+model PlatformPayout {
+  id              String   @id @db.Uuid
+  provider        String   @db.VarChar(20)
+  /// The provider's own id for the payout: a payout is imported once.
+  providerBatchId String   @map("provider_batch_id") @db.VarChar(120)
+  /// Pesewas the provider paid.
+  amount          BigInt
+  /// Pesewas the payments it names come to for Omari.
+  expected        BigInt
+  /// How many payments it names.
+  payments        Int
+  paidAt          DateTime @map("paid_at") @db.Timestamptz(6)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([provider, providerBatchId])
+  @@index([paidAt])
+  @@map("platform_payout")
+}

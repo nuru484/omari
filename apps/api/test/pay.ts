@@ -9,7 +9,8 @@ const SECRET = process.env.MEMORY_PROVIDER_SECRET ?? "";
 
 /**
  * Pays what a pay token opens, on its page, and has the memory provider
- * confirm it: what a customer, or an owner paying Omari, does.
+ * confirm it: what a customer paying for a sale, or an owner paying Omari,
+ * does.
  */
 export async function payOnPage(
   app: Express,
@@ -23,7 +24,12 @@ export async function payOnPage(
   const attempt = await withTenant(businessId, (tx) =>
     tx.paymentAttempt.findFirstOrThrow({
       orderBy: { initiatedAt: "desc" },
-      where: { platformCharge: { payToken } },
+      where: {
+        OR: [
+          { platformCharge: { payToken } },
+          { tender: { sale: { payToken } } },
+        ],
+      },
     }),
   );
   const event = settleCharge(SECRET, attempt.requestReference, "succeeded");

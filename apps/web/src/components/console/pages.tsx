@@ -10,6 +10,7 @@ import { VerificationCase, VerificationQueue } from "./verification";
 import { ReconciliationRunRecord, ReconciliationRuns } from "./reconciliation";
 import { SenderIdQueue } from "./sender-ids";
 import { Plans } from "./plans";
+import { Revenue } from "./revenue";
 import { SmsPacks } from "./sms-packs";
 import { WalletCase, WalletQueue } from "./wallets";
 
@@ -27,6 +28,7 @@ export const SenderIdQueuePage = () => (
   <ConsoleGate>{() => <SenderIdQueue />}</ConsoleGate>
 );
 export const PlansPage = () => <ConsoleGate>{() => <Plans />}</ConsoleGate>;
+export const RevenuePage = () => <ConsoleGate>{() => <Revenue />}</ConsoleGate>;
 export const SmsPacksPage = () => (
   <ConsoleGate>{() => <SmsPacks />}</ConsoleGate>
 );

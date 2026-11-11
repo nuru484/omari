@@ -69,6 +69,7 @@ import {
   recordSubscriptionPayment,
   savePlan,
 } from "./plans.usecase";
+import { revenue } from "./revenue.usecase";
 import {
   CONSOLE_COOKIE,
   consoleCookieOf,
@@ -281,6 +282,16 @@ export function consoleRoutes(): Router {
       const grant = zSmsCreditGrant.parse(req.body);
       await grantSmsCredits(operatorOf(res), businessId, grant);
       res.status(204).end();
+    },
+  );
+
+  // What Omari earned, month by month (build plan 8.3).
+  router.get(
+    "/console/revenue",
+    access("payment.reconcile"),
+    requireOperator,
+    async (_req, res) => {
+      res.json(await revenue(operatorOf(res)));
     },
   );
 

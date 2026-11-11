@@ -511,6 +511,8 @@ export {
   type InvoiceView,
   type PlanInput,
   type PlanRow,
+  type RevenueMonth,
+  type RevenueView,
   type SubscriptionStatus,
   type SubscriptionView,
   zPlanChange,

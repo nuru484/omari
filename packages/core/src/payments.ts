@@ -138,6 +138,9 @@ export const RECONCILIATION_FINDINGS = [
   "SETTLEMENT_MISMATCH",
   "PAYOUT_UNKNOWN",
   "PAYOUT_OVER",
+  "OMARI_PAYOUT_MATCHED",
+  "OMARI_PAYOUT_SHORT",
+  "OMARI_PAYOUT_OVER",
 ] as const;
 export type ReconciliationFinding = (typeof RECONCILIATION_FINDINGS)[number];
 
@@ -145,6 +148,10 @@ const FINDING_WORDS: Record<ReconciliationFinding, string> = {
   AMOUNT_MISMATCH: "Amount differs from what was asked",
   APPLIED_FAILURE: "Marked failed from the provider's records",
   APPLIED_SUCCESS: "Marked paid from the provider's records",
+  OMARI_PAYOUT_MATCHED: "Payout to Omari matched",
+  OMARI_PAYOUT_OVER:
+    "Payout to Omari more than its payments come to, or naming payments Omari cannot place",
+  OMARI_PAYOUT_SHORT: "Payout to Omari less than its payments come to",
   ORPHAN_PROVIDER_TXN: "Provider payment Omari has no record of",
   PAYOUT_MATCHED: "Payout matched",
   PAYOUT_OVER: "Payout more than expected",
