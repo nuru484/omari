@@ -12,6 +12,7 @@ import { env } from "../../platform/config";
 import { opsDb, type Tx } from "../../platform/db";
 import { alert } from "../../platform/logging";
 import { deliverSms } from "../../platform/sms";
+import { addCredits, consumeCredits } from "./credits.usecase";
 import { approvedSender } from "./sender-id.usecase";
 import {
   arkeselDeliveryOutcome,
@@ -34,6 +35,11 @@ const STALE_MS = 10 * 60_000;
 /**
  * Writes a message to be sent, in the caller's transaction. The text is
  * made plain and counted here: what is stored is what is sent and charged.
+ *
+ * A receipt or a reminder uses a credit a part, taken here, so a business
+ * with none is told at once (INSUFFICIENT_SMS_CREDITS) and nothing is
+ * written; they come back if the message then fails to send. A campaign's
+ * credits are set aside by the campaign, and a notice is Omari's own cost.
  */
 export async function queueSms(
   tx: Tx,
@@ -57,6 +63,19 @@ export async function queueSms(
       `the message is longer than ${String(SMS_MAX_SEGMENTS)} texts`,
     );
   const id = newId();
+  if (
+    (message.kind === "RECEIPT" || message.kind === "REMINDER") &&
+    !(await consumeCredits(
+      tx,
+      {
+        businessId: message.businessId,
+        credits: BigInt(segments),
+        reference: id,
+      },
+      "FREE",
+    ))
+  )
+    throw new AppError("INSUFFICIENT_SMS_CREDITS");
   await tx.smsMessage.create({
     data: {
       body,
@@ -110,6 +129,8 @@ export async function sendQueuedSms(
       body: string;
       business_id: string;
       id: string;
+      kind: SmsKind;
+      segments: number;
       sender_id: null | string;
       to: string;
     }[]
@@ -122,7 +143,7 @@ export async function sendQueuedSms(
       LIMIT ${limit}
       FOR UPDATE SKIP LOCKED
     )
-    RETURNING business_id, id, body, sender_id, "to"`;
+    RETURNING business_id, id, body, kind, segments, sender_id, "to"`;
 
   let sent = 0;
   let failed = stale.count;
@@ -150,15 +171,26 @@ export async function sendQueuedSms(
       sent++;
     } catch (error) {
       failed++;
-      await opsDb.smsMessage.update({
-        data: {
-          error: (error instanceof GatewayError
-            ? error.message
-            : "The message could not be sent"
-          ).slice(0, 300),
-          status: "FAILED",
-        },
-        where,
+      // What a receipt or reminder was charged comes back with its failure,
+      // in one transaction: a credit is never kept for a message not sent.
+      await opsDb.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT set_config('app.business_id', ${message.business_id}, true)`;
+        await tx.smsMessage.update({
+          data: {
+            error: (error instanceof GatewayError
+              ? error.message
+              : "The message could not be sent"
+            ).slice(0, 300),
+            status: "FAILED",
+          },
+          where,
+        });
+        if (message.kind === "RECEIPT" || message.kind === "REMINDER")
+          await addCredits(tx, "REFUND", {
+            businessId: message.business_id,
+            credits: BigInt(message.segments),
+            reference: message.id,
+          });
       });
       if (!(error instanceof GatewayError))
         alert("sms send failed unexpectedly", { messageId: message.id });

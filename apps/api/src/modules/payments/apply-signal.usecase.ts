@@ -12,6 +12,7 @@ import { appendEvent } from "../../platform/outbox";
 import { customerFromPayer, recordConsent } from "../customers";
 import { completeDigitalSale } from "../sales";
 import { decide, type Signal } from "./domain/attempt-machine";
+import { completeCharge } from "./platform-charge";
 import { completeRepayment } from "./repayment-link";
 import type { AttemptStatus } from "./domain/pay-state";
 
@@ -112,6 +113,8 @@ export async function applySignal(
       channel: "LINK" | "QR_DYNAMIC" | "QR_STATIC" | "USSD";
       marketing_opt_in: boolean;
       payer_msisdn: string;
+      /** For what the business pays Omari itself. */
+      platform_charge_id: null | string;
       platform_fee: bigint;
       provider_reference: null | string;
       repayment_id: null | string;
@@ -121,7 +124,7 @@ export async function applySignal(
     }[]
   >`
     SELECT a.amount, a.business_id, a.channel, a.marketing_opt_in,
-           a.payer_msisdn, a.platform_fee,
+           a.payer_msisdn, a.platform_charge_id, a.platform_fee,
            a.provider_reference,
            a.repayment_id, a.status, t.sale_id
     FROM payment_attempt a
@@ -202,6 +205,16 @@ export async function applySignal(
     await raiseException(tx, {
       ...about,
       detail: { amount: attempt.amount.toString(), repayment: "not open" },
+      kind: "DUPLICATE_PAYMENT",
+    });
+    return "DUPLICATE_PAYMENT";
+  }
+  if (attempt.platform_charge_id) {
+    if (await completeCharge(tx, attempt.platform_charge_id, now)) return null;
+    // Paid already, or cancelled: nothing more is given by itself.
+    await raiseException(tx, {
+      ...about,
+      detail: { amount: attempt.amount.toString(), charge: "not open" },
       kind: "DUPLICATE_PAYMENT",
     });
     return "DUPLICATE_PAYMENT";

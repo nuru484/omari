@@ -83,6 +83,8 @@ async function pendingOf(
     orderBy: { settlementStatus: "asc" },
     where: {
       businessId,
+      // What the business paid Omari is not on its way to the business.
+      purpose: { not: "PLATFORM" },
       settlementStatus: { not: "SETTLED" },
       status: "SUCCEEDED",
     },

@@ -11,6 +11,8 @@ import {
   zRequestInformation,
   zVerificationCheck,
   zSenderIdDecision,
+  zSmsCreditGrant,
+  zSmsPackInput,
   zWalletDecision,
   zWithReason,
   zExceptionFilter,
@@ -52,6 +54,7 @@ import {
 } from "./reconciliation.usecase";
 import { decideWalletChange, walletCase, walletQueue } from "./wallets.usecase";
 import { decideSenderId, senderIdQueue } from "./sender-ids.usecase";
+import { grantSmsCredits, saveSmsPack, smsPacks } from "./sms-credits.usecase";
 import {
   CONSOLE_COOKIE,
   consoleCookieOf,
@@ -222,6 +225,47 @@ export function consoleRoutes(): Router {
         accountId,
         decision,
       );
+      res.status(204).end();
+    },
+  );
+
+  // SMS credit packs, and credits given to a business (design 7.21).
+  const PLANS = access("plan.manage");
+  router.get(
+    "/console/sms-packs",
+    PLANS,
+    requireOperator,
+    async (_req, res) => {
+      res.json({ packs: await smsPacks(operatorOf(res)) });
+    },
+  );
+  router.post(
+    "/console/sms-packs",
+    PLANS,
+    requireOperator,
+    async (req, res) => {
+      const input = zSmsPackInput.parse(req.body);
+      res.status(201).json(await saveSmsPack(operatorOf(res), null, input));
+    },
+  );
+  router.put(
+    "/console/sms-packs/:id",
+    PLANS,
+    requireOperator,
+    async (req, res) => {
+      const { id } = z.strictObject({ id: zId }).parse(req.params);
+      const input = zSmsPackInput.parse(req.body);
+      res.json(await saveSmsPack(operatorOf(res), id, input));
+    },
+  );
+  router.post(
+    "/console/businesses/:businessId/sms-credits",
+    PLANS,
+    requireOperator,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      const grant = zSmsCreditGrant.parse(req.body);
+      await grantSmsCredits(operatorOf(res), businessId, grant);
       res.status(204).end();
     },
   );

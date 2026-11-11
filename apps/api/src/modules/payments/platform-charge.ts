@@ -1,0 +1,218 @@
+import {
+  AppError,
+  newToken,
+  type PayView,
+  type SmsPurchaseView,
+} from "@omari/core";
+import { randomInt } from "node:crypto";
+
+import { writeAudit } from "../../platform/audit";
+import { requireApproved, withActor } from "../../platform/authz";
+import { opsDb, type Tx } from "../../platform/db";
+import { setting } from "../../platform/settings";
+import { addCredits } from "../messaging";
+import { type AttemptStatus, payState } from "./domain/pay-state";
+
+/*
+ * What a business pays Omari itself for (design 7.21, 7.25): SMS credits
+ * now, a subscription later. It is paid on the web, by mobile money, on
+ * the same page and through the same confirmation as a sale, but into
+ * Omari's own account at the provider: it is never part of the business's
+ * takings or its payouts.
+ */
+
+interface Session {
+  personId: string;
+  via: "APP" | "WEB";
+}
+
+/**
+ * The payee a payment to Omari itself names: no business's wallet. A
+ * provider's adapter reads it as "no split, the platform's own account".
+ */
+export const PLATFORM_PAYEE = "omari_platform";
+
+/** How long a purchase waits to be paid before it lapses. */
+const OPEN_FOR_MS = 24 * 3_600_000;
+
+/** The charge a pay token opens, when it opens one: only what scopes the request. */
+export async function chargeByToken(
+  payToken: string,
+): Promise<{ businessId: string; platformChargeId: string } | null> {
+  const charge = await opsDb.platformCharge.findUnique({
+    select: { businessId: true, id: true },
+    where: { payToken },
+  });
+  return (
+    charge && { businessId: charge.businessId, platformChargeId: charge.id }
+  );
+}
+
+const stateOf = (
+  charge: { expiresAt: Date; status: "CANCELLED" | "OPEN" | "PAID" },
+  last: AttemptStatus | null,
+  now: Date,
+) =>
+  payState(
+    {
+      expiresAt: charge.expiresAt,
+      status:
+        charge.status === "OPEN"
+          ? "AWAITING_PAYMENT"
+          : charge.status === "PAID"
+            ? "COMPLETED"
+            : "CANCELLED",
+    },
+    last,
+    now,
+  );
+
+/** A charge with where its payment stands, for the payment page. */
+export async function readCharge(
+  tx: Tx,
+  platformChargeId: string,
+  now: Date = new Date(),
+): Promise<{ amount: bigint; view: PayView } | null> {
+  const charge = await tx.platformCharge.findFirst({
+    where: { id: platformChargeId },
+  });
+  if (!charge) return null;
+  const last = await tx.paymentAttempt.findFirst({
+    orderBy: { initiatedAt: "desc" },
+    select: { status: true },
+    where: { platformChargeId },
+  });
+  return {
+    amount: charge.amount,
+    view: {
+      amount: charge.amount.toString(),
+      // The money goes to Omari, and the page says so.
+      business: "Omari",
+      items: [
+        {
+          count: "1000",
+          lineTotal: charge.amount.toString(),
+          name: `${(charge.credits ?? 0).toLocaleString("en-GH")} SMS credits`,
+        },
+      ],
+      number: charge.number,
+      paused: (await setting("pay.provider_paused")) === 1,
+      purpose: "PLATFORM",
+      receiptPath: null,
+      saleTotal: charge.amount.toString(),
+      state: stateOf(charge, last?.status ?? null, now),
+    },
+  };
+}
+
+/**
+ * Marks a charge paid and gives what it bought, once, in the caller's
+ * transaction. Returns false, changing nothing, when the charge is not
+ * open any more: money that still arrives for it is for a person to look at.
+ * One started in time and confirmed after it lapsed is still taken.
+ */
+export async function completeCharge(
+  tx: Tx,
+  platformChargeId: string,
+  now: Date,
+): Promise<boolean> {
+  const claimed = await tx.platformCharge.updateMany({
+    data: { paidAt: now, status: "PAID" },
+    where: { id: platformChargeId, status: "OPEN" },
+  });
+  if (claimed.count === 0) return false;
+  const charge = await tx.platformCharge.findFirstOrThrow({
+    where: { id: platformChargeId },
+  });
+  await addCredits(tx, "PURCHASE", {
+    actorId: charge.createdBy,
+    businessId: charge.businessId,
+    credits: BigInt(charge.credits ?? 0),
+    note: `Bought, ${charge.number}`,
+    reference: charge.id,
+  });
+  return true;
+}
+
+const toView = (
+  charge: {
+    amount: bigint;
+    credits: null | number;
+    expiresAt: Date;
+    id: string;
+    number: string;
+    payToken: string;
+    status: "CANCELLED" | "OPEN" | "PAID";
+  },
+  now: Date,
+): SmsPurchaseView => ({
+  amount: charge.amount.toString(),
+  credits: charge.credits ?? 0,
+  id: charge.id,
+  number: charge.number,
+  payPath: `/pay/${charge.payToken}`,
+  state:
+    charge.status === "OPEN" && charge.expiresAt <= now
+      ? "EXPIRED"
+      : charge.status,
+});
+
+/**
+ * Starts the purchase of a pack of SMS credits (design 7.21). It makes
+ * something to pay, at the pack's price as it stands now, and answers with
+ * where to pay it: nothing is given until the payment is confirmed. The
+ * same id sent twice is one purchase.
+ */
+export const buySmsCredits = (
+  session: Session,
+  businessId: string,
+  input: { id: string; packId: string },
+): Promise<SmsPurchaseView> =>
+  withActor(session, businessId, "sms_credits.buy", async (tx, actor) => {
+    requireApproved(actor);
+    const now = new Date();
+    const again = await tx.platformCharge.findFirst({
+      where: { businessId, id: input.id },
+    });
+    if (again) return toView(again, now);
+    const pack = await tx.smsCreditPack.findFirst({
+      where: { active: true, id: input.packId },
+    });
+    if (!pack) throw new AppError("NOT_FOUND", "no such pack on sale");
+    const charge = await tx.platformCharge.create({
+      data: {
+        amount: pack.price,
+        businessId,
+        createdBy: actor.membershipId,
+        credits: pack.credits,
+        expiresAt: new Date(now.getTime() + OPEN_FOR_MS),
+        id: input.id,
+        kind: "SMS_CREDITS",
+        number: `P-${String(randomInt(1_000_000)).padStart(6, "0")}`,
+        packId: pack.id,
+        payToken: newToken(),
+      },
+    });
+    await writeAudit(tx, {
+      action: "sms_credits.purchase_started",
+      actor: { id: actor.personId, type: "PERSON" },
+      after: { amount: pack.price.toString(), credits: pack.credits },
+      realm: actor.via,
+      resource: { id: charge.id, type: "platform_charge" },
+    });
+    return toView(charge, now);
+  });
+
+/** A purchase, as it stands: for the screen that waits for it to be paid. */
+export const smsPurchase = (
+  session: Session,
+  businessId: string,
+  chargeId: string,
+): Promise<SmsPurchaseView> =>
+  withActor(session, businessId, "sms_credits.buy", async (tx) => {
+    const charge = await tx.platformCharge.findFirst({
+      where: { businessId, id: chargeId },
+    });
+    if (!charge) throw new AppError("NOT_FOUND", "no such purchase");
+    return toView(charge, new Date());
+  });

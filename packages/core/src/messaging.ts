@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { zId, zMoney } from "./schemas";
+
 /*
  * Messages a business sends its customers (design 7.20): the name they
  * come from, and later what is sent and to whom.
@@ -70,3 +72,103 @@ export const zSenderIdDecision = z
     },
   );
 export type SenderIdDecision = z.infer<typeof zSenderIdDecision>;
+
+/*
+ * SMS credits (design 7.21). One credit sends one part of one message.
+ * They are bought on the web, by mobile money, or given by Omari; a
+ * campaign sets its estimate aside when it starts. Credits are not money:
+ * they are never paid out, and never moved to another business.
+ */
+
+export const SMS_CREDIT_ENTRY_TYPES = [
+  "PURCHASE",
+  "GRANT",
+  "HOLD",
+  "RELEASE",
+  "CONSUME",
+  "REFUND",
+] as const;
+export type SmsCreditEntryType = (typeof SMS_CREDIT_ENTRY_TYPES)[number];
+
+const CREDIT_WORDS: Record<SmsCreditEntryType, string> = {
+  CONSUME: "Used by a message",
+  GRANT: "Given by Omari",
+  HOLD: "Set aside for a message to customers",
+  PURCHASE: "Bought",
+  REFUND: "Given back: the message was not sent",
+  RELEASE: "No longer set aside",
+};
+export const smsCreditWord = (type: SmsCreditEntryType): string =>
+  CREDIT_WORDS[type];
+
+/** One line of a business's SMS credit ledger. */
+export interface SmsCreditEntryView {
+  at: string;
+  /** What the business could still use once this was written: owned, less set aside. */
+  availableAfter: string;
+  credits: string;
+  id: string;
+  note: null | string;
+  type: SmsCreditEntryType;
+}
+
+/** A bundle of credits Omari sells. Price in pesewas. */
+export interface SmsPackView {
+  credits: number;
+  id: string;
+  name: string;
+  price: string;
+}
+
+/** A business's SMS credits: what it can use, what is set aside, and the latest entries. */
+export interface SmsCreditsView {
+  /** What can be used now: owned, less what is set aside. */
+  available: string;
+  /** Newest first, 50 at a time. */
+  entries: SmsCreditEntryView[];
+  /** Set aside for messages to customers that are under way. */
+  held: string;
+  next: null | string;
+  /** What can be bought. */
+  packs: SmsPackView[];
+}
+
+/** Buying a pack. `id` is made by the browser, so pressing twice buys once. */
+export const zSmsCreditPurchase = z.strictObject({ id: zId, packId: zId });
+
+/** A purchase, from the moment it is asked for to the moment it is paid. */
+export interface SmsPurchaseView {
+  /** Pesewas. */
+  amount: string;
+  credits: number;
+  id: string;
+  number: string;
+  /** Where it is paid: Omari's payment page. */
+  payPath: string;
+  state: "CANCELLED" | "EXPIRED" | "OPEN" | "PAID";
+}
+
+/** A pack as the console sets it. */
+export const zSmsPackInput = z.strictObject({
+  active: z.boolean(),
+  credits: z.number().int().min(1).max(1_000_000),
+  name: z
+    .string()
+    .transform((text) => text.replace(/\s+/g, " ").trim())
+    .pipe(z.string().min(2).max(60)),
+  position: z.number().int().min(0).max(1000),
+  price: zMoney.refine((n) => n > 0n, "Must be more than nothing"),
+});
+export type SmsPackInput = z.infer<typeof zSmsPackInput>;
+
+/** A pack as the console lists it: the ones no longer sold too. */
+export interface SmsPackRow extends SmsPackView {
+  active: boolean;
+  position: number;
+}
+
+/** A person at Omari gives a business credits, saying why. */
+export const zSmsCreditGrant = z.strictObject({
+  credits: z.number().int().min(1).max(1_000_000),
+  reason: z.string().trim().min(3).max(300),
+});

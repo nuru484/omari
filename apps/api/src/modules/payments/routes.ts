@@ -1,6 +1,7 @@
 import {
   AppError,
   zId,
+  zSmsCreditPurchase,
   zIssueFilter,
   zLateChoice,
   zPayStart,
@@ -19,6 +20,7 @@ import { personOf, requirePerson, requireStepUp } from "../identity";
 import { chooseLate, listIssues, readIssue } from "./exceptions.usecase";
 import { viewByToken, viewForBusiness } from "./pay-view.usecase";
 import { listPayouts, readPayout } from "./payouts.usecase";
+import { buySmsCredits, smsPurchase } from "./platform-charge";
 import {
   askRepayment,
   cancelRepayment,
@@ -229,6 +231,24 @@ export function paymentRoutes(): Router {
       res.json(await cancelWalletChange(personOf(res), businessId));
     },
   );
+
+  // Buying SMS credits: a payment to Omari itself (design 7.21). On the
+  // web only (A7): the phone app links nowhere to it.
+  const purchases = "/businesses/:businessId/sms-credits/purchases";
+  const BUY = access("sms_credits.buy");
+  router.post(purchases, BUY, requirePerson, async (req, res) => {
+    const { businessId } = z
+      .strictObject({ businessId: zId })
+      .parse(req.params);
+    const input = zSmsCreditPurchase.parse(req.body);
+    res.status(201).json(await buySmsCredits(personOf(res), businessId, input));
+  });
+  router.get(`${purchases}/:chargeId`, BUY, requirePerson, async (req, res) => {
+    const { businessId, chargeId } = z
+      .strictObject({ businessId: zId, chargeId: zId })
+      .parse(req.params);
+    res.json(await smsPurchase(personOf(res), businessId, chargeId));
+  });
 
   return router;
 }

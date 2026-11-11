@@ -10,6 +10,7 @@ import { type Tx, withTenant } from "../../platform/db";
 import { setting } from "../../platform/settings";
 import { type PayableSale, payableSale, saleByPayToken } from "../sales";
 import { payState } from "./domain/pay-state";
+import { chargeByToken, readCharge } from "./platform-charge";
 import { readRepayment, repaymentByToken } from "./repayment-link";
 
 /** A sale that takes a digital payment, with where its payment stands. */
@@ -56,8 +57,12 @@ export async function readPayment(
   };
 }
 
-/** What a pay token opens: a sale waiting to be paid, or a link for what a customer owes. */
+/**
+ * What a pay token opens: a sale waiting to be paid, a link for what a
+ * customer owes, or something the business itself pays Omari for.
+ */
 export type PayTarget =
+  | { businessId: string; platformChargeId: string }
   | { businessId: string; repaymentId: string }
   | { businessId: string; saleId: string };
 
@@ -70,8 +75,10 @@ export async function scopeOfToken(payToken: string): Promise<PayTarget> {
   const sale = await saleByPayToken(payToken);
   if (sale) return sale;
   const repayment = await repaymentByToken(payToken);
-  if (!repayment) throw new AppError("NOT_FOUND", "unknown pay token");
-  return repayment;
+  if (repayment) return repayment;
+  const charge = await chargeByToken(payToken);
+  if (!charge) throw new AppError("NOT_FOUND", "unknown pay token");
+  return charge;
 }
 
 /** What is to be paid, whichever it is, with where its payment stands. */
@@ -79,6 +86,7 @@ export interface Payable {
   amount: bigint;
   business: string;
   number: string;
+  platformChargeId: null | string;
   repaymentId: null | string;
   saleId: null | string;
   tenderId: null | string;
@@ -97,7 +105,23 @@ export async function readPayable(
         amount: found.amount,
         business: found.view.business,
         number: found.view.number,
+        platformChargeId: null,
         repaymentId: target.repaymentId,
+        saleId: null,
+        tenderId: null,
+        view: found.view,
+      }
+    );
+  }
+  if ("platformChargeId" in target) {
+    const found = await readCharge(tx, target.platformChargeId, now);
+    return (
+      found && {
+        amount: found.amount,
+        business: found.view.business,
+        number: found.view.number,
+        platformChargeId: target.platformChargeId,
+        repaymentId: null,
         saleId: null,
         tenderId: null,
         view: found.view,
@@ -110,6 +134,7 @@ export async function readPayable(
       amount: payment.sale.tender.amount,
       business: payment.sale.business,
       number: payment.view.number,
+      platformChargeId: null,
       repaymentId: null,
       saleId: target.saleId,
       tenderId: payment.sale.tender.id,

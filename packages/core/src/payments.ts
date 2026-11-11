@@ -84,7 +84,7 @@ export interface PayView {
    */
   paused: boolean;
   /** A sale, or what a customer owes the business (design 7.17). */
-  purpose: "CREDIT_REPAYMENT" | "SALE";
+  purpose: "CREDIT_REPAYMENT" | "PLATFORM" | "SALE";
   /** Once paid: the path of the sale's receipt. */
   receiptPath: null | string;
   /** The whole sale in pesewas, when some of it was paid another way. */

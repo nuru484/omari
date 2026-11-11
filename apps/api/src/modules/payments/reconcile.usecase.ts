@@ -479,6 +479,8 @@ class Run {
       where: {
         confirmedAt: { lt: new Date(this.now.getTime() - days * DAY_MS) },
         provider: this.provider.key,
+        // A payment to Omari itself is never paid out to the business.
+        purpose: { not: "PLATFORM" },
         settlementStatus: "UNSETTLED",
         status: "SUCCEEDED",
         ...(this.only ? { businessId: this.only.businessId } : {}),

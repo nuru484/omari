@@ -1592,6 +1592,8 @@ model PaymentAttempt {
   purpose          PaymentPurpose       @default(SALE)
   /// The repayment link it pays, for a payment of what a customer owes.
   repaymentId      String?              @map("repayment_id") @db.Uuid
+  /// What the business is paying Omari for, for a payment to Omari itself.
+  platformChargeId String?              @map("platform_charge_id") @db.Uuid
   tenderId         String?              @map("tender_id") @db.Uuid
   provider         String               @db.VarChar(20)
   /// omr_<attempt id>: sent to the provider, never sent twice.
@@ -1638,6 +1640,7 @@ model PaymentAttempt {
 
   tender            SaleTender?        @relation(fields: [businessId, tenderId], references: [businessId, id], onDelete: Restrict)
   repayment         CreditRepayment?   @relation(fields: [businessId, repaymentId], references: [businessId, id], onDelete: Restrict)
+  platformCharge    PlatformCharge?    @relation(fields: [businessId, platformChargeId], references: [businessId, id], onDelete: Restrict)
   exceptions        PaymentException[]
   refunds           PaymentRefund[]
   settlementItem    SettlementItem?
@@ -1947,6 +1950,8 @@ model PaymentRefund {
 enum PaymentPurpose {
   SALE
   CREDIT_REPAYMENT
+  /// The business pays Omari itself, for SMS credits (design 7.21).
+  PLATFORM
 }
 
 enum RepaymentStatus {
@@ -2379,4 +2384,105 @@ model SenderId {
   @@id([businessId, id])
   @@index([status, requestedAt])
   @@map("sender_id")
+}
+
+enum SmsCreditEntryType {
+  /// Bought, through a payment to Omari.
+  PURCHASE
+  /// Given: a plan's allowance, or by a person at Omari.
+  GRANT
+  /// Set aside for a campaign that is starting.
+  HOLD
+  /// What a campaign set aside and did not use.
+  RELEASE
+  /// Used by a message a provider accepted.
+  CONSUME
+  /// Given back for a message that was charged and then not sent.
+  REFUND
+}
+
+/// A business's SMS credits (design 7.21): what it owns, and how much of
+/// that is set aside for campaigns under way. One credit sends one part of
+/// one message. Never below nothing, and never more held than owned (INV-14).
+model SmsCreditAccount {
+  businessId String   @id @map("business_id") @db.Uuid
+  balance    BigInt   @default(0)
+  held       BigInt   @default(0)
+  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("sms_credit_account")
+}
+
+/// One line of a business's SMS credit ledger. Only ever added.
+model SmsCreditEntry {
+  businessId   String             @map("business_id") @db.Uuid
+  id           String             @db.Uuid
+  type         SmsCreditEntryType
+  credits      BigInt
+  /// What caused it: the charge, the campaign or the message. One entry of
+  /// a type a reference, so nothing is counted twice.
+  reference    String?            @db.VarChar(80)
+  note         String?            @db.VarChar(300)
+  /// The member or operator who caused it, where a person did.
+  actorId      String?            @map("actor_id") @db.Uuid
+  /// What the account stood at once this was written.
+  balanceAfter BigInt             @map("balance_after")
+  heldAfter    BigInt             @map("held_after")
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@id([businessId, id])
+  @@index([businessId, createdAt])
+  @@map("sms_credit_entry")
+}
+
+/// A bundle of SMS credits Omari sells. The platform's, the same for every
+/// business; set in the console.
+model SmsCreditPack {
+  id        String   @id @db.Uuid
+  name      String   @db.VarChar(60)
+  credits   Int
+  /// Pesewas.
+  price     BigInt
+  active    Boolean  @default(true)
+  position  Int      @default(0)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("sms_credit_pack")
+}
+
+enum PlatformChargeKind {
+  SMS_CREDITS
+}
+
+enum PlatformChargeStatus {
+  OPEN
+  PAID
+  CANCELLED
+}
+
+/// Something a business pays Omari itself for (design 7.21, 7.25): paid on
+/// the web, by mobile money, into Omari's own account at the provider.
+model PlatformCharge {
+  businessId String               @map("business_id") @db.Uuid
+  id         String               @db.Uuid
+  kind       PlatformChargeKind
+  /// P and six digits, to say which one over the phone.
+  number     String               @db.VarChar(12)
+  /// Pesewas.
+  amount     BigInt
+  status     PlatformChargeStatus @default(OPEN)
+  payToken   String               @unique @map("pay_token") @db.VarChar(22)
+  /// For SMS credits: the pack bought and the credits it gives.
+  packId     String?              @map("pack_id") @db.Uuid
+  credits    Int?
+  createdBy  String               @map("created_by") @db.Uuid
+  createdAt  DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt  DateTime             @map("expires_at") @db.Timestamptz(6)
+  paidAt     DateTime?            @map("paid_at") @db.Timestamptz(6)
+
+  attempts PaymentAttempt[]
+
+  @@id([businessId, id])
+  @@index([businessId, createdAt])
+  @@map("platform_charge")
 }

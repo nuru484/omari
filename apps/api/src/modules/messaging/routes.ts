@@ -6,6 +6,7 @@ import { z } from "zod";
 import { access } from "../../platform/access";
 import { env } from "../../platform/config";
 import { personOf, requirePerson } from "../identity";
+import { creditsOf } from "./credits.usecase";
 import { requestSenderId, senderIdOf } from "./sender-id.usecase";
 import { readDeliveryReport, recordDeliveryReport } from "./sms.usecase";
 
@@ -39,6 +40,20 @@ export function messagingRoutes(): Router {
         readDeliveryReport(provider, req.body),
       );
       res.json({ matched });
+    },
+  );
+
+  // A business's SMS credits (design 7.21).
+  router.get(
+    "/businesses/:businessId/sms-credits",
+    access("campaign.manage"),
+    requirePerson,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      const { after } = z
+        .strictObject({ after: zId.optional() })
+        .parse(req.query);
+      res.json(await creditsOf(personOf(res), businessId, after));
     },
   );
 
