@@ -518,10 +518,10 @@ Deferred from earlier phases. None of it starts until the owner says the project
 ### 9.1 Hardening
 - [ ] Load test at design 1.4's burst numbers on staging
 - [ ] Security review of auth, tenancy, payment and upload paths. Fix findings
-- [ ] Dependency audit, secret scan, least-privilege review of database roles
+- [x] Dependency audit, secret scan, least-privilege review of database roles. 11 Nov 2026: `npm audit` finds nothing high or critical; its 14 moderate findings are in development and build tooling (eslint's `minimatch` and `glob`, Expo's command line), none in what the API or web serve. No secret in a tracked file or anywhere in the history (keys, private keys, database addresses with passwords); only the three `.env.example` files are tracked. Production now refuses to start on the example `AUTH_SECRET` or field key (`platform/config.test.ts`). Neither `omari_app` nor `omari_ops` may update or delete the audit trail, stock movements, the SMS ledger, consent events or sale lines; their updates to sales and payment attempts are the column-limited state changes the triggers guard, and only `omari_ops` bypasses row-level security. The audit runs in CI once CI exists (9.0)
 - [ ] Rate limits reviewed against real flows
 - [ ] All monitors and alerts in design 13.2 firing in a staged test
-- [ ] Sentry and logs verified free of phone numbers, tokens and Ghana Card data
+- [x] Sentry and logs verified free of phone numbers, tokens and Ghana Card data. Logged fields named password, otp, phone, msisdn, token or pin are redacted at the top level and one down; a logged error's message and stack, and every event sent to Sentry, have Ghana numbers, Ghana Card numbers and tokens taken out, because a database error quotes the values of the call that failed (`platform/logging.ts`, `logging.test.ts`). Ids stay, so a report can be followed. The log SMS gateway prints numbers and codes on a developer's machine only: production refuses it
 
 ### 9.2 Recovery
 - [ ] Backup restored to a clean environment, timed and recorded

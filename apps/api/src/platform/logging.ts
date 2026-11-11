@@ -7,7 +7,38 @@ import { pino } from "pino";
 
 import { env } from "./config";
 
-Sentry.init({ dsn: env.SENTRY_DSN });
+// A Ghana number, local or international; a Ghana Card number; and a
+// token: 22 or more letters and digits with at least one of each, so
+// words such as an error's class name, and ids, are left alone.
+const PHONE = /(?:\+?233|\b0)\d{9}\b/g;
+const CARD = /\bGHA-?\d{9}-?\d\b/gi;
+const TOKEN = /\b(?=\w*\d)(?=\w*[A-Za-z])\w{22,}\b/g;
+
+/** Text with phone numbers, Ghana Card numbers and tokens taken out. */
+export const scrub = (text: string): string =>
+  text
+    .replace(CARD, "[card]")
+    .replace(PHONE, "[phone]")
+    .replace(TOKEN, "[token]");
+
+const scrubDeep = (value: unknown): unknown => {
+  if (typeof value === "string") return scrub(value);
+  if (Array.isArray(value)) return value.map(scrubDeep);
+  if (value && typeof value === "object")
+    return Object.fromEntries(
+      Object.entries(value).map(([key, inner]) => [key, scrubDeep(inner)]),
+    );
+  return value;
+};
+
+/** An error as it is logged: its own words and stack, scrubbed. */
+export const serializeError = (error: Error): unknown =>
+  scrubDeep(pino.stdSerializers.err(error));
+
+/** What goes to the error tracker, scrubbed the same way. */
+export const scrubEvent = <T>(event: T): T => scrubDeep(event) as T;
+
+Sentry.init({ beforeSend: scrubEvent, dsn: env.SENTRY_DSN });
 
 interface Context {
   ip?: string | undefined;
@@ -27,7 +58,13 @@ export const logger = pino({
     const context = store.getStore();
     return context ? { requestId: context.requestId } : {};
   },
-  redact: ["*.password", "*.otp", "*.phone", "*.token", "*.pin"],
+  redact: [
+    ...["password", "otp", "phone", "msisdn", "token", "pin"].flatMap((key) => [
+      key,
+      `*.${key}`,
+    ]),
+  ],
+  serializers: { err: serializeError },
 });
 
 /** A failure someone must look at: logged and sent to Sentry. */

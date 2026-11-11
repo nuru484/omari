@@ -7,6 +7,10 @@ const optional = <T extends z.ZodType>(schema: T) =>
     schema.optional(),
   );
 
+// The secrets .env.example hands every developer: never production's.
+const EXAMPLE_AUTH_SECRET = "auth-secret-local-development-only-0000";
+const EXAMPLE_FIELD_KEY = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
+
 const Env = z.object({
   /** Arkesel's API key: the second SMS provider, or the only one. */
   ARKESEL_API_KEY: optional(z.string().min(8)),
@@ -85,12 +89,20 @@ const Env = z.object({
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
 });
 
-export const env = Env.refine(
+/** The environment's rules, production's own among them. */
+export const zEnv = Env.refine(
   (value) =>
     value.NODE_ENV !== "production" ||
     value.MEMORY_PROVIDER_SECRET === undefined,
   "The memory provider confirms payments nobody made: never set MEMORY_PROVIDER_SECRET in production",
 )
+  .refine(
+    (value) =>
+      value.NODE_ENV !== "production" ||
+      (value.AUTH_SECRET !== EXAMPLE_AUTH_SECRET &&
+        value.FIELD_ENCRYPTION_KEY !== EXAMPLE_FIELD_KEY),
+    "AUTH_SECRET or FIELD_ENCRYPTION_KEY is the example from .env.example, which anyone can read: make your own",
+  )
   .refine(
     (value) => value.NODE_ENV !== "production" || value.SMS_PROVIDER !== "log",
     "Production sends real text messages: set SMS_PROVIDER to frog, arkesel or failover",
@@ -110,5 +122,6 @@ export const env = Env.refine(
       log: true,
     };
     return needs[value.SMS_PROVIDER];
-  }, "SMS_PROVIDER names a provider whose key is not set (FROG_API_KEY and FROG_USERNAME, ARKESEL_API_KEY)")
-  .parse(process.env);
+  }, "SMS_PROVIDER names a provider whose key is not set (FROG_API_KEY and FROG_USERNAME, ARKESEL_API_KEY)");
+
+export const env = zEnv.parse(process.env);
