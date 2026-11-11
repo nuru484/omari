@@ -357,4 +357,8 @@
     max-inline-size: none;
     border: 0;
   }
+  /* A report takes the width of the page. */
+  [data-print-area="page"] {
+    inline-size: 100%;
+  }
 }

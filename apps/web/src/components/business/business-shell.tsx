@@ -81,6 +81,7 @@ const TABS: { href: string; label: string; permission: Permission }[] = [
   { href: "products", label: "Products", permission: "business.view" },
   { href: "stock", label: "Stock", permission: "stock.view" },
   { href: "sales", label: "Sales", permission: "sale.view_own" },
+  { href: "reports", label: "Reports", permission: "report.view_operational" },
   { href: "customers", label: "Customers", permission: "customer.view" },
   { href: "messages", label: "Messages", permission: "campaign.manage" },
   { href: "expenses", label: "Expenses", permission: "expense.record" },
@@ -149,7 +150,7 @@ export function BusinessShell({
   const base = `/app/b/${businessId}`;
   return (
     <main className="mx-auto grid w-full max-w-6xl gap-5 px-4 py-6">
-      <div className="grid gap-1">
+      <div className="grid gap-1 print:hidden">
         <p className="type-eyebrow">
           <Link href="/app" className="underline underline-offset-4">
             Your businesses
@@ -167,11 +168,12 @@ export function BusinessShell({
       </div>
       <nav
         aria-label={me.name}
-        className="flex flex-wrap gap-x-5 gap-y-2 border-b"
+        className="flex flex-wrap gap-x-5 gap-y-2 border-b print:hidden"
       >
         {tabsFor(me).map((tab) => {
           const href = `${base}/${tab.href}`;
-          const current = pathname === href;
+          // A page under a tab, such as one report, keeps its tab marked.
+          const current = pathname === href || pathname.startsWith(`${href}/`);
           return (
             <Link
               key={tab.href}
