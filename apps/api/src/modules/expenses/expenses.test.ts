@@ -357,6 +357,16 @@ describe("who may record expenses", () => {
       })
       .expect(404);
     await manager.as.get(`${shop.path}/expenses/${there.id}`).expect(200);
+    // Recording under the id of another branch's expense shows nothing of it.
+    const taken = await manager.as.post(
+      `${shop.path}/expenses`,
+      await expenseOf(shop, { branchId: second.id, id: first?.id }),
+    );
+    expect(taken.status).toBe(404);
+    expect(JSON.stringify(taken.body)).not.toContain("Shop rent");
+    await manager.as
+      .get(`${shop.path}/expenses?after=${first?.id ?? ""}`)
+      .expect(200);
 
     const other = await shopWithOwner(app);
     await other.owner.as.get(`${shop.path}/expenses`).expect(404);

@@ -301,11 +301,17 @@ export async function recordExpense(
       async (tx, actor) => {
         requireApproved(actor);
         await withDefaults(tx, businessId);
+        // The same id again is the same expense, for whoever may see it:
+        // an id that is another branch's answers as if there were none.
         const already = await tx.expense.findFirst({
           include: WITH,
-          where: { businessId, id: input.id },
+          where: { businessId, id: input.id, ...within(actor) },
         });
         if (already) return viewOf(tx, businessId, already);
+        const taken = await tx.expense.count({
+          where: { businessId, id: input.id },
+        });
+        if (taken > 0) throw new AppError("NOT_FOUND", "no such expense");
         await checked(tx, actor, input, null);
         const row = await tx.expense.create({
           data: {
@@ -387,7 +393,7 @@ export const listExpenses = (
     const last = filter.after
       ? await tx.expense.findFirst({
           select: { id: true, spentOn: true },
-          where: { businessId, id: filter.after },
+          where: { businessId, id: filter.after, ...within(actor) },
         })
       : null;
     const rows = await tx.expense.findMany({
