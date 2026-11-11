@@ -112,6 +112,13 @@ export default function Stock() {
         }}
       />
       <Row
+        title="Stocktakes"
+        detail="Count the shelf against the book"
+        onPress={() => {
+          router.push("/manage/stocktakes");
+        }}
+      />
+      <Row
         title="Expiry"
         detail="What is past its date, or close to it"
         onPress={() => {

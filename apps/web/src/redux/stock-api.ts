@@ -7,6 +7,8 @@ import type {
   ReceiptRow,
   ReceiptView,
   StockRow,
+  StocktakeRow,
+  StocktakeView,
   TransferRow,
   TransferView,
 } from "@omari/core";
@@ -14,7 +16,14 @@ import type {
 import { apiSlice } from "./api-slice";
 
 const tagged = apiSlice.enhanceEndpoints({
-  addTagTypes: ["Stock", "Movements", "Receipts", "Batches", "Transfers"],
+  addTagTypes: [
+    "Stock",
+    "Movements",
+    "Receipts",
+    "Batches",
+    "Transfers",
+    "Stocktakes",
+  ],
 });
 
 const at = (businessId: string, rest: string) =>
@@ -102,6 +111,55 @@ export const stockApi = tagged.injectEndpoints({
         body: { lines },
         method: "POST",
         url: at(businessId, `/transfers/${transferId}/receive`),
+      }),
+    }),
+    cancelStocktake: build.mutation<
+      StocktakeView,
+      { businessId: string; reason: string; stocktakeId: string }
+    >({
+      invalidatesTags: ["Stocktakes"],
+      query: ({ businessId, reason, stocktakeId }) => ({
+        body: { reason },
+        method: "POST",
+        url: at(businessId, `/stocktakes/${stocktakeId}/cancel`),
+      }),
+    }),
+    postStocktake: build.mutation<
+      StocktakeView,
+      { businessId: string; stocktakeId: string }
+    >({
+      invalidatesTags: ["Stocktakes", "Stock", "Movements", "Batches"],
+      query: ({ businessId, stocktakeId }) => ({
+        body: {},
+        method: "POST",
+        url: at(businessId, `/stocktakes/${stocktakeId}/post`),
+      }),
+    }),
+    stocktake: build.query<
+      StocktakeView,
+      { businessId: string; stocktakeId: string }
+    >({
+      providesTags: ["Stocktakes"],
+      query: ({ businessId, stocktakeId }) =>
+        at(businessId, `/stocktakes/${stocktakeId}`),
+    }),
+    stocktakes: build.query<
+      { next: null | string; stocktakes: StocktakeRow[] },
+      { after?: string; branchId?: string; businessId: string; status?: string }
+    >({
+      providesTags: ["Stocktakes"],
+      query: ({ businessId, ...filter }) =>
+        at(businessId, `/stocktakes${query(filter)}`),
+    }),
+    submitStocktake: build.mutation<
+      StocktakeView,
+      { businessId: string; stocktakeId: string }
+    >({
+      invalidatesTags: ["Stocktakes"],
+      query: ({ businessId, stocktakeId }) => ({
+        body: {},
+        method: "POST",
+        url: at(businessId, `/stocktakes/${stocktakeId}/submit`),
       }),
     }),
     transfer: build.query<
@@ -236,6 +294,11 @@ export const stockApi = tagged.injectEndpoints({
 
 export const {
   useAdjustStockMutation,
+  useCancelStocktakeMutation,
+  usePostStocktakeMutation,
+  useStocktakeQuery,
+  useStocktakesQuery,
+  useSubmitStocktakeMutation,
   useCancelTransferMutation,
   useReceiveTransferMutation,
   useTransferQuery,

@@ -395,6 +395,9 @@ export function StockOverview({ me }: { me: MembershipView }) {
           <ButtonLink variant="outline" href={`${base}/transfers`}>
             Transfers
           </ButtonLink>
+          <ButtonLink variant="outline" href={`${base}/stocktakes`}>
+            Stocktakes
+          </ButtonLink>
           <ButtonLink variant="outline" href={`${base}/expiry`}>
             Expiry
           </ButtonLink>

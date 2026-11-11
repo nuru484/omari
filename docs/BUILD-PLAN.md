@@ -363,12 +363,12 @@ Where the exit criteria stand (10 Nov 2026): importing 2,000 products takes a fe
 - [x] Manager cancel of a sent transfer. Calling it back puts the stock into the source branch's count again, once, with a reason, audited, and only while it is still on its way (`stock/transfers.test.ts`)
 
 ### 5.3 Stocktakes
-- [ ] `stocktake`, lines, blind count, whole or by category, barcode counting
-- [ ] Counts stored locally, posted online
-- [ ] Book captured at moment of count, trading continues
-- [ ] Review of variances and posting by Manager
-- [ ] `LATE_AFTER_STOCKTAKE` flag. S19 passes
-- [ ] Variance report, linked to recipes when an ingredient is affected
+- [~] `stocktake`, lines, blind count, whole or by category, barcode counting. A count covers a branch, the whole of it or the categories named, and one is open at a branch at a time. States are COUNTING, IN_REVIEW, POSTED and CANCELLED; a database trigger keeps the ends final and a closed count's lines fixed. Whoever counts is never given the book or the differences, by the API as well as the screens. A product that keeps batches is counted batch by batch. On the phone (Stock, Stocktakes; UI-SPEC items 177 to 179) an item is found by scanning or by name and counted in each way it is packed, and counting it again adds to the count or replaces it. Open: the phone walk **(owner walks)**
+- [~] Counts stored locally, posted online. Each count is kept in the phone's store the moment it is made and sent when there is a network; the same counts sent twice change nothing, and the later look at the shelf stands. Starting a count, and opening one on a phone for the first time, need the network once (that is when the phone learns which batches the branch holds, the first 200). Counts go by their own call, not as the `stocktake.count` push operation design 7.10 names: the book is read as of each count's own time, so the order counts and sales arrive in does not matter. Open: the phone walk **(owner walks)**
+- [x] Book captured at moment of count, trading continues. The book for a line is what the branch holds now less everything that has moved since the line was counted, read again until the count is posted: a sale made before the count that arrives before posting moves it, with no flag. A count's time is never taken as later than now nor earlier than its stocktake began
+- [~] Review of variances and posting by Manager. Someone who may post sees each count against the book, the largest differences at cost first, with what was found short and over in all; posting writes each difference as a `STOCKTAKE` movement, into the batch where one was counted, once. What was not counted is left as it is. Posting a count one counted alone is allowed and says so. A count can be cancelled with a reason, by whoever counts while it is being counted and by a manager once it waits for review; in review only a manager can change a count. Web: Stock, Stocktakes, the register and the record with post, cancel and send for review (item 182), walked at 1440, 1024, 768, 390 and 344 (11 Nov 2026). Phone: items 180 and 181. Open: the phone walk **(owner walks)**
+- [x] `LATE_AFTER_STOCKTAKE` flag. S19 passes (`stock/stocktakes.test.ts`). A sale dated before a posted count of the item applies and is flagged; the web's sale record explains it and points to Stock to adjust (item 183)
+- [~] Variance report, linked to recipes when an ingredient is affected. The stocktake's record is the report: every count, its book, difference and worth at cost. Open: the link to the recipes that use an ingredient, with 5.4
 
 ### 5.4 Recipes
 - [ ] `RECIPE` kind, `recipe`, `recipe_version`, `recipe_component`

@@ -181,6 +181,26 @@ export function SaleRecord({
                     <li key={flag}>{flagWord(flag)}</li>
                   ))}
                 </ul>
+                {sale.flags.includes("LATE_AFTER_STOCKTAKE") ? (
+                  <div className="mt-2 grid gap-2">
+                    <p>
+                      The count had already seen these goods gone, so the book
+                      now has them gone twice. If the shelf holds more than the
+                      book says, put the book right with an adjustment.
+                    </p>
+                    {can(me.role, "stock.adjust") ? (
+                      <div>
+                        <ButtonLink
+                          variant="outline"
+                          size="sm"
+                          href={`/app/b/${businessId}/stock`}
+                        >
+                          Open Stock to adjust it
+                        </ButtonLink>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
               </AlertDescription>
             </Alert>
           ) : null}

@@ -614,3 +614,48 @@ export interface StocktakeView extends StocktakeRow {
    */
   summary?: { differ: number; down: string; matched: number; up: string };
 }
+
+const unsigned = (wire: string) =>
+  wire.startsWith("-") ? wire.slice(1) : wire;
+
+/** "2 piece short", "3 piece over" or "Matches the book": a count against the book. */
+export function stocktakeDifference(
+  line: Pick<StocktakeLineView, "baseUnit" | "figures">,
+): string {
+  const variance = line.figures?.variance ?? "0";
+  return variance === "0"
+    ? "Matches the book"
+    : `${Quantity.format(Quantity.fromWire(unsigned(variance)))} ${line.baseUnit} ${
+        variance.startsWith("-") ? "short" : "over"
+      }`;
+}
+
+/** What a difference is worth at cost, as "GHS 6.00"; empty where it matches or no cost is known. */
+export function stocktakeWorth(
+  line: Pick<StocktakeLineView, "figures">,
+): string {
+  const value = line.figures?.value;
+  return !value || line.figures?.variance === "0"
+    ? ""
+    : Money.format(Money.fromWire(unsigned(value)));
+}
+
+/** What a count found, in a sentence or two. */
+export function stocktakeFound(
+  summary: NonNullable<StocktakeView["summary"]>,
+): string {
+  const counts = (n: number) => `${String(n)} ${n === 1 ? "count" : "counts"}`;
+  if (summary.differ === 0)
+    return `All ${counts(summary.matched)} match the book.`;
+  const worth = [
+    summary.down === "0"
+      ? null
+      : `${Money.format(Money.fromWire(summary.down))} short`,
+    summary.up === "0"
+      ? null
+      : `${Money.format(Money.fromWire(summary.up))} over`,
+  ].filter(Boolean);
+  return `${counts(summary.differ)} ${summary.differ === 1 ? "differs" : "differ"} from the book${
+    worth.length > 0 ? `, at cost ${worth.join(" and ")}` : ""
+  }. ${counts(summary.matched)} ${summary.matched === 1 ? "matches" : "match"}.`;
+}

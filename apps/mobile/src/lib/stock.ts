@@ -13,6 +13,9 @@ import {
   Quantity,
   type ReceiptView,
   type StockRow,
+  type StocktakeRow,
+  type StocktakeStatus,
+  type StocktakeView,
 } from "@omari/core";
 
 import type { Session } from "./session";
@@ -246,6 +249,76 @@ export function createStock(session: Pick<Session, "request">) {
         "GET",
         at(businessId, `/transfers${query(filter)}`),
       )) as { next: null | string; transfers: TransferRow[] },
+    /** Ends a count without posting it. */
+    cancelStocktake: async (
+      businessId: string,
+      stocktakeId: string,
+      reason: string,
+    ) =>
+      (await session.request(
+        "POST",
+        at(businessId, `/stocktakes/${stocktakeId}/cancel`),
+        { reason },
+      )) as StocktakeView,
+    /** Sends what the phone counted. Sent twice, it changes nothing. */
+    countStocktake: async (
+      businessId: string,
+      stocktakeId: string,
+      counts: readonly {
+        batchId: null | string;
+        counted: string;
+        countedAt: string;
+        variantId: string;
+      }[],
+    ) =>
+      (await session.request(
+        "PUT",
+        at(businessId, `/stocktakes/${stocktakeId}/counts`),
+        { counts },
+      )) as StocktakeView,
+    /** A manager posts the differences into stock. */
+    postStocktake: async (businessId: string, stocktakeId: string) =>
+      (await session.request(
+        "POST",
+        at(businessId, `/stocktakes/${stocktakeId}/post`),
+        {},
+      )) as StocktakeView,
+    /** Starts a count at a branch. `id` is made once per form. */
+    startStocktake: async (
+      businessId: string,
+      input: {
+        branchId: string;
+        categoryIds: string[];
+        id: string;
+        note: null | string;
+      },
+    ) =>
+      (await session.request(
+        "POST",
+        at(businessId, "/stocktakes"),
+        input,
+      )) as StocktakeView,
+    stocktake: async (businessId: string, stocktakeId: string) =>
+      (await session.request(
+        "GET",
+        at(businessId, `/stocktakes/${stocktakeId}`),
+      )) as StocktakeView,
+    /** A branch's stocktakes, newest first. */
+    stocktakes: async (
+      businessId: string,
+      filter: { after?: string; branchId: string; status?: StocktakeStatus },
+    ) =>
+      (await session.request(
+        "GET",
+        at(businessId, `/stocktakes${query(filter)}`),
+      )) as { next: null | string; stocktakes: StocktakeRow[] },
+    /** Counting is done: it goes to a manager. */
+    submitStocktake: async (businessId: string, stocktakeId: string) =>
+      (await session.request(
+        "POST",
+        at(businessId, `/stocktakes/${stocktakeId}/submit`),
+        {},
+      )) as StocktakeView,
     /** Takes expired stock of one batch off the book. `id` is made once per try. */
     writeOff: async (
       businessId: string,
