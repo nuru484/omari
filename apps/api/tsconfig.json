@@ -9,6 +9,7 @@
     "scripts/review.ts",
     "scripts/seed.ts",
     "scripts/ussd.ts",
+    "scripts/rollups.ts",
     "generated",
     "prisma.config.ts",
     "vitest.config.ts"

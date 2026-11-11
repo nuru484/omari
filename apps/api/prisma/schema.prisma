@@ -2730,3 +2730,107 @@ model TaxRule {
   @@index([businessId, categoryId, effectiveFrom])
   @@map("tax_rule")
 }
+
+/// A day of a branch whose figures have changed since its rollups were
+/// worked out (design 5.5). Sales arrive late from phones that were
+/// offline, so nothing is counted up as it happens: the day is marked,
+/// and a job works the whole day out again from its sales.
+model RollupDirty {
+  businessId   String   @map("business_id") @db.Uuid
+  branchId     String   @map("branch_id") @db.Uuid
+  businessDate DateTime @map("business_date") @db.Date
+  markedAt     DateTime @default(now()) @map("marked_at") @db.Timestamptz(6)
+
+  @@id([businessId, branchId, businessDate])
+  @@index([markedAt])
+  @@map("rollup_dirty")
+}
+
+/// A branch's day at a glance, worked out from its sales, returns and
+/// expenses (design 5.5). Amounts in pesewas. Reports read these.
+model DailyBranchRollup {
+  businessId   String   @map("business_id") @db.Uuid
+  branchId     String   @map("branch_id") @db.Uuid
+  businessDate DateTime @map("business_date") @db.Date
+  /// Completed sales counted on this day, and what they came to.
+  sales        Int
+  total        BigInt
+  discount     BigInt
+  tax          BigInt
+  /// What was paid, by what stands behind it: confirmed by the provider,
+  /// the shop's own word (cash, an outside transfer), or put on credit.
+  verified     BigInt
+  reported     BigInt
+  credit       BigInt
+  /// What was sold with its products named: the rest was amounts alone.
+  detailed     BigInt
+  /// What the goods sold cost, where the cost is known, and what those
+  /// lines sold for: the rest has no cost on record.
+  cost         BigInt
+  costed       BigInt
+  /// Sales a person should look at.
+  flagged      Int
+  /// Returns made on this day, whenever their sales were.
+  returns      Int
+  returned     BigInt
+  returnedTax  BigInt   @map("returned_tax")
+  expenses     BigInt
+  expenseCount Int      @map("expense_count")
+  computedAt   DateTime @default(now()) @map("computed_at") @db.Timestamptz(6)
+
+  @@id([businessId, branchId, businessDate])
+  @@index([businessId, businessDate])
+  @@map("daily_branch_rollup")
+}
+
+/// What one item did at a branch on a day. Quantities in thousandths of
+/// its base unit.
+model DailyProductRollup {
+  businessId       String   @map("business_id") @db.Uuid
+  branchId         String   @map("branch_id") @db.Uuid
+  businessDate     DateTime @map("business_date") @db.Date
+  variantId        String   @map("variant_id") @db.Uuid
+  quantity         BigInt
+  revenue          BigInt
+  discount         BigInt
+  cost             BigInt
+  costed           BigInt
+  returnedQuantity BigInt   @map("returned_quantity")
+  returnedAmount   BigInt   @map("returned_amount")
+
+  @@id([businessId, branchId, businessDate, variantId])
+  @@index([businessId, businessDate, variantId])
+  @@map("daily_product_rollup")
+}
+
+/// What one member sold and took back at a branch on a day. A sale nobody
+/// at the counter made, one a customer started, is under the nil id.
+model DailyStaffRollup {
+  businessId   String   @map("business_id") @db.Uuid
+  branchId     String   @map("branch_id") @db.Uuid
+  businessDate DateTime @map("business_date") @db.Date
+  membershipId String   @map("membership_id") @db.Uuid
+  sales        Int
+  total        BigInt
+  discount     BigInt
+  returns      Int
+  returned     BigInt
+
+  @@id([businessId, branchId, businessDate, membershipId])
+  @@map("daily_staff_rollup")
+}
+
+/// What was paid at a branch on a day, by way of paying and what stands
+/// behind it.
+model DailyTenderRollup {
+  businessId    String        @map("business_id") @db.Uuid
+  branchId      String        @map("branch_id") @db.Uuid
+  businessDate  DateTime      @map("business_date") @db.Date
+  method        TenderMethod
+  evidenceClass EvidenceClass @map("evidence_class")
+  count         Int
+  amount        BigInt
+
+  @@id([businessId, branchId, businessDate, method, evidenceClass])
+  @@map("daily_tender_rollup")
+}

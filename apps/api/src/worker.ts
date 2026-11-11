@@ -12,6 +12,12 @@ import {
 } from "./modules/payments";
 import { checkCredit } from "./modules/customers";
 import { sendCampaigns, sendQueuedSms } from "./modules/messaging";
+import {
+  checkRollups,
+  dirtyFromEvent,
+  recomputeRollups,
+  ROLLUP_EVENTS,
+} from "./modules/reports";
 import { checkLedger } from "./modules/stock";
 import { dispatchUssdCharges } from "./modules/ussd";
 import { appDb, opsDb } from "./platform/db";
@@ -23,7 +29,7 @@ import {
   writeSchedules,
 } from "./platform/jobs";
 import { logger, reportError } from "./platform/logging";
-import { checkOutboxLag, relayOutbox } from "./platform/outbox";
+import { checkOutboxLag, relayOutbox, routeEvent } from "./platform/outbox";
 
 let stopping = false;
 
@@ -42,6 +48,16 @@ const workers = [
     // INV-4: every position against the sum of its movements.
     "ledger-check": async () => ({ mismatches: await checkLedger(opsDb) }),
     "outbox-lag": async () => ({ lagMs: await checkOutboxLag(opsDb) }),
+    // An event that changes a day's figures marks the day (design 5.5);
+    // the next job works the marked days out again from source, and the
+    // nightly one compares a sample of days with their source.
+    "rollup-dirty": async (job) => ({
+      day: await dirtyFromEvent(
+        job.data as Parameters<typeof dirtyFromEvent>[0],
+      ),
+    }),
+    "rollup-recompute": () => recomputeRollups(),
+    "rollup-check": () => checkRollups(),
     // Asks providers about payments that are not final, and tries again
     // the events whose processing did not finish.
     "payment-sweep": async () => ({
@@ -116,6 +132,19 @@ await writeSchedules([
     job: "ledger-check",
     queue: "maintenance",
   },
+  // Short: a late sale changes its day's figures within a job's turn.
+  {
+    every: 30_000,
+    id: "rollup-recompute",
+    job: "rollup-recompute",
+    queue: "maintenance",
+  },
+  {
+    every: 86_400_000,
+    id: "rollup-check",
+    job: "rollup-check",
+    queue: "maintenance",
+  },
   {
     every: 86_400_000,
     id: "credit-check",
@@ -129,6 +158,10 @@ await writeSchedules([
     queue: "maintenance",
   },
 ]);
+
+// The events that change a day's figures go to the job that marks the day.
+for (const type of ROLLUP_EVENTS)
+  routeEvent(type, "maintenance", "rollup-dirty");
 
 /** Moves committed events to their queues; sleeps a second when there is nothing to move. */
 async function relay() {
