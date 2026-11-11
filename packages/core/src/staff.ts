@@ -248,7 +248,7 @@ export interface StaffOnPhone {
 }
 
 /** Who an audit entry was made by, as the business sees them. */
-export const AUDIT_ACTOR_KINDS = ["STAFF", "OMARI", "SYSTEM"] as const;
+export const AUDIT_ACTOR_KINDS = ["STAFF", "OMARI", "SYSTEM", "BANK"] as const;
 export type AuditActorKind = (typeof AUDIT_ACTOR_KINDS)[number];
 
 /** What narrows a business's audit trail. */

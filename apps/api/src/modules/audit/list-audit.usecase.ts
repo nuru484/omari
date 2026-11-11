@@ -9,11 +9,13 @@ import type { ActorType } from "../../../generated/prisma/client";
 import { withActor } from "../../platform/authz";
 
 const KIND: Record<ActorType, AuditActorKind> = {
+  BANK_USER: "BANK",
   OPERATOR: "OMARI",
   PERSON: "STAFF",
   SYSTEM: "SYSTEM",
 };
 const TYPE: Record<AuditActorKind, ActorType> = {
+  BANK: "BANK_USER",
   OMARI: "OPERATOR",
   STAFF: "PERSON",
   SYSTEM: "SYSTEM",

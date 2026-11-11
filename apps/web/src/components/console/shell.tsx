@@ -2,6 +2,7 @@
 
 import type { ConsoleSession, OperatorPermission } from "@omari/core";
 
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
@@ -78,6 +79,7 @@ const SECTIONS: {
     permission: "operator.manage",
   },
   { href: "/console/roles", label: "Roles", permission: "operator.manage" },
+  { href: "/console/banks", label: "Banks", permission: "bank.manage" },
 ];
 
 /** The sections an operator's role opens, in the order of the console's rail. */
@@ -89,9 +91,7 @@ export const sectionsFor = (permissions: readonly OperatorPermission[]) =>
  * opens, and the page. Only the API's own refusal sends an operator to sign
  * in; a failed connection says so and offers another try. The API enforces
  * every permission; this only decides what to draw.
- *
- * ponytail: sections sit in a bar that wraps, in place of the left rail of
- * UI-SPEC 2.3, until the console has enough of them to need one (Phase 4).
+
  */
 export function ConsoleGate({
   children,
@@ -137,50 +137,78 @@ export function ConsoleGate({
     );
 
   const sections = sectionsFor(data.operator.permissions);
+  const isCurrent = (href: string) => pathname.startsWith(href);
+  const links = (
+    <ul className="grid gap-0.5">
+      {sections.map((section) => (
+        <li key={section.href}>
+          <Link
+            href={section.href}
+            aria-current={isCurrent(section.href) ? "page" : undefined}
+            className={cn(
+              "type-control flex min-h-11 items-center rounded-control px-2 font-semibold lg:min-h-9",
+              isCurrent(section.href)
+                ? "bg-muted text-foreground"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {section.label}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b bg-card px-4 py-1.5">
-        <nav aria-label="Console" className="flex flex-wrap gap-x-4">
-          {sections.map((section) => {
-            const current = pathname.startsWith(section.href);
-            return (
-              <Link
-                key={section.href}
-                href={section.href}
-                aria-current={current ? "page" : undefined}
-                className={cn(
-                  "type-control inline-flex min-h-11 items-center border-b-2 px-1 font-semibold",
-                  current
-                    ? "border-primary text-foreground"
-                    : "border-transparent text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {section.label}
-              </Link>
-            );
-          })}
-        </nav>
-        <div className="flex flex-wrap items-center gap-x-3">
-          <p className="type-help min-w-0 [overflow-wrap:anywhere]">
-            {data.operator.name}, {data.operator.role}
-          </p>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={signingOut.isLoading}
-            onClick={() => {
-              void signOut().then(() => {
-                router.replace(SIGN_IN);
-              });
-            }}
-          >
-            Sign out
-          </Button>
-        </div>
+      <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 border-b bg-card px-4 py-1.5">
+        <p className="type-help min-w-0 [overflow-wrap:anywhere]">
+          {data.operator.name}, {data.operator.role}
+        </p>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={signingOut.isLoading}
+          onClick={() => {
+            void signOut().then(() => {
+              router.replace(SIGN_IN);
+            });
+          }}
+        >
+          Sign out
+        </Button>
       </div>
-      <main className="mx-auto grid w-full max-w-6xl gap-5 px-4 py-6">
-        {children(data)}
-      </main>
+      {/* UI-SPEC 2.3: the sections sit in a rail on the left from 1024 px,
+          and behind a menu that names the page being read below that. */}
+      <div className="mx-auto grid w-full max-w-7xl gap-5 px-4 py-6 lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-8">
+        {/* A page is a new shell, so the menu is shut again on each one. */}
+        <details className="group border-b lg:hidden">
+          <summary className="type-control flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-semibold [&::-webkit-details-marker]:hidden">
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              {sections.find((section) => isCurrent(section.href))?.label ??
+                "Menu"}
+            </span>
+            <span className="type-help flex flex-none items-center gap-1">
+              Menu
+              <ChevronDown
+                aria-hidden
+                className="size-4 group-open:rotate-180"
+              />
+            </span>
+          </summary>
+          <nav aria-label="Console" className="pb-3">
+            {links}
+          </nav>
+        </details>
+        <nav
+          aria-label="Console"
+          className="hidden content-start self-start lg:sticky lg:top-4 lg:grid lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto"
+        >
+          {links}
+        </nav>
+        <main className="grid min-w-0 content-start gap-5">
+          {children(data)}
+        </main>
+      </div>
     </>
   );
 }

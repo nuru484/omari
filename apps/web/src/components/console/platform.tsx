@@ -139,7 +139,9 @@ function Entry({ entry }: { entry: AuditRow }) {
             ? "Operator"
             : entry.actorType === "PERSON"
               ? "Merchant"
-              : "System"}
+              : entry.actorType === "BANK_USER"
+                ? "Bank"
+                : "System"}
         </Badge>
         <span className="type-help whitespace-nowrap">
           {when(entry.occurredAt)}

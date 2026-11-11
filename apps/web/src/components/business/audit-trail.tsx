@@ -80,6 +80,7 @@ export const actionWords = (action: string): string =>
   WORDS[action] ?? sentence(plain(action));
 
 const WHO_WORDS: Record<AuditActorKind, string> = {
+  BANK: "A bank you authorised",
   OMARI: "Omari",
   STAFF: "A member of staff",
   SYSTEM: "Omari, automatically",

@@ -561,9 +561,11 @@ Deferred from earlier phases. None of it starts until the owner says the project
 
 **Source gate:** "Pilot with a participating bank. Verify data completeness, access logs and permission boundaries."
 
+Built ahead of its gate, from 11 Nov 2026, while Phase 9 waits on deployment and the pilot: the code is here and tested, and nothing of it is offered to a bank or a business until the lawyer has answered on the Credit Reporting Act and a bank exists. No bank is in any database until an operator adds one.
+
 ### 10.1 Bank realm
-- [ ] `bank`, `bank_user`, email, password and TOTP, onboarding by operators
-- [ ] `(bank)` route group on `bank.<domain>`
+- [x] `bank`, `bank_user`, email, password and TOTP, onboarding by operators. 11 Nov 2026: an operator with the new permission `bank.manage` adds a bank and its people in the console (Banks) and passes each a one-time link; they choose a password and add an authenticator at their first sign-in, as operators do. The check of email, password and code is now one function for both realms (`platform/staff-sign-in.ts`), so the limit on wrong tries is kept once. A bank user's session is its own cookie and table, eight hours long; deactivating someone, or stopping work with their bank, ends their sessions at the next request. A bank user is nobody to the console or a business, and an operator or an owner nobody to the bank's pages (`bank/routes.test.ts`). The console's sections moved from a bar to the left rail of UI-SPEC 2.3, having outgrown the bar
+- [~] `(bank)` route group on `bank.<domain>`. The group is built and walked at `/bank`: sign-in, choosing a password, and the bank's home. Giving it its own host waits for the domain (9.0, OPEN-6)
 
 ### 10.2 Authorisation
 - [ ] `data_authorization`: scope, period, step-up, revoke effective at once, expiry

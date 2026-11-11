@@ -12,8 +12,11 @@ import type { OperatorPermission, Permission } from "@omari/core";
  *   page, a provider's webhook, the app's version check)
  * - "operator": any signed-in operator, on the console's own routes; or an
  *   operator permission, which the console use case checks
+ * - "bank": a signed-in person of a bank, on the bank realm's own routes;
+ *   what they may read of a business, the use case checks (INV-16)
  */
 export type Access =
+  | "bank"
   | "device"
   | "operator"
   | "public"

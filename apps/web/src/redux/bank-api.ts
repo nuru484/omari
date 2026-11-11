@@ -1,0 +1,60 @@
+import type { BankSession, ConsoleSignInStep } from "@omari/core";
+
+import { apiSlice } from "./api-slice";
+
+const post = (url: string, body?: unknown) => ({
+  ...(body === undefined ? {} : { body }),
+  method: "POST",
+  url,
+});
+
+/** What a finished sign-in answers: the session, marked as done. */
+export type BankSignedIn = BankSession & { step: "DONE" };
+
+// The bank realm's calls (design 7.28). They go to this host's /api like
+// every other, and carry the bank realm's own cookie.
+// RTK Query spells "takes no argument" as void.
+/* eslint-disable @typescript-eslint/no-invalid-void-type */
+export const bankApi = apiSlice.injectEndpoints({
+  endpoints: (build) => ({
+    bankMe: build.query<BankSession, void>({
+      query: () => "/bank/auth/me",
+    }),
+    bankSetup: build.mutation<null, { password: string; token: string }>({
+      query: (body) => post("/bank/auth/setup", body),
+    }),
+    bankSignIn: build.mutation<
+      BankSignedIn | ConsoleSignInStep,
+      { code?: string; email: string; password: string }
+    >({
+      query: (body) => post("/bank/auth/sign-in", body),
+      async onQueryStarted(_credentials, { dispatch, queryFulfilled }) {
+        const { data } = await queryFulfilled.catch(() => ({ data: null }));
+        if (data?.step !== "DONE") return;
+        const { csrfToken, user } = data;
+        // The session starts here: later calls find its CSRF token in `bankMe`.
+        void dispatch(
+          bankApi.util.upsertQueryData("bankMe", undefined, {
+            csrfToken,
+            user,
+          }),
+        );
+      },
+    }),
+    bankSignOut: build.mutation<null, void>({
+      query: () => post("/bank/auth/sign-out"),
+      async onQueryStarted(_nothing, { dispatch, queryFulfilled }) {
+        await queryFulfilled.catch(() => undefined);
+        dispatch(apiSlice.util.resetApiState());
+      },
+    }),
+  }),
+});
+/* eslint-enable @typescript-eslint/no-invalid-void-type */
+
+export const {
+  useBankMeQuery,
+  useBankSetupMutation,
+  useBankSignInMutation,
+  useBankSignOutMutation,
+} = bankApi;

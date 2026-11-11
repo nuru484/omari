@@ -48,6 +48,7 @@ const STATUS_WORDS: Record<OperatorRow["status"], string> = {
 /** What each permission lets an operator do, in the words of the matrix (UI-SPEC item 56). */
 const PERMISSION_WORDS: Record<OperatorPermission, string> = {
   "audit.read": "Read the audit trail across businesses",
+  "bank.manage": "Add banks and their people",
   "legal.publish": "Publish the terms and the privacy notice",
   "merchant.read": "Open a business's record",
   "merchant.suspend": "Suspend and reinstate a business",

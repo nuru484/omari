@@ -24,6 +24,9 @@ import {
   zExceptionFilter,
   zExceptionResolve,
   zProviderRefund,
+  zActive,
+  zBankInput,
+  zBankUserInput,
 } from "@omari/core";
 import { type CookieOptions, type Request, Router } from "express";
 import { z } from "zod";
@@ -69,6 +72,13 @@ import {
   recordSubscriptionPayment,
   savePlan,
 } from "./plans.usecase";
+import {
+  addBankUser,
+  createBank,
+  listBanks,
+  setBankActive,
+  setBankUserActive,
+} from "./banks.usecase";
 import { pilotMeasures, stalePhones } from "./pilot.usecase";
 import { revenue } from "./revenue.usecase";
 import {
@@ -538,6 +548,58 @@ export function consoleRoutes(): Router {
   router.get(business, READ, requireOperator, async (req, res) => {
     res.json(await businessProfile(operatorOf(res), businessOf(req)));
   });
+
+  // Banks and their people (design 7.28): added by hand, by an operator.
+  const BANKS = access("bank.manage");
+  router.get("/console/banks", BANKS, requireOperator, async (_req, res) => {
+    res.json(await listBanks(operatorOf(res)));
+  });
+  router.post("/console/banks", BANKS, requireOperator, async (req, res) => {
+    res
+      .status(201)
+      .json(await createBank(operatorOf(res), zBankInput.parse(req.body)));
+  });
+  router.post(
+    "/console/banks/:id/active",
+    BANKS,
+    requireOperator,
+    async (req, res) => {
+      const { id } = zTarget.parse(req.params);
+      const { active } = zActive.parse(req.body);
+      await setBankActive(operatorOf(res), id, active);
+      res.status(204).end();
+    },
+  );
+  router.post(
+    "/console/banks/:id/users",
+    BANKS,
+    requireOperator,
+    async (req, res) => {
+      const { id } = zTarget.parse(req.params);
+      res
+        .status(201)
+        .json(
+          await addBankUser(
+            operatorOf(res),
+            id,
+            zBankUserInput.parse(req.body),
+          ),
+        );
+    },
+  );
+  router.post(
+    "/console/banks/:bankId/users/:userId/active",
+    BANKS,
+    requireOperator,
+    async (req, res) => {
+      const { bankId, userId } = z
+        .strictObject({ bankId: zId, userId: zId })
+        .parse(req.params);
+      const { active } = zActive.parse(req.body);
+      await setBankUserActive(operatorOf(res), bankId, userId, active);
+      res.status(204).end();
+    },
+  );
 
   // The pilot (UI-SPEC 4.10): phones holding unsent sales, and its measures.
   router.get(

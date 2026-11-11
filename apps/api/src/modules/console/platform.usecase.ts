@@ -96,7 +96,7 @@ export async function changeSetting(
 export interface AuditRow {
   action: string;
   actorId: null | string;
-  actorType: "OPERATOR" | "PERSON" | "SYSTEM";
+  actorType: "BANK_USER" | "OPERATOR" | "PERSON" | "SYSTEM";
   after: unknown;
   before: unknown;
   businessId: null | string;

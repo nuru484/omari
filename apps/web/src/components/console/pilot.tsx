@@ -65,7 +65,7 @@ export function StalePhones() {
       {rows.length > 0 ? (
         <>
           {/* Six columns need the room: the list stays until there is some. */}
-          <ul className="grid gap-3 lg:hidden">
+          <ul className="grid gap-3 xl:hidden">
             {rows.map((row) => (
               <li key={row.deviceId} className="grid gap-1 border-b pb-3">
                 <Link
@@ -88,7 +88,7 @@ export function StalePhones() {
               </li>
             ))}
           </ul>
-          <Table className="hidden lg:table">
+          <Table className="hidden xl:table">
             <TableHeader>
               <TableRow>
                 <TableHead className="w-2/5">Business</TableHead>
