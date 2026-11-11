@@ -131,7 +131,15 @@ The phone runs a development build: the app with its native parts (SQLCipher, Se
    npx eas-cli build --platform android --profile development --local   # same requirements, gives an APK to copy to other phones
    ```
 
+   Or build it in Expo's cloud, which needs neither on this machine. The project is `@manuru/omari` (`eas whoami` must be that account); the build takes about half an hour and ends with a link to an APK, which a phone installs by opening it:
+
+   ```bash
+   npx eas-cli build --platform android --profile development
+   ```
+
    It installs as "Omari Dev" (`app.omari.merchant.dev`), beside any other variant.
+
+   **The phone app on an emulator.** The same development build runs on a virtual phone on this machine, which needs no phone in the hand and can be driven from a terminal: `scripts/phone.sh` starts it with no window, installs an APK, opens the app on this machine's bundler, takes a picture of the screen, lists what is on it and presses things by their label. It wants the Android SDK and a JDK under `~/Android` (the emulator, `platform-tools` and one `system-images;android-34;google_apis;x86_64`, with a virtual device named `omari`). Run `bash scripts/phone.sh` for its commands.
 
 3. Open Omari Dev. If it does not find the bundler, choose Enter URL manually and give `http://<machine LAN IP>:8081`.
 
