@@ -101,6 +101,12 @@ const MANAGE: {
     title: "Customers",
   },
   {
+    detail: "The day, sales, stock and credit, to read, print or share",
+    href: "/manage/reports",
+    permission: "report.view_operational",
+    title: "Reports",
+  },
+  {
     detail: "Rent, wages, transport and what else the business spends",
     href: "/manage/expenses",
     permission: "expense.record",

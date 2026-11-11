@@ -29,6 +29,9 @@ import type {
   PayoutView,
   ReminderPreview,
   RemindersSent,
+  ReportName,
+  ReportPeriod,
+  Reports,
   RepaymentView,
   SmsCreditsView,
   StaffView,
@@ -274,6 +277,26 @@ export function createManage(session: Pick<Session, "request">) {
           categories: ExpenseCategoryView[];
         }
       ).categories,
+    /** A report for a period of days, for one branch or all the member works in. */
+    report: async <K extends ReportName>(
+      businessId: string,
+      name: K,
+      period: ReportPeriod,
+    ) =>
+      (await get(
+        at(
+          businessId,
+          `/reports/${name}?from=${period.from}&to=${period.to}${period.branchId ? `&branchId=${period.branchId}` : ""}`,
+        ),
+      )) as Reports[K],
+    /** Says a report is about to leave Omari as a printed page, so it is on record. */
+    reportTaken: (businessId: string, name: ReportName, period: ReportPeriod) =>
+      post(at(businessId, `/reports/${name}/exports`), {
+        ...(period.branchId ? { branchId: period.branchId } : {}),
+        format: "PRINT",
+        from: period.from,
+        to: period.to,
+      }),
     /** Expenses from a day on, newest first, with what they come to. */
     expenses: async (businessId: string, from: string, after?: string) =>
       (await get(

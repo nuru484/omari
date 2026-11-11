@@ -399,14 +399,20 @@ export function MoneyLine({
   amount,
   label,
   total = false,
+  whole = false,
 }: {
   amount: string;
   label: string;
   total?: boolean;
+  /** The label is a name someone gave: it wraps as far as it needs, and is never cut. */
+  whole?: boolean;
 }) {
   return (
     <View style={[s.moneyLine, total && s.moneyTotal]}>
-      <Text style={[s.moneyLabel, total && s.strong]} numberOfLines={2}>
+      <Text
+        style={[s.moneyLabel, total && s.strong]}
+        {...(whole ? {} : { numberOfLines: 2 })}
+      >
         {label}
       </Text>
       <Text style={[s.moneyAmount, total && s.moneyAmountTotal]}>{amount}</Text>
