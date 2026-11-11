@@ -177,7 +177,7 @@ function PlanForm({
       placeholder?: string;
     },
   ) => (
-    <Field {...(problems[key] ? { "data-invalid": true } : {})}>
+    <Field key={key} {...(problems[key] ? { "data-invalid": true } : {})}>
       <FieldLabel htmlFor={`${id}-${key}`}>{label}</FieldLabel>
       <Input
         id={`${id}-${key}`}
@@ -379,16 +379,18 @@ export function Plans() {
                     : `${count(row.smsAllowance)} SMS credits a month`}
                 </p>
                 <p className="type-help">
-                  {row.businesses === 1
-                    ? "1 business on it"
-                    : `${count(row.businesses)} businesses on it`}
+                  {row.businesses === 0
+                    ? "No business on it"
+                    : row.businesses === 1
+                      ? "1 business on it"
+                      : `${count(row.businesses)} businesses on it`}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <Badge variant={row.active ? "success" : "secondary"}>
                     {row.active ? "Offered" : "Not offered"}
                   </Badge>
                   {row.isDefault ? (
-                    <Badge variant="secondary">New businesses</Badge>
+                    <Badge variant="secondary">For new businesses</Badge>
                   ) : null}
                 </div>
               </div>
