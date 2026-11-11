@@ -324,7 +324,7 @@ describe("returning a made-to-order item", () => {
       [chicken, "1000"],
     ]).expect(200);
     const sale = await sell(shop, jollof, "2000");
-    const giveBack = (as: Api, restock: boolean, path: string) => {
+    const giveBack = (as: Api, ingredientsBack: boolean, path: string) => {
       const id = newId();
       return {
         id,
@@ -334,7 +334,10 @@ describe("returning a made-to-order item", () => {
             {
               count: "1000",
               id: newId(),
-              restock,
+              ingredientsBack,
+              // What every return form sends for goods that are not
+              // damaged: for a made item it puts nothing back by itself.
+              restock: true,
               saleLineId: sale.lines[0]?.id ?? "",
             },
           ],

@@ -53,7 +53,11 @@ const lineWords = (line: StocktakeLineView) =>
   line.figures
     ? `${itemName(line)}: counted ${amount(line.counted, line.baseUnit)}, book ${amount(line.figures.book, line.baseUnit)}. ${stocktakeDifference(line)}${
         stocktakeWorth(line) ? `, ${stocktakeWorth(line)} at cost` : ""
-      }.`
+      }.${
+        line.usedIn?.length
+          ? ` Used in ${line.usedIn.map((made) => made.name).join(", ")}: check the recipe if this never matches.`
+          : ""
+      }`
     : `${itemName(line)}: counted ${amount(line.counted, line.baseUnit)}.`;
 
 /**

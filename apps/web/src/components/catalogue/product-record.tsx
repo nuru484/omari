@@ -8,6 +8,7 @@ import {
   type SellingUnitView,
   unitExample,
 } from "@omari/core";
+import Link from "next/link";
 import { type SubmitEvent, useId, useRef, useState } from "react";
 
 import {
@@ -412,7 +413,19 @@ export function ProductRecord({
                 {variant.name ? (
                   <span className="font-semibold">{variant.name}. </span>
                 ) : null}
-                Counted in {variant.baseUnit}.
+                {product.kind === "RECIPE" ? (
+                  <>
+                    Made to order, sold by the {variant.baseUnit}.{" "}
+                    <Link
+                      href={`/app/b/${businessId}/recipes/${variant.id}`}
+                      className="underline underline-offset-4"
+                    >
+                      Its recipe
+                    </Link>
+                  </>
+                ) : (
+                  <>Counted in {variant.baseUnit}.</>
+                )}
               </p>
               <ul className="grid gap-3">
                 {variant.units.map((unit) => (

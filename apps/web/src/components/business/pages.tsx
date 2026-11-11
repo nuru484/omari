@@ -27,6 +27,7 @@ import {
   Receipts,
   ReceiveStock,
 } from "@/components/stock/receipts";
+import { RecipeRecord, Recipes } from "@/components/catalogue/recipes";
 import { StocktakeRecord, Stocktakes } from "@/components/stock/stocktakes";
 import { TransferRecord, Transfers } from "@/components/stock/transfers";
 
@@ -202,6 +203,22 @@ export function MovementsPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <Movements me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function RecipesPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <Recipes me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function RecipePage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <RecipeRecord me={me} />}
     </BusinessShell>
   );
 }

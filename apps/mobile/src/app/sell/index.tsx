@@ -28,6 +28,8 @@ import { space } from "../../ui/theme";
 import { toast } from "../../ui/toast";
 
 function stockLine(item: LocalItem): { negative: boolean; text: string } {
+  // A service, or something made to order, has no count to show.
+  if (!item.counted) return { negative: false, text: "Not counted in stock" };
   const onHand = BigInt(item.onHand);
   if (onHand < 0n) return { negative: true, text: "Check this item" };
   if (onHand === 0n) return { negative: false, text: "None in stock" };

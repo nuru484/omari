@@ -17,6 +17,7 @@ import {
   Body,
   Button,
   Loading,
+  Row,
   Screen,
   SectionTitle,
 } from "../../ui/kit";
@@ -129,6 +130,18 @@ export default function ProductRecord() {
       {product.variants.map((variant) => (
         <ProductVariant key={variant.id} variant={variant} />
       ))}
+      {product.kind === "RECIPE"
+        ? product.variants.map((variant) => (
+            <Row
+              key={variant.id}
+              title={variant.name ? `Recipe: ${variant.name}` : "Its recipe"}
+              detail="What one of it uses up when it is sold"
+              onPress={() => {
+                router.push(`/manage/recipe?id=${variant.id}`);
+              }}
+            />
+          ))
+        : null}
       {manages && !archived ? (
         <>
           <PhotoField

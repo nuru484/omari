@@ -172,7 +172,10 @@ async function saleWhole(
         },
       },
       lines: {
-        include: { returned: { select: { count: true } } },
+        include: {
+          returned: { select: { count: true } },
+          variant: { select: { product: { select: { kind: true } } } },
+        },
         orderBy: { id: "asc" },
       },
       note: true,
@@ -213,6 +216,9 @@ async function saleWhole(
       discount: line.discount.toString(),
       id: line.id,
       lineTotal: line.lineTotal.toString(),
+      ...(line.variant.product.kind === "RECIPE"
+        ? { made: true as const }
+        : {}),
       name: line.nameSnapshot,
       returned: line.returned
         .reduce((sum, part) => sum + part.count, 0n)

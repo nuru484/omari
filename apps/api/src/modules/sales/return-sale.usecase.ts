@@ -49,7 +49,12 @@ const RETURN = {
       amount: true,
       count: true,
       restocked: true,
-      saleLine: { select: { nameSnapshot: true } },
+      saleLine: {
+        select: {
+          nameSnapshot: true,
+          variant: { select: { product: { select: { kind: true } } } },
+        },
+      },
       saleLineId: true,
     },
   },
@@ -69,6 +74,9 @@ const toView = (
   lines: row.lines.map((line) => ({
     amount: line.amount.toString(),
     count: line.count.toString(),
+    ...(line.saleLine.variant.product.kind === "RECIPE"
+      ? { made: true as const }
+      : {}),
     name: line.saleLine.nameSnapshot,
     restocked: line.restocked,
     saleLineId: line.saleLineId,
@@ -312,7 +320,11 @@ export async function returnSale(
         businessId,
         count: line.count,
         id: line.id,
-        restocked: line.restock,
+        // For a made-to-order item, whether its ingredients went back.
+        restocked:
+          line.sold.variant.product.kind === "RECIPE"
+            ? line.ingredientsBack
+            : line.restock,
         returnId: input.id,
         saleLineId: line.saleLineId,
       },
@@ -332,13 +344,14 @@ export async function returnSale(
   // line was sold from (design 7.6). A made-to-order item puts nothing
   // back by itself: only where a manager says the ingredients were not
   // used do they return, as the line's recipe took them (design 7.7).
-  const back = lines.filter(
-    (line) => line.restock && line.sold.variant.product.kind !== "UNTRACKED",
+  const made = (line: (typeof lines)[number]) =>
+    line.sold.variant.product.kind === "RECIPE";
+  const back = lines.filter((line) =>
+    made(line)
+      ? line.ingredientsBack
+      : line.restock && line.sold.variant.product.kind === "STOCKED",
   );
-  if (
-    back.some((line) => line.sold.variant.product.kind === "RECIPE") &&
-    !can(by.role, "sale.return_any")
-  )
+  if (back.some(made) && !can(by.role, "sale.return_any"))
     throw new AppError(
       "FORBIDDEN",
       "only a manager puts a made item's ingredients back",
@@ -351,7 +364,7 @@ export async function returnSale(
     variantId: string;
   }[] = [];
   for (const line of back)
-    if (line.sold.variant.product.kind === "STOCKED")
+    if (!made(line))
       for (const part of await returnPlan(
         tx,
         businessId,

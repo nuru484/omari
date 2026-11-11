@@ -62,6 +62,8 @@ A business is paid out to a wallet (its settlement account). An approved busines
 
 The database roles: `omari_owner` owns the schema and runs migrations, `omari_app` is what the API and worker use (row-level security always applies, 30-second statement and transaction limits), and `omari_ops` bypasses row-level security for operator paths and the outbox relay. Each environment creates them with `apps/api/prisma/roles.sql`.
 
+The stock ledger has a property test (`apps/api/src/modules/stock/property.test.ts`): random sequences of receipts, sales, made-to-order sales, transfers and stocktakes, each checked against a model. The tests run 1,000 sequences every time. The full 10,000 take about four minutes: `npm run test:stock -w @omari/api`.
+
 ### A schema change
 
 ```bash

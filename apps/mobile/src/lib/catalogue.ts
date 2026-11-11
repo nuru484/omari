@@ -6,6 +6,10 @@ import {
   type ProductBody,
   type ProductRow,
   type ProductView,
+  Quantity,
+  type RecipeRow,
+  type RecipeView,
+  toBaseQuantity,
   zBarcode,
 } from "@omari/core";
 
@@ -45,6 +49,27 @@ export function createCatalogue(session: Pick<Session, "request">) {
         at(businessId, `/products${query ? `?${query}` : ""}`),
       )) as { next: null | string; products: ProductRow[] };
     },
+    /** Writes a recipe as a new version; the same one again writes nothing. */
+    saveRecipe: async (
+      businessId: string,
+      variantId: string,
+      components: readonly { quantity: string; variantId: string }[],
+    ) =>
+      (await session.request("PUT", at(businessId, `/recipes/${variantId}`), {
+        components,
+      })) as RecipeView,
+    /** One made-to-order item's recipe, with its versions. */
+    recipe: async (businessId: string, variantId: string) =>
+      (await session.request(
+        "GET",
+        at(businessId, `/recipes/${variantId}`),
+      )) as RecipeView,
+    /** What the business makes to order, each with the recipe in force. */
+    recipes: async (businessId: string) =>
+      (await session.request("GET", at(businessId, "/recipes"))) as {
+        next: null | string;
+        recipes: RecipeRow[];
+      },
     removeImage: async (businessId: string, productId: string) =>
       (await session.request(
         "POST",
@@ -124,4 +149,43 @@ export function placeBarcode(draft: ProductDraft, barcode: string): boolean {
         return true;
       }
   return false;
+}
+
+/** An ingredient as the recipe form holds it: how much, typed in a way it is packed. */
+export interface IngredientDraft {
+  name: string;
+  /** How many of the unit, as typed. */
+  typed: string;
+  unit: { factor: string; name: string };
+  variantId: string;
+}
+
+/**
+ * The recipe as it is sent, from what was typed: each ingredient once, in
+ * thousandths of its base unit. An ingredient added twice, a carton and
+ * three pieces, is added up. Null when a line does not read as more than
+ * nothing.
+ */
+export function recipeComponents(
+  lines: readonly IngredientDraft[],
+): { quantity: string; variantId: string }[] | null {
+  const totals = new Map<string, bigint>();
+  for (const line of lines) {
+    let count: Quantity;
+    try {
+      count = Quantity.parse(line.typed.trim());
+    } catch {
+      return null;
+    }
+    const quantity = toBaseQuantity(
+      count,
+      Quantity.of(BigInt(line.unit.factor)),
+    );
+    if (quantity <= 0n) return null;
+    totals.set(line.variantId, (totals.get(line.variantId) ?? 0n) + quantity);
+  }
+  return [...totals].map(([variantId, quantity]) => ({
+    quantity: quantity.toString(),
+    variantId,
+  }));
 }

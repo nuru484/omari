@@ -63,10 +63,13 @@ const typed = (text: string): null | Quantity => {
  */
 export function ReturnDialog({
   businessId,
+  managesReturns,
   onClose,
   sale,
 }: {
   businessId: string;
+  /** May say a made-to-order item's ingredients go back: a manager's choice. */
+  managesReturns: boolean;
   onClose: () => void;
   sale: SaleView;
 }) {
@@ -82,6 +85,9 @@ export function ReturnDialog({
     .filter((line) => line.left > 0n);
   const [counts, setCounts] = useState<Record<string, string>>({});
   const [damaged, setDamaged] = useState<Record<string, boolean>>({});
+  // For a made-to-order item: its ingredients go back only when a manager
+  // says it was never made.
+  const [unmade, setUnmade] = useState<Record<string, boolean>>({});
   const [reason, setReason] = useState<ReturnReason>("CHANGED_MIND");
   const [note, setNote] = useState("");
   const [method, setMethod] = useState<MoneyBack>("CASH");
@@ -129,6 +135,10 @@ export function ReturnDialog({
         lines: picks.map((pick) => ({
           count: (pick.count ?? 0n).toString(),
           id: newId(),
+          ingredientsBack:
+            managesReturns &&
+            pick.line.made === true &&
+            (unmade[pick.line.id] ?? false),
           restock: !damaged[pick.line.id],
           saleLineId: pick.line.id,
         })),
@@ -208,15 +218,33 @@ export function ReturnDialog({
                     </FieldDescription>
                   )}
                 </Field>
-                <label className="type-body flex min-h-11 items-center gap-2">
-                  <Checkbox
-                    checked={damaged[line.id] ?? false}
-                    onCheckedChange={(on) => {
-                      setDamaged((held) => ({ ...held, [line.id]: on }));
-                    }}
-                  />
-                  Damaged: do not put it back in stock
-                </label>
+                {line.made ? (
+                  managesReturns ? (
+                    <label className="type-body flex min-h-11 items-center gap-2">
+                      <Checkbox
+                        checked={unmade[line.id] ?? false}
+                        onCheckedChange={(on) => {
+                          setUnmade((held) => ({ ...held, [line.id]: on }));
+                        }}
+                      />
+                      It was never made: put its ingredients back in stock
+                    </label>
+                  ) : (
+                    <p className="type-help">
+                      Made to order: nothing goes back in stock.
+                    </p>
+                  )
+                ) : (
+                  <label className="type-body flex min-h-11 items-center gap-2">
+                    <Checkbox
+                      checked={damaged[line.id] ?? false}
+                      onCheckedChange={(on) => {
+                        setDamaged((held) => ({ ...held, [line.id]: on }));
+                      }}
+                    />
+                    Damaged: do not put it back in stock
+                  </label>
+                )}
               </div>
             );
           })}

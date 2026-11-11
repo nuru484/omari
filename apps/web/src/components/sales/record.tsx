@@ -332,7 +332,13 @@ export function SaleRecord({
                           className="type-body [overflow-wrap:anywhere]"
                         >
                           {count(line.count)} x {line.name},{" "}
-                          {line.restocked ? "back in stock" : "damaged"}
+                          {line.made
+                            ? line.restocked
+                              ? "never made, its ingredients back in stock"
+                              : "made to order, nothing back in stock"
+                            : line.restocked
+                              ? "back in stock"
+                              : "damaged"}
                         </p>
                       ))}
                       <p className="type-help [overflow-wrap:anywhere]">
@@ -359,6 +365,7 @@ export function SaleRecord({
           {returning ? (
             <ReturnDialog
               businessId={businessId}
+              managesReturns={can(me.role, "sale.return_any")}
               sale={sale}
               onClose={() => {
                 setReturning(false);

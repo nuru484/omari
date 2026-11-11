@@ -6,6 +6,8 @@ import type {
   ProductBody,
   ProductRow,
   ProductView,
+  RecipeRow,
+  RecipeView,
 } from "@omari/core";
 
 import { apiSlice } from "./api-slice";
@@ -18,7 +20,7 @@ export interface ProductFilter {
 }
 
 const tagged = apiSlice.enhanceEndpoints({
-  addTagTypes: ["Products", "Product", "Categories", "Prices"],
+  addTagTypes: ["Products", "Product", "Categories", "Prices", "Recipes"],
 });
 
 const at = (businessId: string, rest: string) =>
@@ -103,6 +105,34 @@ export const catalogueApi = tagged.injectEndpoints({
       providesTags: ["Product"],
       query: ({ businessId, productId }) =>
         at(businessId, `/products/${productId}`),
+    }),
+    recipe: build.query<RecipeView, { businessId: string; variantId: string }>({
+      providesTags: ["Recipes"],
+      query: ({ businessId, variantId }) =>
+        at(businessId, `/recipes/${variantId}`),
+    }),
+    recipes: build.query<
+      { next: null | string; recipes: RecipeRow[] },
+      { after?: string; businessId: string }
+    >({
+      providesTags: ["Recipes"],
+      query: ({ after, businessId }) =>
+        at(businessId, `/recipes${after ? `?after=${after}` : ""}`),
+    }),
+    saveRecipe: build.mutation<
+      RecipeView,
+      {
+        businessId: string;
+        components: { quantity: string; variantId: string }[];
+        variantId: string;
+      }
+    >({
+      invalidatesTags: ["Recipes"],
+      query: ({ businessId, components, variantId }) => ({
+        body: { components },
+        method: "PUT",
+        url: at(businessId, `/recipes/${variantId}`),
+      }),
     }),
     products: build.query<
       { next: null | string; products: ProductRow[] },
@@ -207,8 +237,12 @@ export const {
   useImportProductsMutation,
   useOrderCategoriesMutation,
   usePriceHistoryQuery,
+  useLazyProductQuery,
   useProductQuery,
   useProductsQuery,
+  useRecipeQuery,
+  useRecipesQuery,
+  useSaveRecipeMutation,
   useRemoveCategoryMutation,
   useRemoveProductImageMutation,
   useRenameCategoryMutation,

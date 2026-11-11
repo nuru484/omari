@@ -70,6 +70,8 @@ export interface SaleLineView {
   discount: string;
   id: string;
   lineTotal: string;
+  /** The item is made to order: it holds no stock, and its recipe's ingredients left instead. */
+  made?: true;
   name: string;
   /** How many have come back so far, in thousandths of the unit. */
   returned: string;

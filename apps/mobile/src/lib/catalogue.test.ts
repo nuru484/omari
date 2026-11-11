@@ -1,7 +1,12 @@
 import { emptyDraft, newUnit } from "@omari/core";
 import { describe, expect, it } from "vitest";
 
-import { placeBarcode, priceLine, scannedBarcode } from "./catalogue";
+import {
+  placeBarcode,
+  priceLine,
+  recipeComponents,
+  scannedBarcode,
+} from "./catalogue";
 
 describe("scannedBarcode", () => {
   it("keeps what a product can carry and refuses the rest", () => {
@@ -35,5 +40,37 @@ describe("priceLine", () => {
       "GHS 4.50 to GHS 1,050.00",
     );
     expect(priceLine({ priceFrom: null, priceTo: null })).toBe("No price");
+  });
+});
+
+describe("a recipe as the form sends it", () => {
+  const rice = {
+    name: "Rice",
+    typed: "0.25",
+    unit: { factor: "1000", name: "kg" },
+    variantId: "rice",
+  };
+  it("turns what was typed into the ingredient's own unit, adding up one added twice", () => {
+    expect(
+      recipeComponents([
+        rice,
+        {
+          name: "Eggs",
+          typed: "1",
+          unit: { factor: "30000", name: "crate" },
+          variantId: "egg",
+        },
+        { ...rice, typed: "0.1" },
+      ]),
+    ).toEqual([
+      { quantity: "350", variantId: "rice" },
+      { quantity: "30000", variantId: "egg" },
+    ]);
+    expect(recipeComponents([])).toEqual([]);
+  });
+
+  it("is not a recipe when a line is empty, nothing or not a number", () => {
+    for (const typed of ["", "0", "lots", "-1"])
+      expect(recipeComponents([{ ...rice, typed }])).toBeNull();
   });
 });

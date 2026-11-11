@@ -27,6 +27,8 @@ export const saleForReturn = async (api: Api, saleId: string) =>
 
 export interface ReturnPick {
   count: Quantity;
+  /** For a made-to-order item: its ingredients go back, a manager's choice. */
+  ingredientsBack?: boolean;
   /** False for goods that came back damaged: they do not go back in stock. */
   restock: boolean;
   saleLineId: string;
@@ -54,6 +56,7 @@ export function returnOf(
     lines: picks.map((pick) => ({
       count: pick.count.toString(),
       id: newId(),
+      ingredientsBack: pick.ingredientsBack ?? false,
       restock: pick.restock,
       saleLineId: pick.saleLineId,
     })),

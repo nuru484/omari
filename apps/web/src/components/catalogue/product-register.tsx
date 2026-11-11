@@ -33,6 +33,7 @@ import {
   useArchiveProductMutation,
   useCategoriesQuery,
   useProductsQuery,
+  useRecipesQuery,
 } from "@/redux/catalogue-api";
 
 import { KIND_WORDS, NativeSelect, priceRange, Thumb } from "./shared";
@@ -53,6 +54,10 @@ export function ProductRegister({ me }: { me: MembershipView }) {
   const [confirming, setConfirming] = useState(false);
   const found = useProductsQuery({ businessId, ...filter });
   const categories = useCategoriesQuery(businessId);
+  // Recipes are offered only once something is made to order: a shop that
+  // makes nothing never sees them.
+  const recipes = useRecipesQuery({ businessId });
+  const recipesBase = `/app/b/${businessId}`;
   const [archive] = useArchiveProductMutation();
   const rows = found.data?.products ?? [];
   const status: CatalogueStatus = filter.status ?? "ACTIVE";
@@ -104,6 +109,11 @@ export function ProductRegister({ me }: { me: MembershipView }) {
           <ButtonLink variant="outline" href={`${base}/categories`}>
             Categories
           </ButtonLink>
+          {(recipes.data?.recipes.length ?? 0) > 0 ? (
+            <ButtonLink variant="outline" href={`${recipesBase}/recipes`}>
+              Recipes
+            </ButtonLink>
+          ) : null}
           {manages ? (
             <>
               <ButtonLink variant="outline" href={`${base}/import`}>

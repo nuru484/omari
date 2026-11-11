@@ -382,8 +382,42 @@ function Cancel({
   );
 }
 
+/** The made-to-order items whose recipe uses a miscounted ingredient: where to look when it never matches. */
+function UsedIn({
+  businessId,
+  line,
+}: {
+  businessId: string;
+  line: StocktakeLineView;
+}) {
+  if (!line.usedIn?.length) return null;
+  return (
+    <p className="type-help [overflow-wrap:anywhere]">
+      Used in{" "}
+      {line.usedIn.map((made, at) => (
+        <span key={made.variantId}>
+          {at > 0 ? ", " : ""}
+          <Link
+            href={`/app/b/${businessId}/recipes/${made.variantId}`}
+            className="underline underline-offset-4"
+          >
+            {made.name}
+          </Link>
+        </span>
+      ))}
+      : check the recipe if this never matches.
+    </p>
+  );
+}
+
 /** The counts, with the book and the difference for someone who may post. */
-function Lines({ take }: { take: StocktakeView }) {
+function Lines({
+  businessId,
+  take,
+}: {
+  businessId: string;
+  take: StocktakeView;
+}) {
   const figures = take.summary !== undefined;
   return (
     <>
@@ -418,6 +452,7 @@ function Lines({ take }: { take: StocktakeView }) {
                   : ""}
               </p>
             ) : null}
+            <UsedIn businessId={businessId} line={line} />
             <p className="type-help [overflow-wrap:anywhere]">
               {when(line.countedAt)}
               {line.countedBy ? ` by ${line.countedBy}` : ""}
@@ -456,6 +491,7 @@ function Lines({ take }: { take: StocktakeView }) {
                     {batchWords(line)}
                   </span>
                 ) : null}
+                <UsedIn businessId={businessId} line={line} />
               </TableCell>
               <TableCell className="text-right whitespace-nowrap">
                 {amount(line.counted, line.baseUnit)}
@@ -647,7 +683,7 @@ export function StocktakeRecord({ me }: { me: MembershipView }) {
                 Nothing has been counted yet.
               </p>
             ) : (
-              <Lines take={take} />
+              <Lines businessId={businessId} take={take} />
             )}
           </div>
 

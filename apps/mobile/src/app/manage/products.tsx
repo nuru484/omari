@@ -36,6 +36,7 @@ export default function Products() {
   const [loading, setLoading] = useState(false);
   const [failure, setFailure] = useState<string>();
   const filter = { status, ...(search ? { search } : {}) };
+  const made = useRemote(() => catalogue.recipes(id), id);
   const { data, problem, reload } = useRemote(async () => {
     setMore([]);
     setNext(undefined);
@@ -95,6 +96,16 @@ export default function Products() {
     >
       {barcode ? (
         <Body>{`Choose the product the barcode ${barcode} belongs on.`}</Body>
+      ) : (made.data?.recipes.length ?? 0) > 0 ? (
+        // Offered only once something is made to order: a shop that makes
+        // nothing never sees recipes.
+        <Row
+          title="Recipes"
+          detail="What each thing you make to order uses up"
+          onPress={() => {
+            router.push("/manage/recipes");
+          }}
+        />
       ) : null}
       <Field
         label="Name or barcode"

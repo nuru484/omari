@@ -12,10 +12,10 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 
 import { failureCode, failureText } from "../../lib/auth-form";
-import { askOverride, typedCount } from "../../lib/counter";
+import { askOverride, readCounter, typedCount } from "../../lib/counter";
 import { returnOf, saleForReturn, sendReturn } from "../../lib/returns";
-import { api, local, sync } from "../../lib/runtime";
-import { Choice } from "../../ui/apply";
+import { api, local, sync, useLocal } from "../../lib/runtime";
+import { Agree, Choice } from "../../ui/apply";
 import {
   Banner,
   Body,
@@ -51,6 +51,11 @@ export default function ReturnItems() {
   const [returnId] = useState(newId);
   const [counts, setCounts] = useState<Record<string, string>>({});
   const [stock, setStock] = useState<"damaged" | "restock">("restock");
+  // For made-to-order items: their ingredients go back only when a manager
+  // says they were never made.
+  const [unmade, setUnmade] = useState(false);
+  // Whoever is at the counter, when they are a manager.
+  const managesReturns = useLocal(readCounter)?.mayApprove ?? false;
   const [reason, setReason] = useState<ReturnReason>("CHANGED_MIND");
   const [note, setNote] = useState("");
   const [method, setMethod] = useState<"CASH" | "MOMO_SENT">("CASH");
@@ -100,6 +105,7 @@ export default function ReturnItems() {
   const sound = picks.every((pick) => !pick.problem) && !nothing;
   const chosen = picks.map((pick) => ({
     count: pick.count ?? Quantity.of(0n),
+    ingredientsBack: managesReturns && pick.line.made === true && unmade,
     restock: stock === "restock",
     saleLineId: pick.line.id,
   }));
@@ -217,15 +223,30 @@ export default function ReturnItems() {
               text="Enter how many came back of at least one item."
             />
           ) : null}
-          <Choice
-            label="The goods"
-            value={stock}
-            onChange={setStock}
-            options={[
-              { label: "Go back on the shelf", value: "restock" },
-              { label: "Are damaged: not for sale", value: "damaged" },
-            ]}
-          />
+          {left.some((line) => !line.made) ? (
+            <Choice
+              label="The goods"
+              value={stock}
+              onChange={setStock}
+              options={[
+                { label: "Go back on the shelf", value: "restock" },
+                { label: "Are damaged: not for sale", value: "damaged" },
+              ]}
+            />
+          ) : null}
+          {left.some((line) => line.made) ? (
+            managesReturns ? (
+              <Agree
+                label="What was made to order was never made: put its ingredients back in stock"
+                checked={unmade}
+                onChange={setUnmade}
+              />
+            ) : (
+              <Body muted>
+                What is made to order puts nothing back in stock.
+              </Body>
+            )
+          ) : null}
         </>
       )}
       <Choice

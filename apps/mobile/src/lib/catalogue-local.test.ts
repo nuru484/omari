@@ -43,6 +43,7 @@ describe("finding what the phone holds", () => {
     expect(await findBarcode(db, " 6000000000007 ")).toEqual({
       barcode: "6000000000007",
       baseUnit: "piece",
+      counted: 1,
       factor: "24000",
       name: "Milo Tin 400g",
       onHand: "12000",
@@ -53,6 +54,16 @@ describe("finding what the phone holds", () => {
       variantId: id(7),
     });
     expect(await findBarcode(db, "0000000000000")).toBeNull();
+  });
+
+  it("says what is not counted in stock, so the counter shows no count for it", async () => {
+    const db = await phoneWith(3);
+    await db.run("UPDATE products SET kind = 'RECIPE' WHERE id = ?", [id(2)]);
+    await db.run("UPDATE products SET kind = 'UNTRACKED' WHERE id = ?", [
+      id(3),
+    ]);
+    const found = await searchLocal(db, "item");
+    expect(found.map((item) => item.counted)).toEqual([1, 0, 0]);
   });
 
   it("does not find what is archived", async () => {

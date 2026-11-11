@@ -67,7 +67,13 @@ export const zReturnInput = z.strictObject({
         /** How many of the selling unit come back, in thousandths. */
         count: zQuantity,
         id: zId,
-        /** True puts it back on the shelf; false marks it damaged, and no stock moves. */
+        /**
+         * For a made-to-order item only: true puts the ingredients its
+         * recipe took back in stock, for one that was never made. A
+         * manager's choice (design 7.7); it is never the default.
+         */
+        ingredientsBack: z.boolean().default(false),
+        /** True puts it back on the shelf; false marks it damaged, and no stock moves. A made-to-order item has no shelf: this does nothing for one. */
         restock: z.boolean(),
         saleLineId: zId,
       }),
@@ -271,6 +277,8 @@ export interface ReturnView {
   lines: {
     amount: string;
     count: string;
+    /** The item is made to order: `restocked` then says whether its ingredients went back. */
+    made?: true;
     name: string;
     restocked: boolean;
     saleLineId: string;

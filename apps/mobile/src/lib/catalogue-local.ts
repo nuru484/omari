@@ -6,6 +6,8 @@ export interface LocalItem {
   baseUnit: string;
   /** The unit's own barcode, when the find was by barcode. */
   barcode: null | string;
+  /** 1 when it is counted in stock; 0 for a service or something made to order. */
+  counted: number;
   /** Thousandths of the base unit one of the unit holds. */
   factor: string;
   name: string;
@@ -22,6 +24,7 @@ export interface LocalItem {
 const ITEM = `
   SELECT u.id AS unitId, u.name AS unit, u.factor, u.price, u.barcode,
          v.id AS variantId, v.name, v.base_unit AS baseUnit, p.id AS productId,
+         (p.kind = 'STOCKED') AS counted,
          CAST(CAST(v.on_hand AS INTEGER) - COALESCE((
            SELECT SUM(CAST(l.quantity AS INTEGER)) FROM sale_lines l
            JOIN sales s ON s.id = l.sale_id
