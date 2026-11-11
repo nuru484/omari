@@ -1123,6 +1123,7 @@ model Customer {
   aliases  CustomerAlias[]
   notes    CustomerNote[]
   consents ConsentEvent[]
+  messages SmsMessage[]
   sales    Sale[]
   credit   CreditEntry[]
 
@@ -2289,4 +2290,59 @@ model ConsentEvent {
   @@id([businessId, id])
   @@index([businessId, customerId, occurredAt])
   @@map("consent_event")
+}
+
+/// What a business's text message is for: it decides whether consent is
+/// needed (design 7.18) and how it is charged.
+enum SmsKind {
+  RECEIPT
+  REMINDER
+  CAMPAIGN
+  NOTICE
+}
+
+enum SmsStatus {
+  /// Written, waiting for the worker.
+  QUEUED
+  /// The worker has taken it and is asking the provider.
+  SENDING
+  /// A provider accepted it.
+  SENT
+  /// The provider reported it reached the phone.
+  DELIVERED
+  /// It was not sent, or the provider reported it did not arrive.
+  FAILED
+}
+
+/// One text message a business sends a customer (design 7.20). It is
+/// written first and sent by the worker, at most once: a send whose outcome
+/// is not known is never tried again.
+model SmsMessage {
+  businessId        String    @map("business_id") @db.Uuid
+  id                String    @db.Uuid
+  customerId        String?   @map("customer_id") @db.Uuid
+  /// E.164.
+  to                String    @db.VarChar(16)
+  body              String    @db.VarChar(1000)
+  kind              SmsKind
+  /// The parts it is sent and charged as.
+  segments          Int
+  /// The business's own approved sender name; none for Omari's shared one.
+  senderId          String?   @map("sender_id") @db.VarChar(11)
+  status            SmsStatus @default(QUEUED)
+  provider          String?   @db.VarChar(20)
+  providerMessageId String?   @map("provider_message_id") @db.VarChar(80)
+  error             String?   @db.VarChar(300)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  claimedAt         DateTime? @map("claimed_at") @db.Timestamptz(6)
+  sentAt            DateTime? @map("sent_at") @db.Timestamptz(6)
+  deliveredAt       DateTime? @map("delivered_at") @db.Timestamptz(6)
+
+  customer Customer? @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([status, createdAt])
+  @@index([businessId, createdAt])
+  @@index([provider, providerMessageId])
+  @@map("sms_message")
 }

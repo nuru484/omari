@@ -9,6 +9,7 @@ import { customerRoutes } from "./modules/customers";
 import { deviceRoutes } from "./modules/devices";
 import { identityRoutes } from "./modules/identity";
 import { legalRoutes } from "./modules/legal";
+import { messagingRoutes } from "./modules/messaging";
 import { paymentRoutes } from "./modules/payments";
 import { releaseRoutes } from "./modules/release/routes";
 import { salesRoutes } from "./modules/sales";
@@ -32,6 +33,7 @@ export function mountRoutes(app: Express): void {
   v1.use(catalogueRoutes());
   v1.use(stockRoutes());
   v1.use(customerRoutes());
+  v1.use(messagingRoutes());
   v1.use(verificationRoutes());
   v1.use(staffRoutes());
   v1.use(deviceRoutes());

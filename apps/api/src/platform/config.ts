@@ -8,6 +8,8 @@ const optional = <T extends z.ZodType>(schema: T) =>
   );
 
 const Env = z.object({
+  /** Arkesel's API key: the second SMS provider, or the only one. */
+  ARKESEL_API_KEY: optional(z.string().min(8)),
   /** Signs access tokens and derives CSRF tokens. Rotating it signs everyone out. */
   AUTH_SECRET: z.string().min(32),
   DATABASE_URL: z.url(),
@@ -21,6 +23,9 @@ const Env = z.object({
       (value) => Buffer.from(value, "base64").length === 32,
       "FIELD_ENCRYPTION_KEY must be 32 bytes in base64",
     ),
+  /** Frog's (Wigal's) API key and the username it belongs to. */
+  FROG_API_KEY: optional(z.string().min(8)),
+  FROG_USERNAME: optional(z.string().min(1)),
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .default("info"),
@@ -45,6 +50,23 @@ const Env = z.object({
    */
   PUBLIC_API_URL: optional(z.url()),
   REDIS_URL: z.url(),
+  /**
+   * How text messages leave: "log" writes them to the terminal and sends
+   * nothing; "frog" and "arkesel" send through that provider; "failover"
+   * sends through Frog and falls back to Arkesel when Frog fails.
+   */
+  SMS_PROVIDER: z.enum(["log", "frog", "arkesel", "failover"]).default("log"),
+  /** The sender name Omari's own messages carry, registered with the provider. */
+  SMS_SENDER_ID: z
+    .string()
+    .regex(/^[A-Za-z0-9 ]{3,11}$/)
+    .default("Omari"),
+  /**
+   * The secret in the address the SMS providers post delivery reports to
+   * (/v1/webhooks/sms/<provider>/<secret>): they sign nothing, so the
+   * address itself is what they must know. Unset, no report is taken.
+   */
+  SMS_WEBHOOK_SECRET: optional(z.string().min(24)),
   /** Read by Sentry with SENTRY_ENVIRONMENT and SENTRY_RELEASE. Unset turns it off. */
   SENTRY_DSN: optional(z.url()),
   /** Where private files are kept on this machine, relative to the API. */
@@ -63,4 +85,19 @@ export const env = Env.refine(
     value.NODE_ENV !== "production" ||
     value.MEMORY_PROVIDER_SECRET === undefined,
   "The memory provider confirms payments nobody made: never set MEMORY_PROVIDER_SECRET in production",
-).parse(process.env);
+)
+  .refine(
+    (value) => value.NODE_ENV !== "production" || value.SMS_PROVIDER !== "log",
+    "Production sends real text messages: set SMS_PROVIDER to frog, arkesel or failover",
+  )
+  .refine((value) => {
+    const frog = value.FROG_API_KEY && value.FROG_USERNAME;
+    const needs = {
+      arkesel: Boolean(value.ARKESEL_API_KEY),
+      failover: Boolean(frog && value.ARKESEL_API_KEY),
+      frog: Boolean(frog),
+      log: true,
+    };
+    return needs[value.SMS_PROVIDER];
+  }, "SMS_PROVIDER names a provider whose key is not set (FROG_API_KEY and FROG_USERNAME, ARKESEL_API_KEY)")
+  .parse(process.env);

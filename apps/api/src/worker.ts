@@ -11,6 +11,7 @@ import {
   sweepAttempts,
 } from "./modules/payments";
 import { checkCredit } from "./modules/customers";
+import { sendQueuedSms } from "./modules/messaging";
 import { checkLedger } from "./modules/stock";
 import { dispatchUssdCharges } from "./modules/ussd";
 import { appDb, opsDb } from "./platform/db";
@@ -32,6 +33,8 @@ const workers = [
       deleted: await sweepIdempotency(appDb),
     }),
     "identity-sweep": async () => ({ deleted: await sweepIdentity(appDb) }),
+    // Sends the text messages businesses have queued, each once.
+    "sms-send": async () => sendQueuedSms(),
     // INV-11: every credit balance against the sum of its entries.
     "credit-check": async () => ({ mismatches: await checkCredit(opsDb) }),
     // INV-4: every position against the sum of its movements.
@@ -71,6 +74,12 @@ await writeSchedules([
     every: 3_000,
     id: "ussd-dispatch",
     job: "ussd-dispatch",
+    queue: "maintenance",
+  },
+  {
+    every: 5_000,
+    id: "sms-send",
+    job: "sms-send",
     queue: "maintenance",
   },
   {
