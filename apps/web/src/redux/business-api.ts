@@ -1,6 +1,9 @@
 import type {
   AuditActorKind,
   AuditEntryView,
+  BankAccessView,
+  BankAuthoriseInput,
+  BankReadView,
   BranchView,
   DeviceView,
   InvitationView,
@@ -40,6 +43,7 @@ const tagged = apiSlice.enhanceEndpoints({
     "Wallet",
     "PayCode",
     "Subscription",
+    "BankAccess",
   ],
 });
 
@@ -110,6 +114,38 @@ export const businessApi = tagged.injectEndpoints({
       query: ({ branchId, businessId }) => ({
         method: "POST",
         url: `/businesses/${businessId}/branches/${branchId}/pay-code/rotate`,
+      }),
+    }),
+    // Bank access (design 7.28): who may see the business's records.
+    bankAccess: build.query<BankAccessView, string>({
+      providesTags: ["BankAccess"],
+      query: (businessId) => `/businesses/${businessId}/bank-access`,
+    }),
+    authoriseBank: build.mutation<
+      { id: string },
+      { businessId: string } & BankAuthoriseInput
+    >({
+      invalidatesTags: ["BankAccess"],
+      query: ({ businessId, ...body }) => ({
+        body,
+        method: "POST",
+        url: `/businesses/${businessId}/bank-access`,
+      }),
+    }),
+    endBankAccess: build.mutation<null, { businessId: string; id: string }>({
+      invalidatesTags: ["BankAccess"],
+      query: ({ businessId, id }) => ({
+        method: "POST",
+        url: `/businesses/${businessId}/bank-access/${id}/end`,
+      }),
+    }),
+    bankReads: build.query<
+      { next: null | string; reads: BankReadView[] },
+      { after?: string; businessId: string }
+    >({
+      query: ({ after, businessId }) => ({
+        params: after ? { after } : {},
+        url: `/businesses/${businessId}/bank-access/reads`,
       }),
     }),
     wallet: build.query<WalletView, string>({
@@ -267,6 +303,10 @@ export const businessApi = tagged.injectEndpoints({
 /* eslint-enable @typescript-eslint/no-invalid-void-type */
 
 export const {
+  useAuthoriseBankMutation,
+  useBankAccessQuery,
+  useBankReadsQuery,
+  useEndBankAccessMutation,
   useAppConfigQuery,
   useSubscriptionQuery,
   useCancelWalletChangeMutation,

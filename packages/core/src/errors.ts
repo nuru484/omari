@@ -77,6 +77,10 @@ export const ERRORS = {
     message: "This file cannot be used. Take the photo again.",
     status: 422,
   },
+  BANK_ACCESS_ENDED: {
+    message: "This business no longer authorises your bank to see its records.",
+    status: 403,
+  },
   FORBIDDEN: { message: "You do not have permission to do this.", status: 403 },
   CUSTOMER_REQUIRED: {
     message: "Choose the customer who is buying on credit.",

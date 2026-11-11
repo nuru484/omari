@@ -1,8 +1,23 @@
-import { type BankSession, zConsoleSignIn, zOperatorSetup } from "@omari/core";
+import {
+  type BankSession,
+  zBankAuthorise,
+  zConsoleSignIn,
+  zId,
+  zOperatorSetup,
+} from "@omari/core";
 import { type CookieOptions, Router } from "express";
+import { z } from "zod";
 
 import { access } from "../../platform/access";
 import { env } from "../../platform/config";
+import { personOf, requirePerson, requireStepUp } from "../identity";
+import { authorisedBusinesses, businessForBank } from "./access";
+import {
+  authoriseBank,
+  bankAccess,
+  bankReads,
+  endBankAccess,
+} from "./authorisations.usecase";
 import {
   BANK_COOKIE,
   bankCookieOf,
@@ -25,7 +40,12 @@ const COOKIE: CookieOptions = {
   secure: env.NODE_ENV === "production",
 };
 
-/** The bank realm's API (design 7.28), under /bank. */
+const zBusiness = z.strictObject({ businessId: zId });
+
+/**
+ * Bank assessment access (design 7.28): the bank realm's own API under
+ * /bank, and the owner's say over it under their business.
+ */
 export function bankRoutes(): Router {
   const router = Router();
 
@@ -61,6 +81,77 @@ export function bankRoutes(): Router {
     const body: BankSession = { csrfToken, user: { bank, email, id, name } };
     res.json(body);
   });
+
+  // What a bank may read: the businesses that authorise it, and no other.
+  router.get(
+    "/bank/businesses",
+    access("bank"),
+    requireBankUser,
+    async (_req, res) => {
+      res.json({ businesses: await authorisedBusinesses(bankUserOf(res)) });
+    },
+  );
+  router.get(
+    "/bank/businesses/:businessId",
+    access("bank"),
+    requireBankUser,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      res.json(await businessForBank(bankUserOf(res), businessId));
+    },
+  );
+
+  // The owner's side (design 7.28): who may see the business's records.
+  const bankAccessPath = "/businesses/:businessId/bank-access";
+  const AUTHORISE = access("bank.authorise");
+  router.get(bankAccessPath, AUTHORISE, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    res.json(await bankAccess(personOf(res), businessId));
+  });
+  // Authorising needs a code confirmed in the last five minutes.
+  router.post(
+    bankAccessPath,
+    AUTHORISE,
+    requirePerson,
+    requireStepUp,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      res
+        .status(201)
+        .json(
+          await authoriseBank(
+            personOf(res),
+            businessId,
+            zBankAuthorise.parse(req.body),
+          ),
+        );
+    },
+  );
+  router.get(
+    `${bankAccessPath}/reads`,
+    AUTHORISE,
+    requirePerson,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      const { after } = z
+        .strictObject({ after: zId.optional() })
+        .parse(req.query);
+      res.json(await bankReads(personOf(res), businessId, after));
+    },
+  );
+  // Ending needs no code: stopping must be easy.
+  router.post(
+    `${bankAccessPath}/:id/end`,
+    AUTHORISE,
+    requirePerson,
+    async (req, res) => {
+      const { businessId, id } = z
+        .strictObject({ businessId: zId, id: zId })
+        .parse(req.params);
+      await endBankAccess(personOf(res), businessId, id);
+      res.status(204).end();
+    },
+  );
 
   return router;
 }

@@ -568,9 +568,9 @@ Built ahead of its gate, from 11 Nov 2026, while Phase 9 waits on deployment and
 - [~] `(bank)` route group on `bank.<domain>`. The group is built and walked at `/bank`: sign-in, choosing a password, and the bank's home. Giving it its own host waits for the domain (9.0, OPEN-6)
 
 ### 10.2 Authorisation
-- [ ] `data_authorization`: scope, period, step-up, revoke effective at once, expiry
-- [ ] **INVARIANT (INV-16):** no authorisation, no read. Per-query check, adversarial test
-- [ ] Owner sees every read
+- [x] `data_authorization`: scope, period, step-up, revoke effective at once, expiry. 11 Nov 2026: the owner, and nobody else, authorises a bank Omari works with: sales only or sales and stock, the last 3, 6, 12 or 24 months, for 1, 3, 6 or 12 months, after a fresh code. One authorisation of a bank stands at a time, so a new one ends the last. Ending one needs no code and is open to a suspended business too: stopping must always be possible. An authorisation is only ever ended, never rewritten, and both are in the business's audit trail. On the web it is Bank access, under Settings; the phone's screen for it (UI-SPEC item 263) is still to build
+- [x] **INVARIANT (INV-16):** no authorisation, no read. Per-query check, adversarial test. Everything a bank's person reads of a business goes through one function (`bank/access.ts`, `withBankAccess`): in a transaction scoped to that business it looks for the bank's authorisation first and writes the read down before doing it. A business that never authorised the bank answers as one that does not exist; one whose authorisation was ended or ran out answers that access has ended, at the very next request (S22). The tests ask as the bank's person would: another bank's person, a business that authorised nobody, an ended authorisation, one whose time ran out, a deactivated person and a bank Omari stopped working with are each refused (`bank/authorisation.test.ts`). The two new tables pass the tenant guard
+- [x] Owner sees every read. Each read is a row in `report_access_log`, written in the transaction of the read, with who read, for which bank and when, and it is never changed. The owner's Bank access page lists them, newest first. Walked in a browser from both sides: authorise, read, see the read, end, refused
 
 ### 10.3 Reports
 - [ ] Sales value, frequency, consistency, seasonality, inventory activity

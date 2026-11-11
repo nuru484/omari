@@ -143,6 +143,12 @@ const TABS: {
   },
   {
     group: "Settings",
+    href: "bank-access",
+    label: "Bank access",
+    permission: "bank.authorise",
+  },
+  {
+    group: "Settings",
     href: "audit",
     label: "Audit trail",
     permission: "audit.view",

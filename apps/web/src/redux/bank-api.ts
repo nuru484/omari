@@ -1,4 +1,8 @@
-import type { BankSession, ConsoleSignInStep } from "@omari/core";
+import type {
+  BankBusinessRow,
+  BankSession,
+  ConsoleSignInStep,
+} from "@omari/core";
 
 import { apiSlice } from "./api-slice";
 
@@ -17,6 +21,16 @@ export type BankSignedIn = BankSession & { step: "DONE" };
 /* eslint-disable @typescript-eslint/no-invalid-void-type */
 export const bankApi = apiSlice.injectEndpoints({
   endpoints: (build) => ({
+    // Reading a business is written down for its owner each time: never
+    // kept, so a page opened again is a read again, and an ended
+    // authorisation is refused at once.
+    bankBusiness: build.query<BankBusinessRow & { since: string }, string>({
+      keepUnusedDataFor: 0,
+      query: (businessId) => `/bank/businesses/${businessId}`,
+    }),
+    bankBusinesses: build.query<{ businesses: BankBusinessRow[] }, void>({
+      query: () => "/bank/businesses",
+    }),
     bankMe: build.query<BankSession, void>({
       query: () => "/bank/auth/me",
     }),
@@ -53,6 +67,8 @@ export const bankApi = apiSlice.injectEndpoints({
 /* eslint-enable @typescript-eslint/no-invalid-void-type */
 
 export const {
+  useBankBusinessQuery,
+  useBankBusinessesQuery,
   useBankMeQuery,
   useBankSetupMutation,
   useBankSignInMutation,
