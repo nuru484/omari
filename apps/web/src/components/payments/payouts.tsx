@@ -101,7 +101,7 @@ export function Payouts({ me }: { me: MembershipView }) {
             </p>
           ) : (
             <>
-              <ul className="grid gap-3 md:hidden">
+              <ul className="grid gap-3 @[50rem]/main:hidden">
                 {rows.map((payout) => (
                   <li key={payout.id} className="grid gap-1 border-b pb-3">
                     <div className="flex items-baseline justify-between gap-3">
@@ -128,7 +128,7 @@ export function Payouts({ me }: { me: MembershipView }) {
                   </li>
                 ))}
               </ul>
-              <Table className="hidden md:table">
+              <Table className="hidden @[50rem]/main:table">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Paid out</TableHead>

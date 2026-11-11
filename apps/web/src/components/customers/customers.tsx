@@ -302,37 +302,43 @@ export function Customers({ me }: { me: MembershipView }) {
   );
   return (
     <section className="grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="type-page-title">Customers</h1>
-        <div className="flex flex-wrap gap-2">
-          <ButtonLink variant="outline" href={`${base}/credit-book`}>
-            Credit book
-          </ButtonLink>
-          {owner ? (
-            <>
-              <ButtonLink variant="outline" href={`${base}/import`}>
-                Import
-              </ButtonLink>
+      <div className="grid gap-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="type-page-title">Customers</h1>
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink variant="outline" href={`${base}/credit-book`}>
+              Credit book
+            </ButtonLink>
+            {owner ? (
+              <>
+                <ButtonLink variant="outline" href={`${base}/import`}>
+                  Import
+                </ButtonLink>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setDoing("export");
+                  }}
+                >
+                  Export
+                </Button>
+              </>
+            ) : null}
+            {adds ? (
               <Button
-                variant="outline"
                 onClick={() => {
-                  setDoing("export");
+                  setDoing("add");
                 }}
               >
-                Export
+                Add a customer
               </Button>
-            </>
-          ) : null}
-          {adds ? (
-            <Button
-              onClick={() => {
-                setDoing("add");
-              }}
-            >
-              Add a customer
-            </Button>
-          ) : null}
+            ) : null}
+          </div>
         </div>
+        <p className="type-help max-w-prose">
+          The people who buy from you, what they owe, and whether they agreed to
+          messages.
+        </p>
       </div>
       <form
         className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"
@@ -404,7 +410,7 @@ export function Customers({ me }: { me: MembershipView }) {
       />
       {rows.length > 0 ? (
         <>
-          <ul className="grid gap-3 md:hidden">
+          <ul className="grid gap-3 @[50rem]/main:hidden">
             {rows.map((row) => (
               <li key={row.id} className="grid gap-0.5 border-b pb-3">
                 <p className="type-body">{name(row)}</p>
@@ -421,7 +427,7 @@ export function Customers({ me }: { me: MembershipView }) {
               </li>
             ))}
           </ul>
-          <Table className="hidden md:table">
+          <Table className="hidden @[50rem]/main:table">
             <TableHeader>
               <TableRow>
                 <TableHead className="w-2/5">Name</TableHead>

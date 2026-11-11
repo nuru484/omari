@@ -33,6 +33,7 @@ import { Customers } from "@/components/customers/customers";
 import { ImportCustomers } from "@/components/customers/import";
 import { CustomerRecordPage } from "@/components/customers/record";
 import { Expenses } from "@/components/expenses/expenses";
+import { Home } from "@/components/home/home";
 import { CampaignRecord, NewCampaign } from "@/components/messages/campaigns";
 import { Messages } from "@/components/messages/messages";
 import { ReportPage as Report, ReportsHub } from "@/components/reports/reports";
@@ -252,6 +253,14 @@ export function ExpensesPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <Expenses me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function HomePage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <Home me={me} />}
     </BusinessShell>
   );
 }

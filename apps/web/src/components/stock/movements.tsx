@@ -137,7 +137,7 @@ export function Movements({ me }: { me: MembershipView }) {
       />
       {rows.length > 0 ? (
         <>
-          <ul className="grid gap-3 md:hidden">
+          <ul className="grid gap-3 @[50rem]/main:hidden">
             {rows.map((row) => (
               <li key={row.id} className="grid gap-1 border-b pb-3">
                 <p className="type-body [overflow-wrap:anywhere]">
@@ -155,7 +155,7 @@ export function Movements({ me }: { me: MembershipView }) {
               </li>
             ))}
           </ul>
-          <Table className="hidden md:table">
+          <Table className="hidden @[50rem]/main:table">
             <TableHeader>
               <TableRow>
                 <TableHead>When</TableHead>

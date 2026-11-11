@@ -16,29 +16,31 @@ const labels = (role: MemberRole) => tabsFor(member(role)).map((t) => t.label);
 describe("the tabs of a business", () => {
   it("show an Owner and a Manager staff, branches and phones, and the Owner the audit trail", () => {
     expect(labels("OWNER")).toEqual([
-      "Products",
-      "Stock",
+      "Home",
       "Sales",
-      "Reports",
+      "Stock",
+      "Products",
       "Customers",
       "Messages",
+      "Reports",
       "Expenses",
       "Payouts",
       "Payment issues",
       "Staff",
       "Branches",
       "Phones",
-      "Wallet",
+      "Payout wallet",
       "Tax",
       "Audit trail",
     ]);
     expect(labels("MANAGER")).toEqual([
-      "Products",
-      "Stock",
+      "Home",
       "Sales",
-      "Reports",
+      "Stock",
+      "Products",
       "Customers",
       "Messages",
+      "Reports",
       "Expenses",
       "Payouts",
       "Payment issues",
@@ -50,16 +52,18 @@ describe("the tabs of a business", () => {
 
   it("show a Cashier and a Stock keeper only what they may see", () => {
     expect(labels("CASHIER")).toEqual([
-      "Products",
-      "Stock",
+      "Home",
       "Sales",
-      "Reports",
+      "Stock",
+      "Products",
       "Customers",
+      "Reports",
       "Branches",
     ]);
     expect(labels("STOCK_KEEPER")).toEqual([
-      "Products",
+      "Home",
       "Stock",
+      "Products",
       "Reports",
       "Branches",
     ]);

@@ -1,6 +1,7 @@
 "use client";
 
 import { can, type MembershipView, type Permission } from "@omari/core";
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -77,26 +78,69 @@ export function ChooseBusiness() {
   );
 }
 
-const TABS: { href: string; label: string; permission: Permission }[] = [
-  { href: "products", label: "Products", permission: "business.view" },
-  { href: "stock", label: "Stock", permission: "stock.view" },
+const TABS: {
+  /** The heading it sits under in the menu; the pages of every day have none. */
+  group?: "Payments" | "Settings";
+  href: string;
+  label: string;
+  permission: Permission;
+}[] = [
+  { href: "home", label: "Home", permission: "report.view_operational" },
   { href: "sales", label: "Sales", permission: "sale.view_own" },
-  { href: "reports", label: "Reports", permission: "report.view_operational" },
+  { href: "stock", label: "Stock", permission: "stock.view" },
+  { href: "products", label: "Products", permission: "business.view" },
   { href: "customers", label: "Customers", permission: "customer.view" },
   { href: "messages", label: "Messages", permission: "campaign.manage" },
+  { href: "reports", label: "Reports", permission: "report.view_operational" },
   { href: "expenses", label: "Expenses", permission: "expense.record" },
-  { href: "payouts", label: "Payouts", permission: "report.view_financial" },
   {
+    group: "Payments",
+    href: "payouts",
+    label: "Payouts",
+    permission: "report.view_financial",
+  },
+  {
+    group: "Payments",
     href: "issues",
     label: "Payment issues",
     permission: "report.view_financial",
   },
-  { href: "staff", label: "Staff", permission: "staff.manage" },
-  { href: "branches", label: "Branches", permission: "business.view" },
-  { href: "devices", label: "Phones", permission: "device.manage" },
-  { href: "wallet", label: "Wallet", permission: "settings.business" },
-  { href: "tax", label: "Tax", permission: "settings.business" },
-  { href: "audit", label: "Audit trail", permission: "audit.view" },
+  {
+    group: "Settings",
+    href: "staff",
+    label: "Staff",
+    permission: "staff.manage",
+  },
+  {
+    group: "Settings",
+    href: "branches",
+    label: "Branches",
+    permission: "business.view",
+  },
+  {
+    group: "Settings",
+    href: "devices",
+    label: "Phones",
+    permission: "device.manage",
+  },
+  {
+    group: "Settings",
+    href: "wallet",
+    label: "Payout wallet",
+    permission: "settings.business",
+  },
+  {
+    group: "Settings",
+    href: "tax",
+    label: "Tax",
+    permission: "settings.business",
+  },
+  {
+    group: "Settings",
+    href: "audit",
+    label: "Audit trail",
+    permission: "audit.view",
+  },
 ];
 
 /** The tabs a member may open, for the business's own pages. */
@@ -104,12 +148,13 @@ export const tabsFor = (membership: MembershipView) =>
   TABS.filter((tab) => can(membership.role, tab.permission));
 
 /**
- * The frame of one business's pages: its name, and tabs on routes for what
- * the signed-in member may manage. Each page receives the member through
+ * The frame of one business's pages: its name, and the pages the
+ * signed-in member may open. Each page receives the member through
  * `children`.
  *
- * ponytail: tabs stand in for the left rail of UI-SPEC 2.2, which arrives
- * with the pages it lists (sales, stock, reports), from Phase 2.
+ * UI-SPEC 2.2: the pages sit in a rail on the left from 1024 px, and
+ * behind a menu that names the page being read below that. Nothing here
+ * decides what a member may do; the API does.
  */
 export function BusinessShell({
   businessId,
@@ -148,8 +193,35 @@ export function BusinessShell({
     );
 
   const base = `/app/b/${businessId}`;
+  const tabs = tabsFor(me);
+  // A page under another, such as one report, keeps its place marked.
+  const isCurrent = (href: string) =>
+    pathname === `${base}/${href}` || pathname.startsWith(`${base}/${href}/`);
+  const links = (
+    <ul className="grid gap-0.5">
+      {tabs.map((tab, at) => (
+        <li key={tab.href}>
+          {tab.group && tabs[at - 1]?.group !== tab.group ? (
+            <p className="type-eyebrow px-2 pt-4 pb-1">{tab.group}</p>
+          ) : null}
+          <Link
+            href={`${base}/${tab.href}`}
+            aria-current={isCurrent(tab.href) ? "page" : undefined}
+            className={cn(
+              "type-control flex min-h-11 items-center rounded-control px-2 font-semibold lg:min-h-9",
+              isCurrent(tab.href)
+                ? "bg-muted text-foreground"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {tab.label}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
   return (
-    <main className="mx-auto grid w-full max-w-6xl gap-5 px-4 py-6">
+    <main className="mx-auto grid w-full max-w-7xl gap-5 px-4 py-6">
       <div className="grid gap-1 print:hidden">
         <p className="type-eyebrow">
           <Link href="/app" className="underline underline-offset-4">
@@ -166,32 +238,36 @@ export function BusinessShell({
           </Alert>
         ) : null}
       </div>
-      <nav
-        aria-label={me.name}
-        className="flex flex-wrap gap-x-5 gap-y-2 border-b print:hidden"
-      >
-        {tabsFor(me).map((tab) => {
-          const href = `${base}/${tab.href}`;
-          // A page under a tab, such as one report, keeps its tab marked.
-          const current = pathname === href || pathname.startsWith(`${href}/`);
-          return (
-            <Link
-              key={tab.href}
-              href={href}
-              aria-current={current ? "page" : undefined}
-              className={cn(
-                "type-control -mb-px inline-flex min-h-11 items-center border-b-2 px-1 font-semibold",
-                current
-                  ? "border-primary text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {tab.label}
-            </Link>
-          );
-        })}
-      </nav>
-      {children(me)}
+      <div className="grid gap-5 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-8">
+        {/* A page is a new shell, so the menu is shut again on each one. */}
+        <details className="group border-b lg:hidden print:hidden">
+          <summary className="type-control flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-semibold [&::-webkit-details-marker]:hidden">
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              {tabs.find((tab) => isCurrent(tab.href))?.label ?? "Menu"}
+            </span>
+            <span className="type-help flex flex-none items-center gap-1">
+              Menu
+              <ChevronDown
+                aria-hidden
+                className="size-4 group-open:rotate-180"
+              />
+            </span>
+          </summary>
+          <nav aria-label={me.name} className="pb-3">
+            {links}
+          </nav>
+        </details>
+        <nav
+          aria-label={me.name}
+          className="hidden content-start self-start lg:sticky lg:top-4 lg:grid lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto print:hidden"
+        >
+          {links}
+        </nav>
+        {/* Pages size their tables by the room left beside the rail, not by the window. */}
+        <div className="@container/main grid min-w-0 content-start gap-5">
+          {children(me)}
+        </div>
+      </div>
     </main>
   );
 }

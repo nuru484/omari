@@ -213,7 +213,7 @@ export function DeviceRegister({ me }: { me: MembershipView }) {
       />
       {ordered.length > 0 ? (
         <>
-          <ul className="grid gap-3 md:hidden">
+          <ul className="grid gap-3 @[50rem]/main:hidden">
             {ordered.map((device) => (
               <li key={device.id} className="grid gap-2 border-b pb-3">
                 <p className="type-body font-semibold [overflow-wrap:anywhere]">
@@ -231,7 +231,7 @@ export function DeviceRegister({ me }: { me: MembershipView }) {
               </li>
             ))}
           </ul>
-          <Table className="hidden md:table">
+          <Table className="hidden @[50rem]/main:table">
             <TableHeader>
               <TableRow>
                 <TableHead>Phone</TableHead>

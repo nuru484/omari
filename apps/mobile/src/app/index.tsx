@@ -1,4 +1,4 @@
-import { can, localPhone, type Permission } from "@omari/core";
+import { can, localPhone, mayOpenReport, type Permission } from "@omari/core";
 import { useNetInfo } from "@react-native-community/netinfo";
 import { type Href, router } from "expo-router";
 
@@ -37,6 +37,7 @@ import {
 import { receiptsUnsent } from "../lib/sync";
 import { Banner, Body, Row, Screen, SectionTitle } from "../ui/kit";
 import { useActsAsSelf } from "../ui/manage";
+import { Today } from "../ui/today";
 
 /** "Up to date", "3 waiting to sync" or "Offline": always in words (UI-SPEC 2.1). */
 function syncLine(
@@ -286,6 +287,11 @@ export default function Home() {
             }}
           />
         </>
+      ) : null}
+
+      {/* The server answers for whoever signed in, so only they are shown the day. */}
+      {self && me && mayOpenReport(me.role, "sales") ? (
+        <Today businessId={me.businessId} />
       ) : null}
 
       <SectionTitle>On this phone</SectionTitle>

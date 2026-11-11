@@ -148,7 +148,7 @@ export function Stocktakes({ me }: { me: MembershipView }) {
       />
       {rows.length > 0 ? (
         <>
-          <ul className="grid gap-3 md:hidden">
+          <ul className="grid gap-3 @[50rem]/main:hidden">
             {rows.map((row) => (
               <li key={row.id} className="grid gap-1 border-b pb-3">
                 <Link
@@ -168,7 +168,7 @@ export function Stocktakes({ me }: { me: MembershipView }) {
               </li>
             ))}
           </ul>
-          <Table className="hidden md:table">
+          <Table className="hidden @[50rem]/main:table">
             <TableHeader>
               <TableRow>
                 <TableHead>Stocktake</TableHead>
@@ -421,7 +421,7 @@ function Lines({
   const figures = take.summary !== undefined;
   return (
     <>
-      <ul className="grid gap-3 md:hidden">
+      <ul className="grid gap-3 @[50rem]/main:hidden">
         {take.lines.map((line) => (
           <li key={line.id} className="grid gap-0.5 border-b pb-3">
             <p className="type-body font-semibold [overflow-wrap:anywhere]">
@@ -460,7 +460,7 @@ function Lines({
           </li>
         ))}
       </ul>
-      <Table className="hidden md:table">
+      <Table className="hidden @[50rem]/main:table">
         <TableHeader>
           <TableRow>
             <TableHead className="w-2/5">Item</TableHead>

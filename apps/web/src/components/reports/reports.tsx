@@ -73,7 +73,7 @@ function presets(today: string) {
 }
 
 /** A few figures side by side: the label above, the figure below. */
-function Figures({ rows }: { rows: [string, string][] }) {
+export function Figures({ rows }: { rows: [string, string][] }) {
   return (
     <dl className="grid grid-cols-2 gap-x-4 gap-y-3 @2xl:grid-cols-4">
       {rows.map(([label, value]) => (
@@ -171,7 +171,7 @@ function Part({ children, title }: { children: ReactNode; title: string }) {
 }
 
 /** Where the figures stand: no figures yet, being worked out, and phones behind. */
-function State({ live, state }: { live: boolean; state: ReportState }) {
+export function State({ live, state }: { live: boolean; state: ReportState }) {
   return (
     <div className="grid gap-2 print:hidden">
       {state.unsynced.length > 0 ? (

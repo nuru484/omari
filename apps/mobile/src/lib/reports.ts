@@ -1,4 +1,5 @@
 import {
+  daySplit,
   methodWord,
   Money,
   Quantity,
@@ -284,4 +285,66 @@ td{padding:6px 0;border-bottom:1px solid #000;vertical-align:top;overflow-wrap:a
 </style></head><body><h1>${escape(page.title)}</h1><p>${escape(page.business)}. ${escape(page.days)}.</p>${page.notes
     .map((note) => `<p class="s">${escape(note)}</p>`)
     .join("")}${page.parts.map(part).join("")}</body></html>`;
+}
+
+/**
+ * UI-SPEC item 223: where today stands, for the phone's Home. What was
+ * sold and what stands behind it, mobile money still waiting, and what
+ * needs someone: low stock, payment issues, and what phones sent that is
+ * held. Each figure is the one its report gives.
+ */
+export function todayLines(
+  day: Reports["daily"],
+  stock: Reports["stock"],
+  look: Reports["exceptions"],
+): {
+  attention: { go?: "issues" | "stock"; text: string }[];
+  rows: [label: string, figure: string][];
+} {
+  const split = daySplit(day);
+  const issues = look.payments.reduce((n, row) => n + row.open, 0);
+  const some = (n: number, cut = false) =>
+    cut && n >= 50 ? "50 or more" : String(n);
+  return {
+    attention: [
+      ...(stock.low.length > 0
+        ? [
+            {
+              go: "stock" as const,
+              text: `${some(stock.low.length, true)} ${stock.low.length === 1 ? "item is" : "items are"} at or below reorder level`,
+            },
+          ]
+        : []),
+      ...(issues > 0
+        ? [
+            {
+              go: "issues" as const,
+              text: `${count(issues, "payment issue")} open this month`,
+            },
+          ]
+        : []),
+      ...(look.held > 0
+        ? [
+            {
+              text:
+                look.held === 1
+                  ? "1 thing a phone sent is held for a manager. Open Sales, then Needs attention, in Omari on the web."
+                  : `${String(look.held)} things phones sent are held for a manager. Open Sales, then Needs attention, in Omari on the web.`,
+            },
+          ]
+        : []),
+    ],
+    rows: [
+      [`Sold today, ${count(day.sales, "sale")}`, cedis(day.total)],
+      ["Confirmed by the provider", cedis(split.verified)],
+      ["Recorded by you", cedis(split.reported)],
+      ...(split.credit === "0"
+        ? []
+        : [["On credit", cedis(split.credit)] as [string, string]]),
+      [
+        `Mobile money waiting, ${count(day.pending.count, "payment")}`,
+        cedis(day.pending.amount),
+      ],
+    ],
+  };
 }

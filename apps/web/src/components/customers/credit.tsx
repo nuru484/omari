@@ -899,7 +899,7 @@ export function CreditBookPage({ me }: { me: MembershipView }) {
               }}
             />
           ) : null}
-          <ul className="grid gap-3 md:hidden">
+          <ul className="grid gap-3 @[50rem]/main:hidden">
             {rows.map((row) => (
               <li key={row.id} className="grid gap-0.5 border-b pb-3">
                 <Link
@@ -918,7 +918,7 @@ export function CreditBookPage({ me }: { me: MembershipView }) {
               </li>
             ))}
           </ul>
-          <Table className="hidden md:table">
+          <Table className="hidden @[50rem]/main:table">
             <TableHeader>
               <TableRow>
                 <TableHead className="w-2/5">Customer</TableHead>

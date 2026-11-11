@@ -588,6 +588,7 @@ export {
   mayOpenReport,
   type CustomersReport,
   type DailyReport,
+  daySplit,
   type ExceptionsReport,
   type PaymentsReport,
   type ProductRow as ReportProductRow,

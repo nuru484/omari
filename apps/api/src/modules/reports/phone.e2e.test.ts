@@ -18,6 +18,7 @@ import {
   reportHtml,
   reportParts,
   stateNotes,
+  todayLines,
 } from "../../../../mobile/src/lib/reports";
 import { syncNow } from "../../../../mobile/src/lib/sync";
 import { approvedShop, phoneAt } from "../../../test/phones";
@@ -134,6 +135,18 @@ describe("an owner's phone and the business's reports", () => {
       "Owed to you now",
       "GHS 0.00",
     ]);
+
+    // Home says the same day, and nothing needs anyone (item 223).
+    const look = await owner.manage.report(businessId, "exceptions", month);
+    expect(todayLines(daily, stock, look)).toEqual({
+      attention: [],
+      rows: [
+        ["Sold today, 1 sale", "GHS 135.00"],
+        ["Confirmed by the provider", "GHS 0.00"],
+        ["Recorded by you", "GHS 135.00"],
+        ["Mobile money waiting, 0 payments", "GHS 0.00"],
+      ],
+    });
 
     // The page that leaves the phone says what the screen said.
     const html = reportHtml({

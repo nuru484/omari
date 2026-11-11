@@ -80,7 +80,7 @@ function Problems({ plan }: { plan: ImportPlan }) {
           ? ` The first ${String(plan.problems.length)} are shown.`
           : ""}
       </p>
-      <ul className="grid gap-2 md:hidden">
+      <ul className="grid gap-2 @[50rem]/main:hidden">
         {plan.problems.map((problem, at) => (
           <li key={at} className="grid gap-0.5 border-b pb-2">
             <p className="type-help">
@@ -93,7 +93,7 @@ function Problems({ plan }: { plan: ImportPlan }) {
           </li>
         ))}
       </ul>
-      <Table className="hidden md:table">
+      <Table className="hidden @[50rem]/main:table">
         <TableHeader>
           <TableRow>
             <TableHead className="w-24">Line</TableHead>

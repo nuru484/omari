@@ -448,15 +448,21 @@ export function StaffRegister({ me }: { me: MembershipView }) {
 
   return (
     <section className="grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="type-page-title">Staff</h1>
-        <Button
-          onClick={() => {
-            setAction({ kind: "invite" });
-          }}
-        >
-          Invite someone
-        </Button>
+      <div className="grid gap-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="type-page-title">Staff</h1>
+          <Button
+            onClick={() => {
+              setAction({ kind: "invite" });
+            }}
+          >
+            Invite someone
+          </Button>
+        </div>
+        <p className="type-help max-w-prose">
+          The people who work here, what each may do, and the branches they work
+          in.
+        </p>
       </div>
       <ListState
         error={staff.error}
@@ -465,7 +471,7 @@ export function StaffRegister({ me }: { me: MembershipView }) {
       />
       {staff.data ? (
         <>
-          <ul className="grid gap-3 md:hidden">
+          <ul className="grid gap-3 @[50rem]/main:hidden">
             {staff.data.map((member) => (
               <li key={member.id} className="grid gap-2 border-b pb-3">
                 <p className="type-body font-semibold [overflow-wrap:anywhere]">
@@ -482,7 +488,7 @@ export function StaffRegister({ me }: { me: MembershipView }) {
               </li>
             ))}
           </ul>
-          <Table className="hidden md:table">
+          <Table className="hidden @[50rem]/main:table">
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>

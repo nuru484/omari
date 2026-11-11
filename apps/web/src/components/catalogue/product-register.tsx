@@ -103,26 +103,32 @@ export function ProductRegister({ me }: { me: MembershipView }) {
 
   return (
     <section className="grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="type-page-title">Products</h1>
-        <div className="flex flex-wrap gap-2">
-          <ButtonLink variant="outline" href={`${base}/categories`}>
-            Categories
-          </ButtonLink>
-          {(recipes.data?.recipes.length ?? 0) > 0 ? (
-            <ButtonLink variant="outline" href={`${recipesBase}/recipes`}>
-              Recipes
+      <div className="grid gap-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="type-page-title">Products</h1>
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink variant="outline" href={`${base}/categories`}>
+              Categories
             </ButtonLink>
-          ) : null}
-          {manages ? (
-            <>
-              <ButtonLink variant="outline" href={`${base}/import`}>
-                Import
+            {(recipes.data?.recipes.length ?? 0) > 0 ? (
+              <ButtonLink variant="outline" href={`${recipesBase}/recipes`}>
+                Recipes
               </ButtonLink>
-              <ButtonLink href={`${base}/new`}>Add a product</ButtonLink>
-            </>
-          ) : null}
+            ) : null}
+            {manages ? (
+              <>
+                <ButtonLink variant="outline" href={`${base}/import`}>
+                  Import
+                </ButtonLink>
+                <ButtonLink href={`${base}/new`}>Add a product</ButtonLink>
+              </>
+            ) : null}
+          </div>
         </div>
+        <p className="type-help max-w-prose">
+          What you sell, with its prices and barcodes. Phones get a change the
+          next time they sync.
+        </p>
       </div>
       <form
         onSubmit={search}
@@ -214,7 +220,7 @@ export function ProductRegister({ me }: { me: MembershipView }) {
       />
       {rows.length > 0 ? (
         <>
-          <ul className="grid gap-3 md:hidden">
+          <ul className="grid gap-3 @[50rem]/main:hidden">
             {rows.map((row) => (
               <li key={row.id} className="flex items-start gap-3 border-b pb-3">
                 {select(row)}
@@ -242,7 +248,7 @@ export function ProductRegister({ me }: { me: MembershipView }) {
               </li>
             ))}
           </ul>
-          <Table className="hidden md:table">
+          <Table className="hidden @[50rem]/main:table">
             <TableHeader>
               <TableRow>
                 {manages && status === "ACTIVE" ? (

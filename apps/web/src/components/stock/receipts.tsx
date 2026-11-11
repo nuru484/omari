@@ -150,7 +150,7 @@ function Lines({ receipt }: { receipt: ReceiptView }) {
   const costs = receipt.lines.some((line) => "averageCost" in line);
   return (
     <>
-      <ul className="grid gap-3 md:hidden">
+      <ul className="grid gap-3 @[50rem]/main:hidden">
         {receipt.lines.map((line) => (
           <li key={line.id} className="grid gap-1 border-b pb-3">
             <p className="type-body font-semibold [overflow-wrap:anywhere]">
@@ -176,7 +176,7 @@ function Lines({ receipt }: { receipt: ReceiptView }) {
           </li>
         ))}
       </ul>
-      <Table className="hidden md:table">
+      <Table className="hidden @[50rem]/main:table">
         <TableHeader>
           <TableRow>
             <TableHead>Item</TableHead>

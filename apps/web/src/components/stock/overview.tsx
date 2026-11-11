@@ -386,28 +386,36 @@ export function StockOverview({ me }: { me: MembershipView }) {
 
   return (
     <section className="grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="type-page-title">Stock</h1>
-        <div className="flex flex-wrap gap-2">
-          <ButtonLink variant="outline" href={`${base}/movements`}>
-            Movements
-          </ButtonLink>
-          <ButtonLink variant="outline" href={`${base}/transfers`}>
-            Transfers
-          </ButtonLink>
-          <ButtonLink variant="outline" href={`${base}/stocktakes`}>
-            Stocktakes
-          </ButtonLink>
-          <ButtonLink variant="outline" href={`${base}/expiry`}>
-            Expiry
-          </ButtonLink>
-          <ButtonLink variant="outline" href={`${base}/receipts`}>
-            Receipts
-          </ButtonLink>
-          {receives ? (
-            <ButtonLink href={`${base}/receipts/new`}>Receive stock</ButtonLink>
-          ) : null}
+      <div className="grid gap-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="type-page-title">Stock</h1>
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink variant="outline" href={`${base}/movements`}>
+              Movements
+            </ButtonLink>
+            <ButtonLink variant="outline" href={`${base}/transfers`}>
+              Transfers
+            </ButtonLink>
+            <ButtonLink variant="outline" href={`${base}/stocktakes`}>
+              Stocktakes
+            </ButtonLink>
+            <ButtonLink variant="outline" href={`${base}/expiry`}>
+              Expiry
+            </ButtonLink>
+            <ButtonLink variant="outline" href={`${base}/receipts`}>
+              Receipts
+            </ButtonLink>
+            {receives ? (
+              <ButtonLink href={`${base}/receipts/new`}>
+                Receive stock
+              </ButtonLink>
+            ) : null}
+          </div>
         </div>
+        <p className="type-help max-w-prose">
+          What is on hand at each branch, and what is running low. Every change
+          is kept as a movement.
+        </p>
       </div>
       <form
         onSubmit={search}
@@ -470,7 +478,7 @@ export function StockOverview({ me }: { me: MembershipView }) {
       />
       {rows.length > 0 ? (
         <>
-          <ul className="grid gap-3 md:hidden">
+          <ul className="grid gap-3 @[50rem]/main:hidden">
             {rows.map((row) => (
               <li key={row.variantId} className="grid gap-2 border-b pb-3">
                 <div className="flex flex-wrap items-center gap-2">
@@ -502,7 +510,7 @@ export function StockOverview({ me }: { me: MembershipView }) {
               </li>
             ))}
           </ul>
-          <Table className="hidden md:table">
+          <Table className="hidden @[50rem]/main:table">
             <TableHeader>
               <TableRow>
                 <TableHead>Item</TableHead>

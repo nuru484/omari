@@ -1,7 +1,13 @@
 import type { DailyReport, ReportState } from "@omari/core";
 import { describe, expect, it } from "vitest";
 
-import { periods, reportHtml, reportParts, stateNotes } from "./reports";
+import {
+  periods,
+  reportHtml,
+  reportParts,
+  stateNotes,
+  todayLines,
+} from "./reports";
 
 const state: ReportState = { unsynced: [], updatedAt: null, updating: false };
 
@@ -54,6 +60,68 @@ describe("a report on the phone", () => {
     expect(sold?.rows[0]).toEqual([
       "Customers, at the shop's code, 1 sale",
       "GHS 45.00",
+    ]);
+  });
+
+  it("says where today stands and what needs someone, for Home", () => {
+    const today = todayLines(
+      {
+        byMethod: [
+          { amount: "9000", count: 2, method: "CASH", verified: false },
+          { amount: "4500", count: 1, method: "QR", verified: true },
+          { amount: "2000", count: 1, method: "CREDIT", verified: false },
+        ],
+        byStaff: [],
+        day: "2026-03-10",
+        discount: "0",
+        net: "15500",
+        pending: { amount: "5000", count: 1 },
+        returned: "0",
+        returns: 0,
+        sales: 4,
+        state,
+        tax: "0",
+        total: "15500",
+      },
+      {
+        expiring: [],
+        items: 3,
+        low: [
+          {
+            baseUnit: "piece",
+            name: "Milo",
+            onHand: "1000",
+            reorderAt: "5000",
+          },
+        ],
+        movements: [],
+        negative: 0,
+        state,
+        variances: { counts: 0, lines: 0 },
+      },
+      {
+        flagged: [],
+        held: 2,
+        payments: [
+          { kind: "LATE_PAYMENT", open: 1, resolved: 4 },
+          { kind: "AMOUNT_MISMATCH", open: 2, resolved: 0 },
+        ],
+        state,
+      },
+    );
+    expect(today.rows).toEqual([
+      ["Sold today, 4 sales", "GHS 155.00"],
+      ["Confirmed by the provider", "GHS 45.00"],
+      ["Recorded by you", "GHS 90.00"],
+      ["On credit", "GHS 20.00"],
+      ["Mobile money waiting, 1 payment", "GHS 50.00"],
+    ]);
+    expect(
+      today.attention.map((one) => [one.go, one.text.slice(0, 28)]),
+    ).toEqual([
+      ["stock", "1 item is at or below reorde"],
+      ["issues", "3 payment issues open this m"],
+      [undefined, "2 things phones sent are hel"],
     ]);
   });
 

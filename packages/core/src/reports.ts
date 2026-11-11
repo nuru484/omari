@@ -167,6 +167,26 @@ export interface DailyReport {
   total: string;
 }
 
+/** What stands behind a day's money: the provider's word, the shop's own, and credit. */
+export function daySplit(day: Pick<DailyReport, "byMethod">): {
+  credit: string;
+  reported: string;
+  verified: string;
+} {
+  let [verified, reported, credit] = [0n, 0n, 0n];
+  for (const row of day.byMethod) {
+    const amount = BigInt(row.amount);
+    if (row.method === "CREDIT") credit += amount;
+    else if (row.verified) verified += amount;
+    else reported += amount;
+  }
+  return {
+    credit: credit.toString(),
+    reported: reported.toString(),
+    verified: verified.toString(),
+  };
+}
+
 export interface StaffRow {
   discount: string;
   /** The member as the business knows them; null for sales customers started themselves. */

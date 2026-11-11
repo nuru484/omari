@@ -46,7 +46,7 @@ function Lines({ sale }: { sale: SaleView }) {
     wire ? Cost.format(Cost.fromWire(wire)) : "Not known";
   return (
     <>
-      <ul className="grid gap-3 md:hidden">
+      <ul className="grid gap-3 @[50rem]/main:hidden">
         {sale.lines.map((line) => (
           <li key={line.id} className="grid gap-1 border-b pb-3">
             <div className="flex items-baseline justify-between gap-3">
@@ -68,7 +68,7 @@ function Lines({ sale }: { sale: SaleView }) {
           </li>
         ))}
       </ul>
-      <Table className="hidden md:table">
+      <Table className="hidden @[50rem]/main:table">
         <TableHeader>
           <TableRow>
             <TableHead className="w-2/5">Item</TableHead>

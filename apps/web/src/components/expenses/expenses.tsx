@@ -832,7 +832,7 @@ export function Expenses({ me }: { me: MembershipView }) {
                 : `${found.data.count.toLocaleString("en-GH")} expenses`}
             </span>
           </p>
-          <ul className="grid gap-3 md:hidden">
+          <ul className="grid gap-3 @[50rem]/main:hidden">
             {rows.map((row) => (
               <li key={row.id} className="grid gap-0.5 border-b pb-3">
                 <div className="flex items-baseline justify-between gap-3">
@@ -862,7 +862,7 @@ export function Expenses({ me }: { me: MembershipView }) {
               </li>
             ))}
           </ul>
-          <Table className="hidden md:table">
+          <Table className="hidden @[50rem]/main:table">
             <TableHeader>
               <TableRow>
                 <TableHead>Day</TableHead>

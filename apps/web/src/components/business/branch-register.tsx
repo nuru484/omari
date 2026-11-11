@@ -223,17 +223,22 @@ export function BranchRegister({ me }: { me: MembershipView }) {
 
   return (
     <section className="grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="type-page-title">Branches</h1>
-        {manages ? (
-          <Button
-            onClick={() => {
-              setAction({ branch: null, kind: "edit" });
-            }}
-          >
-            Add a branch
-          </Button>
-        ) : null}
+      <div className="grid gap-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="type-page-title">Branches</h1>
+          {manages ? (
+            <Button
+              onClick={() => {
+                setAction({ branch: null, kind: "edit" });
+              }}
+            >
+              Add a branch
+            </Button>
+          ) : null}
+        </div>
+        <p className="type-help max-w-prose">
+          The places you sell from. Each has its own stock and its own phones.
+        </p>
       </div>
       <ListState
         error={branches.error}
@@ -242,7 +247,7 @@ export function BranchRegister({ me }: { me: MembershipView }) {
       />
       {branches.data ? (
         <>
-          <ul className="grid gap-3 md:hidden">
+          <ul className="grid gap-3 @[50rem]/main:hidden">
             {branches.data.map((branch) => (
               <li key={branch.id} className="grid gap-2 border-b pb-3">
                 <p className="type-body font-semibold [overflow-wrap:anywhere]">
@@ -258,7 +263,7 @@ export function BranchRegister({ me }: { me: MembershipView }) {
               </li>
             ))}
           </ul>
-          <Table className="hidden md:table">
+          <Table className="hidden @[50rem]/main:table">
             <TableHeader>
               <TableRow>
                 <TableHead>Branch</TableHead>
