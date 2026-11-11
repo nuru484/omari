@@ -1,6 +1,8 @@
 import type {
   BranchView,
   CurrentDevice,
+  CustomerRecord,
+  CustomerRow,
   DeviceView,
   InvitationView,
   MemberRole,
@@ -206,6 +208,35 @@ export function createManage(session: Pick<Session, "request">) {
         next: null | string;
         payouts: PayoutRow[];
       } & PayoutsPending,
+    /** A customer, whole: what they owe, what they bought, what was written about them. */
+    customer: async (businessId: string, customerId: string) =>
+      (await get(at(businessId, `/customers/${customerId}`))) as CustomerRecord,
+    /** Puts a customer's name or number right. */
+    editCustomer: async (
+      businessId: string,
+      customerId: string,
+      edit: { name: string; phone: string },
+    ) =>
+      (await put(
+        at(businessId, `/customers/${customerId}`),
+        edit,
+      )) as CustomerRecord,
+    /** Writes a note on a customer. `id` is made once a form. */
+    noteCustomer: async (
+      businessId: string,
+      customerId: string,
+      note: { id: string; text: string },
+    ) =>
+      (await post(
+        at(businessId, `/customers/${customerId}/notes`),
+        note,
+      )) as CustomerRecord,
+    /** The customers who owe something, by name. The first 50. */
+    owing: async (businessId: string) =>
+      (await get(at(businessId, "/customers?owing=1"))) as {
+        customers: CustomerRow[];
+        next: null | string;
+      },
     /** What a customer owes, and their repayment link if one is in use. */
     repayment: async (businessId: string, customerId: string) =>
       (await get(

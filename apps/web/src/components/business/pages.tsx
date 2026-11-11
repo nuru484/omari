@@ -28,6 +28,9 @@ import {
   ReceiveStock,
 } from "@/components/stock/receipts";
 import { RecipeRecord, Recipes } from "@/components/catalogue/recipes";
+import { Customers } from "@/components/customers/customers";
+import { ImportCustomers } from "@/components/customers/import";
+import { CustomerRecordPage } from "@/components/customers/record";
 import { StocktakeRecord, Stocktakes } from "@/components/stock/stocktakes";
 import { TransferRecord, Transfers } from "@/components/stock/transfers";
 
@@ -203,6 +206,30 @@ export function MovementsPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <Movements me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function CustomersPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <Customers me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function CustomerPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <CustomerRecordPage me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function CustomerImportPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <ImportCustomers me={me} />}
     </BusinessShell>
   );
 }

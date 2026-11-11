@@ -91,6 +91,7 @@ const MANAGING = [
   "manage/stocktake",
   "manage/stocktake-new",
   "manage/stocktake-count",
+  "manage/customer",
   "manage/recipes",
   "manage/recipe",
   "manage/adjust",

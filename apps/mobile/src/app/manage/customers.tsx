@@ -1,25 +1,29 @@
-import type { CustomerView } from "@omari/core";
+import type { CustomerRow, CustomerView } from "@omari/core";
 
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { ZodError } from "zod";
 
 import { failureText } from "../../lib/auth-form";
+import { owesLine } from "../../lib/credit";
 import {
   addCustomer,
   customerLine,
   searchCustomers,
 } from "../../lib/customers";
-import { local, localChanged, sync, useSync } from "../../lib/runtime";
+import { local, localChanged, manage, sync, useSync } from "../../lib/runtime";
+import { Choice } from "../../ui/apply";
 import {
   Banner,
   Body,
   Button,
   Field,
+  Loading,
   Row,
   Screen,
   SectionTitle,
 } from "../../ui/kit";
+import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 import { toast } from "../../ui/toast";
 
 /**
@@ -28,9 +32,8 @@ import { toast } from "../../ui/toast";
  * customer added offline is sent when the phone next syncs, and is the same
  * customer if another phone added them first.
  *
- * ponytail: a customer opens to what they owe and their repayment link
- * (build plan 4.10); their purchases, notes and consent arrive with the
- * credit book (6.1).
+ * Who owes is the server's to say, so that list needs the network
+ * (UI-SPEC 4.7 item 189).
  */
 export default function Customers() {
   const state = useSync();
@@ -46,6 +49,15 @@ export default function Customers() {
   const [busy, setBusy] = useState(false);
   // Read again after each add and each sync, which may bring more.
   const [version, setVersion] = useState(0);
+  const business = useBusiness();
+  const [show, setShow] = useState<"all" | "owing">("all");
+  const owing = useRemote(
+    async () =>
+      show === "owing" && business
+        ? (await manage.owing(business.businessId)).customers
+        : ([] as CustomerRow[]),
+    `${business?.businessId ?? ""}|${show}`,
+  );
 
   useEffect(() => {
     let current = true;
@@ -146,14 +158,47 @@ export default function Customers() {
         </>
       ) : (
         <>
-          <Field
-            label="Name or number"
-            value={text}
-            onChangeText={setText}
-            autoCorrect={false}
-            maxLength={60}
+          <Choice
+            label="Show"
+            value={show}
+            onChange={setShow}
+            options={[
+              { label: "Everyone", value: "all" },
+              { label: "Who owes", value: "owing" },
+            ]}
           />
-          {found === null ? null : found.length === 0 ? (
+          {show === "owing" ? (
+            owing.problem ? (
+              <LoadProblem
+                text={owing.problem}
+                onRetry={() => void owing.reload()}
+              />
+            ) : owing.data === null ? (
+              <Loading label="Finding who owes" />
+            ) : owing.data.length === 0 ? (
+              <Body muted>Nobody owes anything.</Body>
+            ) : (
+              owing.data.map((customer) => (
+                <Row
+                  key={customer.id}
+                  title={customerLine(customer)}
+                  detail={owesLine(customer.balance)}
+                  onPress={() => {
+                    router.push(`/manage/customer?id=${customer.id}`);
+                  }}
+                />
+              ))
+            )
+          ) : (
+            <Field
+              label="Name or number"
+              value={text}
+              onChangeText={setText}
+              autoCorrect={false}
+              maxLength={60}
+            />
+          )}
+          {show === "owing" || found === null ? null : found.length === 0 ? (
             <Body muted>
               {text.trim()
                 ? "No customer matches."
@@ -164,9 +209,9 @@ export default function Customers() {
               <Row
                 key={customer.id}
                 title={customerLine(customer)}
-                detail="What they owe, and a link to pay it"
+                detail="What they owe, what they bought, and notes"
                 onPress={() => {
-                  router.push(`/manage/customer-credit?id=${customer.id}`);
+                  router.push(`/manage/customer?id=${customer.id}`);
                 }}
               />
             ))

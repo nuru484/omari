@@ -1,0 +1,473 @@
+"use client";
+
+import {
+  can,
+  type CustomerRecord,
+  localPhone,
+  type MembershipView,
+  newId,
+  zCustomerEdit,
+} from "@omari/core";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { type SubmitEvent, useId, useState } from "react";
+
+import {
+  ChangeError,
+  errorCode,
+  ListState,
+  StepUp,
+  when,
+} from "@/components/business/shared";
+import { money } from "@/components/catalogue/shared";
+import { statusWord } from "@/components/sales/register";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  useCustomerQuery,
+  useEditCustomerMutation,
+  useForgetCustomerMutation,
+  useNoteCustomerMutation,
+} from "@/redux/customers-api";
+
+import { CustomerFields, customerProblems, owesWords } from "./customers";
+
+function EditCustomer({
+  businessId,
+  customer,
+  onClose,
+}: {
+  businessId: string;
+  customer: CustomerRecord;
+  onClose: () => void;
+}) {
+  const id = useId();
+  const [save, state] = useEditCustomerMutation();
+  const [name, setName] = useState(customer.name);
+  const [phone, setPhone] = useState(localPhone(customer.phone));
+  const [checked, setChecked] = useState(false);
+  const taken = errorCode(state.error) === "CONFLICT";
+  const problems = {
+    ...(checked ? customerProblems(name, phone) : {}),
+    ...(taken ? { phone: "Another customer already has that number." } : {}),
+  };
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setChecked(true);
+    const read = zCustomerEdit.safeParse({ name, phone });
+    if (!read.success) return;
+    void save({ businessId, customerId: customer.id, ...read.data }).then(
+      (result) => {
+        if (!result.error) onClose();
+      },
+    );
+  };
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !state.isLoading) onClose();
+      }}
+    >
+      <DialogContent>
+        <form onSubmit={submit} noValidate className="grid gap-5">
+          <DialogHeader>
+            <DialogTitle>Change this customer</DialogTitle>
+            <DialogDescription>
+              Put a name or a number right. Their sales and what they owe stay
+              with them.
+            </DialogDescription>
+          </DialogHeader>
+          {taken ? null : <ChangeError error={state.error} />}
+          <CustomerFields
+            id={id}
+            name={name}
+            phone={phone}
+            onName={setName}
+            onPhone={(text) => {
+              setPhone(text);
+              state.reset();
+            }}
+            problems={problems}
+          />
+          <DialogFooter>
+            <DialogClose
+              render={<Button variant="outline" />}
+              disabled={state.isLoading}
+            >
+              Cancel
+            </DialogClose>
+            <Button type="submit" disabled={state.isLoading}>
+              {state.isLoading ? "Saving" : "Save changes"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The owner forgets a customer who asked to be, saying who asked. */
+function ForgetCustomer({
+  businessId,
+  customer,
+  onClose,
+}: {
+  businessId: string;
+  customer: CustomerRecord;
+  onClose: () => void;
+}) {
+  const id = useId();
+  const [forget, state] = useForgetCustomerMutation();
+  const [reason, setReason] = useState("");
+  const [problem, setProblem] = useState<string>();
+  const [needsCode, setNeedsCode] = useState(false);
+  const run = () => {
+    void forget({
+      businessId,
+      customerId: customer.id,
+      reason: reason.trim(),
+    }).then((result) => {
+      if (errorCode(result.error) === "STEP_UP_REQUIRED") setNeedsCode(true);
+      else if (!result.error) onClose();
+    });
+  };
+  if (needsCode)
+    return (
+      <StepUp
+        onClose={onClose}
+        onConfirmed={() => {
+          setNeedsCode(false);
+          run();
+        }}
+      />
+    );
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !state.isLoading) onClose();
+      }}
+    >
+      <DialogContent>
+        <form
+          noValidate
+          className="grid gap-5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (reason.trim().length < 3) {
+              setProblem("Say who asked, in a few words.");
+              return;
+            }
+            setProblem(undefined);
+            run();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle className="[overflow-wrap:anywhere]">
+              Forget {customer.name}?
+            </DialogTitle>
+            <DialogDescription>
+              Their name, number and notes are removed from Omari and from your
+              phones, and cannot be brought back. Their sales and credit book
+              stay, under no name, because the money moved whoever they were. Do
+              this when a customer asks you to remove their details.
+            </DialogDescription>
+          </DialogHeader>
+          {errorCode(state.error) === "STEP_UP_REQUIRED" ? null : errorCode(
+              state.error,
+            ) === "CONFLICT" ? (
+            <Alert variant="destructive">
+              <AlertDescription>
+                Their credit book is not at nothing. Settle what is owed, or
+                write it off, and then forget them.
+              </AlertDescription>
+            </Alert>
+          ) : (
+            <ChangeError error={state.error} />
+          )}
+          <Field {...(problem ? { "data-invalid": true } : {})}>
+            <FieldLabel htmlFor={`${id}-reason`}>Who asked, and how</FieldLabel>
+            <Textarea
+              id={`${id}-reason`}
+              value={reason}
+              maxLength={300}
+              rows={3}
+              aria-invalid={problem ? true : undefined}
+              onChange={(event) => {
+                setReason(event.target.value);
+              }}
+            />
+            {problem ? <FieldError>{problem}</FieldError> : null}
+          </Field>
+          <DialogFooter>
+            <DialogClose
+              render={<Button variant="outline" />}
+              disabled={state.isLoading}
+            >
+              Keep them
+            </DialogClose>
+            <Button
+              type="submit"
+              variant="destructive"
+              disabled={state.isLoading}
+            >
+              {state.isLoading ? "Forgetting" : "Forget this customer"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Something to remember about a customer: written once, with who wrote it. */
+function Notes({
+  businessId,
+  customer,
+  writes,
+}: {
+  businessId: string;
+  customer: CustomerRecord;
+  writes: boolean;
+}) {
+  const id = useId();
+  const [add, state] = useNoteCustomerMutation();
+  // One id a note being written: saved twice, it is one note.
+  const [noteId, setNoteId] = useState(newId);
+  const [text, setText] = useState("");
+  const [problem, setProblem] = useState<string>();
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (text.trim() === "") {
+      setProblem("Write the note first.");
+      return;
+    }
+    setProblem(undefined);
+    void add({
+      businessId,
+      customerId: customer.id,
+      id: noteId,
+      text: text.trim(),
+    }).then((result) => {
+      if (result.error) return;
+      setText("");
+      setNoteId(newId());
+    });
+  };
+  return (
+    <section className="grid gap-3 sm:max-w-2xl">
+      <h2 className="type-section-title">Notes</h2>
+      {customer.notes.length === 0 ? (
+        <p className="type-body text-muted-foreground">No notes yet.</p>
+      ) : (
+        <ul className="grid gap-3">
+          {customer.notes.map((note) => (
+            <li key={note.id} className="grid gap-0.5 border-b pb-3">
+              <p className="type-body whitespace-pre-line [overflow-wrap:anywhere]">
+                {note.text}
+              </p>
+              <p className="type-help [overflow-wrap:anywhere]">
+                {when(note.at)}
+                {note.by ? `, by ${note.by}` : ""}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {writes ? (
+        <form onSubmit={submit} noValidate className="grid gap-3">
+          <ChangeError error={state.error} />
+          <Field {...(problem ? { "data-invalid": true } : {})}>
+            <FieldLabel htmlFor={`${id}-note`}>Add a note</FieldLabel>
+            <Textarea
+              id={`${id}-note`}
+              value={text}
+              maxLength={500}
+              rows={3}
+              aria-invalid={problem ? true : undefined}
+              onChange={(event) => {
+                setText(event.target.value);
+              }}
+            />
+            {problem ? <FieldError>{problem}</FieldError> : null}
+          </Field>
+          <div>
+            <Button type="submit" variant="outline" disabled={state.isLoading}>
+              {state.isLoading ? "Saving" : "Save the note"}
+            </Button>
+          </div>
+        </form>
+      ) : null}
+    </section>
+  );
+}
+
+/**
+ * UI-SPEC 4.7 item 207: one customer. Who they are, what they owe, what
+ * they bought, and what staff wrote down about them.
+ */
+export function CustomerRecordPage({ me }: { me: MembershipView }) {
+  const { businessId } = me;
+  const { customerId } = useParams<{ customerId: string }>();
+  const found = useCustomerQuery({ businessId, customerId });
+  const [doing, setDoing] = useState<"edit" | "forget" | null>(null);
+  const customer = found.data;
+  const writes = can(me.role, "customer.create") && me.status === "APPROVED";
+  const forgets = can(me.role, "customer.erase") && me.status === "APPROVED";
+  const base = `/app/b/${businessId}`;
+  return (
+    <section className="grid gap-5">
+      <div className="grid gap-1">
+        <Link
+          href={`${base}/customers`}
+          className="type-help w-fit hover:underline"
+        >
+          Back to customers
+        </Link>
+        <h1 className="type-page-title [overflow-wrap:anywhere]">
+          {customer?.name ?? "Customer"}
+        </h1>
+      </div>
+      <ListState
+        error={found.error}
+        loading={found.isLoading}
+        onRetry={() => void found.refetch()}
+      />
+      {customer ? (
+        <>
+          {customer.anonymised ? (
+            <Alert variant="warning">
+              <AlertDescription>
+                This customer asked to be forgotten. Their name, number and
+                notes are gone; their sales and credit book are kept under no
+                name.
+              </AlertDescription>
+            </Alert>
+          ) : null}
+          <div className="grid max-w-prose gap-2">
+            {customer.anonymised ? null : (
+              <p className="type-body">{localPhone(customer.phone)}</p>
+            )}
+            <p
+              className={customer.balance === "0" ? "type-body" : "type-amount"}
+            >
+              {owesWords(customer.balance)}
+            </p>
+            <p className="type-help">
+              {customer.sales === 0
+                ? "No completed sales yet"
+                : `${String(customer.sales)} ${customer.sales === 1 ? "sale" : "sales"}, ${money(customer.spent)} in all`}
+              . A customer since {when(customer.createdAt)}.
+            </p>
+          </div>
+          {customer.anonymised ? null : (
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+              {writes ? (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setDoing("edit");
+                  }}
+                >
+                  Change name or number
+                </Button>
+              ) : null}
+              {forgets ? (
+                <Button
+                  variant="outline"
+                  className="text-destructive"
+                  onClick={() => {
+                    setDoing("forget");
+                  }}
+                >
+                  Forget this customer
+                </Button>
+              ) : null}
+            </div>
+          )}
+
+          <section className="grid gap-3 sm:max-w-2xl">
+            <h2 className="type-section-title">What they bought</h2>
+            {customer.purchases.length === 0 ? (
+              <p className="type-body text-muted-foreground">
+                Nothing yet at the branches you work at.
+              </p>
+            ) : (
+              <ul className="grid gap-3">
+                {customer.purchases.map((sale) => (
+                  <li
+                    key={sale.id}
+                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b pb-3"
+                  >
+                    <div className="grid min-w-0 gap-0.5">
+                      <Link
+                        href={`${base}/sales/${sale.id}`}
+                        className="type-identifier w-fit font-semibold underline underline-offset-4"
+                      >
+                        {sale.number}
+                      </Link>
+                      <p className="type-help">{when(sale.occurredAt)}</p>
+                    </div>
+                    <div className="flex flex-none items-center gap-2">
+                      {sale.status === "COMPLETED" ? null : (
+                        <Badge variant="secondary">
+                          {statusWord(sale.status)}
+                        </Badge>
+                      )}
+                      <span className="type-body font-semibold">
+                        {money(sale.total)}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {customer.sales > customer.purchases.length ? (
+              <p className="type-help">The latest 20 are shown.</p>
+            ) : null}
+          </section>
+
+          {customer.anonymised ? null : (
+            <Notes
+              businessId={businessId}
+              customer={customer}
+              writes={writes}
+            />
+          )}
+
+          {doing === "edit" ? (
+            <EditCustomer
+              businessId={businessId}
+              customer={customer}
+              onClose={() => {
+                setDoing(null);
+              }}
+            />
+          ) : null}
+          {doing === "forget" ? (
+            <ForgetCustomer
+              businessId={businessId}
+              customer={customer}
+              onClose={() => {
+                setDoing(null);
+              }}
+            />
+          ) : null}
+        </>
+      ) : null}
+    </section>
+  );
+}

@@ -390,10 +390,10 @@ Where the exit criteria stand (10 Nov 2026): importing 2,000 products takes a fe
 **Source gate:** "Verify opt-outs, retries, recipient isolation, delivery tracking and report totals."
 
 ### 6.1 Customers
-- [ ] Profile with purchase history, notes, balance
-- [ ] Creation from a paying number
-- [ ] Export: Owner, step-up, confirmation, audited. Import with attestation
-- [ ] Anonymise on request, keeping financial facts
+- [~] Profile with purchase history, notes, balance. A customer's record: what they owe, their latest 20 sales and what all their completed sales came to (at the branches the reader works at), and notes staff wrote down, each written once (`customer_note`). A name or a number can be put right, one customer a number; the trail says a number changed, never to what. The list shows what each owes and can show only who owes. Web: Customers in the navigation, the register and the record (UI-SPEC items 206 and 207), walked at 1440, 1024, 768, 390 and 344 (11 Nov 2026). Phone: Customers with Who owes, the record, and Change name or number (items 189 to 191); the record needs the network, the list and adding do not. Open: the messages filter of item 189, with consent (6.3); the phone walk **(owner walks)**
+- [x] Creation from a paying number. A mobile money sale that names no customer takes the number that paid as its customer when the payment is confirmed: found if the business has one with that number, made if not, called by the number until staff name them. A sale that already names its customer is left alone
+- [x] Export: Owner, step-up, confirmation, audited. Import with attestation. The owner takes the list out as a sheet (name, number, what each owes) after a confirmation and a fresh code; the trail keeps that it was taken and how many, and a name a spreadsheet would run as a formula is made plain text. A sheet of names and numbers is looked at first, with each bad row by its line, and brought in only with the owner's word that these customers agreed; a number already held is left as it is, and the trail keeps that the word was given (items 208 and 209, walked). Open: marking who came in by a sheet as agreed to messages, with consent (6.3)
+- [x] Anonymise on request, keeping financial facts. The owner, after a fresh code and saying who asked, forgets a customer: the name, number and notes go, they leave every list and every phone at its next sync, and their sales and credit book stay under no name. Not while their credit book is not at nothing. The number is then free for someone new. Left as they were, as the provider's own facts: the paying number on a payment attempt and a USSD session (LEGAL-VERIFY)
 
 ### 6.2 Credit book
 - [ ] Entries, balance, nightly proof (INV-11)

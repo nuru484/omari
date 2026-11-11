@@ -19,6 +19,7 @@ describe("the tabs of a business", () => {
       "Products",
       "Stock",
       "Sales",
+      "Customers",
       "Payouts",
       "Payment issues",
       "Staff",
@@ -31,6 +32,7 @@ describe("the tabs of a business", () => {
       "Products",
       "Stock",
       "Sales",
+      "Customers",
       "Payouts",
       "Payment issues",
       "Staff",
@@ -44,6 +46,7 @@ describe("the tabs of a business", () => {
       "Products",
       "Stock",
       "Sales",
+      "Customers",
       "Branches",
     ]);
     expect(labels("STOCK_KEEPER")).toEqual(["Products", "Stock", "Branches"]);
