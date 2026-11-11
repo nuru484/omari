@@ -8,7 +8,7 @@ import {
   zProductInput,
 } from "@omari/core";
 
-import { csvLine, parseCsv } from "./csv";
+import { csvLine, parseCsv } from "../../../platform/csv";
 
 /** The columns of the template, in its order. Only name and price must be there. */
 export const IMPORT_COLUMNS = [

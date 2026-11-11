@@ -362,10 +362,28 @@ describe("pullChanges", () => {
     const mine = await addCustomer(db, { name: "Ama", phone: "0241234567" });
     const theirs = { id: RICE, name: "Ama Mensah", phone: "+233241234567" };
     await pullChanges(db, {
-      request: () => Promise.resolve(page({ customers: [theirs] })),
+      request: () =>
+        Promise.resolve(page({ customers: [{ ...theirs, deleted: false }] })),
     });
     expect(await searchCustomers(db, "")).toEqual([theirs]);
     expect(mine.id).not.toBe(RICE);
+    // She asks the shop to forget her: she leaves this phone too.
+    await pullChanges(db, {
+      request: () =>
+        Promise.resolve(
+          page({
+            customers: [
+              {
+                deleted: true,
+                id: RICE,
+                name: "Customer removed",
+                phone: "gone-1",
+              },
+            ],
+          }),
+        ),
+    });
+    expect(await searchCustomers(db, "")).toEqual([]);
 
     // A Stock keeper signs in: the customers go, but one still queued stays.
     const queued = await addCustomer(db, { name: "Kofi", phone: "0559876543" });

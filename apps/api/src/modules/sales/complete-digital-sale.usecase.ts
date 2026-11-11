@@ -4,6 +4,7 @@ import type { Tx } from "../../platform/db";
 
 import { writeAudit } from "../../platform/audit";
 import { appendEvent } from "../../platform/outbox";
+import { customerFromPayer } from "../customers";
 import { endHolds, sellLines } from "../stock";
 import { batchFlags, keepAllocations } from "./batches";
 
@@ -19,6 +20,8 @@ export async function completeDigitalSale(
   tx: Tx,
   saleId: string,
   now: Date = new Date(),
+  /** The number that paid, E.164: the sale's customer when it names none. */
+  payer?: string,
 ): Promise<boolean> {
   // Takes the row lock: of two confirmations, the second waits here and
   // then finds the sale completed.
@@ -76,9 +79,15 @@ export async function completeDigitalSale(
     for (const flag of batchFlags(moved)) flags.add(flag);
   await keepAllocations(tx, businessId, taken);
 
+  // Someone who pays by mobile money is known by the number they paid
+  // from (design 7.17): a sale that named no customer takes that one.
+  const customerId =
+    sale.customerId ??
+    (payer ? await customerFromPayer(tx, businessId, payer) : null);
   await tx.sale.updateMany({
     data: {
       completedAt: now,
+      ...(customerId && !sale.customerId ? { customerId } : {}),
       flags: [...flags].sort(),
       status: "COMPLETED",
     },

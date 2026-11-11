@@ -174,6 +174,8 @@ const zPulledUnit = z.object({
   variantId: zId,
 });
 const zPulledCustomer = z.object({
+  /** The customer asked to be forgotten: the phone drops them. */
+  deleted: z.boolean().default(false),
   id: zId,
   name: z.string(),
   phone: z.string(),

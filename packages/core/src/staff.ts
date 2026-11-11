@@ -36,7 +36,11 @@ export const PERMISSIONS = {
   "credit.give": SELLERS,
   "credit.write_off": MANAGERS,
   "customer.create": SELLERS,
+  /** Forget a customer who asked to be: the name and number go, the money stays. */
+  "customer.erase": OWNER,
   "customer.export": OWNER,
+  /** Bring in a sheet of customers, with the owner's word that they agreed. */
+  "customer.import": OWNER,
   "customer.view": SELLERS,
   /** A Manager manages Cashiers and Stock keepers only; see `canManageRole`. */
   "device.manage": MANAGERS,

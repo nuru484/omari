@@ -1094,20 +1094,24 @@ model StockException {
 /// A customer of one business: one a phone number (design 7.17). The phone
 /// that adds one makes its id, so adding with no network is safe.
 model Customer {
-  businessId String   @map("business_id") @db.Uuid
-  id         String   @db.Uuid
-  name       String   @db.VarChar(120)
+  businessId   String    @map("business_id") @db.Uuid
+  id           String    @db.Uuid
+  name         String    @db.VarChar(120)
   /// E.164.
-  phone      String   @db.VarChar(16)
+  phone        String    @db.VarChar(16)
   /// The member who added them.
-  createdBy  String?  @map("created_by") @db.Uuid
+  createdBy    String?   @map("created_by") @db.Uuid
   /// What they owe the business, in pesewas: the sum of their credit
   /// entries, kept here so a list does not add them up (design 7.17).
-  balance    BigInt   @default(0)
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  balance      BigInt    @default(0)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  /// When the customer asked to be forgotten: the name and number are gone,
+  /// the sales and the credit book stay (design 7.17).
+  anonymisedAt DateTime? @map("anonymised_at") @db.Timestamptz(6)
 
   aliases CustomerAlias[]
+  notes   CustomerNote[]
   sales   Sale[]
   credit  CreditEntry[]
 
@@ -2208,4 +2212,21 @@ model RecipeComponent {
   @@unique([businessId, recipeVersionId, variantId])
   @@index([businessId, variantId])
   @@map("recipe_component")
+}
+
+/// Something a member of staff wrote down about a customer (design 7.17).
+/// A note is written once; forgetting the customer removes their notes.
+model CustomerNote {
+  businessId String   @map("business_id") @db.Uuid
+  id         String   @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  text       String   @db.VarChar(500)
+  createdBy  String   @map("created_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  customer Customer @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, customerId, createdAt])
+  @@map("customer_note")
 }

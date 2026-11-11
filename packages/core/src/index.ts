@@ -63,11 +63,24 @@ export {
   zWithReason,
 } from "./console";
 export {
+  type CustomerEdit,
+  type CustomerImportPlan,
   type CustomerInput,
+  type CustomerNote,
+  type CustomerNoteView,
+  type CustomerPurchase,
+  type CustomerRecord,
+  type CustomerRow,
   type CustomerSaved,
   type CustomerView,
+  FORGOTTEN_CUSTOMER,
+  MAX_CUSTOMER_ROWS,
+  zCustomerEdit,
+  zCustomerErase,
   zCustomerFilter,
+  zCustomerImport,
   zCustomerInput,
+  zCustomerNote,
 } from "./customers";
 export { AppError, type ErrorCode, ERRORS, isErrorCode } from "./errors";
 export {

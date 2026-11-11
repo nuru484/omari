@@ -59,7 +59,9 @@ describe("customers", () => {
       customer: { id: body.id, name: "Ama Mensah", phone: "+233241234567" },
       mergedInto: null,
     });
-    expect(await list(shop.owner)).toEqual([saved.customer]);
+    expect(await list(shop.owner)).toEqual([
+      { ...saved.customer, balance: "0" },
+    ]);
     const audit = await opsDb.auditEvent.findFirstOrThrow({
       where: { action: "customer.created", resourceId: body.id },
     });

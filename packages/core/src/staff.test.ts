@@ -30,7 +30,7 @@ const APPENDIX_A: [string, string][] = [
   ["catalogue.manage price.manage recipe.manage", "OM"],
   ["cost.view profit.view", "OM"],
   ["customer.view customer.create", "OMC"],
-  ["customer.export", "O"],
+  ["customer.export customer.import customer.erase", "O"],
   ["credit.give", "OMC"],
   ["credit.collect", "OMC"],
   ["credit.write_off", "OM"],

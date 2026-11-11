@@ -113,7 +113,8 @@ async function read(
      AND (${table}.updated_at, ${table}.${id}) > ($3::timestamptz, $4::uuid)
      ORDER BY ${table}.updated_at, ${table}.${id} LIMIT $5`;
   const sql: Record<Entity, string> = {
-    customers: `SELECT k.id, ${stamp("k")}, k.name, k.phone
+    customers: `SELECT k.id, ${stamp("k")}, k.name, k.phone,
+        k.anonymised_at IS NOT NULL AS deleted
       FROM customer k WHERE ${changed("k")}`,
     categories: `SELECT c.id, ${stamp("c")}, c.name, c.position,
         c.deleted_at IS NOT NULL AS deleted
@@ -176,6 +177,7 @@ function place(
       break;
     case "customers":
       changes.customers.push({
+        deleted: row.deleted as boolean,
         id: text("id"),
         name: text("name"),
         phone: text("phone"),

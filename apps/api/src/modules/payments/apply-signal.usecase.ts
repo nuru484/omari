@@ -108,6 +108,7 @@ export async function applySignal(
     {
       amount: bigint;
       business_id: string;
+      payer_msisdn: string;
       platform_fee: bigint;
       provider_reference: null | string;
       repayment_id: null | string;
@@ -116,7 +117,8 @@ export async function applySignal(
       status: AttemptStatus;
     }[]
   >`
-    SELECT a.amount, a.business_id, a.platform_fee, a.provider_reference,
+    SELECT a.amount, a.business_id, a.payer_msisdn, a.platform_fee,
+           a.provider_reference,
            a.repayment_id, a.status, t.sale_id
     FROM payment_attempt a
     LEFT JOIN sale_tender t
@@ -183,7 +185,8 @@ export async function applySignal(
     return "DUPLICATE_PAYMENT";
   }
   if (!attempt.sale_id) return null;
-  if (await completeDigitalSale(tx, attempt.sale_id, now)) return null;
+  if (await completeDigitalSale(tx, attempt.sale_id, now, attempt.payer_msisdn))
+    return null;
 
   // The money moved, and the sale cannot take it: another payment already
   // completed it, or its time ran out. A person decides (design 7.15).

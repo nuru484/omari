@@ -2,8 +2,8 @@ import {
   AppError,
   can,
   type CustomerInput,
+  type CustomerRow,
   type CustomerSaved,
-  type CustomerView,
   type MemberRole,
   newId,
 } from "@omari/core";
@@ -126,17 +126,20 @@ export async function createCustomer(
 export const listCustomers = (
   session: Session,
   businessId: string,
-  filter: { after?: string; search?: string },
-): Promise<{ customers: CustomerView[]; next: null | string }> =>
+  filter: { after?: string; owing?: "1"; search?: string },
+): Promise<{ customers: CustomerRow[]; next: null | string }> =>
   withActor(session, businessId, "customer.view", async (tx) => {
     const { after, search } = filter;
     const digits = search?.replace(/\D/g, "").replace(/^0/, "");
     const rows = await tx.customer.findMany({
       orderBy: [{ name: "asc" }, { id: "asc" }],
-      select: VIEW,
+      select: { ...VIEW, balance: true },
       take: 51,
       where: {
+        // Someone who asked to be forgotten is in no list.
+        anonymisedAt: null,
         businessId,
+        ...(filter.owing ? { balance: { gt: 0n } } : {}),
         ...(search
           ? {
               OR: [
@@ -154,7 +157,10 @@ export const listCustomers = (
     });
     const page = rows.slice(0, 50);
     return {
-      customers: page,
+      customers: page.map((row) => ({
+        ...row,
+        balance: row.balance.toString(),
+      })),
       next: rows.length > 50 ? (page.at(-1)?.id ?? null) : null,
     };
   });

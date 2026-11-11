@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { csvLine, parseCsv } from "./csv";
+import { csvLine, parseCsv } from "../../../platform/csv";
 import { IMPORT_TEMPLATE, readImport } from "./read-import";
 
 const sheet = (...rows: string[][]) =>

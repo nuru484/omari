@@ -119,6 +119,11 @@ async function keep(db: Db, page: PullPage): Promise<void> {
   // The server's customer for a number replaces whatever this phone held
   // for it under another id.
   for (const row of customers) {
+    // Someone who asked to be forgotten leaves this phone too.
+    if (row.deleted) {
+      await db.run("DELETE FROM customers WHERE id = ?", [row.id]);
+      continue;
+    }
     await db.run("DELETE FROM customers WHERE phone = ? AND id <> ?", [
       row.phone,
       row.id,

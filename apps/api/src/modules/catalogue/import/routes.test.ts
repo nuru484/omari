@@ -12,7 +12,7 @@ import {
 import { createApp } from "../../../app";
 import { appDb, opsDb } from "../../../platform/db";
 import { mountRoutes } from "../../../routes";
-import { csvLine } from "./csv";
+import { csvLine } from "../../../platform/csv";
 import { IMPORT_COLUMNS, IMPORT_TEMPLATE } from "./read-import";
 
 const app = createApp({

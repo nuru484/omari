@@ -864,7 +864,7 @@ describe("GET /v1/sync/pull", () => {
     });
     const asOwner = await page(shop);
     expect(asOwner.changes.customers).toEqual([
-      { id, name: "Ama Mensah", phone: "+233241234567" },
+      { deleted: false, id, name: "Ama Mensah", phone: "+233241234567" },
     ]);
 
     // A Stock keeper signs in on the phone: no customers, and a fresh start.

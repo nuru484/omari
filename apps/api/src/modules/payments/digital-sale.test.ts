@@ -584,3 +584,66 @@ describe("a made-to-order item paid by mobile money", () => {
     ).toBe(1);
   });
 });
+
+describe("a customer known by the number they paid from", () => {
+  it("makes the paying number the sale's customer, once a number", async () => {
+    const shop = await createDemoShop(opsDb, { onHand: 10_000n });
+    const customerOf = (saleId: string) =>
+      withTenant(shop.businessId, async (tx) => {
+        const sale = await tx.sale.findFirstOrThrow({ where: { id: saleId } });
+        return sale.customerId
+          ? tx.customer.findFirstOrThrow({ where: { id: sale.customerId } })
+          : null;
+      });
+    const paid = async (msisdn: string) => {
+      const record = saleOf(shop, 1);
+      const sold = await created(shop, record);
+      await pay(sold.payToken, msisdn).expect(202);
+      const attempt = await attemptOf(shop, record.saleId);
+      await deliver(
+        settleCharge(SECRET, attempt.requestReference, "succeeded"),
+      );
+      return record.saleId;
+    };
+    const first = await paid("0241230067");
+    // Until staff name them, they are called by their number.
+    expect(await customerOf(first)).toMatchObject({
+      name: "024 123 0067",
+      phone: "+233241230067",
+    });
+    // The same number again is the same customer.
+    const second = await paid("0241230067");
+    expect((await customerOf(second))?.id).toBe((await customerOf(first))?.id);
+    expect(await withTenant(shop.businessId, (tx) => tx.customer.count())).toBe(
+      1,
+    );
+  });
+
+  it("leaves a sale that already names its customer as it is", async () => {
+    const shop = await createDemoShop(opsDb, { onHand: 10_000n });
+    const customerId = newId();
+    await withTenant(shop.businessId, (tx) =>
+      tx.customer.create({
+        data: {
+          businessId: shop.businessId,
+          id: customerId,
+          name: "Ama Mensah",
+          phone: "+233209990067",
+        },
+      }),
+    );
+    const record = saleOf(shop, 1, { customerId });
+    const sold = await created(shop, record);
+    await pay(sold.payToken, "0241230167").expect(202);
+    const attempt = await attemptOf(shop, record.saleId);
+    await deliver(settleCharge(SECRET, attempt.requestReference, "succeeded"));
+    const sale = await withTenant(shop.businessId, (tx) =>
+      tx.sale.findFirstOrThrow({ where: { id: record.saleId } }),
+    );
+    expect(sale.customerId).toBe(customerId);
+    // Someone else paid for Ama: the payer is not made a customer for it.
+    expect(await withTenant(shop.businessId, (tx) => tx.customer.count())).toBe(
+      1,
+    );
+  });
+});
