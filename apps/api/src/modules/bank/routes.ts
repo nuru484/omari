@@ -6,13 +6,15 @@ import {
   zConsoleSignIn,
   zId,
   zOperatorSetup,
+  zSuppliedTitle,
 } from "@omari/core";
-import { type CookieOptions, Router } from "express";
+import express, { type CookieOptions, Router } from "express";
 import { z } from "zod";
 
 import { access } from "../../platform/access";
 import { env } from "../../platform/config";
 import { personOf, requirePerson, requireStepUp } from "../identity";
+import { MAX_DOCUMENT_BYTES } from "../verification";
 import { authorisedBusinesses, businessForBank } from "./access";
 import {
   authoriseBank,
@@ -20,6 +22,12 @@ import {
   bankReads,
   endBankAccess,
 } from "./authorisations.usecase";
+import {
+  documentForBank,
+  removeSuppliedDocument,
+  suppliedDocuments,
+  supplyDocument,
+} from "./documents.usecase";
 import { bankReport, exportBankReport } from "./report.usecase";
 import {
   BANK_COOKIE,
@@ -131,6 +139,36 @@ export function bankRoutes(): Router {
     },
   );
 
+  router.get(
+    "/bank/businesses/:businessId/documents/:documentId",
+    access("bank"),
+    requireBankUser,
+    async (req, res) => {
+      const { businessId, documentId } = z
+        .strictObject({ businessId: zId, documentId: zId })
+        .parse(req.params);
+      const file = await documentForBank(
+        bankUserOf(res),
+        businessId,
+        documentId,
+      );
+      // The business's own paper: never cached, never guessed at. A photo
+      // is sandboxed outright; a PDF opens in the browser's own viewer,
+      // which a sandbox would stop.
+      res
+        .set({
+          "Cache-Control": "no-store",
+          "Content-Disposition": "inline",
+          "Content-Type": file.contentType,
+          "X-Content-Type-Options": "nosniff",
+          ...(file.contentType === "application/pdf"
+            ? {}
+            : { "Content-Security-Policy": "default-src 'none'; sandbox" }),
+        })
+        .send(file.bytes);
+    },
+  );
+
   // The owner's side (design 7.28): who may see the business's records.
   const bankAccessPath = "/businesses/:businessId/bank-access";
   const AUTHORISE = access("bank.authorise");
@@ -179,6 +217,45 @@ export function bankRoutes(): Router {
         .strictObject({ businessId: zId, id: zId })
         .parse(req.params);
       await endBankAccess(personOf(res), businessId, id);
+      res.status(204).end();
+    },
+  );
+
+  // Documents the business supplies to its banks itself.
+  const documents = "/businesses/:businessId/bank-documents";
+  router.get(documents, AUTHORISE, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    res.json({
+      documents: await suppliedDocuments(personOf(res), businessId),
+    });
+  });
+  // The body is the file itself. Its declared type is ignored: the use case
+  // reads what it is from its bytes.
+  router.put(
+    documents,
+    AUTHORISE,
+    requirePerson,
+    express.raw({ limit: MAX_DOCUMENT_BYTES, type: () => true }),
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      const { title } = z
+        .strictObject({ title: zSuppliedTitle })
+        .parse(req.query);
+      const bytes = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+      res
+        .status(201)
+        .json(await supplyDocument(personOf(res), businessId, title, bytes));
+    },
+  );
+  router.post(
+    `${documents}/:id/remove`,
+    AUTHORISE,
+    requirePerson,
+    async (req, res) => {
+      const { businessId, id } = z
+        .strictObject({ businessId: zId, id: zId })
+        .parse(req.params);
+      await removeSuppliedDocument(personOf(res), businessId, id);
       res.status(204).end();
     },
   );

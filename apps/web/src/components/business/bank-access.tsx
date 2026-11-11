@@ -9,20 +9,31 @@ import {
   type BankReadView,
   type BankScope,
   bankScopeWords,
+  MAX_SUPPLIED_DOCUMENTS,
+  type SuppliedDocumentView,
 } from "@omari/core";
 import { type SubmitEvent, useId, useState } from "react";
 
 import { NativeSelect } from "@/components/catalogue/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   useAuthoriseBankMutation,
   useBankAccessQuery,
+  useBankDocumentsQuery,
   useBankReadsQuery,
   useEndBankAccessMutation,
+  useRemoveBankDocumentMutation,
+  useSupplyBankDocumentMutation,
 } from "@/redux/business-api";
 
 import {
@@ -37,6 +48,8 @@ import {
 } from "./shared";
 
 const day = (iso: string) => when(iso).split(",")[0] ?? "";
+/** Five megabytes, as the API takes. */
+const MAX_BYTES = 5 * 1024 * 1024;
 
 const DAYS_WORDS: Record<BankAuthoriseInput["days"], string> = {
   180: "6 months",
@@ -59,7 +72,9 @@ export const readWords = (read: Pick<BankReadView, "kind" | "what">): string =>
     ? "took a copy of your report"
     : read.what === "report"
       ? "opened your report"
-      : "opened your business's page";
+      : read.what === "document"
+        ? "opened a document you supplied"
+        : "opened your business's page";
 
 /** The form: which bank, to see what, how far back, and for how long. */
 function Authorise({
@@ -194,6 +209,154 @@ function Authorise({
   );
 }
 
+/** How big a file is, in words. */
+export const sizeWords = (bytes: number): string =>
+  bytes < 1024 * 1024
+    ? `${String(Math.max(1, Math.round(bytes / 1024)))} KB`
+    : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+
+/**
+ * Papers of its own the business shows its banks: a certificate, a
+ * statement. Always shown to a bank as the business's own, unchecked.
+ */
+function Documents({ businessId }: { businessId: string }) {
+  const id = useId();
+  const found = useBankDocumentsQuery(businessId);
+  const [supply, supplying] = useSupplyBankDocumentMutation();
+  const [remove] = useRemoveBankDocumentMutation();
+  const [title, setTitle] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [problem, setProblem] = useState<string>();
+  const [taking, setTaking] = useState<SuppliedDocumentView | null>(null);
+  const failed = (result: { error?: CallError }) => result.error;
+  const documents = found.data?.documents ?? [];
+  const full = documents.length >= MAX_SUPPLIED_DOCUMENTS;
+
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (title.trim().length < 2 || !file) {
+      setProblem("Say what the document is, and choose its file.");
+      return;
+    }
+    if (file.size > MAX_BYTES) {
+      setProblem("That file is over 5 MB. Choose a smaller one.");
+      return;
+    }
+    setProblem(undefined);
+    void supply({ businessId, file, title: title.trim() }).then((result) => {
+      if (result.error) return;
+      setTitle("");
+      setFile(null);
+      event.target.reset();
+    });
+  };
+
+  return (
+    <section className="grid gap-3">
+      <div className="grid gap-1">
+        <h2 className="type-section-title">Documents you supply</h2>
+        <p className="type-help max-w-prose">
+          Papers of your own that a bank asks for, such as a certificate or a
+          statement from your bank. Every bank you authorise can open them, and
+          is told they come from you and that Omari has not checked them.
+        </p>
+      </div>
+      <ListState
+        error={found.error}
+        loading={found.isLoading}
+        onRetry={() => void found.refetch()}
+      />
+      {documents.length > 0 ? (
+        <ul className="grid gap-2">
+          {documents.map((document) => (
+            <li
+              key={document.id}
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b pb-2"
+            >
+              <div className="grid min-w-0 gap-0.5">
+                <p className="type-body [overflow-wrap:anywhere]">
+                  {document.title}
+                </p>
+                <p className="type-help">
+                  {document.contentType === "application/pdf" ? "PDF" : "Photo"}
+                  , {sizeWords(document.size)}. Put up{" "}
+                  {day(document.uploadedAt)}.
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-destructive"
+                onClick={() => {
+                  setTaking(document);
+                }}
+              >
+                Take down
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {full ? (
+        <p className="type-help">
+          {MAX_SUPPLIED_DOCUMENTS} documents are up, which is the most. Take one
+          down to put up another.
+        </p>
+      ) : (
+        <form onSubmit={submit} noValidate className="grid gap-4 sm:max-w-md">
+          <ChangeError error={supplying.error} />
+          <Field>
+            <FieldLabel htmlFor={`${id}-title`}>
+              What the document is
+            </FieldLabel>
+            <Input
+              id={`${id}-title`}
+              value={title}
+              maxLength={120}
+              autoComplete="off"
+              onChange={(event) => {
+                setTitle(event.target.value);
+              }}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={`${id}-file`}>File</FieldLabel>
+            <Input
+              id={`${id}-file`}
+              type="file"
+              accept="application/pdf,image/jpeg,image/png"
+              onChange={(event) => {
+                setFile(event.target.files?.[0] ?? null);
+              }}
+            />
+            <FieldDescription>A PDF or a photo, up to 5 MB.</FieldDescription>
+          </Field>
+          {problem ? <FieldError>{problem}</FieldError> : null}
+          <div>
+            <Button type="submit" disabled={supplying.isLoading}>
+              {supplying.isLoading ? "Putting it up" : "Put it up"}
+            </Button>
+          </div>
+        </form>
+      )}
+      {taking ? (
+        <Confirm
+          title={`Take down ${taking.title}?`}
+          confirmLabel="Take down"
+          destructive
+          onClose={() => {
+            setTaking(null);
+          }}
+          onConfirm={() => remove({ businessId, id: taking.id }).then(failed)}
+        >
+          Banks can no longer open it, from now. A bank that already opened it
+          may have kept a copy.
+        </Confirm>
+      ) : null}
+    </section>
+  );
+}
+
 /** UI-SPEC 4.11 item 265: every time a bank's person read the records. */
 function Reads({ businessId }: { businessId: string }) {
   const [after, setAfter] = useState<string>();
@@ -306,6 +469,7 @@ export function BankAccess({ businessId }: { businessId: string }) {
             <h2 className="type-section-title">Authorise a bank</h2>
             <Authorise banks={found.data.banks} businessId={businessId} />
           </section>
+          <Documents businessId={businessId} />
           <Reads businessId={businessId} />
           {past.length > 0 ? (
             <section className="grid gap-3">

@@ -22,6 +22,7 @@ const report = (change: Partial<BankReport>): BankReport => ({
     reversals: { count: 0, total: "0" },
   },
   business: { name: "Adwoa's Provisions", since: "2026-03-01T00:00:00.000Z" },
+  documents: [],
   coverage: {
     firstSaleOn: "2026-03-03",
     unsyncedPhones: 0,

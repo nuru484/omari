@@ -9,6 +9,7 @@ import type { Tx } from "../../platform/db";
 import type { BankUserContext } from "./bank-user";
 
 import { type Authorised, withBankAccess } from "./access";
+import { liveDocuments } from "./documents.usecase";
 
 const DAY_MS = 86_400_000;
 const dayOf = (date: Date): string => date.toISOString().slice(0, 10);
@@ -163,6 +164,7 @@ async function buildReport(
       reversals: { count: reversed?.count ?? 0, total: text(reversed?.total) },
     },
     business: { name: business.name, since: business.createdAt.toISOString() },
+    documents: await liveDocuments(tx, businessId),
     coverage: {
       firstSaleOn: first?.on ? dayOf(first.on) : null,
       unsyncedPhones: behind,

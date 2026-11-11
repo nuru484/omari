@@ -409,6 +409,29 @@ model ReportAccessLog {
   @@map("report_access_log")
 }
 
+/// A document a business chose to show the banks it authorises: a
+/// certificate, a statement from its own bank (design 7.28). It is the
+/// business's own paper, shown under that label: Omari has not checked it.
+/// Taking one down hides it from banks; the file and its row stay.
+model BusinessSuppliedDocument {
+  businessId  String    @map("business_id") @db.Uuid
+  id          String    @db.Uuid
+  /// What the business calls it.
+  title       String    @db.VarChar(120)
+  contentType String    @map("content_type") @db.VarChar(40)
+  size        Int
+  sha256      String    @db.Char(64)
+  storageKey  String    @map("storage_key") @db.VarChar(200)
+  /// The owner who put it up.
+  uploadedBy  String    @map("uploaded_by") @db.Uuid
+  uploadedAt  DateTime  @default(now()) @map("uploaded_at") @db.Timestamptz(6)
+  removedAt   DateTime? @map("removed_at") @db.Timestamptz(6)
+
+  @@id([businessId, id])
+  @@index([businessId, uploadedAt])
+  @@map("business_supplied_document")
+}
+
 /// A value the client may change without a release (design 6.1). A key with
 /// no row takes the default written beside it in code.
 model PlatformSetting {

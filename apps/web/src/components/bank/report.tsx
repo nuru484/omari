@@ -4,6 +4,7 @@ import {
   bankCoverageNotes,
   type BankExport,
   type BankReport,
+  SUPPLIED_LABEL,
 } from "@omari/core";
 import { type SubmitEvent, useId, useState } from "react";
 
@@ -135,7 +136,13 @@ const cedis = (pesewas: string) => {
   return `${String(whole)}.${part}`;
 };
 
-function Figures({ report }: { report: BankReport }) {
+function Figures({
+  businessId,
+  report,
+}: {
+  businessId: string;
+  report: BankReport;
+}) {
   const changes = [
     ["Goods returned and refunded", report.adjustments.refunds],
     ["Sales entered by mistake and taken back", report.adjustments.corrections],
@@ -301,6 +308,35 @@ function Figures({ report }: { report: BankReport }) {
         </dl>
       </section>
 
+      {report.documents.length > 0 ? (
+        <section className="grid gap-3 print:hidden">
+          <div className="grid gap-1">
+            <h2 className="type-section-title">Documents from the business</h2>
+            <p className="type-help max-w-prose">{SUPPLIED_LABEL}</p>
+          </div>
+          <ul className="grid gap-2">
+            {report.documents.map((document) => (
+              <li key={document.id} className="grid gap-0.5 border-b pb-2">
+                {/* Opened through the API, which writes the opening down. */}
+                <a
+                  href={`/api/v1/bank/businesses/${businessId}/documents/${document.id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="type-body font-semibold underline underline-offset-4 [overflow-wrap:anywhere]"
+                >
+                  {document.title}
+                </a>
+                <p className="type-help">
+                  {document.contentType === "application/pdf" ? "PDF" : "Photo"}
+                  . Put up {when(document.uploadedAt).split(",")[0]}. The
+                  business sees that you opened it.
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       {report.stock ? (
         <section className="grid gap-3">
           <div className="grid gap-1">
@@ -450,7 +486,7 @@ export function BankReportView({ businessId }: { businessId: string }) {
 
       {report ? (
         <>
-          <Figures report={report} />
+          <Figures businessId={businessId} report={report} />
           <div className="flex flex-wrap gap-2 print:hidden">
             <Button
               variant="outline"

@@ -190,6 +190,27 @@ export interface BankStockMonth {
   receipts: number;
 }
 
+/** How many documents a business may have up for its banks at once. */
+export const MAX_SUPPLIED_DOCUMENTS = 20;
+/** What the business calls a document it supplies. */
+export const zSuppliedTitle = z.string().trim().min(2).max(120);
+/**
+ * What stands beside every document a business supplied itself, wherever
+ * it is shown: it is the third kind of evidence, and the weakest.
+ */
+export const SUPPLIED_LABEL =
+  "Supplied by the business. Omari has not checked it.";
+
+/** A document a business put up for the banks it authorises. */
+export interface SuppliedDocumentView {
+  contentType: string;
+  id: string;
+  /** In bytes. */
+  size: number;
+  title: string;
+  uploadedAt: string;
+}
+
 /**
  * What a bank sees of a business (design 7.28, UI-SPEC 4.11 item 268):
  * evidence of how it trades, and nothing that judges it. No score, rating
@@ -207,6 +228,8 @@ export interface BankReport {
     reversals: { count: number; total: string };
   };
   business: { name: string; since: string };
+  /** What the business supplied itself: its own paper, not Omari's record. */
+  documents: SuppliedDocumentView[];
   coverage: {
     /** The first day the business recorded a sale on Omari, ever. */
     firstSaleOn: null | string;
