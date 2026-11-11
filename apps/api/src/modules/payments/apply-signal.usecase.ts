@@ -1,4 +1,4 @@
-import { newId } from "@omari/core";
+import { CONSENT_WORDING, newId } from "@omari/core";
 
 import type {
   PaymentExceptionKind,
@@ -9,6 +9,7 @@ import { writeAudit } from "../../platform/audit";
 import { type Tx } from "../../platform/db";
 import { alert } from "../../platform/logging";
 import { appendEvent } from "../../platform/outbox";
+import { customerFromPayer, recordConsent } from "../customers";
 import { completeDigitalSale } from "../sales";
 import { decide, type Signal } from "./domain/attempt-machine";
 import { completeRepayment } from "./repayment-link";
@@ -108,6 +109,8 @@ export async function applySignal(
     {
       amount: bigint;
       business_id: string;
+      channel: "LINK" | "QR_DYNAMIC" | "QR_STATIC" | "USSD";
+      marketing_opt_in: boolean;
       payer_msisdn: string;
       platform_fee: bigint;
       provider_reference: null | string;
@@ -117,7 +120,8 @@ export async function applySignal(
       status: AttemptStatus;
     }[]
   >`
-    SELECT a.amount, a.business_id, a.payer_msisdn, a.platform_fee,
+    SELECT a.amount, a.business_id, a.channel, a.marketing_opt_in,
+           a.payer_msisdn, a.platform_fee,
            a.provider_reference,
            a.repayment_id, a.status, t.sale_id
     FROM payment_attempt a
@@ -173,6 +177,24 @@ export async function applySignal(
     return decision.exception;
   }
   if (!decision.settle) return null;
+  // The payer ticked the box, or said yes on the USSD menu, to hear from
+  // this business (design 7.18): now that they have paid, they are its
+  // customer by the number they paid from, and that act is theirs. Written
+  // once an attempt.
+  if (attempt.marketing_opt_in)
+    await recordConsent(tx, {
+      businessId: attempt.business_id,
+      customerId: await customerFromPayer(
+        tx,
+        attempt.business_id,
+        attempt.payer_msisdn,
+      ),
+      granted: true,
+      id: attemptId,
+      occurredAt: now,
+      source: attempt.channel === "USSD" ? "USSD" : "PAYMENT_PAGE",
+      wordingVersion: CONSENT_WORDING.version,
+    });
   if (attempt.repayment_id) {
     if (await completeRepayment(tx, attempt.repayment_id, now)) return null;
     // The link was paid already, or replaced or cancelled: the customer's

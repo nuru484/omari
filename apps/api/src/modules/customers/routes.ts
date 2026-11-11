@@ -1,4 +1,6 @@
 import {
+  AppError,
+  zConsentRecord,
   zCreditAfter,
   zCreditBookFilter,
   zCreditPayment,
@@ -11,12 +13,14 @@ import {
   zCustomerInput,
   zCustomerNote,
   zId,
+  zStopAction,
 } from "@omari/core";
 import express, { Router } from "express";
 import { z } from "zod";
 
 import { access } from "../../platform/access";
 import { personOf, requirePerson, requireStepUp } from "../identity";
+import { setConsent, stopMessages, stopView } from "./consent.usecase";
 import {
   creditAccount,
   creditBook,
@@ -202,6 +206,16 @@ export function customerRoutes(): Router {
     },
   );
   router.post(
+    `${base}/:customerId/consent`,
+    access("customer.create"),
+    requirePerson,
+    async (req, res) => {
+      const { businessId, customerId } = zCustomer.parse(req.params);
+      const record = zConsentRecord.parse(req.body);
+      res.json(await setConsent(personOf(res), businessId, customerId, record));
+    },
+  );
+  router.post(
     `${base}/:customerId/forget`,
     access("customer.erase"),
     requirePerson,
@@ -214,6 +228,26 @@ export function customerRoutes(): Router {
       );
     },
   );
+
+  // A customer's own stop link (design 7.18): no account, only the token
+  // their messages carry. Reading it changes nothing; stopping is a POST,
+  // so a link that is only looked at, or fetched by a scanner, stops nothing.
+  const zStop = z.strictObject({
+    token: z.string().regex(/^[0-9A-Za-z]{22}$/),
+  });
+  router.get("/stop/:token", access("public"), async (req, res) => {
+    const { token } = zStop.parse(req.params);
+    const view = await stopView(token);
+    if (!view) throw new AppError("NOT_FOUND", "unknown stop link");
+    res.set("Cache-Control", "no-store").json(view);
+  });
+  router.post("/stop/:token", access("public"), async (req, res) => {
+    const { token } = zStop.parse(req.params);
+    const { action } = zStopAction.parse(req.body);
+    const view = await stopMessages(token, action);
+    if (!view) throw new AppError("NOT_FOUND", "unknown stop link");
+    res.set("Cache-Control", "no-store").json(view);
+  });
 
   return router;
 }

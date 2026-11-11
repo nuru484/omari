@@ -647,3 +647,45 @@ describe("a customer known by the number they paid from", () => {
     );
   });
 });
+
+describe("the box a paying customer ticks", () => {
+  it("opts the payer in when their payment is confirmed, and nobody who left it unticked", async () => {
+    const shop = await createDemoShop(opsDb, { onHand: 10_000n });
+    const paidBy = async (msisdn: string, optIn: boolean) => {
+      const record = saleOf(shop, 1);
+      const sold = await created(shop, record);
+      await request(app)
+        .post(`/v1/pay/${sold.payToken}/attempts`)
+        .send({ msisdn, network: "MTN", ...(optIn ? { optIn: true } : {}) })
+        .expect(202);
+      const attempt = await attemptOf(shop, record.saleId);
+      await deliver(
+        settleCharge(SECRET, attempt.requestReference, "succeeded"),
+      );
+      // The same event again changes nothing.
+      await deliver(
+        settleCharge(SECRET, attempt.requestReference, "succeeded"),
+      );
+    };
+    const standing = (phone: string) =>
+      withTenant(shop.businessId, async (tx) => {
+        const customer = await tx.customer.findFirstOrThrow({
+          where: { phone },
+        });
+        const events = await tx.consentEvent.findMany({
+          where: { customerId: customer.id },
+        });
+        return [
+          customer.consent,
+          ...events.map((one) => `${one.source} ${String(one.wordingVersion)}`),
+        ];
+      });
+    await paidBy("0241230267", true);
+    expect(await standing("+233241230267")).toEqual([
+      "GRANTED",
+      "PAYMENT_PAGE 1",
+    ]);
+    await paidBy("0241230367", false);
+    expect(await standing("+233241230367")).toEqual(["NONE"]);
+  });
+});

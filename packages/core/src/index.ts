@@ -63,6 +63,22 @@ export {
   zWithReason,
 } from "./console";
 export {
+  CONSENT_SOURCES,
+  CONSENT_STATES,
+  CONSENT_WORDING,
+  type ConsentRecord,
+  type ConsentSource,
+  type ConsentState,
+  type ConsentView,
+  consentWord,
+  mayMarket,
+  nextConsent,
+  STOP_UNDO_MINUTES,
+  type StopView,
+  zConsentRecord,
+  zStopAction,
+} from "./consent";
+export {
   ageWord,
   CREDIT_ENTRY_TYPES,
   type CreditAccount,

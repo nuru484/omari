@@ -1094,30 +1094,37 @@ model StockException {
 /// A customer of one business: one a phone number (design 7.17). The phone
 /// that adds one makes its id, so adding with no network is safe.
 model Customer {
-  businessId   String    @map("business_id") @db.Uuid
-  id           String    @db.Uuid
-  name         String    @db.VarChar(120)
+  businessId   String       @map("business_id") @db.Uuid
+  id           String       @db.Uuid
+  name         String       @db.VarChar(120)
   /// E.164.
-  phone        String    @db.VarChar(16)
+  phone        String       @db.VarChar(16)
   /// The member who added them.
-  createdBy    String?   @map("created_by") @db.Uuid
+  createdBy    String?      @map("created_by") @db.Uuid
   /// What they owe the business, in pesewas: the sum of their credit
   /// entries, kept here so a list does not add them up (design 7.17).
-  balance      BigInt    @default(0)
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  balance      BigInt       @default(0)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime     @default(now()) @map("updated_at") @db.Timestamptz(6)
   /// When the customer asked to be forgotten: the name and number are gone,
   /// the sales and the credit book stay (design 7.17).
-  anonymisedAt DateTime? @map("anonymised_at") @db.Timestamptz(6)
+  anonymisedAt DateTime?    @map("anonymised_at") @db.Timestamptz(6)
   /// The most they may owe, in pesewas; none when the shop sets no limit.
-  creditLimit  BigInt?   @map("credit_limit")
+  creditLimit  BigInt?      @map("credit_limit")
   /// The day what they owe is due, when the shop agreed one with them.
-  creditDueOn  DateTime? @map("credit_due_on") @db.Date
+  creditDueOn  DateTime?    @map("credit_due_on") @db.Date
+  /// Whether they agree to marketing messages, as their latest consent
+  /// event left it (design 7.18). The events are the record; this is their sum.
+  consent      ConsentState @default(NONE)
+  consentAt    DateTime?    @map("consent_at") @db.Timestamptz(6)
+  /// What their stop link carries: 128 random bits, made when first needed.
+  stopToken    String?      @unique @map("stop_token") @db.VarChar(22)
 
-  aliases CustomerAlias[]
-  notes   CustomerNote[]
-  sales   Sale[]
-  credit  CreditEntry[]
+  aliases  CustomerAlias[]
+  notes    CustomerNote[]
+  consents ConsentEvent[]
+  sales    Sale[]
+  credit   CreditEntry[]
 
   repayments CreditRepayment[]
 
@@ -2239,4 +2246,47 @@ model CustomerNote {
   @@id([businessId, id])
   @@index([businessId, customerId, createdAt])
   @@map("customer_note")
+}
+
+enum ConsentState {
+  NONE
+  GRANTED
+  WITHDRAWN
+}
+
+/// Where an act of consent, or of withdrawing it, came from (design 7.18).
+enum ConsentSource {
+  /// The box on the payment page, left unticked unless the customer ticks it.
+  PAYMENT_PAGE
+  /// The step in the USSD menu.
+  USSD
+  /// A member of staff recording what the customer said.
+  STAFF
+  /// A sheet of customers brought in with the owner's attestation.
+  IMPORT
+  /// The customer's own stop link.
+  STOP_LINK
+}
+
+/// One act of agreeing to marketing messages, or of withdrawing that
+/// (design 7.18). Only ever added: the trail of events is the evidence.
+model ConsentEvent {
+  businessId     String        @map("business_id") @db.Uuid
+  id             String        @db.Uuid
+  customerId     String        @map("customer_id") @db.Uuid
+  /// True for agreeing; false for withdrawing.
+  granted        Boolean
+  source         ConsentSource
+  /// The version of the wording the customer agreed to; none for a withdrawal.
+  wordingVersion Int?          @map("wording_version")
+  /// The member of staff who recorded it, or brought the sheet in.
+  actorId        String?       @map("actor_id") @db.Uuid
+  occurredAt     DateTime      @map("occurred_at") @db.Timestamptz(6)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  customer Customer @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, customerId, occurredAt])
+  @@map("consent_event")
 }

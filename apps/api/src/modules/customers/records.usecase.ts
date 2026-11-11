@@ -1,5 +1,6 @@
 import {
   AppError,
+  CONSENT_WORDING,
   type CustomerEdit,
   type CustomerImportPlan,
   type CustomerNote,
@@ -16,6 +17,7 @@ import { writeAudit } from "../../platform/audit";
 import { type Actor, requireApproved, withActor } from "../../platform/authz";
 import { csvLine, parseCsv } from "../../platform/csv";
 import { isUniqueViolation, type Tx } from "../../platform/db";
+import { consentOf } from "./consent.usecase";
 import { resolveCustomer } from "./customers.usecase";
 
 /*
@@ -91,6 +93,7 @@ async function readCustomer(
   return {
     anonymised: customer.anonymisedAt !== null,
     balance: customer.balance.toString(),
+    consent: await consentOf(tx, customer),
     createdAt: customer.createdAt.toISOString(),
     id: customer.id,
     name: customer.name,
@@ -365,10 +368,26 @@ export const importCustomers = (
         data: made.map((row) => ({
           balance: row.owes,
           businessId,
+          // The owner's word that they agreed opts them in (design 7.18):
+          // these are new customers, so nobody who said stop is among them.
+          consent: "GRANTED" as const,
+          consentAt: now,
           createdBy: actor.membershipId,
           id: row.id,
           name: row.name,
           phone: row.phone,
+        })),
+      });
+      await tx.consentEvent.createMany({
+        data: made.map((row) => ({
+          actorId: actor.membershipId,
+          businessId,
+          customerId: row.id,
+          granted: true,
+          id: newId(),
+          occurredAt: now,
+          source: "IMPORT" as const,
+          wordingVersion: CONSENT_WORDING.version,
         })),
       });
       const owing = made.filter((row) => row.owes > 0n);

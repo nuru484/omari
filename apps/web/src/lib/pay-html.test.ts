@@ -82,7 +82,7 @@ describe("the payment page", () => {
     expect(box?.getAttribute("type")).toBe("checkbox");
     expect(box?.hasAttribute("checked")).toBe(false);
     expect(box?.parentElement?.textContent).toBe(
-      "Send me offers from Ama's Provisions by SMS. You can stop at any time.",
+      "I agree to get offers and news from Ama's Provisions by SMS. I can stop them at any time.",
     );
   });
 

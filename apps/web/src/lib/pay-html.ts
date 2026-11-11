@@ -1,4 +1,5 @@
 import {
+  CONSENT_WORDING,
   type ErrorCode,
   ERRORS,
   methodWord,
@@ -145,7 +146,7 @@ const payerFields = (business: string, badNumber: boolean): string =>
       `<label><input type="radio" name="network" value="${network}" required> ${NETWORK_NAME[network]}</label>`,
   ).join(
     "",
-  )}</div></fieldset><label class="check"><input type="checkbox" name="optIn" value="1"><span>Send me offers from ${e(business)} by SMS. You can stop at any time.</span></label>`;
+  )}</div></fieldset><label class="check"><input type="checkbox" name="optIn" value="1"><span>${e(CONSENT_WORDING.text(business))}</span></label>`;
 
 /** Why a shop's QR page gave the form back: which field, or the API's refusal. */
 export type ShopPayProblem = "amount" | "number" | ErrorCode;

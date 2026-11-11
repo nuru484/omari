@@ -11,6 +11,10 @@ import {
 import { writeAudit } from "../../platform/audit";
 import { requireApproved, withActor } from "../../platform/authz";
 import { isUniqueViolation, type Tx } from "../../platform/db";
+import { recordConsent } from "./consent.usecase";
+import { resolveCustomer } from "./resolve";
+
+export { resolveCustomer };
 
 interface Session {
   personId: string;
@@ -18,21 +22,6 @@ interface Session {
 }
 
 const VIEW = { id: true, name: true, phone: true } as const;
-
-/** The customer an id stands for: itself, or the one it was merged into. */
-export async function resolveCustomer(
-  tx: Tx,
-  businessId: string,
-  id: string,
-): Promise<null | string> {
-  const own = await tx.customer.count({ where: { businessId, id } });
-  if (own > 0) return id;
-  const alias = await tx.customerAlias.findUnique({
-    select: { customerId: true },
-    where: { businessId_aliasId: { aliasId: id, businessId } },
-  });
-  return alias?.customerId ?? null;
-}
 
 /**
  * Adds a customer, or hears of one again (design 7.10, 7.17). The id comes
@@ -51,6 +40,40 @@ export async function saveCustomer(
     via: "APP" | "WEB";
   },
   input: CustomerInput,
+): Promise<CustomerSaved> {
+  const { consent, ...customer } = input;
+  const saved = await keepCustomer(tx, by, customer);
+  // They agreed to messages as they were added: staff recorded it, with the
+  // wording they were shown. One event a customer id: sent again, it is one.
+  if (consent) {
+    const once = await tx.consentEvent.count({
+      where: { businessId: by.businessId, id: input.id },
+    });
+    if (once === 0)
+      await recordConsent(tx, {
+        actorId: by.membershipId,
+        businessId: by.businessId,
+        customerId: saved.customer.id,
+        granted: true,
+        id: input.id,
+        occurredAt: new Date(),
+        source: "STAFF",
+        wordingVersion: consent.wordingVersion,
+      });
+  }
+  return saved;
+}
+
+async function keepCustomer(
+  tx: Tx,
+  by: {
+    businessId: string;
+    membershipId: string;
+    personId: string;
+    role: MemberRole;
+    via: "APP" | "WEB";
+  },
+  input: Omit<CustomerInput, "consent">,
 ): Promise<CustomerSaved> {
   if (!can(by.role, "customer.create"))
     throw new AppError("FORBIDDEN", `customer.create: ${by.role} lacks it`);
@@ -126,7 +149,7 @@ export async function createCustomer(
 export const listCustomers = (
   session: Session,
   businessId: string,
-  filter: { after?: string; owing?: "1"; search?: string },
+  filter: { after?: string; messages?: "1"; owing?: "1"; search?: string },
 ): Promise<{ customers: CustomerRow[]; next: null | string }> =>
   withActor(session, businessId, "customer.view", async (tx) => {
     const { after, search } = filter;
@@ -139,6 +162,7 @@ export const listCustomers = (
         // Someone who asked to be forgotten is in no list.
         anonymisedAt: null,
         businessId,
+        ...(filter.messages ? { consent: "GRANTED" as const } : {}),
         ...(filter.owing ? { balance: { gt: 0n } } : {}),
         ...(search
           ? {
