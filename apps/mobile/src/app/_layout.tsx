@@ -118,6 +118,7 @@ const MANAGING = [
   "manage/device",
   "manage/transfer",
   "manage/wallet",
+  "manage/bank-access",
   "manage/pin",
 ];
 

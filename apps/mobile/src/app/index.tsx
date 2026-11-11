@@ -157,6 +157,12 @@ const MANAGE: {
     title: "Payment issues",
   },
   {
+    detail: "Let a bank see your sales record, and end it",
+    href: "/manage/bank-access",
+    permission: "bank.authorise",
+    title: "Bank access",
+  },
+  {
     detail: "Add a branch, change one, or close it",
     href: "/manage/branches",
     permission: "branch.manage",
