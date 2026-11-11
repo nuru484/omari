@@ -10,6 +10,7 @@ import {
   retireFinished,
   sweepAttempts,
 } from "./modules/payments";
+import { watch } from "./modules/console";
 import { checkCredit } from "./modules/customers";
 import { sendCampaigns, sendQueuedSms } from "./modules/messaging";
 import {
@@ -53,6 +54,8 @@ const workers = [
     // INV-4: every position against the sum of its movements.
     "ledger-check": async () => ({ mismatches: await checkLedger(opsDb) }),
     "outbox-lag": async () => ({ lagMs: await checkOutboxLag(opsDb) }),
+    // The monitors of design 13.2 that nothing raises by itself.
+    watch: () => watch(),
     // An event that changes a day's figures marks the day (design 5.5);
     // the next job works the marked days out again from source, and the
     // nightly one compares a sample of days with their source.
@@ -86,6 +89,7 @@ const workers = [
 
 await writeSchedules([
   { every: 60_000, id: "outbox-lag", job: "outbox-lag", queue: "maintenance" },
+  { every: 300_000, id: "watch", job: "watch", queue: "maintenance" },
   {
     every: 15_000,
     id: "payment-sweep",

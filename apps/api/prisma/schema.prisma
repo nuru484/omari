@@ -1700,6 +1700,7 @@ model PaymentAttempt {
   @@unique([provider, providerReference])
   @@index([businessId, tenderId])
   @@index([businessId, settlementAccountId])
+  @@index([initiatedAt])
   @@map("payment_attempt")
 }
 
