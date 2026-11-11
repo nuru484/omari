@@ -8,6 +8,8 @@
 # the private bucket and its 7 daily and 4 weekly copies (design 13.4) are
 # set up with the hosts (build plan 9.0).
 set -euo pipefail
+# A backup holds every business's records: only whoever takes it may read it.
+umask 077
 cd "$(dirname "$0")/.."
 [ ! -f .env ] || { set -a; . ./.env; set +a; }
 out="${1:?Give the folder to keep the backup in}"
