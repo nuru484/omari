@@ -40,6 +40,8 @@ npm run operator -w @omari/api -- ama@example.com "Ama Owusu"   # prints the lin
 
 At their first sign-in the console shows a secret to add to an authenticator app (Google Authenticator, Authy, 1Password), then eight recovery codes, once. Set `CONSOLE_URL` when the console is not at `http://localhost:3000/console`. Operators made in the console get the same kind of link, shown once to whoever made them, to pass on by hand until the platform sends mail.
 
+Bank access is built ahead of its legal check and offered to nobody: no bank exists until an operator adds one in the console under Banks, with the permission `bank.manage` (the Administrator role holds it). A person added at a bank gets a one-time link, as an operator does, and signs in at `/bank` with a password and an authenticator. A business's owner authorises a bank under Bank access, on the web or the phone; only then does that bank see the business, and only until the owner ends it.
+
 An application can only be sent once terms are published, because it accepts them by version. The real texts are published in the console under Legal; on a development machine this publishes a marked placeholder for the terms and the privacy notice when there is none:
 
 ```bash
