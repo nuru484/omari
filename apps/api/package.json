@@ -17,6 +17,7 @@
     "legal": "tsx --env-file-if-exists=.env scripts/legal.ts",
     "ussd": "tsx --env-file-if-exists=.env scripts/ussd.ts",
     "rollups": "tsx --env-file-if-exists=.env scripts/rollups.ts",
+    "load": "tsx --env-file-if-exists=.env scripts/load.ts",
     "test": "vitest run",
     "test:stock": "STOCK_SEQUENCES=10000 vitest run src/modules/stock/property.test.ts",
     "typecheck": "tsc --noEmit",
