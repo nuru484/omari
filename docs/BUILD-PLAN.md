@@ -471,6 +471,8 @@ Where the exit criteria stand (10 Nov 2026): importing 2,000 products takes a fe
 
 **Exit criteria:** every report equals a direct source calculation on the seeded scenario set, tested. A late offline sale changes the correct past day within a job cycle. A month's report for a busy merchant opens in under 2 seconds.
 
+**Where it stands (11 November 2026):** every criterion runs here and holds. Each report is checked against the records it reads on a seeded shop (`reports/reports.test.ts`), and each rollup against a day worked out by hand (`reports/rollups.test.ts`). A sale made offline two days ago changes that day, and no other, in one turn of `rollup-recompute`, which runs every 30 seconds (same file). For a busy merchant, a local business was seeded through `completeSale`: two branches, 200 products, 300 sales a day for 30 days, so 9,000 sales and 27,000 lines. Every one of the eleven reports, read for the month on the server, came back in 50 ms or less over three runs, and the month's sales report matched the records to the pesewa. The web reports were walked with a busy month (7.4). Open: the walk of every phone screen of this phase **(owner walks)**, and OPEN-9 **(client)**.
+
 ---
 
 # Phase 8: Plans, subscriptions and platform fees
