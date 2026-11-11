@@ -19,9 +19,11 @@ import type {
   ReconciliationRunView,
   WalletCaseView,
   SenderIdQueueRow,
+  PilotMeasuresView,
   PlanInput,
   PlanRow,
   RevenueView,
+  StalePhoneRow,
   SubscriptionStatus,
   SmsPackRow,
   WalletQueueRow,
@@ -104,6 +106,7 @@ export interface BusinessProfile extends BusinessRow {
 export interface BusinessRecord {
   branches: { location: null | string; name: string; status: string }[];
   phones: {
+    appVersion: null | string;
     code: string;
     lastSeenAt: null | string;
     name: null | string;
@@ -560,6 +563,16 @@ export const consoleApi = tagged.injectEndpoints({
           reason,
         }),
     }),
+    pilotMeasures: build.query<PilotMeasuresView, void>({
+      query: () => "/console/pilot",
+    }),
+    stalePhones: build.query<{ more: boolean; phones: StalePhoneRow[] }, void>({
+      query: () => "/console/phones/stale",
+      transformResponse: (body: {
+        next: unknown;
+        phones: StalePhoneRow[];
+      }) => ({ more: body.next !== null, phones: body.phones }),
+    }),
     revenue: build.query<RevenueView, void>({
       providesTags: ["Revenue"],
       query: () => "/console/revenue",
@@ -630,7 +643,9 @@ export const {
   useGiveSubscriptionTimeMutation,
   useRecordSubscriptionPaymentMutation,
   usePlansQuery,
+  usePilotMeasuresQuery,
   useRevenueQuery,
+  useStalePhonesQuery,
   useSavePlanMutation,
   useWalletQueueQuery,
   useAddCheckMutation,

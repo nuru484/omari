@@ -245,7 +245,7 @@ At that rate the design's first year (about 30 GB) restores in roughly a quarter
 
 1. Make sure the fixed version is in the stores and can be installed. Forcing an update nobody can get stops every shop's mobile money.
 2. Set `MIN_APP_VERSION` to the fixed version and restart the API. Each app learns of it at its next contact.
-3. Watch the old version go. Each phone reports its version when it syncs and it is kept on the phone's record (`device.app_version`); no screen shows it yet, so the technical owner reads it from the database.
+3. Watch the old version go. Each phone reports its version when it syncs: the console shows it beside each phone on a business's record, and under Pilot, Phones not synced.
 
 **A fault in the JavaScript only** can be fixed without the stores, by an over-the-air update to the same app version, and rolled back the same way **(9.0: EAS Update, with the rollback command recorded here once it has been run)**.
 

@@ -2244,6 +2244,7 @@ model StocktakeLine {
   @@id([businessId, id])
   @@index([businessId, stocktakeId])
   @@index([businessId, variantId, countedAt])
+  @@index([countedAt])
   @@map("stocktake_line")
 }
 
@@ -2788,6 +2789,7 @@ model DailyBranchRollup {
 
   @@id([businessId, branchId, businessDate])
   @@index([businessId, businessDate])
+  @@index([businessDate])
   @@map("daily_branch_rollup")
 }
 

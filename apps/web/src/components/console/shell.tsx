@@ -49,6 +49,11 @@ const SECTIONS: {
     permission: "merchant.read",
   },
   {
+    href: "/console/pilot",
+    label: "Pilot",
+    permission: "merchant.read",
+  },
+  {
     href: "/console/reconciliation",
     label: "Reconciliation",
     permission: "payment.reconcile",

@@ -17,9 +17,11 @@ describe("the console's sections", () => {
     expect(labels("wallet.review", "merchant.read")).toEqual([
       "Wallet changes",
       "Businesses",
+      "Pilot",
     ]);
     expect(labels("payment.reconcile", "audit.read", "merchant.read")).toEqual([
       "Businesses",
+      "Pilot",
       "Reconciliation",
       "Revenue",
       "Audit",

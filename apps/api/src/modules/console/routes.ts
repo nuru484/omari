@@ -69,6 +69,7 @@ import {
   recordSubscriptionPayment,
   savePlan,
 } from "./plans.usecase";
+import { pilotMeasures, stalePhones } from "./pilot.usecase";
 import { revenue } from "./revenue.usecase";
 import {
   CONSOLE_COOKIE,
@@ -129,6 +130,10 @@ const zAuditFilter = z.strictObject({
 const zSetting = z.strictObject({ value: z.number() });
 const zWalletPage = z.strictObject({
   afterAccount: zId.optional(),
+  afterTime: z.iso.datetime().optional(),
+});
+const zStalePage = z.strictObject({
+  afterDevice: zId.optional(),
   afterTime: z.iso.datetime().optional(),
 });
 const zWalletChange = z.strictObject({ accountId: zId, businessId: zId });
@@ -532,6 +537,27 @@ export function consoleRoutes(): Router {
   const business = "/console/businesses/:businessId";
   router.get(business, READ, requireOperator, async (req, res) => {
     res.json(await businessProfile(operatorOf(res), businessOf(req)));
+  });
+
+  // The pilot (UI-SPEC 4.10): phones holding unsent sales, and its measures.
+  router.get(
+    "/console/phones/stale",
+    READ,
+    requireOperator,
+    async (req, res) => {
+      const page = zStalePage.parse(req.query);
+      res.json(
+        await stalePhones(
+          operatorOf(res),
+          page.afterDevice && page.afterTime
+            ? { deviceId: page.afterDevice, since: page.afterTime }
+            : undefined,
+        ),
+      );
+    },
+  );
+  router.get("/console/pilot", READ, requireOperator, async (_req, res) => {
+    res.json(await pilotMeasures(operatorOf(res)));
   });
 
   // A read, sent as a POST because it carries the operator's reason.

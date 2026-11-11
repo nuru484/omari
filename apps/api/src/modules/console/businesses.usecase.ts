@@ -168,6 +168,8 @@ export const businessProfile = (
 export interface BusinessRecord {
   branches: { location: null | string; name: string; status: string }[];
   phones: {
+    /** The app version it last reported: who is still to update (runbook 10). */
+    appVersion: null | string;
     code: string;
     lastSeenAt: null | string;
     name: null | string;
@@ -236,7 +238,13 @@ export const openBusinessRecord = (
       if (!business) throw new AppError("NOT_FOUND", "no such business");
       const phones = await tx.device.findMany({
         orderBy: { id: "desc" },
-        select: { code: true, lastSeenAt: true, name: true, status: true },
+        select: {
+          appVersion: true,
+          code: true,
+          lastSeenAt: true,
+          name: true,
+          status: true,
+        },
         take: 200,
         where: { businessId },
       });

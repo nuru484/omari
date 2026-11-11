@@ -268,6 +268,7 @@ function Record({ record }: { record: BusinessRecord }) {
                   {phone.lastSeenAt
                     ? `Last seen ${when(phone.lastSeenAt)}`
                     : "Not seen yet"}
+                  {phone.appVersion ? `, app ${phone.appVersion}` : ""}
                 </span>
               </li>
             ))}
