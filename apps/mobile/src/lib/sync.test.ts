@@ -22,7 +22,13 @@ import {
   recordCashSale,
   unsyncedTooLong,
 } from "./sales";
-import { pullChanges, pushQueue, readShop, syncNow } from "./sync";
+import {
+  pullChanges,
+  pushQueue,
+  readShop,
+  receiptsUnsent,
+  syncNow,
+} from "./sync";
 
 const MILO = "01900000-0000-7000-8000-000000000001";
 const at = new Date("2026-11-10T09:30:00.000Z");
@@ -67,6 +73,27 @@ describe("pushQueue", () => {
       "synced",
       "synced",
     ]);
+  });
+
+  it("remembers that a receipt was not texted for want of credits, until one is", async () => {
+    const db = await shopWithSales(1);
+    expect(await receiptsUnsent(db)).toBe(false);
+    await pushQueue(
+      db,
+      serverAnswering(() => ({ receiptSms: "NO_CREDITS", status: "APPLIED" }))
+        .api,
+    );
+    expect(await receiptsUnsent(db)).toBe(true);
+    // A sale with no receipt due changes nothing.
+    await recordCashSale(db, "K7", [{ variantId: MILO, quantity: "1000" }], at);
+    await pushQueue(db, serverAnswering(() => ({ status: "APPLIED" })).api);
+    expect(await receiptsUnsent(db)).toBe(true);
+    await recordCashSale(db, "K7", [{ variantId: MILO, quantity: "1000" }], at);
+    await pushQueue(
+      db,
+      serverAnswering(() => ({ receiptSms: "QUEUED", status: "APPLIED" })).api,
+    );
+    expect(await receiptsUnsent(db)).toBe(false);
   });
 
   it("keeps everything while offline: an accepted sale is never lost", async () => {

@@ -295,7 +295,7 @@ describe("reading sales", () => {
 });
 
 describe("a sale's receipt", () => {
-  it("opens for anyone holding its link, and says nothing of who bought", async () => {
+  it("opens for anyone holding its link, and shows only part of the buyer's number", async () => {
     const at = await counter();
     const { shop } = at;
     const ama = (
@@ -318,9 +318,11 @@ describe("a sale's receipt", () => {
     expect(opened.body as SaleReceiptView).toEqual({
       branch: "Main shop",
       business: "Adwoa's Provisions",
+      footer: null,
       lines: [{ count: "2000", lineTotal: "9000", name: "Milo 400g, piece" }],
       number: record.number,
       occurredAt: expect.any(String) as string,
+      phone: "024 *** 4567",
       tenders: [{ amount: "9000", method: "CASH", verified: false }],
       total: "9000",
     });

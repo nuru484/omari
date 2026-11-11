@@ -6,7 +6,6 @@ import {
   firstTenderStatus,
   lineAmounts,
   newId,
-  newToken,
   type SaleRecord,
   type SaleRecord2,
   upgradeSaleRecord,
@@ -22,6 +21,7 @@ import { sellLines } from "../stock";
 import { batchFlags, keepAllocations } from "./batches";
 import { businessDate } from "./domain/business-date";
 import { sellerOf } from "./seller";
+import { issueReceipt } from "./receipt";
 
 /** The sale is already on the server: a retry, or the same sale under another operation. */
 export class SaleAlreadyRecorded extends Error {}
@@ -265,15 +265,10 @@ export async function completeSale(
       where: { businessId_id: { businessId, id: customerId } },
     });
   }
-  // The phone may have made the token, so the cashier could share the
-  // link with no network. A token it made that is already someone's is a
-  // unique violation, and the sale is refused: it is 128 random bits.
-  await tx.receipt.create({
-    data: {
-      businessId,
-      saleId: record.saleId,
-      token: record.receiptToken ?? newToken(),
-    },
+  await issueReceipt(tx, {
+    businessId,
+    saleId: record.saleId,
+    token: record.receiptToken,
   });
 
   await writeAudit(tx, {

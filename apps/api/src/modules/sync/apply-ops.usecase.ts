@@ -94,7 +94,7 @@ async function settle(
 }
 
 /** What applying an operation told the phone beyond that it was applied. */
-type Told = Pick<SyncOpResult, "mergedInto">;
+type Told = Pick<SyncOpResult, "mergedInto" | "receiptSms">;
 
 /** A customer the phone added, as the member signed in on it. */
 async function upsertCustomer(
@@ -186,7 +186,13 @@ async function saleRecord(
     if (!record.success) throw unknown();
     await completeSale(tx, device, record.data, at, vouched);
   } else throw new OperationUnknown();
-  return {};
+  // Whether the receipt was texted, so the phone can say when it was not.
+  const { saleId } = op.payload as { saleId: string };
+  const receipt = await tx.receipt.findFirst({
+    select: { sms: true },
+    where: { saleId },
+  });
+  return receipt?.sms ? { receiptSms: receipt.sms } : {};
 }
 
 /**

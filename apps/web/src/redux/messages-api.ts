@@ -1,4 +1,5 @@
 import type {
+  ReceiptSettings,
   SenderIdView,
   SmsCreditsView,
   SmsPurchaseView,
@@ -7,7 +8,7 @@ import type {
 import { apiSlice } from "./api-slice";
 
 const tagged = apiSlice.enhanceEndpoints({
-  addTagTypes: ["SmsCredits", "SenderId"],
+  addTagTypes: ["SmsCredits", "SenderId", "ReceiptSettings"],
 });
 
 export const messagesApi = tagged.injectEndpoints({
@@ -20,6 +21,21 @@ export const messagesApi = tagged.injectEndpoints({
         body,
         method: "POST",
         url: `/businesses/${businessId}/sms-credits/purchases`,
+      }),
+    }),
+    receiptSettings: build.query<ReceiptSettings, string>({
+      providesTags: ["ReceiptSettings"],
+      query: (businessId) => `/businesses/${businessId}/receipt-settings`,
+    }),
+    saveReceiptSettings: build.mutation<
+      ReceiptSettings,
+      ReceiptSettings & { businessId: string }
+    >({
+      invalidatesTags: ["ReceiptSettings"],
+      query: ({ businessId, ...body }) => ({
+        body,
+        method: "PUT",
+        url: `/businesses/${businessId}/receipt-settings`,
       }),
     }),
     requestSenderId: build.mutation<
@@ -50,6 +66,8 @@ export const messagesApi = tagged.injectEndpoints({
 
 export const {
   useBuySmsCreditsMutation,
+  useReceiptSettingsQuery,
+  useSaveReceiptSettingsMutation,
   useRequestSenderIdMutation,
   useSenderIdQuery,
   useSmsCreditsQuery,

@@ -672,6 +672,11 @@ model BusinessSettings {
   /// The most a seller may take off a line without a manager, in
   /// hundredths of a percent (design 6.4): 500 is 5%.
   discountLimitBp   Int      @default(500) @map("discount_limit_bp")
+  /// Whether a sale to a customer with a number texts them their receipt,
+  /// using an SMS credit (design 7.19). Off until the business turns it on.
+  receiptSms        Boolean  @default(false) @map("receipt_sms")
+  /// A line the business adds at the foot of every receipt.
+  receiptFooter     String?  @map("receipt_footer") @db.VarChar(160)
   updatedAt         DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
@@ -1474,14 +1479,23 @@ model Refund {
   @@map("refund")
 }
 
+/// A receipt's text message: written to be sent, or skipped because the
+/// business had no SMS credit left (design 7.19).
+enum ReceiptSms {
+  QUEUED
+  NO_CREDITS
+}
+
 /// The page a customer can open for their sale (design 7.19): found by a
 /// random token, never by the sale's id.
 model Receipt {
-  businessId String   @map("business_id") @db.Uuid
-  saleId     String   @map("sale_id") @db.Uuid
+  businessId String      @map("business_id") @db.Uuid
+  saleId     String      @map("sale_id") @db.Uuid
   /// 128 random bits in base62.
-  token      String   @unique @db.VarChar(22)
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  token      String      @unique @db.VarChar(22)
+  /// What became of texting it: null when no text was due.
+  sms        ReceiptSms?
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
 
   sale Sale @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)
 

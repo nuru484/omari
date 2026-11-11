@@ -10,6 +10,7 @@ import { createApp } from "../../app";
 import { createDemoShop, type DemoShop } from "../../dev/demo-shop";
 import { appDb, opsDb, withTenant } from "../../platform/db";
 import { mountRoutes } from "../../routes";
+import { addCredits } from "../messaging";
 import { expireSales } from "./expire-sales.usecase";
 // The memory provider's own test hooks: a test plays the provider's part.
 import { settleCharge, signedEvent } from "./infra/memory-provider";
@@ -687,5 +688,53 @@ describe("the box a paying customer ticks", () => {
     ]);
     await paidBy("0241230367", false);
     expect(await standing("+233241230367")).toEqual(["NONE"]);
+  });
+});
+
+describe("a receipt by SMS for a sale paid by mobile money (6.6)", () => {
+  it("goes to whoever paid, once, however often the provider says so", async () => {
+    const shop = await createDemoShop(opsDb, { onHand: 10_000n });
+    await withTenant(shop.businessId, async (tx) => {
+      await tx.businessSettings.upsert({
+        create: { businessId: shop.businessId, receiptSms: true },
+        update: { receiptSms: true },
+        where: { businessId: shop.businessId },
+      });
+      await addCredits(tx, "GRANT", {
+        businessId: shop.businessId,
+        credits: 5n,
+      });
+    });
+    const record = saleOf(shop, 2);
+    const { payToken } = await created(shop, record);
+    await pay(payToken, "0241234567").expect(202);
+    const attempt = await attemptOf(shop, record.saleId);
+    const event = settleCharge(SECRET, attempt.requestReference, "succeeded");
+    await deliver(event);
+    await deliver(event);
+
+    const kept = await withTenant(shop.businessId, async (tx) => ({
+      account: await tx.smsCreditAccount.findUniqueOrThrow({
+        where: { businessId: shop.businessId },
+      }),
+      receipt: await tx.receipt.findFirstOrThrow({
+        where: { saleId: record.saleId },
+      }),
+      texts: await tx.smsMessage.findMany({
+        where: { businessId: shop.businessId },
+      }),
+    }));
+    expect(kept.receipt.sms).toBe("QUEUED");
+    expect(kept.texts).toHaveLength(1);
+    expect(kept.texts[0]).toMatchObject({
+      kind: "RECEIPT",
+      to: "+233241234567",
+    });
+    expect(kept.texts[0]?.body).toContain(`/r/${kept.receipt.token}`);
+    expect(kept.account.balance).toBe(4n);
+    const page = (
+      await request(app).get(`/v1/receipts/${kept.receipt.token}`).expect(200)
+    ).body as { phone: null | string };
+    expect(page.phone).toBe("024 *** 4567");
   });
 });

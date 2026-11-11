@@ -101,6 +101,8 @@ export interface SaleView extends SaleRow {
   note: null | string;
   /** The path of its receipt page, to share with the customer. */
   receiptPath: null | string;
+  /** What became of texting the receipt; null when no text was due. */
+  receiptSms: null | ReceiptSmsState;
   /** What can still be given back of each kind: off credit, and in money. */
   refundRoom: { credit: string; paid: string };
   /** What has come back, oldest first. */
@@ -121,10 +123,57 @@ export interface DaySummary {
   total: string;
 }
 
-/** What anyone holding a receipt's link sees (design 7.19): the sale, and nothing of who bought. */
+/**
+ * A receipt's text message (design 7.19): written to be sent, or skipped
+ * because the business had no SMS credit left.
+ */
+export const RECEIPT_SMS_STATES = ["QUEUED", "NO_CREDITS"] as const;
+export type ReceiptSmsState = (typeof RECEIPT_SMS_STATES)[number];
+
+const RECEIPT_SMS_WORDS: Record<ReceiptSmsState, string> = {
+  NO_CREDITS: "The receipt was not texted: there were no SMS credits left",
+  QUEUED: "The receipt was texted to the customer",
+};
+export const receiptSmsWord = (state: ReceiptSmsState): string =>
+  RECEIPT_SMS_WORDS[state];
+
+/** How much of a business's name a receipt's text carries: it stays one part. */
+const RECEIPT_NAME_MAX = 30;
+
+/** The text of a receipt: who from, how much, which sale, and the link. */
+export const receiptSmsText = (receipt: {
+  business: string;
+  number: string;
+  /** "GHS 45.00". */
+  total: string;
+  url: string;
+}): string =>
+  `Receipt from ${
+    receipt.business.length > RECEIPT_NAME_MAX
+      ? receipt.business.slice(0, RECEIPT_NAME_MAX).trimEnd()
+      : receipt.business
+  }: ${receipt.total}, sale ${receipt.number}. ${receipt.url}`;
+
+/** Whether receipts are texted, and the line a business adds at the foot of each. */
+export const zReceiptSettings = z.strictObject({
+  footer: z
+    .string()
+    .transform((text) => text.replace(/\s+/g, " ").trim())
+    .pipe(z.string().max(160))
+    .nullable()
+    .transform((text) => (text === "" ? null : text)),
+  sms: z.boolean(),
+});
+export type ReceiptSettings = z.infer<typeof zReceiptSettings>;
+
+/** What anyone holding a receipt's link sees (design 7.19): the sale, and nothing of who bought beyond part of their number. */
 export interface SaleReceiptView {
   branch: string;
   business: string;
+  /** The line the business adds at the foot of its receipts. */
+  footer: null | string;
+  /** Part of the customer's number, where the sale has one: "024 *** 4567". */
+  phone: null | string;
   lines: { count: string; lineTotal: string; name: string }[];
   number: string;
   occurredAt: string;

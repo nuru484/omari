@@ -8,6 +8,7 @@ import {
   type MembershipView,
   methodWord,
   payoutWord,
+  receiptSmsWord,
   Quantity,
   refundWord,
   returnReasonWord,
@@ -371,6 +372,17 @@ export function SaleRecord({
                 setReturning(false);
               }}
             />
+          ) : null}
+          {sale.receiptSms ? (
+            <p
+              className={
+                sale.receiptSms === "NO_CREDITS"
+                  ? "type-body text-warning font-semibold"
+                  : "type-help"
+              }
+            >
+              {receiptSmsWord(sale.receiptSms)}.
+            </p>
           ) : null}
           {sale.receiptPath ? (
             <p>

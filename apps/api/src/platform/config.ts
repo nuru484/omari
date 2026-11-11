@@ -49,6 +49,11 @@ const Env = z.object({
    * memory provider can do.
    */
   PUBLIC_API_URL: optional(z.url()),
+  /**
+   * Where customers open payment pages, receipts and stop links: the
+   * address text messages carry. Production must name its own.
+   */
+  PUBLIC_PAY_URL: z.url().default("http://localhost:3100"),
   REDIS_URL: z.url(),
   /**
    * How text messages leave: "log" writes them to the terminal and sends
@@ -89,6 +94,12 @@ export const env = Env.refine(
   .refine(
     (value) => value.NODE_ENV !== "production" || value.SMS_PROVIDER !== "log",
     "Production sends real text messages: set SMS_PROVIDER to frog, arkesel or failover",
+  )
+  .refine(
+    (value) =>
+      value.NODE_ENV !== "production" ||
+      !/\/\/(localhost|127\.)/.test(value.PUBLIC_PAY_URL),
+    "Text messages carry links to PUBLIC_PAY_URL: set it to the address customers open",
   )
   .refine((value) => {
     const frog = value.FROG_API_KEY && value.FROG_USERNAME;

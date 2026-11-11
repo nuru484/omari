@@ -1,4 +1,4 @@
-import { newId, newToken } from "@omari/core";
+import { newId } from "@omari/core";
 
 import type { Tx } from "../../platform/db";
 
@@ -7,6 +7,7 @@ import { appendEvent } from "../../platform/outbox";
 import { customerFromPayer, overLimit } from "../customers";
 import { endHolds, sellLines } from "../stock";
 import { batchFlags, keepAllocations } from "./batches";
+import { issueReceipt } from "./receipt";
 
 /**
  * Completes a sale whose digital payment a provider confirmed, inside the
@@ -126,11 +127,8 @@ export async function completeDigitalSale(
       where: { businessId_id: { businessId, id: sale.customerId } },
     });
   }
-  // The page a customer can open for the sale, by a token of its own.
-  await tx.receipt.createMany({
-    data: [{ businessId, saleId, token: newToken() }],
-    skipDuplicates: true,
-  });
+  // The page a customer can open for the sale, texted to them where due.
+  await issueReceipt(tx, { businessId, saleId });
 
   await writeAudit(tx, {
     action: "sale.completed",

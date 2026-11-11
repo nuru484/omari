@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { receiptSmsText, zReceiptSettings } from "./sales-view";
 import { smsStats, tidySms } from "./sms";
 
 describe("how a text message is counted", () => {
@@ -45,5 +46,56 @@ describe("a text made plain before it is counted", () => {
     expect(smsStats(tidySms("Pay \u20B55 today")).encoding).toBe("GSM7");
     expect(tidySms("Yɛ da wo ase")).toBe("Yɛ da wo ase");
     expect(tidySms("one\r\ntwo")).toBe("one\ntwo");
+  });
+});
+
+describe("a receipt's text", () => {
+  const url = `https://pay.omari.example/r/${"a".repeat(22)}`;
+  it("says who from, how much, which sale and where to open it", () => {
+    expect(
+      receiptSmsText({
+        business: "Adwoa's Provisions",
+        number: "K7-000123",
+        total: "GHS 45.00",
+        url,
+      }),
+    ).toBe(
+      `Receipt from Adwoa's Provisions: GHS 45.00, sale K7-000123. ${url}`,
+    );
+  });
+
+  it("stays one part whatever the business is called, and keeps the whole link", () => {
+    const text = receiptSmsText({
+      business:
+        "Adwoa and Daughters Provisions and General Merchandise Enterprise, Makola",
+      number: "K7-000123",
+      total: "GHS 1,250,000.50",
+      url,
+    });
+    expect(smsStats(tidySms(text)).segments).toBe(1);
+    expect(text.endsWith(url)).toBe(true);
+    expect(text).toContain("Receipt from Adwoa and Daughters Provisions:");
+  });
+});
+
+describe("receipt settings", () => {
+  it("tidy the foot line, and read an empty one as none", () => {
+    expect(
+      zReceiptSettings.parse({
+        footer: "  No returns \n after 7 days ",
+        sms: true,
+      }),
+    ).toEqual({ footer: "No returns after 7 days", sms: true });
+    expect(zReceiptSettings.parse({ footer: "   ", sms: false })).toEqual({
+      footer: null,
+      sms: false,
+    });
+    expect(
+      zReceiptSettings.parse({ footer: null, sms: false }).footer,
+    ).toBeNull();
+    expect(
+      zReceiptSettings.safeParse({ footer: "x".repeat(161), sms: true })
+        .success,
+    ).toBe(false);
   });
 });

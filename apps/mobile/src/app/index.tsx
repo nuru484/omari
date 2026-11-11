@@ -34,6 +34,7 @@ import {
   listVariants,
   unsyncedTooLong,
 } from "../lib/sales";
+import { receiptsUnsent } from "../lib/sync";
 import { Banner, Body, Row, Screen, SectionTitle } from "../ui/kit";
 import { useActsAsSelf } from "../ui/manage";
 
@@ -172,6 +173,7 @@ export default function Home() {
   // Nothing to sell yet: whoever may add products is shown how.
   const held = useLocal(listVariants);
   const late = useLocal(unsyncedTooLong);
+  const unsent = useLocal(receiptsUnsent);
   const toLookAt = useLocal(attentionSales)?.length ?? 0;
   const starting =
     held?.length === 0 &&
@@ -214,6 +216,17 @@ export default function Home() {
           actionLabel="Sync now"
           onAction={() => {
             void sync();
+          }}
+        />
+      ) : null}
+      {unsent &&
+      manageable.some((item) => item.href === "/manage/sms-credits") ? (
+        <Banner
+          tone="warning"
+          text="Receipts are not being texted to customers: there are no SMS credits left."
+          actionLabel="SMS credits"
+          onAction={() => {
+            router.push("/manage/sms-credits");
           }}
         />
       ) : null}

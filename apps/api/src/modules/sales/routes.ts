@@ -5,6 +5,7 @@ import {
   zDigitalSaleRecord,
   zId,
   zOverrideRequest,
+  zReceiptSettings,
   zReturnInput,
   zSalesFilter,
   zSummaryFilter,
@@ -31,6 +32,7 @@ import {
   saleAtCounter,
   unexplainedAtCounter,
 } from "./read-sales.usecase";
+import { receiptSettings, saveReceiptSettings } from "./receipt";
 import { returnAtCounter, returnByMember } from "./return-sale.usecase";
 
 const zBusiness = z.strictObject({ businessId: zId });
@@ -192,6 +194,19 @@ export function salesRoutes(config: { minimumAppVersion: string }): Router {
       res.status(204).end();
     },
   );
+
+  // Whether receipts are texted, and the line at the foot of each (design 7.19).
+  const settings = "/businesses/:businessId/receipt-settings";
+  const SETTINGS = access("settings.business");
+  router.get(settings, SETTINGS, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    res.json(await receiptSettings(personOf(res), businessId));
+  });
+  router.put(settings, SETTINGS, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    const input = zReceiptSettings.parse(req.body);
+    res.json(await saveReceiptSettings(personOf(res), businessId, input));
+  });
 
   // A receipt is public by its random token (design 7.19).
   router.get("/receipts/:token", access("public"), async (req, res) => {

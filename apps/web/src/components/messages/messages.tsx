@@ -4,6 +4,7 @@ import {
   can,
   type MembershipView,
   newId,
+  type ReceiptSettings,
   type SmsCreditEntryView,
   smsCreditMoved,
   smsCreditWord,
@@ -20,6 +21,7 @@ import {
 } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Field,
   FieldDescription,
@@ -27,9 +29,13 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   useBuySmsCreditsMutation,
+  useReceiptSettingsQuery,
   useRequestSenderIdMutation,
+  useSaveReceiptSettingsMutation,
   useSenderIdQuery,
   useSmsCreditsQuery,
 } from "@/redux/messages-api";
@@ -300,6 +306,106 @@ function SenderName({ me }: { me: MembershipView }) {
   );
 }
 
+function ReceiptForm({
+  businessId,
+  saved,
+}: {
+  businessId: string;
+  saved: ReceiptSettings;
+}) {
+  const id = useId();
+  const [save, state] = useSaveReceiptSettingsMutation();
+  const [sms, setSms] = useState(saved.sms);
+  const [footer, setFooter] = useState(saved.footer ?? "");
+  const [done, setDone] = useState(false);
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setDone(false);
+    void save({ businessId, footer: footer.trim() || null, sms }).then(
+      (result) => {
+        if (!result.error) setDone(true);
+      },
+    );
+  };
+  return (
+    <form onSubmit={submit} noValidate className="grid gap-4">
+      <ChangeError error={state.error} />
+      <div className="flex items-start gap-2">
+        <Checkbox
+          id={`${id}-sms`}
+          className="mt-0.5"
+          checked={sms}
+          onCheckedChange={(on) => {
+            setSms(on);
+            setDone(false);
+          }}
+        />
+        <Label htmlFor={`${id}-sms`} className="min-w-0">
+          Text customers their receipt
+        </Label>
+      </div>
+      <Field>
+        <FieldLabel htmlFor={`${id}-footer`}>
+          A line at the foot of every receipt
+        </FieldLabel>
+        <Textarea
+          id={`${id}-footer`}
+          value={footer}
+          rows={2}
+          maxLength={160}
+          aria-describedby={`${id}-footer-help`}
+          onChange={(event) => {
+            setFooter(event.target.value);
+            setDone(false);
+          }}
+        />
+        <FieldDescription id={`${id}-footer-help`}>
+          Such as your returns rule or a thank you. Leave it empty for none.
+        </FieldDescription>
+      </Field>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" disabled={state.isLoading}>
+          {state.isLoading ? "Saving" : "Save"}
+        </Button>
+        {done ? (
+          <p role="status" className="type-help">
+            Saved.
+          </p>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
+/**
+ * Receipts by SMS (design 7.19, UI-SPEC item 217): on or off, and the
+ * line at the foot of each receipt. The owner's to change.
+ */
+function Receipts({ me }: { me: MembershipView }) {
+  const found = useReceiptSettingsQuery(me.businessId);
+  return (
+    <section className="grid gap-4 sm:max-w-3xl">
+      <div className="grid gap-1">
+        <h2 className="type-section-title">Receipts</h2>
+        <p className="type-help max-w-prose">
+          Every sale has a receipt page you can share. With this on, a sale to a
+          customer whose number you have also texts them the link, for one SMS
+          credit. With no credits left the sale goes through, nothing is texted,
+          and the sale says so.
+        </p>
+      </div>
+      <ListState
+        error={found.error}
+        loading={found.isLoading}
+        onRetry={() => void found.refetch()}
+      />
+      {found.data ? (
+        <ReceiptForm businessId={me.businessId} saved={found.data} />
+      ) : null}
+    </section>
+  );
+}
+
 /**
  * Messages to customers (design 7.20, 7.21): the credits that pay for
  * them and the name they come from.
@@ -312,6 +418,9 @@ export function Messages({ me }: { me: MembershipView }) {
     <div className="grid gap-8">
       <h1 className="type-page-title">Messages</h1>
       <Credits me={me} />
+      {me.status === "APPROVED" && can(me.role, "settings.business") ? (
+        <Receipts me={me} />
+      ) : null}
       <SenderName me={me} />
     </div>
   );

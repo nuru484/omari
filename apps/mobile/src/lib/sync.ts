@@ -20,10 +20,20 @@ const zResults = z.object({
       code: z.string().optional(),
       mergedInto: z.string().optional(),
       opId: z.string(),
+      receiptSms: z.enum(["QUEUED", "NO_CREDITS"]).optional(),
       status: z.enum(["APPLIED", "DUPLICATE", "HELD", "REJECTED"]),
     }),
   ),
 });
+
+const RECEIPTS_UNSENT = "receipts_unsent";
+
+/**
+ * Whether the last receipt due by SMS was skipped because the business
+ * had no SMS credit left (design 7.19): the phone says so until one goes.
+ */
+export const receiptsUnsent = async (db: Db): Promise<boolean> =>
+  (await getMeta(db, RECEIPTS_UNSENT)) === "1";
 
 /**
  * Pushes the queue, oldest first, 100 operations a request. An operation
@@ -48,6 +58,13 @@ export async function pushQueue(db: Db, api: Api): Promise<number> {
       const done = answer.status === "APPLIED" || answer.status === "DUPLICATE";
       await db.tx(async () => {
         await db.run("DELETE FROM ops WHERE op_id = ?", [op.opId]);
+        // The latest receipt due by SMS says whether they are going out.
+        if (answer.receiptSms)
+          await setMeta(
+            db,
+            RECEIPTS_UNSENT,
+            answer.receiptSms === "NO_CREDITS" ? "1" : "",
+          );
         if (op.type === "customer.upsert")
           await settleCustomer(db, (op.payload as { id: string }).id, {
             mergedInto: answer.mergedInto ?? null,

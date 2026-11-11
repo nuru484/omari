@@ -3,6 +3,7 @@ import {
   can,
   type DaySummary,
   localPhone,
+  maskWallet,
   type SaleReceiptView,
   type SaleRow,
   type SaleView,
@@ -179,7 +180,7 @@ async function saleWhole(
         orderBy: { id: "asc" },
       },
       note: true,
-      receipt: { select: { token: true } },
+      receipt: { select: { sms: true, token: true } },
       tenders: { orderBy: { id: "asc" } },
     },
     where,
@@ -228,6 +229,7 @@ async function saleWhole(
     })),
     note: sale.note,
     receiptPath: sale.receipt ? `/r/${sale.receipt.token}` : null,
+    receiptSms: sale.receipt?.sms ?? null,
     refundRoom: {
       credit: room.credit.toString(),
       paid: room.paid.toString(),
@@ -391,6 +393,7 @@ export async function receiptByToken(token: string): Promise<SaleReceiptView> {
     const sale = await tx.sale.findFirstOrThrow({
       select: {
         branch: { select: { name: true } },
+        customer: { select: { anonymisedAt: true, phone: true } },
         lines: { orderBy: { id: "asc" } },
         number: true,
         occurredAt: true,
@@ -400,11 +403,12 @@ export async function receiptByToken(token: string): Promise<SaleReceiptView> {
       where: { id: receipt.saleId },
     });
     const business = await tx.business.findFirstOrThrow({
-      select: { name: true },
+      select: { name: true, settings: { select: { receiptFooter: true } } },
     });
     return {
       branch: sale.branch.name,
       business: business.name,
+      footer: business.settings?.receiptFooter ?? null,
       lines: sale.lines.map((line) => ({
         count: line.count.toString(),
         lineTotal: line.lineTotal.toString(),
@@ -412,6 +416,11 @@ export async function receiptByToken(token: string): Promise<SaleReceiptView> {
       })),
       number: sale.number,
       occurredAt: sale.occurredAt.toISOString(),
+      // A customer who asked to be forgotten has no number to show.
+      phone:
+        sale.customer && !sale.customer.anonymisedAt
+          ? maskWallet(sale.customer.phone)
+          : null,
       tenders: sale.tenders
         .filter((tender) => tender.status !== "ABANDONED")
         .map((tender) => ({

@@ -191,9 +191,11 @@ describe("the receipt", () => {
   const receipt: SaleReceiptView = {
     branch: "Makola Market Main Shop",
     business: "Ama's <b>Provisions</b>",
+    footer: null,
     lines: [{ count: "500", lineTotal: "25000", name: "Milo 400g, dozen" }],
     number: "K7-000123",
     occurredAt: "2026-11-09T14:05:00.000Z",
+    phone: null,
     tenders: [
       { amount: "20000", method: "QR", verified: true },
       { amount: "5000", method: "CASH", verified: false },
@@ -214,6 +216,18 @@ describe("the receipt", () => {
     expect(text(html)).toContain("0.5 x Milo 400g, dozen");
     expect(text(html)).toContain("Confirmed by the mobile money provider");
     expect(text(html)).toContain("Recorded by the shop");
+  });
+
+  it("shows part of the customer's number and the shop's own line, where there are any", () => {
+    expect(text(receiptPage(receipt))).not.toContain("For the customer");
+    const html = receiptPage({
+      ...receipt,
+      footer: "No returns after 7 days <script>",
+      phone: "024 *** 4567",
+    });
+    expect(text(html)).toContain("For the customer on 024 *** 4567");
+    expect(text(html)).toContain("No returns after 7 days <script>");
+    expect(html).not.toMatch(/<script/i);
   });
 
   it("says so when there was nothing to pay or nothing listed", () => {

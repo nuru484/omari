@@ -1,4 +1,4 @@
-import { AppError, newId, newToken } from "@omari/core";
+import { AppError, newId } from "@omari/core";
 
 import type { Tx } from "../../platform/db";
 
@@ -6,6 +6,7 @@ import { writeAudit } from "../../platform/audit";
 import { appendEvent } from "../../platform/outbox";
 import { sellLines } from "../stock";
 import { batchFlags, keepAllocations } from "./batches";
+import { issueReceipt } from "./receipt";
 
 /**
  * Whether an expired sale can still be completed by a payment that came
@@ -121,10 +122,7 @@ export async function completeLateSale(
       status: "CONFIRMED",
     },
   });
-  await tx.receipt.createMany({
-    data: [{ businessId, saleId, token: newToken() }],
-    skipDuplicates: true,
-  });
+  await issueReceipt(tx, { businessId, saleId });
   await writeAudit(tx, {
     action: "sale.completed_late",
     actor: { id: by.personId, type: "PERSON" },

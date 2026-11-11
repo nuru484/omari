@@ -420,9 +420,9 @@ Where the exit criteria stand (10 Nov 2026): importing 2,000 products takes a fe
 - [x] **INVARIANT (INV-14):** never negative. Concurrency test. Twenty spends at once against ten credits let exactly ten through; holds at once never pass what is free; and a check in the database refuses a balance below zero or a hold above the balance (`messaging/credits.test.ts`)
 
 ### 6.6 Receipts by SMS
-- [ ] Automatic receipt when a number exists and setting is on, consuming a credit
-- [ ] Skipped with a notice when out of credits
-- [ ] Receipt page content complete, with provider-verified label
+- [x] Automatic receipt when a number exists and setting is on, consuming a credit. Every path that completes a sale (the counter, sync, a confirmed mobile money payment, a late sale a manager completes) gives it its receipt through one function, which texts the link to the sale's customer, or to whoever paid by mobile money, when the business has receipts on. The text is one part whatever the business is called: who from, how much, the sale's number and the link (`PUBLIC_PAY_URL`). A sale completed twice texts once; a customer who asked to be forgotten is texted nothing. Receipts are off until the owner turns them on, with the line at the foot of each receipt, on the Messages page (UI-SPEC item 217); the change is audited (`sales/receipt-sms.test.ts`, `payments/digital-sale.test.ts`)
+- [~] Skipped with a notice when out of credits. With none left the sale stands, nothing is sent, and the receipt keeps that it was skipped: the sale's record on the web says so, the sync answer tells the phone, and the phone's Home says receipts are not going out until one does. Open: the phone walk **(owner walks)**
+- [~] Receipt page content complete, with provider-verified label. The page shows the business, branch, lines, how it was paid with Confirmed by the provider or Recorded by the shop, the sale's number, part of the customer's number (`024 *** 4567`) and the business's own line. Web walked at 1440, 1024, 768, 390 and 344 (11 Nov 2026). Open: tax lines, with tax settings (Phase 7)
 
 ### 6.7 Campaigns
 - [ ] Compose, audience, count and cost preview, schedule, daytime rule

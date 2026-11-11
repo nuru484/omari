@@ -321,7 +321,15 @@ export function receiptPage(receipt: SaleReceiptView): string {
           )
           .join("")}</ul>`;
   return page({
-    body: `<header><p class="help">Receipt from</p><h1>${e(receipt.business)}</h1><p class="help" style="margin-top:4px;overflow-wrap:anywhere">${e(receipt.branch)}</p></header><p class="amount">${e(money(receipt.total))}</p><p class="help" style="margin-top:4px">Sale <span class="id">${e(receipt.number)}</span>, ${e(when(receipt.occurredAt))}</p>${lines}<section style="margin-top:24px"><h2>How it was paid</h2>${paid}</section><p class="help" style="margin-top:24px">Keep this link: it is your receipt. For anything about this sale, show it to the shop.</p>`,
+    body: `<header><p class="help">Receipt from</p><h1>${e(receipt.business)}</h1><p class="help" style="margin-top:4px;overflow-wrap:anywhere">${e(receipt.branch)}</p></header><p class="amount">${e(money(receipt.total))}</p><p class="help" style="margin-top:4px">Sale <span class="id">${e(receipt.number)}</span>, ${e(when(receipt.occurredAt))}</p>${
+      receipt.phone
+        ? `<p class="help" style="margin-top:4px">For the customer on <span class="id">${e(receipt.phone)}</span></p>`
+        : ""
+    }${lines}<section style="margin-top:24px"><h2>How it was paid</h2>${paid}</section>${
+      receipt.footer
+        ? `<p style="margin-top:24px;overflow-wrap:anywhere">${e(receipt.footer)}</p>`
+        : ""
+    }<p class="help" style="margin-top:24px">Keep this link: it is your receipt. For anything about this sale, show it to the shop.</p>`,
     title: "Your receipt",
   });
 }

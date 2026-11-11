@@ -1,3 +1,4 @@
+import type { ReceiptSmsState } from "./sales-view";
 import { z } from "zod";
 
 import { Money } from "./amounts";
@@ -103,6 +104,8 @@ export interface SyncOpResult {
    */
   mergedInto?: string;
   opId: string;
+  /** For a sale whose receipt was due by SMS: whether it was texted or skipped for want of credits. */
+  receiptSms?: ReceiptSmsState;
   status: SyncOpStatus;
 }
 
