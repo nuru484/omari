@@ -1,7 +1,7 @@
 import "../lib/polyfill";
 
 import { useFonts } from "expo-font";
-import { Stack } from "expo-router";
+import { type Href, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -52,6 +52,10 @@ const APPLYING = [
 const ACCOUNT = ["account", "legal"];
 // Open to anyone signed in, whatever they are in the middle of.
 const HELP = ["help"];
+// A developer's own screens: the kit, and the checks a new phone must pass.
+// Named here so that no screen is ever outside a rule: left out, one of
+// them became the first screen a signed-out person saw.
+const DEVELOPER = ["kit", "checks"];
 const SETTING_UP = ["setup/index"];
 const COUNTER = [
   "index",
@@ -144,6 +148,17 @@ export default function RootLayout() {
     device !== undefined &&
     setupStep(membership, device) === "READY";
 
+  // Where a person belongs who asks for a screen their state does not
+  // open, the app's own address included. Left to the router, a signed-out
+  // person was shown whichever screen it happened to find first.
+  const home: Href = !signedIn
+    ? "/welcome"
+    : place === "APPLY"
+      ? "/apply"
+      : ready
+        ? "/"
+        : "/setup";
+
   useEffect(() => {
     let stop: (() => void) | undefined;
     boot().then(
@@ -209,39 +224,54 @@ export default function RootLayout() {
               contentStyle: { backgroundColor: color.bg },
             }}
           >
-            <Stack.Protected guard={!signedIn}>
+            <Stack.Protected guard={!signedIn} redirectTo={home}>
               {SIGNED_OUT.map((name) => (
                 <Stack.Screen key={name} name={name} />
               ))}
             </Stack.Protected>
-            <Stack.Protected guard={signedIn && place === "APPLY"}>
+            <Stack.Protected
+              guard={signedIn && place === "APPLY"}
+              redirectTo={home}
+            >
               {APPLYING.map((name) => (
                 <Stack.Screen key={name} name={name} />
               ))}
             </Stack.Protected>
             <Stack.Protected
               guard={signedIn && (place === "APPLY" || (ready && self))}
+              redirectTo={home}
             >
               {ACCOUNT.map((name) => (
                 <Stack.Screen key={name} name={name} />
               ))}
             </Stack.Protected>
-            <Stack.Protected guard={signedIn}>
+            <Stack.Protected guard={__DEV__ && signedIn} redirectTo={home}>
+              {DEVELOPER.map((name) => (
+                <Stack.Screen key={name} name={name} />
+              ))}
+            </Stack.Protected>
+            <Stack.Protected guard={signedIn} redirectTo={home}>
               {HELP.map((name) => (
                 <Stack.Screen key={name} name={name} />
               ))}
             </Stack.Protected>
-            <Stack.Protected guard={signedIn && place === "HOME" && !ready}>
+            <Stack.Protected
+              guard={signedIn && place === "HOME" && !ready}
+              redirectTo={home}
+            >
               {SETTING_UP.map((name) => (
                 <Stack.Screen key={name} name={name} />
               ))}
             </Stack.Protected>
-            <Stack.Protected guard={signedIn && ready}>
+            <Stack.Protected guard={signedIn && ready} redirectTo={home}>
               {COUNTER.map((name) => (
                 <Stack.Screen key={name} name={name} />
               ))}
             </Stack.Protected>
-            <Stack.Protected guard={signedIn && ready && self}>
+            <Stack.Protected
+              guard={signedIn && ready && self}
+              redirectTo={home}
+            >
               {MANAGING.map((name) => (
                 <Stack.Screen key={name} name={name} />
               ))}
