@@ -39,6 +39,11 @@ const SECTIONS: {
     permission: "payment.resolve",
   },
   {
+    href: "/console/sender-ids",
+    label: "Sender names",
+    permission: "sender.review",
+  },
+  {
     href: "/console/businesses",
     label: "Businesses",
     permission: "merchant.read",

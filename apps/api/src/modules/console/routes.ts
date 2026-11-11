@@ -10,6 +10,7 @@ import {
   zOperatorSetup,
   zRequestInformation,
   zVerificationCheck,
+  zSenderIdDecision,
   zWalletDecision,
   zWithReason,
   zExceptionFilter,
@@ -50,6 +51,7 @@ import {
   runReconciliation,
 } from "./reconciliation.usecase";
 import { decideWalletChange, walletCase, walletQueue } from "./wallets.usecase";
+import { decideSenderId, senderIdQueue } from "./sender-ids.usecase";
 import {
   CONSOLE_COOKIE,
   consoleCookieOf,
@@ -220,6 +222,30 @@ export function consoleRoutes(): Router {
         accountId,
         decision,
       );
+      res.status(204).end();
+    },
+  );
+
+  // Sender names businesses have asked for (design 7.20).
+  const SENDERS = access("sender.review");
+  router.get(
+    "/console/sender-ids",
+    SENDERS,
+    requireOperator,
+    async (_req, res) => {
+      res.json(await senderIdQueue(operatorOf(res)));
+    },
+  );
+  router.post(
+    "/console/sender-ids/:businessId/:id/decision",
+    SENDERS,
+    requireOperator,
+    async (req, res) => {
+      const { businessId, id } = z
+        .strictObject({ businessId: zId, id: zId })
+        .parse(req.params);
+      const decision = zSenderIdDecision.parse(req.body);
+      await decideSenderId(operatorOf(res), businessId, id, decision);
       res.status(204).end();
     },
   );

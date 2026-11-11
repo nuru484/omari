@@ -6,7 +6,7 @@ import type {
   DeviceStatus,
 } from "../../generated/prisma/client";
 import { AUDIENCES, signAccessToken } from "../platform/auth";
-import { appDb, type Db } from "../platform/db";
+import { appDb, type Db, isUniqueViolation } from "../platform/db";
 
 export const hashToken = (token: string): string =>
   createHash("sha256").update(token).digest("hex");
@@ -80,20 +80,28 @@ export async function createDemoShop(
   const onHand = options.onHand ?? 20_000n;
   // The owner and their session are identity rows, which the app role
   // writes; the operator role has no need to.
-  await appDb.person.create({
-    data: {
-      deviceSessions: {
-        create: {
-          expiresAt: new Date(Date.now() + 24 * 3_600_000),
-          id: sessionId,
-          installationHash,
-          refreshHash: hashToken(newToken()),
+  // The number is drawn at random, and a database that is never emptied
+  // already holds many: one that is taken is drawn again.
+  for (let tries = 0; ; tries++)
+    try {
+      await appDb.person.create({
+        data: {
+          deviceSessions: {
+            create: {
+              expiresAt: new Date(Date.now() + 24 * 3_600_000),
+              id: sessionId,
+              installationHash,
+              refreshHash: hashToken(newToken()),
+            },
+          },
+          id: personId,
+          phone: `+2335${String(randomInt(10 ** 8)).padStart(8, "0")}`,
         },
-      },
-      id: personId,
-      phone: `+2335${String(randomInt(10 ** 8)).padStart(8, "0")}`,
-    },
-  });
+      });
+      break;
+    } catch (error) {
+      if (!isUniqueViolation(error) || tries >= 5) throw error;
+    }
   const code = await freeMerchantCode(ops);
   await ops.$transaction([
     ops.business.create({

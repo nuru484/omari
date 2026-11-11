@@ -56,6 +56,7 @@ const PERMISSION_WORDS: Record<OperatorPermission, string> = {
   "payment.resolve": "Resolve payment exceptions",
   "plan.manage": "Change plans and prices",
   "refund.initiate": "Start a provider refund",
+  "sender.review": "Approve or refuse a business's SMS sender name",
   "settings.manage": "Change platform settings",
   "verification.review":
     "Work the verification queue and confirm owner changes",

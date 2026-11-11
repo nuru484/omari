@@ -12,6 +12,7 @@ import { env } from "../../platform/config";
 import { opsDb, type Tx } from "../../platform/db";
 import { alert } from "../../platform/logging";
 import { deliverSms } from "../../platform/sms";
+import { approvedSender } from "./sender-id.usecase";
 import {
   arkeselDeliveryOutcome,
   frogDeliveryOutcome,
@@ -40,7 +41,7 @@ export async function queueSms(
     businessId: string;
     customerId?: null | string;
     kind: SmsKind;
-    /** The business's own approved sender name, where it has one. */
+    /** Left out, the business's own approved sender name is used where it has one. */
     senderId?: null | string;
     text: string;
     to: string;
@@ -64,7 +65,10 @@ export async function queueSms(
       id,
       kind: message.kind,
       segments,
-      senderId: message.senderId ?? null,
+      senderId:
+        message.senderId === undefined
+          ? await approvedSender(tx, message.businessId)
+          : message.senderId,
       to: message.to,
     },
   });

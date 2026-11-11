@@ -23,6 +23,8 @@ export const OPERATOR_PERMISSIONS = [
   "payment.resolve",
   "plan.manage",
   "refund.initiate",
+  /** Approve or refuse a business's own SMS sender name. */
+  "sender.review",
   "settings.manage",
   /** Work the verification queue, and confirm a change of owner. */
   "verification.review",

@@ -1,11 +1,15 @@
-import { AppError } from "@omari/core";
+import { AppError, zId, zSenderIdRequest } from "@omari/core";
 import { Router } from "express";
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 
 import { access } from "../../platform/access";
 import { env } from "../../platform/config";
+import { personOf, requirePerson } from "../identity";
+import { requestSenderId, senderIdOf } from "./sender-id.usecase";
 import { readDeliveryReport, recordDeliveryReport } from "./sms.usecase";
+
+const zBusiness = z.strictObject({ businessId: zId });
 
 const zReport = z.strictObject({
   provider: z.enum(["frog", "arkesel"]),
@@ -37,6 +41,21 @@ export function messagingRoutes(): Router {
       res.json({ matched });
     },
   );
+
+  // The name a business's messages come from (design 7.20).
+  const sender = "/businesses/:businessId/sender-id";
+  const MANAGE = access("campaign.manage");
+  router.get(sender, MANAGE, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    res.json(await senderIdOf(personOf(res), businessId));
+  });
+  router.post(sender, MANAGE, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    const { name } = zSenderIdRequest.parse(req.body);
+    res
+      .status(201)
+      .json(await requestSenderId(personOf(res), businessId, name));
+  });
 
   return router;
 }

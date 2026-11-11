@@ -54,7 +54,7 @@ npm run review -w @omari/api -- more SELFIE,WALLET "The selfie is too dark. Take
 npm run review -w @omari/api -- reject "The Ghana Card does not match the selfie."
 ```
 
-There is no SMS provider yet (build plan 6.4). Locally the API prints each text message, sign-in codes included, to its own terminal as `[sms to +233...] ...`. Tests collect them in memory. Production refuses to send.
+Text messages leave through a gateway that `SMS_PROVIDER` names (`apps/api/.env.example`). Locally it is `log`: the API prints each message, sign-in codes included, to its own terminal as `[sms to +233...] ...` and sends nothing. Tests collect them in memory. Production refuses `log`. A business's own messages (receipts, reminders, campaigns) are rows the worker sends: without `npm run start:worker -w @omari/api` they stay queued.
 
 `db:setup` connects with the default `psql` login, which must be a superuser on the local cluster. It is safe to run again.
 

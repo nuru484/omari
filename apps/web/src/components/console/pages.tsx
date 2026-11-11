@@ -8,6 +8,7 @@ import { Operators, Roles } from "./operators";
 import { ConsoleGate } from "./shell";
 import { VerificationCase, VerificationQueue } from "./verification";
 import { ReconciliationRunRecord, ReconciliationRuns } from "./reconciliation";
+import { SenderIdQueue } from "./sender-ids";
 import { WalletCase, WalletQueue } from "./wallets";
 
 /*
@@ -19,6 +20,9 @@ export const QueuePage = () => (
 );
 export const CasePage = () => (
   <ConsoleGate>{() => <VerificationCase />}</ConsoleGate>
+);
+export const SenderIdQueuePage = () => (
+  <ConsoleGate>{() => <SenderIdQueue />}</ConsoleGate>
 );
 export const WalletQueuePage = () => (
   <ConsoleGate>{() => <WalletQueue />}</ConsoleGate>

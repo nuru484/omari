@@ -487,6 +487,7 @@ model Business {
   verificationCase   VerificationCase?
   settings           BusinessSettings?
   settlementAccounts SettlementAccount[]
+  senderIds          SenderId[]
 
   @@map("business")
 }
@@ -2345,4 +2346,37 @@ model SmsMessage {
   @@index([businessId, createdAt])
   @@index([provider, providerMessageId])
   @@map("sms_message")
+}
+
+enum SenderIdStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  /// It was in use until another was approved in its place.
+  RETIRED
+}
+
+/// The name a business's text messages come from (design 7.20, D17). A
+/// business asks for its own; a person at Omari registers it with the
+/// providers and approves it. Until then its messages go under Omari's
+/// shared name.
+model SenderId {
+  businessId  String         @map("business_id") @db.Uuid
+  id          String         @db.Uuid
+  /// 3 to 11 letters, digits or spaces: what the networks allow.
+  name        String         @db.VarChar(11)
+  status      SenderIdStatus @default(REQUESTED)
+  requestedBy String         @map("requested_by") @db.Uuid
+  requestedAt DateTime       @default(now()) @map("requested_at") @db.Timestamptz(6)
+  /// The operator who decided it.
+  decidedBy   String?        @map("decided_by") @db.Uuid
+  decidedAt   DateTime?      @map("decided_at") @db.Timestamptz(6)
+  /// Why it was refused, in words the business reads.
+  reason      String?        @db.VarChar(300)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([status, requestedAt])
+  @@map("sender_id")
 }

@@ -18,6 +18,7 @@ import type {
   ReconciliationItemView,
   ReconciliationRunView,
   WalletCaseView,
+  SenderIdQueueRow,
   WalletQueueRow,
 } from "@omari/core";
 
@@ -171,6 +172,7 @@ const query = (values: Record<string, string | undefined>) => {
 
 const tagged = apiSlice.enhanceEndpoints({
   addTagTypes: [
+    "SenderIds",
     "Wallets",
     "Exceptions",
     "Reconciliation",
@@ -461,6 +463,26 @@ export const consoleApi = tagged.injectEndpoints({
       query: ({ accountId, businessId }) =>
         `/console/wallets/${businessId}/${accountId}`,
     }),
+    decideSenderId: build.mutation<
+      null,
+      {
+        approve: boolean;
+        businessId: string;
+        id: string;
+        reason: null | string;
+      }
+    >({
+      invalidatesTags: ["SenderIds"],
+      query: ({ businessId, id, ...body }) =>
+        post(`/console/sender-ids/${businessId}/${id}/decision`, body),
+    }),
+    senderIdQueue: build.query<
+      { more: boolean; queue: SenderIdQueueRow[] },
+      void
+    >({
+      providesTags: ["SenderIds"],
+      query: () => "/console/sender-ids",
+    }),
     walletQueue: build.query<{ more: boolean; queue: WalletQueueRow[] }, void>({
       providesTags: ["Wallets"],
       query: () => "/console/wallets",
@@ -487,6 +509,8 @@ export const {
   useRunReconciliationMutation,
   useDecideWalletMutation,
   useWalletCaseQuery,
+  useDecideSenderIdMutation,
+  useSenderIdQueueQuery,
   useWalletQueueQuery,
   useAddCheckMutation,
   useAuditQuery,
