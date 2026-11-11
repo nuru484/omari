@@ -10,6 +10,7 @@ import {
   retireFinished,
   sweepAttempts,
 } from "./modules/payments";
+import { checkCredit } from "./modules/customers";
 import { checkLedger } from "./modules/stock";
 import { dispatchUssdCharges } from "./modules/ussd";
 import { appDb, opsDb } from "./platform/db";
@@ -31,6 +32,8 @@ const workers = [
       deleted: await sweepIdempotency(appDb),
     }),
     "identity-sweep": async () => ({ deleted: await sweepIdentity(appDb) }),
+    // INV-11: every credit balance against the sum of its entries.
+    "credit-check": async () => ({ mismatches: await checkCredit(opsDb) }),
     // INV-4: every position against the sum of its movements.
     "ledger-check": async () => ({ mismatches: await checkLedger(opsDb) }),
     "outbox-lag": async () => ({ lagMs: await checkOutboxLag(opsDb) }),
@@ -94,6 +97,12 @@ await writeSchedules([
     every: 86_400_000,
     id: "ledger-check",
     job: "ledger-check",
+    queue: "maintenance",
+  },
+  {
+    every: 86_400_000,
+    id: "credit-check",
+    job: "credit-check",
     queue: "maintenance",
   },
   {

@@ -70,7 +70,11 @@ export function checkSaleRecord(
     : "AMOUNT_MISMATCH";
 }
 
-export const SYNC_OP_TYPES = ["sale.record", "customer.upsert"] as const;
+export const SYNC_OP_TYPES = [
+  "sale.record",
+  "customer.upsert",
+  "credit.repayment",
+] as const;
 
 /** One queued operation. The payload is judged per operation, by its type. */
 export const zSyncOp = z.strictObject({

@@ -3,6 +3,7 @@ import {
   type ErrorCode,
   SALE_RECORD_VERSION,
   type SyncOpResult,
+  zCreditRepaymentOp,
   zCustomerInput,
   zSaleRecord,
   zSaleRecord2,
@@ -12,7 +13,7 @@ import type { z } from "zod";
 
 import type { Prisma } from "../../../generated/prisma/client";
 import type { DeviceContext, HoldReason } from "../devices";
-import { saveCustomer } from "../customers";
+import { payCredit, saveCustomer } from "../customers";
 import {
   completeSale,
   recordSale,
@@ -125,6 +126,44 @@ async function upsertCustomer(
 }
 
 /**
+ * Cash a customer paid towards what they owe, taken on a phone with no
+ * network at the time (design 7.17). It is the shop's own word, written
+ * once under the id the phone made, and dated when it was taken, never
+ * later than now.
+ */
+async function repayCredit(
+  tx: Tx,
+  device: DeviceContext,
+  op: Op,
+): Promise<Told> {
+  const input = zCreditRepaymentOp.safeParse(op.payload);
+  if (!input.success)
+    throw new AppError("VALIDATION_FAILED", `credit.repayment ${op.opId}`);
+  const member = await tx.membership.findUniqueOrThrow({
+    select: { role: true },
+    where: {
+      businessId_id: { businessId: device.businessId, id: device.membershipId },
+    },
+  });
+  const taken = new Date(op.occurredAt);
+  const now = new Date();
+  await payCredit(
+    tx,
+    {
+      businessId: device.businessId,
+      membershipId: device.membershipId,
+      personId: device.personId,
+      role: member.role,
+      via: "APP",
+    },
+    input.data.customerId,
+    input.data,
+    taken > now ? now : taken,
+  );
+  return {};
+}
+
+/**
  * A sale the phone completed. A phone on an older app sends an older
  * shape: it is read by its own version and brought up to the newest, so an
  * operation is never dropped for being old (design 7.10).
@@ -164,6 +203,8 @@ export async function applyOp(
   if (op.type === "sale.record") return saleRecord(tx, device, op, vouched);
   if (op.type === "customer.upsert" && op.schemaVersion === 1)
     return upsertCustomer(tx, device, op);
+  if (op.type === "credit.repayment" && op.schemaVersion === 1)
+    return repayCredit(tx, device, op);
   // A newer app than this server, or a kind it has never heard of: kept,
   // never dropped.
   throw new OperationUnknown();

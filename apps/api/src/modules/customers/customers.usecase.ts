@@ -177,7 +177,12 @@ export async function recordCreditPayment(
   payment: {
     amount: bigint;
     businessId: string;
+    /** The member who took it, for cash the shop records. */
+    createdBy?: string;
     customerId: string;
+    /** Made by whoever records it; one is made here when none is given. */
+    id?: string;
+    note?: null | string;
     occurredAt: Date;
     repaymentId?: string;
   },
@@ -194,9 +199,11 @@ export async function recordCreditPayment(
     data: {
       amount: 0n - amount,
       businessId,
+      createdBy: payment.createdBy ?? null,
       customerId,
       evidenceClass: repaymentId ? "PROVIDER_VERIFIED" : "MERCHANT_REPORTED",
-      id: newId(),
+      id: payment.id ?? newId(),
+      note: payment.note ?? null,
       occurredAt: payment.occurredAt,
       repaymentId: repaymentId ?? null,
       type: "PAYMENT",

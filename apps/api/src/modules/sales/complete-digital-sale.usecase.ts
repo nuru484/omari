@@ -4,7 +4,7 @@ import type { Tx } from "../../platform/db";
 
 import { writeAudit } from "../../platform/audit";
 import { appendEvent } from "../../platform/outbox";
-import { customerFromPayer } from "../customers";
+import { customerFromPayer, overLimit } from "../customers";
 import { endHolds, sellLines } from "../stock";
 import { batchFlags, keepAllocations } from "./batches";
 
@@ -79,6 +79,17 @@ export async function completeDigitalSale(
     for (const flag of batchFlags(moved)) flags.add(flag);
   await keepAllocations(tx, businessId, taken);
 
+  const credit = sale.tenders
+    .filter((tender) => tender.method === "CREDIT")
+    .reduce((sum, tender) => sum + tender.amount, 0n);
+  // Over the limit the shop set is said on the sale, never refused here:
+  // the customer has already paid the rest.
+  if (
+    sale.customerId &&
+    credit > 0n &&
+    (await overLimit(tx, businessId, sale.customerId, credit))
+  )
+    flags.add("CREDIT_OVER_LIMIT");
   // Someone who pays by mobile money is known by the number they paid
   // from (design 7.17): a sale that named no customer takes that one.
   const customerId =
@@ -98,9 +109,6 @@ export async function completeDigitalSale(
     where: { saleId, status: "PENDING" },
   });
 
-  const credit = sale.tenders
-    .filter((tender) => tender.method === "CREDIT")
-    .reduce((sum, tender) => sum + tender.amount, 0n);
   if (credit > 0n && sale.customerId) {
     await tx.creditEntry.create({
       data: {

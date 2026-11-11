@@ -17,7 +17,7 @@ import type { DeviceContext } from "../devices";
 import { writeAudit } from "../../platform/audit";
 import { type Tx } from "../../platform/db";
 import { appendEvent } from "../../platform/outbox";
-import { resolveCustomer } from "../customers";
+import { overLimit, resolveCustomer } from "../customers";
 import { sellLines } from "../stock";
 import { batchFlags, keepAllocations } from "./batches";
 import { businessDate } from "./domain/business-date";
@@ -168,6 +168,18 @@ export async function completeSale(
     (await approved(tx, businessId, record, seller.membershipId, occurredAt));
   if (over && !override) flags.add("DISCOUNT_UNAPPROVED");
 
+  // A sale on credit that takes the customer over the limit the shop set
+  // is said, never refused: the phone may have sold it hours ago.
+  const onCredit = record.tenders
+    .filter((tender) => tender.method === "CREDIT")
+    .reduce((sum, tender) => sum + tender.amount, 0n);
+  if (
+    customerId &&
+    onCredit > 0n &&
+    (await overLimit(tx, businessId, customerId, onCredit))
+  )
+    flags.add("CREDIT_OVER_LIMIT");
+
   // Counted stock leaves the shelf, and a made-to-order item uses up its
   // ingredients (designs 7.6 and 7.7). Nothing is refused for stock.
   const taken = await sellLines(
@@ -235,9 +247,7 @@ export async function completeSale(
     })),
   });
 
-  const credit = record.tenders
-    .filter((tender) => tender.method === "CREDIT")
-    .reduce((sum, tender) => sum + tender.amount, 0n);
+  const credit = onCredit;
   if (customerId && credit > 0n) {
     await tx.creditEntry.create({
       data: {

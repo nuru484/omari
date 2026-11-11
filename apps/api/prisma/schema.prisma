@@ -1109,6 +1109,10 @@ model Customer {
   /// When the customer asked to be forgotten: the name and number are gone,
   /// the sales and the credit book stay (design 7.17).
   anonymisedAt DateTime? @map("anonymised_at") @db.Timestamptz(6)
+  /// The most they may owe, in pesewas; none when the shop sets no limit.
+  creditLimit  BigInt?   @map("credit_limit")
+  /// The day what they owe is due, when the shop agreed one with them.
+  creditDueOn  DateTime? @map("credit_due_on") @db.Date
 
   aliases CustomerAlias[]
   notes   CustomerNote[]
@@ -1264,6 +1268,8 @@ enum CreditEntryType {
   PAYMENT
   RETURN
   WRITE_OFF
+  /// What a customer already owed when the business brought its book into Omari.
+  OPENING
 }
 
 /// One line of a customer's credit book (design 7.17). Append-only: a
@@ -1284,6 +1290,10 @@ model CreditEntry {
   evidenceClass EvidenceClass @default(MERCHANT_REPORTED) @map("evidence_class")
   /// The repayment link a payment came through.
   repaymentId   String?       @map("repayment_id") @db.Uuid
+  /// Why, for a write-off; anything worth saying, for a payment.
+  note          String?       @db.VarChar(300)
+  /// The member who wrote it; none for one a provider confirmed.
+  createdBy     String?       @map("created_by") @db.Uuid
 
   customer Customer @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
   sale     Sale?    @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)

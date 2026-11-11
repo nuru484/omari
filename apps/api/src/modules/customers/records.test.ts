@@ -331,7 +331,7 @@ describe("bringing a sheet of customers in", () => {
       orderBy: { id: "asc" },
       where: { action: "customer.imported", businessId: shop.businessId },
     });
-    expect(audit.after).toEqual({ added: 2, attested: true });
+    expect(audit.after).toEqual({ added: 2, attested: true, owing: 0 });
     const empty = await shop.owner.as
       .post(`${shop.path}/customers/import/preview`)
       .set("Content-Type", "text/csv")

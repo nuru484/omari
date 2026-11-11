@@ -33,7 +33,7 @@ const APPENDIX_A: [string, string][] = [
   ["customer.export customer.import customer.erase", "O"],
   ["credit.give", "OMC"],
   ["credit.collect", "OMC"],
-  ["credit.write_off", "OM"],
+  ["credit.write_off credit.terms", "OM"],
   ["campaign.manage", "OM"],
   ["sms_credits.buy", "OM"],
   ["expense.record", "OM"],

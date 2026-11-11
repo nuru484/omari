@@ -251,7 +251,12 @@ function readSheet(text: string) {
   const problems: CustomerImportPlan["problems"] = [];
   const sheet = parseCsv(text);
   const header = (sheet[0] ?? []).map((name) => name.trim().toLowerCase());
-  const at = { name: header.indexOf("name"), phone: header.indexOf("phone") };
+  const at = {
+    name: header.indexOf("name"),
+    // What each already owes the shop, in cedis: an optional column.
+    owes: header.indexOf("owes"),
+    phone: header.indexOf("phone"),
+  };
   if (at.name < 0 || at.phone < 0)
     return {
       problems: [
@@ -263,7 +268,7 @@ function readSheet(text: string) {
       ],
       rows: [],
     };
-  const rows: { name: string; phone: string }[] = [];
+  const rows: { name: string; owes: bigint; phone: string }[] = [];
   const seen = new Set<string>();
   sheet.slice(1).forEach((fields, index) => {
     if (fields.every((field) => field.trim() === "")) return;
@@ -293,8 +298,23 @@ function readSheet(text: string) {
       problems.push({ line, message: "The number is in the sheet twice." });
       return;
     }
+    let owes = 0n;
+    const owed = at.owes < 0 ? "" : (fields[at.owes] ?? "").trim();
+    if (owed !== "")
+      try {
+        owes = Money.parse(owed.replaceAll(",", ""));
+      } catch {
+        owes = -1n;
+      }
+    if (owes < 0n) {
+      problems.push({
+        line,
+        message: "What they owe is not an amount, such as 120.50.",
+      });
+      return;
+    }
     seen.add(read.data.phone);
-    rows.push(read.data);
+    rows.push({ ...read.data, owes });
   });
   return { problems, rows };
 }
@@ -338,19 +358,37 @@ export const importCustomers = (
           "the owner has not said these customers agreed",
           { field: "attested" },
         );
+      // What a customer already owed opens their credit book (design 7.17).
+      const made = fresh.map((row) => ({ ...row, id: newId() }));
+      const now = new Date();
       const added = await tx.customer.createMany({
-        data: fresh.map((row) => ({
-          ...row,
+        data: made.map((row) => ({
+          balance: row.owes,
           businessId,
           createdBy: actor.membershipId,
-          id: newId(),
+          id: row.id,
+          name: row.name,
+          phone: row.phone,
         })),
-        skipDuplicates: true,
       });
+      const owing = made.filter((row) => row.owes > 0n);
+      if (owing.length > 0)
+        await tx.creditEntry.createMany({
+          data: owing.map((row) => ({
+            amount: row.owes,
+            businessId,
+            createdBy: actor.membershipId,
+            customerId: row.id,
+            id: newId(),
+            note: "Owed before Omari",
+            occurredAt: now,
+            type: "OPENING" as const,
+          })),
+        });
       await writeAudit(tx, {
         action: "customer.imported",
         actor: { id: actor.personId, type: "PERSON" },
-        after: { added: added.count, attested: true },
+        after: { added: added.count, attested: true, owing: owing.length },
         realm: actor.via,
         resource: { id: businessId, type: "business" },
       });

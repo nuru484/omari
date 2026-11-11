@@ -1,4 +1,9 @@
 import {
+  zCreditAfter,
+  zCreditBookFilter,
+  zCreditPayment,
+  zCreditTerms,
+  zCreditWriteOff,
   zCustomerEdit,
   zCustomerErase,
   zCustomerFilter,
@@ -12,6 +17,13 @@ import { z } from "zod";
 
 import { access } from "../../platform/access";
 import { personOf, requirePerson, requireStepUp } from "../identity";
+import {
+  creditAccount,
+  creditBook,
+  setCreditTerms,
+  takeCreditPayment,
+  writeOffCredit,
+} from "./credit.usecase";
 import { createCustomer, listCustomers } from "./customers.usecase";
 import {
   editCustomer,
@@ -57,6 +69,16 @@ export function customerRoutes(): Router {
   );
 
   // Before the routes that take a customer's id, so these words are never read as one.
+  router.get(
+    `${base}/credit-book`,
+    access("customer.view"),
+    requirePerson,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      const { show } = zCreditBookFilter.parse(req.query);
+      res.json(await creditBook(personOf(res), businessId, show));
+    },
+  );
   router.post(
     `${base}/export`,
     access("customer.export"),
@@ -122,6 +144,61 @@ export function customerRoutes(): Router {
       res
         .status(201)
         .json(await noteCustomer(personOf(res), businessId, customerId, note));
+    },
+  );
+  router.get(
+    `${base}/:customerId/credit`,
+    access("customer.view"),
+    requirePerson,
+    async (req, res) => {
+      const { businessId, customerId } = zCustomer.parse(req.params);
+      const { after } = zCreditAfter.parse(req.query);
+      res.json(
+        await creditAccount(personOf(res), businessId, customerId, after),
+      );
+    },
+  );
+  router.post(
+    `${base}/:customerId/payments`,
+    access("credit.collect"),
+    requirePerson,
+    async (req, res) => {
+      const { businessId, customerId } = zCustomer.parse(req.params);
+      const payment = zCreditPayment.parse(req.body);
+      res
+        .status(201)
+        .json(
+          await takeCreditPayment(
+            personOf(res),
+            businessId,
+            customerId,
+            payment,
+          ),
+        );
+    },
+  );
+  router.post(
+    `${base}/:customerId/write-off`,
+    access("credit.write_off"),
+    requirePerson,
+    async (req, res) => {
+      const { businessId, customerId } = zCustomer.parse(req.params);
+      const input = zCreditWriteOff.parse(req.body);
+      res.json(
+        await writeOffCredit(personOf(res), businessId, customerId, input),
+      );
+    },
+  );
+  router.put(
+    `${base}/:customerId/credit-terms`,
+    access("credit.terms"),
+    requirePerson,
+    async (req, res) => {
+      const { businessId, customerId } = zCustomer.parse(req.params);
+      const terms = zCreditTerms.parse(req.body);
+      res.json(
+        await setCreditTerms(personOf(res), businessId, customerId, terms),
+      );
     },
   );
   router.post(

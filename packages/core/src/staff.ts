@@ -34,6 +34,8 @@ export const PERMISSIONS = {
   "cost.view": MANAGERS,
   "credit.collect": SELLERS,
   "credit.give": SELLERS,
+  /** Set the most a customer may owe, and when it is due. */
+  "credit.terms": MANAGERS,
   "credit.write_off": MANAGERS,
   "customer.create": SELLERS,
   /** Forget a customer who asked to be: the name and number go, the money stays. */
