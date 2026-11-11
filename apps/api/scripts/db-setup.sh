@@ -11,6 +11,7 @@ psql -X -q -d postgres \
   -v owner_password="$(password "$MIGRATE_DATABASE_URL")" \
   -v app_password="$(password "$DATABASE_URL")" \
   -v ops_password="$(password "$OPS_DATABASE_URL")" \
+  -v backup_password="$(password "$BACKUP_DATABASE_URL")" \
   -f prisma/roles.sql
 
 for url in "$MIGRATE_DATABASE_URL" "$TEST_MIGRATE_DATABASE_URL"; do
