@@ -396,46 +396,7 @@ function Paying({ counter }: { counter: Counter }) {
               });
             }}
           />
-          <Button
-            label="On credit"
-            tone="secondary"
-            disabledReason={blocked}
-            onPress={() => {
-              guarded(() => {
-                take("CREDIT");
-              });
-            }}
-          />
-          <Row
-            title={customer ? customerLine(customer) : "Walk-in"}
-            detail={
-              customer
-                ? "The customer on this sale"
-                : "Choose who buys on credit"
-            }
-            onPress={() => {
-              router.push("/sell/customer");
-            }}
-          />
-          <SectionTitle>Paid outside Omari</SectionTitle>
-          <Field
-            label="Where the money went (optional)"
-            value={reference}
-            onChangeText={setReference}
-            help="Such as MoMo 024 123 4567 or a bank transfer. Omari cannot check it, so it counts as Recorded."
-            maxLength={80}
-          />
-          <Button
-            label="Direct MoMo or transfer"
-            tone="secondary"
-            disabledReason={blocked}
-            onPress={() => {
-              guarded(() => {
-                take("EXTERNAL");
-              });
-            }}
-          />
-          <SectionTitle>Mobile money through Omari</SectionTitle>
+          {/* Second, after cash: UI-SPEC item 94. Last, it sat below the fold. */}
           {/* UI-SPEC item 124: said before the cashier tries it. */}
           {counter.momoPaused ? (
             <Banner
@@ -476,6 +437,45 @@ function Paying({ counter }: { counter: Counter }) {
               ? `The QR takes the ${Money.format(due)} still to pay. What you have already taken counts only once the customer has paid.`
               : "The customer scans a code and approves on their own phone. Omari tells you when it is paid."}
           </Body>
+          <Button
+            label="On credit"
+            tone="secondary"
+            disabledReason={blocked}
+            onPress={() => {
+              guarded(() => {
+                take("CREDIT");
+              });
+            }}
+          />
+          <Row
+            title={customer ? customerLine(customer) : "Walk-in"}
+            detail={
+              customer
+                ? "The customer on this sale"
+                : "Choose who buys on credit"
+            }
+            onPress={() => {
+              router.push("/sell/customer");
+            }}
+          />
+          <SectionTitle>Paid outside Omari</SectionTitle>
+          <Field
+            label="Where the money went (optional)"
+            value={reference}
+            onChangeText={setReference}
+            help="Such as MoMo 024 123 4567 or a bank transfer. Omari cannot check it, so it counts as Recorded."
+            maxLength={80}
+          />
+          <Button
+            label="Direct MoMo or transfer"
+            tone="secondary"
+            disabledReason={blocked}
+            onPress={() => {
+              guarded(() => {
+                take("EXTERNAL");
+              });
+            }}
+          />
         </>
       )}
     </Screen>
