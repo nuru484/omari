@@ -46,7 +46,7 @@ const day = (date: Date | null) => date?.toISOString().slice(0, 10) ?? null;
  * is still owed, at least in part, while the charges after it come to less
  * than the balance.
  */
-async function owingSince(
+export async function owingSince(
   tx: Tx,
   businessId: string,
   customerIds: string[],
