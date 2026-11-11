@@ -1,4 +1,10 @@
-import { can, Money, type ProductView, unitExample } from "@omari/core";
+import {
+  can,
+  Money,
+  PRODUCT_KIND_WORDS,
+  type ProductView,
+  unitExample,
+} from "@omari/core";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 
@@ -97,9 +103,7 @@ export default function ProductRecord() {
   return (
     <Screen
       title={product.name}
-      subtitle={
-        product.kind === "UNTRACKED" ? "Not counted" : "Counted in stock"
-      }
+      subtitle={PRODUCT_KIND_WORDS[product.kind]}
       onBack={back}
       onRefresh={reload}
       {...(manages && !archived

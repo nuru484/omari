@@ -7,6 +7,7 @@ export {
   type ImportPlan,
   type ImportProblem,
   type PriceChangeView,
+  PRODUCT_KIND_WORDS,
   PRODUCT_KINDS,
   type ProductInput,
   type ProductKind,
@@ -25,6 +26,17 @@ export {
   zSellingUnitInput,
   zVariantInput,
 } from "./catalogue";
+export {
+  componentLine,
+  type RecipeComponentView,
+  recipeCost,
+  type RecipeInput,
+  type RecipeRow,
+  type RecipeVersionView,
+  type RecipeView,
+  zRecipeFilter,
+  zRecipeInput,
+} from "./recipes";
 export {
   isMerchantCode,
   merchantCode,

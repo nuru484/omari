@@ -14,6 +14,8 @@ import { type Sold, wouldSellExpired } from "../stock";
 
 /** The flags a sold line puts on its sale. */
 export const batchFlags = (sold: Sold): string[] => [
+  ...(sold.onHand < 0n ? ["NEGATIVE_STOCK"] : []),
+  ...(sold.ingredientShort ? ["INGREDIENT_SHORT"] : []),
   ...(sold.expired ? ["EXPIRED_STOCK"] : []),
   ...(sold.short ? ["BATCH_SHORT"] : []),
   ...(sold.late ? ["LATE_AFTER_STOCKTAKE"] : []),

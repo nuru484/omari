@@ -17,7 +17,7 @@ import { writeAudit } from "../../platform/audit";
 import { isUniqueViolation, withTenant } from "../../platform/db";
 import { setting } from "../../platform/settings";
 import { resolveCustomer } from "../customers";
-import { holdStock, wouldSellExpired } from "../stock";
+import { holdStock, recipeInForce, wouldSellExpired } from "../stock";
 import { businessDate } from "./domain/business-date";
 import { approved, variantsOf } from "./record-sale.usecase";
 import { sellerOf } from "./seller";
@@ -208,6 +208,21 @@ export async function createDigitalSale(
         );
         costs.set(line.id, held.averageCost);
       }
+      // A made-to-order item holds no stock and takes no hold (design 7.7).
+      // Its line is written under the recipe in force now, and its
+      // ingredients leave when the payment is confirmed.
+      const recipes = new Map<string, string>();
+      for (const line of lines) {
+        if (known.get(line.variantId)?.product.kind !== "RECIPE") continue;
+        const recipe = await recipeInForce(tx, {
+          branchId,
+          businessId,
+          variantId: line.variantId,
+        });
+        if (!recipe) continue;
+        costs.set(line.id, recipe.cost);
+        recipes.set(line.id, recipe.versionId);
+      }
       await tx.saleLine.createMany({
         data: lines.map((line) => ({
           businessId,
@@ -219,6 +234,7 @@ export async function createDigitalSale(
           lineTotal: line.lineTotal,
           nameSnapshot: line.name,
           quantity: line.amounts.baseQuantity,
+          recipeVersionId: recipes.get(line.id) ?? null,
           saleId: record.saleId,
           sellingUnitId: line.unitId,
           unitPrice: line.unitPrice,

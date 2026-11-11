@@ -152,7 +152,7 @@ const zPulledProduct = z.object({
   categoryId: zId.nullable(),
   id: zId,
   imageUrl: z.string().nullable(),
-  kind: z.enum(["STOCKED", "UNTRACKED"]),
+  kind: z.enum(["STOCKED", "UNTRACKED", "RECIPE"]),
   name: z.string(),
   status: zStatus,
 });

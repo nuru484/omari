@@ -186,7 +186,7 @@ function place(
         categoryId: or("category_id"),
         id: text("id"),
         imageUrl: row.image_key ? `/images/${text("image_key")}` : null,
-        kind: row.kind as "STOCKED" | "UNTRACKED",
+        kind: row.kind as "RECIPE" | "STOCKED" | "UNTRACKED",
         name: text("name"),
         status: row.status as "ACTIVE" | "ARCHIVED",
       });

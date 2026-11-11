@@ -1,4 +1,8 @@
-import type { CatalogueStatus, ProductRow } from "@omari/core";
+import {
+  type CatalogueStatus,
+  PRODUCT_KIND_WORDS,
+  type ProductRow,
+} from "@omari/core";
 
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -133,7 +137,7 @@ export default function Products() {
             detail={[
               priceLine(row),
               row.variants > 1 ? `${String(row.variants)} variants` : null,
-              row.kind === "UNTRACKED" ? "Not counted" : null,
+              row.kind === "STOCKED" ? null : PRODUCT_KIND_WORDS[row.kind],
             ]
               .filter(Boolean)
               .join(". ")}

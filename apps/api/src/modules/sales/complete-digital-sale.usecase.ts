@@ -4,7 +4,7 @@ import type { Tx } from "../../platform/db";
 
 import { writeAudit } from "../../platform/audit";
 import { appendEvent } from "../../platform/outbox";
-import { endHolds, sellStock, type Sold } from "../stock";
+import { endHolds, sellLines } from "../stock";
 import { batchFlags, keepAllocations } from "./batches";
 
 /**
@@ -39,7 +39,7 @@ export async function completeDigitalSale(
         select: {
           id: true,
           quantity: true,
-          variant: { select: { product: { select: { kind: true } } } },
+          recipeVersionId: true,
           variantId: true,
         },
       },
@@ -55,27 +55,25 @@ export async function completeDigitalSale(
   // one let through short takes the position below zero, and is flagged.
   await endHolds(tx, businessId, saleId, "CONVERTED", now);
   const flags = new Set(sale.flags);
-  const taken = new Map<string, Sold>();
-  const counted = sale.lines
-    .filter((line) => line.variant.product.kind === "STOCKED")
-    .sort((a, b) => a.variantId.localeCompare(b.variantId));
-  for (const line of counted) {
-    const moved = await sellStock(tx, {
+  const taken = await sellLines(
+    tx,
+    {
       branchId,
       businessId,
       ...(sale.deviceId ? { deviceId: sale.deviceId } : {}),
       occurredAt: now,
-      quantity: line.quantity,
       sourceId: saleId,
-      sourceLineId: line.id,
-      sourceType: "sale",
-      type: "SALE",
+    },
+    // A made-to-order line is made by the recipe it was written under.
+    sale.lines.map((line) => ({
+      lineId: line.id,
+      quantity: line.quantity,
+      recipeVersionId: line.recipeVersionId,
       variantId: line.variantId,
-    });
-    taken.set(line.id, moved);
-    if (moved.onHand < 0n) flags.add("NEGATIVE_STOCK");
+    })),
+  );
+  for (const moved of taken.values())
     for (const flag of batchFlags(moved)) flags.add(flag);
-  }
   await keepAllocations(tx, businessId, taken);
 
   await tx.sale.updateMany({

@@ -4,11 +4,19 @@ import { Quantity } from "./amounts";
 import { zId, zMoney, zQuantity } from "./schemas";
 
 /**
- * How a product is kept (design 7.4): counted in stock, or sold without a
- * count (a service, a plate of food). Recipes arrive with build plan 5.4.
+ * How a product is kept (design 7.4): counted in stock, sold without a
+ * count (a service), or made to order from ingredients that are counted
+ * (design 7.7): a plate of food that uses up rice and chicken.
  */
-export const PRODUCT_KINDS = ["STOCKED", "UNTRACKED"] as const;
+export const PRODUCT_KINDS = ["STOCKED", "UNTRACKED", "RECIPE"] as const;
 export type ProductKind = (typeof PRODUCT_KINDS)[number];
+
+/** How a product is kept, in a word or two. */
+export const PRODUCT_KIND_WORDS: Record<ProductKind, string> = {
+  RECIPE: "Made to order",
+  STOCKED: "Counted in stock",
+  UNTRACKED: "Not counted",
+};
 
 /** Nothing in the catalogue is deleted once it may have been sold: it is archived. */
 export const CATALOGUE_STATUSES = ["ACTIVE", "ARCHIVED"] as const;
@@ -75,7 +83,7 @@ export const zProductInput = z
     const issue = (path: (number | string)[], message: string) => {
       ctx.addIssue({ code: "custom", message, path });
     };
-    if (product.kind === "UNTRACKED" && product.tracksBatches)
+    if (product.kind !== "STOCKED" && product.tracksBatches)
       issue(["tracksBatches"], "Only counted stock has batches");
     const names = product.variants.map((variant) => variant.name);
     if (product.variants.length > 1) {

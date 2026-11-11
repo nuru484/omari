@@ -75,7 +75,11 @@ describe("zProductInput", () => {
       "a typed price",
       product({ variants: [variant({ units: [unit({ price: "4.50" })] })] }),
     ],
-    ["a kind that is not built", product({ kind: "RECIPE" })],
+    ["a kind there is not", product({ kind: "BUNDLE" })],
+    [
+      "batches on what is made to order",
+      product({ kind: "RECIPE", tracksBatches: true }),
+    ],
     ["a key nobody asked for", product({ cost: "100" })],
   ])("refuses %s", (_what, input) => {
     expect(problems(input)).not.toEqual([]);

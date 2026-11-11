@@ -5,6 +5,8 @@ import {
   type MovementType,
   newId,
   Quantity,
+  recipeCost,
+  toBaseQuantity,
 } from "@omari/core";
 
 import { type Db, opsDb, type Tx } from "../../platform/db";
@@ -178,11 +180,22 @@ export interface Sold extends Moved {
   /** Stock past its date was taken: nothing unexpired was left. */
   expired: boolean;
   /**
+   * An ingredient of a made-to-order item went below nothing. A kitchen's
+   * count is approximate and the customer is waiting, so it is said and
+   * never refused (A11).
+   */
+  ingredientShort: boolean;
+  /**
    * The sale is dated before a count of this item that has since been
    * posted: the count already saw the goods gone, so the book now has them
    * gone twice (S19). A manager decides whether to correct it.
    */
   late: boolean;
+  /**
+   * The recipe a made-to-order item was made by; null for counted stock,
+   * and for an item that has no recipe yet.
+   */
+  recipeVersionId: null | string;
   /** More was taken than the batches on record held. */
   short: boolean;
 }
@@ -233,7 +246,9 @@ export async function sellStock(
       ...moved,
       allocations: [{ batchId: null, movementId: moved.movementId, quantity }],
       expired: false,
+      ingredientShort: false,
       late,
+      recipeVersionId: null,
       short: false,
     };
   }
@@ -321,7 +336,204 @@ export async function sellStock(
         variantId,
       },
     });
-  return { ...last, allocations, expired, late, short };
+  return {
+    ...last,
+    allocations,
+    expired,
+    ingredientShort: false,
+    late,
+    recipeVersionId: null,
+    short,
+  };
+}
+
+/** A recipe as a sale uses it: its ingredients, and what one of the item costs to make. */
+export interface RecipeInForce {
+  /** Thousandths of each ingredient's base unit one of the item takes. */
+  components: { quantity: bigint; variantId: string }[];
+  /** The sum of the ingredients at the branch's average costs; null with none on record. */
+  cost: bigint | null;
+  versionId: string;
+}
+
+/**
+ * The recipe a made-to-order variant is sold under (design 7.7): the
+ * version named, or the one in force, which is the latest. Null while it
+ * has none. An ingredient that is no longer counted stock uses nothing up.
+ */
+export async function recipeInForce(
+  tx: Tx,
+  about: { branchId: string; businessId: string; variantId: string },
+  versionId?: null | string,
+): Promise<null | RecipeInForce> {
+  const { branchId, businessId, variantId } = about;
+  const version = await tx.recipeVersion.findFirst({
+    orderBy: { number: "desc" },
+    select: {
+      components: {
+        orderBy: { variantId: "asc" },
+        select: {
+          quantity: true,
+          variant: { select: { product: { select: { kind: true } } } },
+          variantId: true,
+        },
+      },
+      id: true,
+    },
+    where: { businessId, variantId, ...(versionId ? { id: versionId } : {}) },
+  });
+  if (!version) return null;
+  const components = version.components.filter(
+    (one) => one.variant.product.kind === "STOCKED",
+  );
+  const positions = await tx.stockPosition.findMany({
+    select: { averageCost: true, variantId: true },
+    where: {
+      branchId,
+      businessId,
+      variantId: { in: components.map((one) => one.variantId) },
+    },
+  });
+  return {
+    components: components.map((one) => ({
+      quantity: one.quantity,
+      variantId: one.variantId,
+    })),
+    cost: recipeCost(
+      components.map((one) => ({
+        quantity: one.quantity,
+        unitCost:
+          positions.find((held) => held.variantId === one.variantId)
+            ?.averageCost ?? null,
+      })),
+    ),
+    versionId: version.id,
+  };
+}
+
+/** A line of a sale, as the ledger needs it to take its goods. */
+export interface LineToSell {
+  lineId: string;
+  /** Thousandths of the base unit sold. */
+  quantity: bigint;
+  /** The recipe the line was already written under, for a sale completed later. */
+  recipeVersionId?: null | string;
+  variantId: string;
+}
+
+/**
+ * Takes a sale's goods out of stock, whatever each line is (designs 7.5 to
+ * 7.7). Counted stock leaves as `sellStock` takes it. A made-to-order item
+ * holds no stock of its own: each ingredient of its recipe leaves instead,
+ * as a RECIPE_CONSUMPTION movement against the line, earliest expiry first
+ * where the ingredient keeps batches. A line of something not counted
+ * moves nothing and is not in the answer.
+ *
+ * Every position the sale touches, ingredients included, is locked first
+ * and in one order, so two sales that share goods wait for each other
+ * instead of deadlocking.
+ */
+export async function sellLines(
+  tx: Tx,
+  about: Pick<
+    Movement,
+    "branchId" | "businessId" | "deviceId" | "occurredAt" | "sourceId"
+  >,
+  lines: readonly LineToSell[],
+): Promise<Map<string, Sold>> {
+  const { branchId, businessId } = about;
+  const kinds = new Map(
+    (
+      await tx.variant.findMany({
+        select: { id: true, product: { select: { kind: true } } },
+        where: { businessId, id: { in: lines.map((line) => line.variantId) } },
+      })
+    ).map((variant) => [variant.id, variant.product.kind]),
+  );
+  const recipes = new Map<string, null | RecipeInForce>();
+  for (const line of lines)
+    if (kinds.get(line.variantId) === "RECIPE")
+      recipes.set(
+        line.lineId,
+        await recipeInForce(
+          tx,
+          { branchId, businessId, variantId: line.variantId },
+          line.recipeVersionId,
+        ),
+      );
+
+  const touched = new Set<string>();
+  for (const line of lines) {
+    if (kinds.get(line.variantId) === "STOCKED") touched.add(line.variantId);
+    for (const one of recipes.get(line.lineId)?.components ?? [])
+      touched.add(one.variantId);
+  }
+  for (const variantId of [...touched].sort()) {
+    await tx.$executeRaw`
+      INSERT INTO stock_position (business_id, branch_id, variant_id)
+      VALUES (${businessId}::uuid, ${branchId}::uuid, ${variantId}::uuid)
+      ON CONFLICT DO NOTHING`;
+    await tx.$queryRaw`
+      SELECT 1 FROM stock_position
+      WHERE business_id = ${businessId}::uuid AND branch_id = ${branchId}::uuid
+        AND variant_id = ${variantId}::uuid
+      FOR UPDATE`;
+  }
+
+  const taken = new Map<string, Sold>();
+  for (const line of lines) {
+    const kind = kinds.get(line.variantId);
+    const movement = {
+      ...about,
+      sourceLineId: line.lineId,
+      sourceType: "sale",
+    };
+    if (kind === "STOCKED") {
+      taken.set(
+        line.lineId,
+        await sellStock(tx, {
+          ...movement,
+          quantity: line.quantity,
+          type: "SALE",
+          variantId: line.variantId,
+        }),
+      );
+      continue;
+    }
+    if (kind !== "RECIPE") continue;
+    const recipe = recipes.get(line.lineId) ?? null;
+    const sold: Sold = {
+      allocations: [],
+      averageCost: recipe?.cost ?? null,
+      expired: false,
+      ingredientShort: false,
+      late: false,
+      movementId: "",
+      onHand: 0n,
+      recipeVersionId: recipe?.versionId ?? null,
+      short: false,
+    };
+    for (const one of recipe?.components ?? []) {
+      const quantity = toBaseQuantity(
+        Quantity.of(line.quantity),
+        Quantity.of(one.quantity),
+      );
+      if (quantity <= 0n) continue;
+      const used = await sellStock(tx, {
+        ...movement,
+        quantity,
+        type: "RECIPE_CONSUMPTION",
+        variantId: one.variantId,
+      });
+      sold.movementId = used.movementId;
+      sold.expired ||= used.expired;
+      sold.late ||= used.late;
+      sold.short ||= used.short;
+      sold.ingredientShort ||= used.onHand < 0n;
+    }
+    taken.set(line.lineId, sold);
+  }
+  return taken;
 }
 
 /**

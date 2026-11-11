@@ -355,6 +355,47 @@ describe("counting stock while the shop trades (S19)", () => {
   });
 });
 
+describe("an ingredient that does not match the book", () => {
+  it("names the made-to-order items whose recipe uses it, to who may post", async () => {
+    const shop = await countingShop();
+    const made = (
+      await ownerOf(shop)
+        .post(`/businesses/${shop.businessId}/products`, {
+          categoryId: null,
+          kind: "RECIPE",
+          name: `Milo drink ${newId().slice(-6)}`,
+          tracksBatches: false,
+          variants: [
+            {
+              baseUnit: "cup",
+              name: null,
+              units: [
+                { barcode: null, factor: "1000", name: "cup", price: "600" },
+              ],
+            },
+          ],
+        })
+        .expect(201)
+    ).body as { name: string; variants: { id: string }[] };
+    const cup = made.variants[0]?.id ?? "";
+    await ownerOf(shop)
+      .put(`/businesses/${shop.businessId}/recipes/${cup}`, {
+        components: [{ quantity: "2000", variantId: shop.variantId }],
+      })
+      .expect(200);
+    const take = await start(shop);
+    const differs = (await count(shop, take.id, 18).expect(200))
+      .body as StocktakeView;
+    expect(differs.lines[0]?.usedIn).toEqual([
+      { name: made.name, variantId: cup },
+    ]);
+    // A count that matches has nothing to explain.
+    const matches = (await count(shop, take.id, 20).expect(200))
+      .body as StocktakeView;
+    expect(matches.lines[0]?.usedIn).toBeUndefined();
+  });
+});
+
 describe("counting a product that keeps batches", () => {
   it("counts batch by batch and corrects each batch", async () => {
     const shop = await countingShop(true);

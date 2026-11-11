@@ -500,3 +500,87 @@ describe("cancelling a sale that waits", () => {
     );
   });
 });
+
+describe("a made-to-order item paid by mobile money", () => {
+  it("takes no hold, and uses up the recipe it was sold under once it is paid", async () => {
+    const shop = await createDemoShop(opsDb, { onHand: 10_000n });
+    const owner = (method: "post" | "put", path: string) =>
+      request(app)
+        [method](`/v1/businesses/${shop.businessId}${path}`)
+        .set("Authorization", `Bearer ${shop.deviceToken}`)
+        .set("X-App-Version", "1.0.0");
+    const made = (
+      await owner("post", "/products")
+        .send({
+          categoryId: null,
+          kind: "RECIPE",
+          name: `Milo drink ${newId().slice(-6)}`,
+          tracksBatches: false,
+          variants: [
+            {
+              baseUnit: "cup",
+              name: null,
+              units: [
+                { barcode: null, factor: "1000", name: "cup", price: "6000" },
+              ],
+            },
+          ],
+        })
+        .expect(201)
+    ).body as { variants: { id: string; units: { id: string }[] }[] };
+    const cup = made.variants[0]?.id ?? "";
+    const recipe = (milo: string) =>
+      owner("put", `/recipes/${cup}`)
+        .send({ components: [{ quantity: milo, variantId: shop.variantId }] })
+        .expect(200);
+    // Two Milo a cup.
+    await recipe("2000");
+
+    const record = saleOf(shop, 1);
+    const [line] = record.lines;
+    if (!line) throw new Error("the sale has a line");
+    Object.assign(line, {
+      lineTotal: "6000",
+      name: "Milo drink, cup",
+      unitId: made.variants[0]?.units[0]?.id,
+      unitPrice: "6000",
+      variantId: cup,
+    });
+    Object.assign(record, {
+      tenders: [{ amount: "6000", id: newId(), method: "QR", reference: null }],
+      total: "6000",
+    });
+    const sold = await created(shop, record);
+    // Nothing is held for it, and nothing has left the shelf.
+    expect(await stateOf(shop, record.saleId)).toMatchObject({
+      holds: [],
+      onHand: 10_000n,
+      reserved: 0n,
+      sale: "AWAITING_PAYMENT",
+    });
+    // The recipe changes while the customer is paying.
+    await recipe("5000");
+    await pay(sold.payToken).expect(202);
+    const attempt = await attemptOf(shop, record.saleId);
+    await deliver(settleCharge(SECRET, attempt.requestReference, "succeeded"));
+    // It was sold under the first recipe: two Milo leave, not five.
+    expect(await stateOf(shop, record.saleId)).toMatchObject({
+      onHand: 8_000n,
+      sale: "COMPLETED",
+    });
+    const kept = await withTenant(shop.businessId, (tx) =>
+      tx.saleLine.findFirstOrThrow({
+        include: { recipeVersion: true },
+        where: { saleId: record.saleId },
+      }),
+    );
+    expect(kept.recipeVersion?.number).toBe(1);
+    expect(
+      await withTenant(shop.businessId, (tx) =>
+        tx.stockMovement.count({
+          where: { sourceId: record.saleId, type: "RECIPE_CONSUMPTION" },
+        }),
+      ),
+    ).toBe(1);
+  });
+});

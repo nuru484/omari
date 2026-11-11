@@ -18,7 +18,7 @@ import { writeAudit } from "../../platform/audit";
 import { type Tx } from "../../platform/db";
 import { appendEvent } from "../../platform/outbox";
 import { resolveCustomer } from "../customers";
-import { sellStock, type Sold } from "../stock";
+import { sellLines } from "../stock";
 import { batchFlags, keepAllocations } from "./batches";
 import { businessDate } from "./domain/business-date";
 import { sellerOf } from "./seller";
@@ -124,7 +124,8 @@ export async function completeSale(
   });
   if (existing) throw new SaleAlreadyRecorded();
 
-  const known = await variantsOf(tx, businessId, record.saleId, record.lines);
+  // Refuses a line that names goods the business does not have.
+  await variantsOf(tx, businessId, record.saleId, record.lines);
 
   const seller = await sellerOf(tx, device, record.staffId, vouched);
   const customerId = record.customerId
@@ -167,32 +168,19 @@ export async function completeSale(
     (await approved(tx, businessId, record, seller.membershipId, occurredAt));
   if (over && !override) flags.add("DISCOUNT_UNAPPROVED");
 
-  // Positions are taken in one order by everything that moves stock, so
-  // two sales of the same goods wait for each other instead of deadlocking.
-  const costs = new Map<string, bigint | null>();
-  const taken = new Map<string, Sold>();
-  const counted = lines
-    .filter((line) => known.get(line.variantId)?.product.kind === "STOCKED")
-    .sort((a, b) => a.variantId.localeCompare(b.variantId));
-  for (const line of counted) {
-    // Earliest expiry first where the product tracks batches (design 7.6).
-    const moved = await sellStock(tx, {
-      branchId,
-      businessId,
-      deviceId,
-      occurredAt,
+  // Counted stock leaves the shelf, and a made-to-order item uses up its
+  // ingredients (designs 7.6 and 7.7). Nothing is refused for stock.
+  const taken = await sellLines(
+    tx,
+    { branchId, businessId, deviceId, occurredAt, sourceId: record.saleId },
+    lines.map((line) => ({
+      lineId: line.id,
       quantity: line.amounts.baseQuantity,
-      sourceId: record.saleId,
-      sourceLineId: line.id,
-      sourceType: "sale",
-      type: "SALE",
       variantId: line.variantId,
-    });
-    costs.set(line.id, moved.averageCost);
-    taken.set(line.id, moved);
-    if (moved.onHand < 0n) flags.add("NEGATIVE_STOCK");
+    })),
+  );
+  for (const moved of taken.values())
     for (const flag of batchFlags(moved)) flags.add(flag);
-  }
 
   await tx.sale.create({
     data: {
@@ -217,7 +205,7 @@ export async function completeSale(
   await tx.saleLine.createMany({
     data: lines.map((line) => ({
       businessId,
-      costSnapshot: costs.get(line.id) ?? null,
+      costSnapshot: taken.get(line.id)?.averageCost ?? null,
       count: line.count,
       discount: line.discount,
       factor: line.factor,
@@ -225,6 +213,7 @@ export async function completeSale(
       lineTotal: line.lineTotal,
       nameSnapshot: line.name,
       quantity: line.amounts.baseQuantity,
+      recipeVersionId: taken.get(line.id)?.recipeVersionId ?? null,
       saleId: record.saleId,
       sellingUnitId: line.unitId,
       unitPrice: line.unitPrice,

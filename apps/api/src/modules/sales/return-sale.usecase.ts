@@ -178,6 +178,11 @@ export async function returnSale(
           factor: true,
           id: true,
           lineTotal: true,
+          recipeVersion: {
+            select: {
+              components: { select: { quantity: true, variantId: true } },
+            },
+          },
           returned: { select: { count: true } },
           variant: { select: { product: { select: { kind: true } } } },
           variantId: true,
@@ -323,34 +328,75 @@ export async function returnSale(
       })),
     });
 
-  // Positions in one order, like everything that moves stock.
-  const back = lines
-    .filter(
-      (line) => line.restock && line.sold.variant.product.kind === "STOCKED",
-    )
-    .sort((a, b) => a.sold.variantId.localeCompare(b.sold.variantId));
+  // What goes back on the shelf. Counted stock returns to the batches the
+  // line was sold from (design 7.6). A made-to-order item puts nothing
+  // back by itself: only where a manager says the ingredients were not
+  // used do they return, as the line's recipe took them (design 7.7).
+  const back = lines.filter(
+    (line) => line.restock && line.sold.variant.product.kind !== "UNTRACKED",
+  );
+  if (
+    back.some((line) => line.sold.variant.product.kind === "RECIPE") &&
+    !can(by.role, "sale.return_any")
+  )
+    throw new AppError(
+      "FORBIDDEN",
+      "only a manager puts a made item's ingredients back",
+    );
+  const moves: {
+    batchId: null | string;
+    lineId: string;
+    quantity: bigint;
+    unitCost: bigint | null;
+    variantId: string;
+  }[] = [];
   for (const line of back)
-    // Back to the batches the line was sold from (design 7.6).
-    for (const part of await returnPlan(
-      tx,
-      businessId,
-      line.saleLineId,
-      line.baseQuantity,
-    ))
-      await moveStock(tx, {
-        batchId: part.batchId,
-        branchId: sale.branchId,
+    if (line.sold.variant.product.kind === "STOCKED")
+      for (const part of await returnPlan(
+        tx,
         businessId,
-        ...(by.deviceId ? { deviceId: by.deviceId } : {}),
-        occurredAt: now,
-        quantity: part.quantity,
-        sourceId: input.id,
-        sourceLineId: line.id,
-        sourceType: "sale_return",
-        type: "RETURN",
-        unitCost: line.sold.costSnapshot,
-        variantId: line.sold.variantId,
-      });
+        line.saleLineId,
+        line.baseQuantity,
+      ))
+        moves.push({
+          ...part,
+          lineId: line.id,
+          unitCost: line.sold.costSnapshot,
+          variantId: line.sold.variantId,
+        });
+    else
+      for (const one of line.sold.recipeVersion?.components ?? []) {
+        const quantity = toBaseQuantity(
+          Quantity.of(line.baseQuantity),
+          Quantity.of(one.quantity),
+        );
+        // It comes back at no cost of its own: the average stays as it is.
+        if (quantity > 0n)
+          moves.push({
+            batchId: null,
+            lineId: line.id,
+            quantity,
+            unitCost: null,
+            variantId: one.variantId,
+          });
+      }
+  // Positions in one order, like everything that moves stock.
+  moves.sort((a, b) => a.variantId.localeCompare(b.variantId));
+  for (const move of moves)
+    await moveStock(tx, {
+      batchId: move.batchId,
+      branchId: sale.branchId,
+      businessId,
+      ...(by.deviceId ? { deviceId: by.deviceId } : {}),
+      occurredAt: now,
+      quantity: move.quantity,
+      sourceId: input.id,
+      sourceLineId: move.lineId,
+      sourceType: "sale_return",
+      type: "RETURN",
+      unitCost: move.unitCost,
+      variantId: move.variantId,
+    });
 
   const offCredit = Money.sum(
     input.refunds

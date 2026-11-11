@@ -200,7 +200,7 @@ describe("products", () => {
 
     await create(shop.owner, { name: " " }).expect(400);
     await create(shop.owner, { variants: [] }).expect(400);
-    await create(shop.owner, { kind: "RECIPE" }).expect(400);
+    await create(shop.owner, { kind: "BUNDLE" }).expect(400);
     await create(shop.owner, {
       variants: [variant({ units: [unit({ price: "-5" })] })],
     }).expect(400);

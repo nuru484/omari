@@ -136,6 +136,7 @@ const FLAG_WORDS: Record<string, string> = {
   CLOCK_BEHIND: "Sold long before the phone sent it",
   DISCOUNT_UNAPPROVED: "Discount over the limit, not approved",
   EXPIRED_STOCK: "Sold stock past its date",
+  INGREDIENT_SHORT: "An ingredient ran short of what the book held",
   LATE_AFTER_STOCKTAKE:
     "Sold before a stock count, and arrived after it was posted",
   NEGATIVE_STOCK: "Sold more than the book held",

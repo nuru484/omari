@@ -766,6 +766,8 @@ model DeviceEvent {
 enum ProductKind {
   STOCKED
   UNTRACKED
+  /// Made to order from ingredients that are counted (design 7.7).
+  RECIPE
 }
 
 /// Nothing in the catalogue is deleted once it may have been sold.
@@ -844,6 +846,8 @@ model Variant {
 
   transferLines  StockTransferLine[]
   stocktakeLines StocktakeLine[]
+  recipeVersions RecipeVersion[]
+  recipeUses     RecipeComponent[]
 
   @@id([businessId, id])
   @@index([businessId, productId])
@@ -1194,32 +1198,36 @@ model Sale {
 }
 
 model SaleLine {
-  businessId    String  @map("business_id") @db.Uuid
-  id            String  @db.Uuid
-  saleId        String  @map("sale_id") @db.Uuid
-  variantId     String  @map("variant_id") @db.Uuid
-  nameSnapshot  String  @map("name_snapshot") @db.VarChar(250)
+  businessId      String  @map("business_id") @db.Uuid
+  id              String  @db.Uuid
+  saleId          String  @map("sale_id") @db.Uuid
+  variantId       String  @map("variant_id") @db.Uuid
+  nameSnapshot    String  @map("name_snapshot") @db.VarChar(250)
   /// Thousandths.
-  quantity      BigInt
+  quantity        BigInt
   /// Pesewas.
-  unitPrice     BigInt  @map("unit_price")
-  lineTotal     BigInt  @map("line_total")
+  unitPrice       BigInt  @map("unit_price")
+  lineTotal       BigInt  @map("line_total")
   /// The selling unit it was sold by. Null for a line recorded before sales named units.
-  sellingUnitId String? @map("selling_unit_id") @db.Uuid
+  sellingUnitId   String? @map("selling_unit_id") @db.Uuid
   /// How many of the selling unit, in thousandths, and what one held.
-  count         BigInt  @default(0)
-  factor        BigInt  @default(1000)
+  count           BigInt  @default(0)
+  factor          BigInt  @default(1000)
   /// Pesewas off the line: line_total is price times count less this.
-  discount      BigInt  @default(0)
+  discount        BigInt  @default(0)
   /// What one base unit cost on average when the sale completed, in
   /// thousandths of a pesewa. Null where no cost was known, and for a
   /// product that is not counted.
-  costSnapshot  BigInt? @map("cost_snapshot")
+  costSnapshot    BigInt? @map("cost_snapshot")
+  /// The recipe the item was made by, for a made-to-order item: it stays
+  /// when the recipe is changed.
+  recipeVersionId String? @map("recipe_version_id") @db.Uuid
 
-  sale        Sale                 @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)
-  variant     Variant              @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict)
-  returned    SaleReturnLine[]
-  allocations SaleLineAllocation[]
+  sale          Sale                 @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)
+  variant       Variant              @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict)
+  returned      SaleReturnLine[]
+  allocations   SaleLineAllocation[]
+  recipeVersion RecipeVersion?       @relation(fields: [businessId, recipeVersionId], references: [businessId, id], onDelete: Restrict)
 
   @@id([businessId, id])
   @@index([businessId, saleId])
@@ -2158,4 +2166,46 @@ model StocktakeLine {
   @@index([businessId, stocktakeId])
   @@index([businessId, variantId, countedAt])
   @@map("stocktake_line")
+}
+
+/// One version of what a made-to-order item uses up when it is sold (design
+/// 7.7). A recipe is its variant's versions: the highest number is in
+/// force, and a version never changes, so a sale keeps the one it was
+/// sold under.
+model RecipeVersion {
+  businessId String   @map("business_id") @db.Uuid
+  id         String   @db.Uuid
+  /// The item sold: a variant of a RECIPE product.
+  variantId  String   @map("variant_id") @db.Uuid
+  number     Int
+  createdBy  String   @map("created_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  variant    Variant           @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict)
+  components RecipeComponent[]
+  saleLines  SaleLine[]
+
+  @@id([businessId, id])
+  @@unique([businessId, variantId, number])
+  @@map("recipe_version")
+}
+
+/// An ingredient of a recipe version: how much of a counted variant one of
+/// the item takes.
+model RecipeComponent {
+  businessId      String @map("business_id") @db.Uuid
+  id              String @db.Uuid
+  recipeVersionId String @map("recipe_version_id") @db.Uuid
+  /// The ingredient.
+  variantId       String @map("variant_id") @db.Uuid
+  /// Thousandths of the ingredient's base unit one of the item takes.
+  quantity        BigInt
+
+  version RecipeVersion @relation(fields: [businessId, recipeVersionId], references: [businessId, id], onDelete: Restrict)
+  variant Variant       @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@unique([businessId, recipeVersionId, variantId])
+  @@index([businessId, variantId])
+  @@map("recipe_component")
 }

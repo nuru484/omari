@@ -583,6 +583,12 @@ export interface StocktakeLineView {
   figures?: { book: string; value: null | string; variance: string };
   id: string;
   product: string;
+  /**
+   * The made-to-order items whose recipe in force uses this one, where the
+   * count differs from the book: a recipe that is wrong shows up as an
+   * ingredient that never matches (design 7.7). Only with the figures.
+   */
+  usedIn?: { name: string; variantId: string }[];
   variant: null | string;
   variantId: string;
 }

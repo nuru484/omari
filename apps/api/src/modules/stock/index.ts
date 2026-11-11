@@ -2,7 +2,8 @@ export {
   type Allocation,
   checkLedger,
   moveStock,
-  sellStock,
+  recipeInForce,
+  sellLines,
   type Sold,
 } from "./ledger";
 export { wouldSellExpired } from "./batches.usecase";

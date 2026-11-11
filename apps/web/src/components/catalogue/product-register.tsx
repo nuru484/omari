@@ -35,7 +35,7 @@ import {
   useProductsQuery,
 } from "@/redux/catalogue-api";
 
-import { NativeSelect, priceRange, Thumb } from "./shared";
+import { KIND_WORDS, NativeSelect, priceRange, Thumb } from "./shared";
 
 /**
  * UI-SPEC 4.2 item 77: the products of a business by name, found by part
@@ -223,9 +223,9 @@ export function ProductRegister({ me }: { me: MembershipView }) {
                       ? `, ${String(row.variants)} variants`
                       : ""}
                   </p>
-                  {row.kind === "UNTRACKED" ? (
+                  {row.kind !== "STOCKED" ? (
                     <div>
-                      <Badge variant="outline">Not counted</Badge>
+                      <Badge variant="outline">{KIND_WORDS[row.kind]}</Badge>
                     </div>
                   ) : null}
                 </div>
@@ -263,9 +263,11 @@ export function ProductRegister({ me }: { me: MembershipView }) {
                         >
                           {row.name}
                         </Link>
-                        {row.kind === "UNTRACKED" ? (
+                        {row.kind !== "STOCKED" ? (
                           <div>
-                            <Badge variant="outline">Not counted</Badge>
+                            <Badge variant="outline">
+                              {KIND_WORDS[row.kind]}
+                            </Badge>
                           </div>
                         ) : null}
                       </div>

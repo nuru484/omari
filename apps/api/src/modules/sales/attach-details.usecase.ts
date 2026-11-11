@@ -13,7 +13,7 @@ import { writeAudit } from "../../platform/audit";
 import { authorize, requireApproved, withActor } from "../../platform/authz";
 import { type Tx, withTenant } from "../../platform/db";
 import { appendEvent } from "../../platform/outbox";
-import { sellStock, type Sold } from "../stock";
+import { sellLines } from "../stock";
 import { keepAllocations } from "./batches";
 import { variantsOf } from "./record-sale.usecase";
 import { sellerOf } from "./seller";
@@ -95,39 +95,34 @@ export async function attachDetails(
 
   const wrong = checkAttachment(Money.of(sale.total), input.lines);
   if (wrong) throw new AppError(wrong, `products of sale ${sale.id}`);
-  const known = await variantsOf(tx, businessId, sale.id, input.lines);
+  // Refuses a line that names goods the business does not have.
+  await variantsOf(tx, businessId, sale.id, input.lines);
   const lines = input.lines.map((line) => ({
     ...line,
     amounts: lineAmounts(line),
   }));
 
-  const costs = new Map<string, bigint | null>();
-  const taken = new Map<string, Sold>();
-  const counted = lines
-    .filter((line) => known.get(line.variantId)?.product.kind === "STOCKED")
-    .sort((a, b) => a.variantId.localeCompare(b.variantId));
-  for (const line of counted) {
-    // A completed sale's own flags never change (INV-3): stock past its
-    // date, or more than the batches held, is said by a stock exception.
-    const moved = await sellStock(tx, {
+  // A completed sale's own flags never change (INV-3): stock past its
+  // date, or more than the batches held, is said by a stock exception.
+  const taken = await sellLines(
+    tx,
+    {
       branchId: sale.branchId,
       businessId,
       ...(by.deviceId ? { deviceId: by.deviceId } : {}),
       occurredAt: sale.occurredAt,
-      quantity: line.amounts.baseQuantity,
       sourceId: sale.id,
-      sourceLineId: line.id,
-      sourceType: "sale",
-      type: "SALE",
+    },
+    lines.map((line) => ({
+      lineId: line.id,
+      quantity: line.amounts.baseQuantity,
       variantId: line.variantId,
-    });
-    costs.set(line.id, moved.averageCost);
-    taken.set(line.id, moved);
-  }
+    })),
+  );
   await tx.saleLine.createMany({
     data: lines.map((line) => ({
       businessId,
-      costSnapshot: costs.get(line.id) ?? null,
+      costSnapshot: taken.get(line.id)?.averageCost ?? null,
       count: line.count,
       discount: line.discount,
       factor: line.factor,
@@ -135,6 +130,7 @@ export async function attachDetails(
       lineTotal: line.lineTotal,
       nameSnapshot: line.name,
       quantity: line.amounts.baseQuantity,
+      recipeVersionId: taken.get(line.id)?.recipeVersionId ?? null,
       saleId: sale.id,
       sellingUnitId: line.unitId,
       unitPrice: line.unitPrice,

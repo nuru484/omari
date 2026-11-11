@@ -272,6 +272,10 @@ function Editor({
             label: "Not counted: a service, or sold without counting",
             value: "UNTRACKED",
           },
+          {
+            label: "Made to order: each sale uses up its recipe's ingredients",
+            value: "RECIPE",
+          },
         ]}
         value={draft.kind}
         onChange={(kind) => {

@@ -44,6 +44,8 @@ import {
 import { KIND_WORDS, NativeSelect } from "./shared";
 
 const KIND_MEANS = {
+  RECIPE:
+    "Made when it is sold, like a plate of food. Each sale uses up the ingredients in its recipe.",
   STOCKED: "Omari counts how many you have.",
   UNTRACKED: "A service, or something you sell without counting it.",
 } as const;

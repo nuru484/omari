@@ -182,6 +182,51 @@ async function readStocktake(
     figures && take.status !== "POSTED"
       ? await liveBooks(tx, businessId, stocktakeId)
       : null;
+  // The recipes in force that use what was counted: an ingredient that
+  // never matches the book points at a recipe that is wrong.
+  const uses = figures
+    ? (
+        await tx.recipeComponent.findMany({
+          select: {
+            variantId: true,
+            version: {
+              select: {
+                number: true,
+                variant: {
+                  select: {
+                    id: true,
+                    name: true,
+                    product: { select: { name: true } },
+                    recipeVersions: {
+                      orderBy: { number: "desc" },
+                      select: { number: true },
+                      take: 1,
+                    },
+                  },
+                },
+              },
+            },
+          },
+          where: {
+            businessId,
+            variantId: { in: take.lines.map((line) => line.variantId) },
+          },
+        })
+      ).filter(
+        (one) =>
+          one.version.number === one.version.variant.recipeVersions[0]?.number,
+      )
+    : [];
+  const usedIn = (variantId: string) =>
+    uses
+      .filter((one) => one.variantId === variantId)
+      .map(({ version: { variant } }) => ({
+        name: variant.name
+          ? `${variant.product.name}, ${variant.name}`
+          : variant.product.name,
+        variantId: variant.id,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
   const lines = take.lines.map((line) => {
     const book = live?.get(line.id)?.book ?? line.book;
     const unitCost = live ? live.get(line.id)?.unit_cost : line.unitCost;
@@ -211,6 +256,9 @@ async function readStocktake(
         : {}),
       id: line.id,
       product: line.variant.product.name,
+      ...(figures && variance !== 0n && usedIn(line.variantId).length > 0
+        ? { usedIn: usedIn(line.variantId) }
+        : {}),
       variant: line.variant.name,
       variantId: line.variantId,
     };

@@ -7,6 +7,8 @@ import {
   zProductChange,
   zProductFilter,
   zProductInput,
+  zRecipeFilter,
+  zRecipeInput,
 } from "@omari/core";
 import express, { Router } from "express";
 import { z } from "zod";
@@ -29,6 +31,7 @@ import {
   setProductImage,
 } from "./image.usecase";
 import { priceHistory, setBranchPrice } from "./prices.usecase";
+import { getRecipe, listRecipes, saveRecipe } from "./recipes.usecase";
 import {
   changeProduct,
   createProduct,
@@ -40,6 +43,7 @@ import {
 const zBusiness = z.strictObject({ businessId: zId });
 const zCategory = z.strictObject({ businessId: zId, categoryId: zId });
 const zProduct = z.strictObject({ businessId: zId, productId: zId });
+const zRecipe = z.strictObject({ businessId: zId, variantId: zId });
 const zImage = z.strictObject({
   businessId: zId,
   file: z.string().regex(/^[0-9A-Za-z]{22}\.webp$/),
@@ -266,6 +270,31 @@ export function catalogueRoutes(): Router {
       const { businessId, ...place } = zBranchPricePath.parse(req.params);
       const { price } = zBranchPrice.parse(req.body);
       res.json(await setBranchPrice(personOf(res), businessId, place, price));
+    },
+  );
+
+  router.get(`${base}/recipes`, VIEW, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    const { after } = zRecipeFilter.parse(req.query);
+    res.json(await listRecipes(personOf(res), businessId, after));
+  });
+  router.get(
+    `${base}/recipes/:variantId`,
+    VIEW,
+    requirePerson,
+    async (req, res) => {
+      const { businessId, variantId } = zRecipe.parse(req.params);
+      res.json(await getRecipe(personOf(res), businessId, variantId));
+    },
+  );
+  router.put(
+    `${base}/recipes/:variantId`,
+    access("recipe.manage"),
+    requirePerson,
+    async (req, res) => {
+      const { businessId, variantId } = zRecipe.parse(req.params);
+      const input = zRecipeInput.parse(req.body);
+      res.json(await saveRecipe(personOf(res), businessId, variantId, input));
     },
   );
 

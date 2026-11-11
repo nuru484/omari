@@ -1,6 +1,6 @@
 "use client";
 
-import { Money, type ProductRow } from "@omari/core";
+import { Money, PRODUCT_KIND_WORDS, type ProductRow } from "@omari/core";
 import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/utils";
@@ -16,10 +16,7 @@ export function priceRange(row: Pick<ProductRow, "priceFrom" | "priceTo">) {
     : `${money(row.priceFrom)} to ${money(row.priceTo)}`;
 }
 
-export const KIND_WORDS = {
-  STOCKED: "Counted in stock",
-  UNTRACKED: "Not counted",
-} as const;
+export const KIND_WORDS = PRODUCT_KIND_WORDS;
 
 /** The platform's own select, dressed as the kit's fields: it opens the phone's picker. */
 export function NativeSelect({
