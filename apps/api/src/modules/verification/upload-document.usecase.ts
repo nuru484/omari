@@ -7,6 +7,8 @@ import {
 } from "@omari/core";
 import { createHash } from "node:crypto";
 
+import type { Tx } from "../../platform/db";
+
 import { logger } from "../../platform/logging";
 import { scan } from "../../platform/scanner";
 import { putPrivate } from "../../platform/storage";
@@ -32,7 +34,16 @@ export async function uploadDocument(
 ): Promise<OnboardingView> {
   const step = stepOfDocument(kind);
   // Before anything is stored: the sender owns this application and may change this step.
-  await assertStepOpen(session, businessId, step);
+  // The limit is asked here as well as where the row is written, so an
+  // upload past it is refused before it takes any room.
+  const refusePastLimit = async (tx: Tx) => {
+    const kept = await tx.verificationDocument.count({
+      where: { businessId, kind },
+    });
+    if (kept >= MAX_UPLOADS_PER_KIND)
+      throw new AppError("RATE_LIMITED", `too many ${kind} uploads`);
+  };
+  await assertStepOpen(session, businessId, step, refusePastLimit);
 
   const type = sniff(bytes);
   if (!type || !accepts(kind, type))
@@ -54,11 +65,7 @@ export async function uploadDocument(
     step,
     "verification.document_uploaded",
     async (tx, actor) => {
-      const kept = await tx.verificationDocument.count({
-        where: { businessId, kind },
-      });
-      if (kept >= MAX_UPLOADS_PER_KIND)
-        throw new AppError("RATE_LIMITED", `too many ${kind} uploads`);
+      await refusePastLimit(tx);
       await tx.verificationDocument.updateMany({
         data: { replacedAt: new Date() },
         where: { businessId, kind, replacedAt: null },

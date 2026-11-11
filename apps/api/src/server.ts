@@ -4,6 +4,7 @@ import { createApp } from "./app";
 import { env } from "./platform/config";
 import { appDb, opsDb } from "./platform/db";
 import { logger, reportError } from "./platform/logging";
+import { closeRateLimits } from "./platform/rate-limit";
 import { mountRoutes } from "./routes";
 
 let stopping = false;
@@ -45,6 +46,7 @@ function stop(signal: string) {
     void Promise.allSettled([
       appDb.$disconnect(),
       opsDb.$disconnect(),
+      closeRateLimits(),
       Sentry.close(2_000),
     ]).then(() => process.exit(error ? 1 : 0));
   });

@@ -30,8 +30,9 @@ interface Credentials {
 /**
  * Checks a password, inside the limits on wrong ones per number and per
  * address. An unknown number and a wrong password fail the same way and
- * take the same time. Every check is recorded, outside any transaction, so
- * a refusal still counts.
+ * take the same time. A try is recorded as wrong before the password is
+ * looked at, one number at a time, so tries that arrive together cannot
+ * all be let through; a right one then takes its record back.
  */
 async function checkPassword({
   password,
@@ -39,33 +40,41 @@ async function checkPassword({
 }: Credentials): Promise<PersonView> {
   const ip = currentContext()?.ip;
   const windowStart = new Date(Date.now() - LOGIN_WINDOW_MS);
-  // A success, or a password reset, clears the wrong tries before it.
-  const lastGood = await appDb.loginAttempt.findFirst({
-    orderBy: { createdAt: "desc" },
-    select: { createdAt: true },
-    where: { createdAt: { gte: windowStart }, phone, succeeded: true },
-  });
-  const failures = {
-    client: 0,
-    ip: ip
-      ? await appDb.loginAttempt.count({
-          where: { createdAt: { gte: windowStart }, ip, succeeded: false },
-        })
-      : 0,
-    phone: await appDb.loginAttempt.count({
-      where: {
-        createdAt: { gt: lastGood?.createdAt ?? windowStart },
-        phone,
-        succeeded: false,
-      },
-    }),
-  };
   const limits = {
     ip: await setting("sign_in.wrong_passwords.address"),
     phone: await setting("sign_in.wrong_passwords.number"),
   };
-  if (overLimit(failures, limits))
-    throw new AppError("RATE_LIMITED", "too many wrong passwords");
+  const tryId = newId();
+  const allowed = await appDb.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${phone}, 1))`;
+    // A success, or a password reset, clears the wrong tries before it.
+    const lastGood = await tx.loginAttempt.findFirst({
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true },
+      where: { createdAt: { gte: windowStart }, phone, succeeded: true },
+    });
+    const failures = {
+      client: 0,
+      ip: ip
+        ? await tx.loginAttempt.count({
+            where: { createdAt: { gte: windowStart }, ip, succeeded: false },
+          })
+        : 0,
+      phone: await tx.loginAttempt.count({
+        where: {
+          createdAt: { gt: lastGood?.createdAt ?? windowStart },
+          phone,
+          succeeded: false,
+        },
+      }),
+    };
+    if (overLimit(failures, limits)) return false;
+    await tx.loginAttempt.create({
+      data: { id: tryId, ip: ip ?? null, phone, succeeded: false },
+    });
+    return true;
+  });
+  if (!allowed) throw new AppError("RATE_LIMITED", "too many wrong passwords");
 
   const person = await appDb.person.findFirst({
     select: {
@@ -78,10 +87,13 @@ async function checkPassword({
   const succeeded = person?.credential
     ? await verifyPassword(password, person.credential.passwordHash)
     : await verifyAgainstNothing(password);
-  await appDb.loginAttempt.create({
-    data: { id: newId(), ip: ip ?? null, phone, succeeded },
-  });
   if (!person || !succeeded) throw new AppError("INVALID_CREDENTIALS");
+  await appDb.$transaction([
+    appDb.loginAttempt.delete({ where: { id: tryId } }),
+    appDb.loginAttempt.create({
+      data: { id: newId(), ip: ip ?? null, phone, succeeded: true },
+    }),
+  ]);
   return { id: person.id, phone: person.phone };
 }
 

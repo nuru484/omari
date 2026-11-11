@@ -21,6 +21,11 @@ export function createApp({ mount, ready }: AppOptions): Express {
   app.disable("x-powered-by");
   app.set("trust proxy", env.TRUST_PROXY);
   app.use(requestContext);
+  // What the API answers is what its type says, never guessed at by a browser.
+  app.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    next();
+  });
   app.get("/health", (_req, res) => {
     res.json({ status: "ok" });
   });

@@ -2,6 +2,7 @@ import type { RequestHandler, Response } from "express";
 
 import { AppError } from "@omari/core";
 
+import { countSessionRequest } from "../../platform/rate-limit";
 import { fromBearer } from "../identity";
 import { deviceByInstallation } from "./infra/device-lookup";
 
@@ -26,6 +27,7 @@ export const requireDevice: RequestHandler = async (req, res, next) => {
   const [scheme, token] = (req.get("authorization") ?? "").split(" ");
   const session = scheme === "Bearer" && token ? await fromBearer(token) : null;
   if (!session?.installationHash) throw new AppError("UNAUTHENTICATED");
+  await countSessionRequest(session.sessionId);
   const device = await deviceByInstallation(
     session.installationHash,
     session.personId,
@@ -66,6 +68,7 @@ export const admitPush: RequestHandler = async (req, res, next) => {
   const [scheme, token] = (req.get("authorization") ?? "").split(" ");
   const session = scheme === "Bearer" && token ? await fromBearer(token) : null;
   if (!session?.installationHash) throw new AppError("UNAUTHENTICATED");
+  await countSessionRequest(session.sessionId);
   const device = await deviceByInstallation(
     session.installationHash,
     session.personId,

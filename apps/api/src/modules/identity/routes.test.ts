@@ -15,6 +15,7 @@ import {
   verifyAccessToken,
 } from "../../platform/auth";
 import { appDb, opsDb } from "../../platform/db";
+import { SETTINGS } from "../../platform/settings";
 import { sentSms } from "../../platform/sms";
 import { mountRoutes } from "../../routes";
 import { personOf, requirePerson, requireStepUp } from "./index";
@@ -528,6 +529,39 @@ describe("POST /v1/auth/sign-in", () => {
       .expect(200);
   });
 
+  it("lets no more than five wrong passwords through when they arrive together", async () => {
+    const owner = await account();
+    const answers = await Promise.all(
+      Array.from({ length: 12 }, () =>
+        visitor().post("/auth/sign-in", {
+          installationId: owner.installationId,
+          password: "wrong-password-1",
+          phone: owner.phone,
+        }),
+      ),
+    );
+
+    expect(answers.filter(({ status }) => status === 401)).toHaveLength(5);
+    expect(answers.filter(({ status }) => status === 429)).toHaveLength(7);
+  });
+
+  it("does not count a right password against the address", async () => {
+    const owner = await account();
+    await owner.visitor
+      .post("/auth/sign-in", {
+        installationId: owner.installationId,
+        password: PASSWORD,
+        phone: owner.phone,
+      })
+      .expect(200);
+
+    expect(
+      await ownerDb.loginAttempt.count({
+        where: { phone: owner.phone, succeeded: false },
+      }),
+    ).toBe(0);
+  });
+
   it("pauses an address after thirty wrong passwords across numbers", async () => {
     const who = visitor();
     await ownerDb.loginAttempt.createMany({
@@ -547,6 +581,28 @@ describe("POST /v1/auth/sign-in", () => {
         phone: owner.phone,
       })
       .expect(429);
+  });
+});
+
+describe("one session's requests", () => {
+  it("are stopped past the limit in a minute, and another session's are not", async () => {
+    const [busy, quiet] = [await account(), await account()];
+    const me = (who: Account) =>
+      who.visitor.get("/auth/me", bearer(who.session.accessToken));
+    const limit = SETTINGS["limits.requests_per_minute.session"].default;
+    // The count starts again each minute: a burst is not sent across the turn of one.
+    const left = 60_000 - (Date.now() % 60_000);
+    if (left < 5_000) await new Promise((done) => setTimeout(done, left + 50));
+
+    const answers = [];
+    for (let sent = 0; sent < limit + 20; sent += 62)
+      answers.push(
+        ...(await Promise.all(Array.from({ length: 62 }, () => me(busy)))),
+      );
+
+    expect(answers.filter(({ status }) => status === 200)).toHaveLength(limit);
+    expect(answers.filter(({ status }) => status === 429)).toHaveLength(20);
+    await me(quiet).expect(200);
   });
 });
 

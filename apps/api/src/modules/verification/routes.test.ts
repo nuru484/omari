@@ -7,6 +7,8 @@ import {
   type OnboardingView,
 } from "@omari/core";
 import { randomBytes } from "node:crypto";
+import { readdir } from "node:fs/promises";
+import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { ownerDb } from "../../../test/db";
@@ -445,6 +447,13 @@ describe("PUT /v1/businesses/:id/onboarding/documents/:kind", () => {
     });
 
     await who.as.upload(`${who.path}/documents/SELFIE`, jpeg()).expect(429);
+    // Refused before anything is stored: a refused upload fills no disk.
+    const folder = join(
+      process.env.STORAGE_DIR ?? "",
+      who.businessId,
+      "verification",
+    );
+    expect(await readdir(folder).catch(() => [])).toEqual([]);
   });
 });
 

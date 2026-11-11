@@ -277,6 +277,34 @@ describe("console sign-in", () => {
       .expect(200);
   });
 
+  it("lets no more than five wrong codes through when they arrive together", async () => {
+    const operator = await signedInOperator(app);
+    const answers = await Promise.all(
+      Array.from({ length: 12 }, () =>
+        consoleCaller(app).post("/auth/sign-in", {
+          code: "000000",
+          email: operator.email,
+          password: OPERATOR_PASSWORD,
+        }),
+      ),
+    );
+
+    expect(answers.filter(({ status }) => status === 422)).toHaveLength(5);
+    expect(answers.filter(({ status }) => status === 429)).toHaveLength(7);
+  });
+
+  it("does not count asking which step comes next as a wrong try", async () => {
+    const operator = await signedInOperator(app);
+    const anyone = consoleCaller(app);
+    const credentials = { email: operator.email, password: OPERATOR_PASSWORD };
+    for (let asks = 0; asks < 6; asks++)
+      await anyone.post("/auth/sign-in", credentials).expect(200);
+
+    await anyone
+      .post("/auth/sign-in", { ...credentials, code: operator.code(1) })
+      .expect(200);
+  });
+
   it("lets a new operator choose a password once, within the link's life, and of twelve characters", async () => {
     const invited = await invitedOperator();
     const expired = await invitedOperator();

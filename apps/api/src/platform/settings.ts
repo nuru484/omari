@@ -22,6 +22,20 @@ export const SETTINGS = {
     max: 30,
     min: 1,
   },
+  "limits.open_writes_per_minute.address": {
+    default: 120,
+    description:
+      "Requests one internet address may send in a minute to sign-in, its codes and the payment pages. Many phones can share one address on a mobile network: raise it if honest people are being stopped.",
+    max: 100_000,
+    min: 20,
+  },
+  "limits.requests_per_minute.session": {
+    default: 600,
+    description:
+      "Requests one signed-in phone or browser may send in a minute. A phone at a busy counter sends a few dozen.",
+    max: 100_000,
+    min: 60,
+  },
   "otp.sends_per_hour.address": {
     default: 30,
     description:

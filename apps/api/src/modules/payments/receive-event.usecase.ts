@@ -30,6 +30,9 @@ export async function receiveEvent(
   return receiveFrom(provider, rawBody, headers);
 }
 
+/** How much of an event nobody signed is kept. */
+const FORGED_KEPT = 2000;
+
 async function receiveFrom(
   provider: CollectionProvider,
   rawBody: Buffer,
@@ -46,7 +49,11 @@ async function receiveFrom(
         id,
         kind: event?.kind ?? null,
         provider: provider.key,
-        rawBody: rawBody.toString("utf8"),
+        // Anyone can post here: what was not signed is kept as evidence,
+        // not in full, so the table cannot be filled 100 kB at a time.
+        rawBody: valid
+          ? rawBody.toString("utf8")
+          : rawBody.toString("utf8").slice(0, FORGED_KEPT),
         reference: event?.reference ?? null,
         signatureValid: valid,
       },

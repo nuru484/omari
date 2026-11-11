@@ -88,9 +88,12 @@ export function alert(
 
 const REQUEST_ID = /^[\w.-]{8,80}$/;
 
-// Pay and receipt tokens travel in paths; a log line never carries one.
-const loggablePath = (url: string) =>
-  (url.split("?")[0] ?? "").replace(/\/[0-9A-Za-z]{20,}(?=\/|$)/g, "/:token");
+// Pay and receipt tokens travel in paths, and so does the secret the SMS
+// providers report to, whatever it is made of; a log line never carries one.
+export const loggablePath = (url: string) =>
+  (url.split("?")[0] ?? "")
+    .replace(/(\/webhooks\/sms\/[^/]+\/).+/, "$1:secret")
+    .replace(/\/[0-9A-Za-z]{20,}(?=\/|$)/g, "/:token");
 
 /** Gives each request an id, binds it for the request's lifetime and logs the outcome. */
 export const requestContext: RequestHandler = (req, res, next) => {

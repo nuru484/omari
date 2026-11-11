@@ -24,10 +24,12 @@ import { ussdRoutes } from "./modules/ussd";
 import { verificationRoutes } from "./modules/verification";
 import { assertRoutesDeclared } from "./platform/access";
 import { env } from "./platform/config";
+import { limitOpenWrites } from "./platform/rate-limit";
 
 /** Every route the API serves, under /v1 (design 3.8). */
 export function mountRoutes(app: Express): void {
   const v1 = Router();
+  v1.use(limitOpenWrites);
   v1.use(releaseRoutes({ minimumAppVersion: env.MIN_APP_VERSION }));
   v1.use(identityRoutes());
   v1.use(businessRoutes());

@@ -32,6 +32,17 @@ function recoveryCode(): string {
   );
 }
 
+/** Pauses an operator whose tries are all spent, and gives them back for after. */
+const pause = (operatorId: string) =>
+  opsDb.operator.updateMany({
+    data: { failedSignIns: 0, lockedUntil: new Date(Date.now() + LOCK_MS) },
+    where: {
+      failedSignIns: { gte: SIGN_IN_TRIES },
+      id: operatorId,
+      OR: [{ lockedUntil: null }, { lockedUntil: { lte: new Date() } }],
+    },
+  });
+
 /** What a sign-in sets as its cookie, beside what the page is told. */
 export interface ConsoleSignedIn extends ConsoleSession {
   sessionToken: string;
@@ -56,20 +67,27 @@ export async function consoleSignIn(input: {
     include: { role: true },
     where: { email: input.email },
   });
-  if (operator?.lockedUntil && operator.lockedUntil > new Date())
-    throw new AppError("RATE_LIMITED", "operator is locked");
-
-  /** Counts a wrong try, and pauses the operator on the fifth. */
-  const failed = async (code: "INVALID_CREDENTIALS" | "OTP_INVALID") => {
-    if (operator) {
-      const locks = operator.failedSignIns + 1 >= SIGN_IN_TRIES;
-      await opsDb.operator.update({
-        data: locks
-          ? { failedSignIns: 0, lockedUntil: new Date(Date.now() + LOCK_MS) }
-          : { failedSignIns: { increment: 1 } },
-        where: { id: operator.id },
-      });
+  // A try is spent before anything is compared, one at a time, so tries
+  // that arrive together cannot all be let through.
+  if (operator) {
+    const open = {
+      id: operator.id,
+      OR: [{ lockedUntil: null }, { lockedUntil: { lte: new Date() } }],
+    };
+    const spent = await opsDb.operator.updateMany({
+      data: { failedSignIns: { increment: 1 } },
+      where: { ...open, failedSignIns: { lt: SIGN_IN_TRIES } },
+    });
+    if (spent.count === 0) {
+      // Tries left spent by requests that never finished still pause.
+      await pause(operator.id);
+      throw new AppError("RATE_LIMITED", "operator is locked");
     }
+  }
+
+  /** Leaves the try spent, and pauses the operator once the fifth is. */
+  const failed = async (code: "INVALID_CREDENTIALS" | "OTP_INVALID") => {
+    if (operator) await pause(operator.id);
     return new AppError(code);
   };
 
@@ -84,6 +102,11 @@ export async function consoleSignIn(input: {
     ? openField(operator.totpSecretEnc, operator.id)
     : null;
   if (input.code === undefined) {
+    // The password was right and no code was tried: the try comes back.
+    await opsDb.operator.updateMany({
+      data: { failedSignIns: { decrement: 1 } },
+      where: { failedSignIns: { gt: 0 }, id: operator.id },
+    });
     if (enrolled) return { step: "TOTP" };
     if (!secret) {
       secret = newTotpSecret();

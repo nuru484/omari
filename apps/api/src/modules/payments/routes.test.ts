@@ -339,6 +339,20 @@ describe("POST /v1/webhooks/memory", () => {
     expect(kept).toBe(2);
   });
 
+  it("keeps only the start of a forged event, however much was sent", async () => {
+    const padding = "x".repeat(50_000);
+    const body = JSON.stringify({ padding, reference: `forged_${newId()}` });
+
+    await deliver({ body, signature: "0".repeat(64) }).expect(401);
+
+    const kept = await opsDb.providerEvent.findFirstOrThrow({
+      orderBy: { receivedAt: "desc" },
+      where: { signatureValid: false },
+    });
+    expect(body.startsWith(kept.rawBody)).toBe(true);
+    expect(kept.rawBody.length).toBe(2000);
+  });
+
   it("completes once when two different events for one payment arrive together (INV-5)", async () => {
     const { attempt, sale, shop } = await payingShop();
     const event = () =>

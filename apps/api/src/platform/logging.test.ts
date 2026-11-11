@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { scrub, scrubEvent, serializeError } from "./logging";
+import { loggablePath, scrub, scrubEvent, serializeError } from "./logging";
 
 /*
  * Logs and error reports carry no phone numbers, Ghana Card numbers or
@@ -42,5 +42,19 @@ describe("what is logged", () => {
       message: `sent to ${PHONE}`,
     });
     expect(leaked(JSON.stringify(event))).toEqual([]);
+  });
+});
+
+describe("loggablePath", () => {
+  it("leaves out pay tokens and the SMS report secret, whatever it is made of", () => {
+    expect(loggablePath("/v1/pay/0123456789abcdefABCDEF/attempts?x=1")).toBe(
+      "/v1/pay/:token/attempts",
+    );
+    expect(
+      loggablePath("/v1/webhooks/sms/frog/k3+Zq/a-b_c=secret-of-any-shape"),
+    ).toBe("/v1/webhooks/sms/frog/:secret");
+    expect(loggablePath("/v1/webhooks/sms/arkesel/short")).toBe(
+      "/v1/webhooks/sms/arkesel/:secret",
+    );
   });
 });

@@ -10,6 +10,7 @@ import {
   verifyAccessToken,
 } from "../../platform/auth";
 import { appDb } from "../../platform/db";
+import { countSessionRequest } from "../../platform/rate-limit";
 import { isSteppedUp } from "./domain/policy";
 
 export const SESSION_COOKIE = "omari_session";
@@ -121,6 +122,7 @@ export const requirePerson: RequestHandler = async (req, res, next) => {
       ? await fromBearer(token)
       : await fromCookie(req);
   if (!session) throw new AppError("UNAUTHENTICATED");
+  await countSessionRequest(session.sessionId);
   res.locals.person = session;
   next();
 };

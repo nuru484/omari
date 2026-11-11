@@ -11,6 +11,7 @@ import type { ChargeResult } from "./domain/provider";
 
 import { isUniqueViolation, opsDb, withTenant } from "../../platform/db";
 import { currentContext, reportError } from "../../platform/logging";
+import { type Claim, claim } from "../../platform/rate-limit";
 import { setting } from "../../platform/settings";
 import { readBusiness } from "../businesses";
 import { planOf, refuseWhileSuspended } from "../plans";
@@ -92,6 +93,36 @@ export async function guardPrompts(
 }
 
 /**
+ * Takes this prompt's place among those one number, and one address, may
+ * be sent in ten minutes. `guardPrompts` reads its counts and then acts,
+ * so tries sent all at once would each see room; a place is taken in one
+ * step, so only as many as the limit get through.
+ */
+async function claimPrompt(msisdn: string, ip: null | string) {
+  const held: Claim[] = [];
+  for (const [key, limit] of [
+    [`prompt:number:${msisdn}`, "pay.prompts_per_10_minutes.number"],
+    ...(ip
+      ? ([
+          [`prompt:address:${ip}`, "pay.prompts_per_10_minutes.address"],
+        ] as const)
+      : []),
+  ] as const) {
+    const place = await claim(key, await setting(limit), 600);
+    if (!place) {
+      for (const taken of held) await taken.release();
+      throw new AppError("PAYMENT_RATE_LIMITED", key.split(":")[1]);
+    }
+    held.push(place);
+  }
+  return {
+    release: async () => {
+      for (const taken of held) await taken.release();
+    },
+  };
+}
+
+/**
  * Starts one payment for a sale (design 7.11). The attempt is committed
  * first, so there is a record before any money can move. The provider is
  * called outside the transaction, and its answer recorded: accepted is
@@ -116,6 +147,7 @@ export async function startAttempt(
     "platformChargeId" in target ? target.platformChargeId : null;
   const ip = currentContext()?.ip ?? null;
   await guardPrompts(saleId, payer.msisdn, ip, repaymentId, platformChargeId);
+  const places = await claimPrompt(payer.msisdn, ip);
 
   const attempt = await withTenant(businessId, async (tx) => {
     // INV-15: a business suspended after the sale was made takes no payment.
@@ -190,7 +222,9 @@ export async function startAttempt(
       },
     });
     return { ...created, id };
-  }).catch((error: unknown) => {
+  }).catch(async (error: unknown) => {
+    // No attempt was made, so no prompt goes out: the places come back.
+    await places.release();
     // Two submits at once: the index lets one attempt live (INV-6).
     if (isUniqueViolation(error)) throw new AppError("ATTEMPT_IN_PROGRESS");
     throw error;

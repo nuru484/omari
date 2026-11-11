@@ -318,6 +318,31 @@ describe("what a sticker on a wall may not do", () => {
   });
 });
 
+describe("a burst sent all at once", () => {
+  it("sends one number no more prompts than the limit, across shops", async () => {
+    const shops = await Promise.all(
+      Array.from({ length: 4 }, () => createDemoShop(opsDb)),
+    );
+    const tokens = await Promise.all(
+      shops.map(async (shop) => tokenOf(await codeOf(shop))),
+    );
+    const msisdn = payer();
+
+    const answers = await Promise.all(
+      [...tokens, ...tokens].map((token) =>
+        pay(token, { amount: "500", msisdn }),
+      ),
+    );
+
+    expect(answers.filter(({ status }) => status === 201)).toHaveLength(3);
+    expect(
+      await opsDb.paymentAttempt.count({
+        where: { payerMsisdn: `+233${msisdn.slice(1)}` },
+      }),
+    ).toBe(3);
+  });
+});
+
 describe("a payment dialled on USSD", () => {
   it("leaves a USSD tender, confirmed by the provider, and shows as one to staff", async () => {
     const shop = await createDemoShop(opsDb);

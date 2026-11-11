@@ -90,10 +90,13 @@ export const assertStepOpen = (
   session: Session,
   businessId: string,
   step: OnboardingStep,
+  /** Anything else that must hold before the work outside a transaction starts. */
+  also?: (tx: Tx) => Promise<void>,
 ): Promise<void> =>
-  withActor(session, businessId, "business.onboard", (tx) =>
-    requireOpen(tx, businessId, step),
-  );
+  withActor(session, businessId, "business.onboard", async (tx) => {
+    await requireOpen(tx, businessId, step);
+    await also?.(tx);
+  });
 
 /**
  * Runs one step of the application as its owner: the step must be open to
