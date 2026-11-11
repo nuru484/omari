@@ -1,0 +1,318 @@
+"use client";
+
+import {
+  can,
+  type MembershipView,
+  newId,
+  type SmsCreditEntryView,
+  smsCreditMoved,
+  smsCreditWord,
+  type SmsPackView,
+  zSenderName,
+} from "@omari/core";
+import { type SubmitEvent, useId, useState } from "react";
+
+import {
+  ChangeError,
+  ListState,
+  Pager,
+  when,
+} from "@/components/business/shared";
+import { money } from "@/components/catalogue/shared";
+import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import {
+  useBuySmsCreditsMutation,
+  useRequestSenderIdMutation,
+  useSenderIdQuery,
+  useSmsCreditsQuery,
+} from "@/redux/messages-api";
+
+const count = (credits: number | string) =>
+  Number(credits).toLocaleString("en-GH");
+const credits = (n: number | string) =>
+  `${count(n)} ${Number(n) === 1 ? "credit" : "credits"}`;
+
+/** What an entry did to what the business can use. */
+const moved = (entry: SmsCreditEntryView) =>
+  `${count(entry.credits)} ${smsCreditMoved(entry.type)}`;
+
+/**
+ * A pack and its Buy button. The purchase's id is made once for the page,
+ * so pressing twice starts one purchase; it is paid on Omari's payment
+ * page, by mobile money, and the credits arrive when the payment does.
+ */
+function Pack({
+  businessId,
+  buys,
+  pack,
+}: {
+  businessId: string;
+  buys: boolean;
+  pack: SmsPackView;
+}) {
+  const [purchaseId] = useState(newId);
+  const [buy, state] = useBuySmsCreditsMutation();
+  const [leaving, setLeaving] = useState(false);
+  return (
+    <li className="flex flex-col gap-3 rounded-control border bg-card p-4">
+      <div className="grid gap-0.5">
+        <p className="type-body font-semibold [overflow-wrap:anywhere]">
+          {pack.name}
+        </p>
+        <p className="type-body">
+          {credits(pack.credits)} for {money(pack.price)}
+        </p>
+      </div>
+      <ChangeError error={state.error} />
+      {buys ? (
+        <Button
+          className="mt-auto sm:self-start"
+          disabled={state.isLoading || leaving}
+          onClick={() => {
+            void buy({ businessId, id: purchaseId, packId: pack.id }).then(
+              (result) => {
+                if (!result.data) return;
+                setLeaving(true);
+                window.location.assign(result.data.payPath);
+              },
+            );
+          }}
+        >
+          {state.isLoading || leaving ? "Opening the payment page" : "Buy"}
+        </Button>
+      ) : null}
+    </li>
+  );
+}
+
+function Credits({ me }: { me: MembershipView }) {
+  const { businessId } = me;
+  const [after, setAfter] = useState<string>();
+  const found = useSmsCreditsQuery({
+    businessId,
+    ...(after ? { after } : {}),
+  });
+  const view = found.data;
+  const buys = me.status === "APPROVED" && can(me.role, "sms_credits.buy");
+  return (
+    <section className="grid gap-4 sm:max-w-3xl">
+      <div className="grid gap-1">
+        <h2 className="type-section-title">SMS credits</h2>
+        <p className="type-help max-w-prose">
+          One credit sends one part of one text message. A short message is one
+          part; a long one is two or more. Credits are bought here, by mobile
+          money, and cannot be turned back into money.
+        </p>
+      </div>
+      <ListState
+        error={found.error}
+        loading={found.isLoading}
+        onRetry={() => void found.refetch()}
+      />
+      {view ? (
+        <>
+          <div className="grid gap-0.5">
+            <p className="text-3xl font-semibold tabular-nums">
+              {count(view.available)}
+            </p>
+            <p className="type-body">
+              {Number(view.available) === 1 ? "credit" : "credits"} you can use
+              now
+            </p>
+            {view.held === "0" ? null : (
+              <p className="type-help">
+                {credits(view.held)} more set aside for messages that are being
+                sent.
+              </p>
+            )}
+          </div>
+          <div className="grid gap-2">
+            <h3 className="type-body font-semibold">Buy credits</h3>
+            {view.packs.length === 0 ? (
+              <p className="type-help">Nothing is on sale at the moment.</p>
+            ) : (
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {view.packs.map((pack) => (
+                  <Pack
+                    key={pack.id}
+                    businessId={businessId}
+                    buys={buys}
+                    pack={pack}
+                  />
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="grid gap-2">
+            <h3 className="type-body font-semibold">What happened to them</h3>
+            {view.entries.length === 0 ? (
+              <p className="type-help">
+                {after ? "Nothing older." : "Nothing yet."}
+              </p>
+            ) : (
+              <ul className="grid gap-3">
+                {view.entries.map((entry) => (
+                  <li
+                    key={entry.id}
+                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b pb-3"
+                  >
+                    <div className="grid min-w-0 gap-0.5">
+                      <p className="type-body font-semibold">
+                        {smsCreditWord(entry.type)}
+                      </p>
+                      <p className="type-help">
+                        {when(entry.at)}. {count(entry.availableAfter)} left to
+                        use.
+                      </p>
+                      {entry.note ? (
+                        <p className="type-help [overflow-wrap:anywhere]">
+                          {entry.note}
+                        </p>
+                      ) : null}
+                    </div>
+                    <span className="type-body flex-none font-semibold tabular-nums">
+                      {moved(entry)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Pager
+              after={after}
+              busy={found.isFetching}
+              next={view.next}
+              onPage={setAfter}
+              words={{ first: "Newest first", more: "Older" }}
+            />
+          </div>
+        </>
+      ) : null}
+    </section>
+  );
+}
+
+/** The name the business's messages come from, and asking for its own. */
+function SenderName({ me }: { me: MembershipView }) {
+  const id = useId();
+  const { businessId } = me;
+  const found = useSenderIdQuery(businessId);
+  const [ask, state] = useRequestSenderIdMutation();
+  const [typed, setTyped] = useState("");
+  const [problem, setProblem] = useState<string>();
+  const view = found.data;
+  const waiting = view?.request?.status === "REQUESTED";
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const name = zSenderName.safeParse(typed);
+    if (!name.success) {
+      setProblem("Use 3 to 11 letters, digits or spaces, and not only digits.");
+      return;
+    }
+    setProblem(undefined);
+    void ask({ businessId, name: name.data }).then((result) => {
+      if (!result.error) setTyped("");
+    });
+  };
+  return (
+    <section className="grid gap-4 sm:max-w-3xl">
+      <div className="grid gap-1">
+        <h2 className="type-section-title">Sender name</h2>
+        <p className="type-help max-w-prose">
+          The name your customers see a text message come from. Until you have
+          your own, your messages come from Omari&apos;s shared name.
+        </p>
+      </div>
+      <ListState
+        error={found.error}
+        loading={found.isLoading}
+        onRetry={() => void found.refetch()}
+      />
+      {view ? (
+        <>
+          <p className="type-body">
+            Your messages come from{" "}
+            <span className="type-identifier font-semibold">
+              {view.inUse ?? view.shared}
+            </span>
+            {view.inUse ? "." : ", the shared name."}
+          </p>
+          {view.request ? (
+            <div className="grid gap-0.5 rounded-control border bg-card p-4">
+              <p className="type-body font-semibold">
+                {waiting
+                  ? `You asked for ${view.request.name}`
+                  : `${view.request.name} was refused`}
+              </p>
+              <p className="type-help [overflow-wrap:anywhere]">
+                {waiting
+                  ? `Asked on ${when(view.request.at)}. Omari registers it with the networks first, which can take some days. Your messages keep going out in the meantime.`
+                  : (view.request.reason ?? "No reason was given.")}
+              </p>
+            </div>
+          ) : null}
+          {waiting || me.status !== "APPROVED" ? null : (
+            <form onSubmit={submit} noValidate className="grid gap-4">
+              <ChangeError error={state.error} />
+              <Field {...(problem ? { "data-invalid": true } : {})}>
+                <FieldLabel htmlFor={`${id}-name`}>
+                  {view.inUse
+                    ? "Ask for another name"
+                    : "Ask for your own name"}
+                </FieldLabel>
+                <Input
+                  id={`${id}-name`}
+                  value={typed}
+                  maxLength={11}
+                  autoComplete="off"
+                  autoCapitalize="words"
+                  className="sm:max-w-xs"
+                  aria-invalid={problem ? true : undefined}
+                  aria-describedby={`${id}-help`}
+                  onChange={(event) => {
+                    setTyped(event.target.value);
+                  }}
+                />
+                {problem ? <FieldError>{problem}</FieldError> : null}
+                <FieldDescription id={`${id}-help`}>
+                  At most 11 letters, digits or spaces, such as a short form of
+                  your shop&apos;s name.
+                </FieldDescription>
+              </Field>
+              <Button
+                type="submit"
+                className="sm:justify-self-start"
+                disabled={state.isLoading}
+              >
+                {state.isLoading ? "Asking" : "Ask for this name"}
+              </Button>
+            </form>
+          )}
+        </>
+      ) : null}
+    </section>
+  );
+}
+
+/**
+ * Messages to customers (design 7.20, 7.21): the credits that pay for
+ * them and the name they come from.
+ *
+ * ponytail: messages to many customers at once join this page with build
+ * plan 6.7.
+ */
+export function Messages({ me }: { me: MembershipView }) {
+  return (
+    <div className="grid gap-8">
+      <h1 className="type-page-title">Messages</h1>
+      <Credits me={me} />
+      <SenderName me={me} />
+    </div>
+  );
+}

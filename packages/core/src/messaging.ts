@@ -101,6 +101,16 @@ const CREDIT_WORDS: Record<SmsCreditEntryType, string> = {
 export const smsCreditWord = (type: SmsCreditEntryType): string =>
   CREDIT_WORDS[type];
 
+/** What an entry did with its credits, after the count: "50 used". */
+export const smsCreditMoved = (type: SmsCreditEntryType): string =>
+  type === "CONSUME"
+    ? "used"
+    : type === "HOLD"
+      ? "set aside"
+      : type === "RELEASE"
+        ? "freed"
+        : "added";
+
 /** One line of a business's SMS credit ledger. */
 export interface SmsCreditEntryView {
   at: string;

@@ -403,6 +403,39 @@ describe("while mobile money is paused across Omari", () => {
   });
 });
 
+describe("a business paying Omari for SMS credits", () => {
+  const purchase = (state: PayView["state"]) =>
+    view(state, {
+      amount: "5000",
+      business: "Omari",
+      items: [{ count: "1000", lineTotal: "5000", name: "1,000 SMS credits" }],
+      number: "P-000123",
+      purpose: "PLATFORM",
+      saleTotal: "5000",
+    });
+
+  it("asks for the wallet and nothing about messages, and says what is bought", () => {
+    const html = payPage(TOKEN, purchase("PAYABLE"));
+    const page = dom(html);
+    expect(page.querySelector("h1")?.textContent).toBe("Omari");
+    expect(page.querySelector("input[name=optIn]")).toBeNull();
+    expect(page.querySelector("input[name=msisdn]")).not.toBeNull();
+    expect(text(html)).toContain("1,000 SMS credits");
+    expect(text(html)).toContain("Purchase P-000123");
+    // It is not a shop being vouched for.
+    expect(text(html)).not.toContain("Verified business");
+  });
+
+  it("says the credits were added once it is paid, and what to do when it lapsed", () => {
+    expect(text(payPage(TOKEN, purchase("PAID")))).toContain(
+      "Your SMS credits have been added.",
+    );
+    expect(text(payPage(TOKEN, purchase("EXPIRED")))).toContain(
+      "This purchase has expired",
+    );
+  });
+});
+
 describe("a customer's stop page", () => {
   const stop = (change: object = {}) =>
     stopPage(TOKEN, {

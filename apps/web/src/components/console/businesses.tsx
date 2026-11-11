@@ -30,6 +30,7 @@ import {
   useBusinessProfileQuery,
   useConfirmOwnerChangeMutation,
   useConsoleBusinessesQuery,
+  useConsoleMeQuery,
   useOpenRecordMutation,
   useSetSuspendedMutation,
 } from "@/redux/console-api";
@@ -42,6 +43,7 @@ import {
   statusWord,
   when,
 } from "./shared";
+import { GrantSmsCredits } from "./sms-packs";
 
 /** UI-SPEC 4.1 item 49: every business, by status and by a search of name or merchant code. */
 export function BusinessList() {
@@ -271,7 +273,7 @@ function Record({ record }: { record: BusinessRecord }) {
   );
 }
 
-type Action = "confirm" | "open" | "reinstate" | "suspend";
+type Action = "confirm" | "credits" | "open" | "reinstate" | "suspend";
 
 /**
  * UI-SPEC 4.1 items 50 to 52: a business's profile, read-only. The parts
@@ -284,6 +286,9 @@ export function BusinessRecordPage() {
   const [openRecord, opened] = useOpenRecordMutation();
   const [setSuspended] = useSetSuspendedMutation();
   const [confirmOwnerChange] = useConfirmOwnerChangeMutation();
+  const me = useConsoleMeQuery();
+  const givesCredits =
+    me.data?.operator.permissions.includes("plan.manage") ?? false;
   const [action, setAction] = useState<Action | null>(null);
   const close = () => {
     setAction(null);
@@ -366,6 +371,16 @@ export function BusinessRecordPage() {
             Reinstate
           </Button>
         ) : null}
+        {givesCredits && business.status === "APPROVED" ? (
+          <Button
+            variant="outline"
+            onClick={() => {
+              setAction("credits");
+            }}
+          >
+            Give SMS credits
+          </Button>
+        ) : null}
         {business.ownerChangePending ? (
           <Button
             variant="outline"
@@ -414,6 +429,13 @@ export function BusinessRecordPage() {
         >
           You are about to see this business's staff, phones and payout wallet.
         </ReasonDialog>
+      ) : null}
+      {action === "credits" ? (
+        <GrantSmsCredits
+          businessId={businessId}
+          businessName={business.name}
+          onClose={close}
+        />
       ) : null}
       {action === "suspend" ? (
         <ReasonDialog

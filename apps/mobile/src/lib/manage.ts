@@ -19,6 +19,7 @@ import type {
   PayoutsPending,
   PayoutView,
   RepaymentView,
+  SmsCreditsView,
   StaffView,
   WalletView,
 } from "@omari/core";
@@ -255,6 +256,11 @@ export function createManage(session: Pick<Session, "request">) {
       (await get(
         at(businessId, `/customers/${customerId}/credit`),
       )) as CreditAccount,
+    /** SMS credits: what can be used, and what happened to them, newest first. */
+    smsCredits: async (businessId: string, after?: string) =>
+      (await get(
+        at(businessId, `/sms-credits${after ? `?after=${after}` : ""}`),
+      )) as SmsCreditsView,
     /** Who owes, the largest first, with how long each has been owing. */
     creditBook: async (businessId: string) =>
       (await get(at(businessId, "/customers/credit-book"))) as CreditBook,

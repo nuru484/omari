@@ -128,7 +128,7 @@ export async function completeCharge(
     actorId: charge.createdBy,
     businessId: charge.businessId,
     credits: BigInt(charge.credits ?? 0),
-    note: `Bought, ${charge.number}`,
+    note: `Purchase ${charge.number}`,
     reference: charge.id,
   });
   return true;

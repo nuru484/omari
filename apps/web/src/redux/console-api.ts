@@ -19,6 +19,7 @@ import type {
   ReconciliationRunView,
   WalletCaseView,
   SenderIdQueueRow,
+  SmsPackRow,
   WalletQueueRow,
 } from "@omari/core";
 
@@ -173,6 +174,7 @@ const query = (values: Record<string, string | undefined>) => {
 const tagged = apiSlice.enhanceEndpoints({
   addTagTypes: [
     "SenderIds",
+    "SmsPacks",
     "Wallets",
     "Exceptions",
     "Reconciliation",
@@ -476,6 +478,35 @@ export const consoleApi = tagged.injectEndpoints({
       query: ({ businessId, id, ...body }) =>
         post(`/console/sender-ids/${businessId}/${id}/decision`, body),
     }),
+    grantSmsCredits: build.mutation<
+      null,
+      { businessId: string; credits: number; reason: string }
+    >({
+      query: ({ businessId, ...body }) =>
+        post(`/console/businesses/${businessId}/sms-credits`, body),
+    }),
+    saveSmsPack: build.mutation<
+      { id: string },
+      {
+        active: boolean;
+        credits: number;
+        id?: string;
+        name: string;
+        position: number;
+        /** Pesewas. */
+        price: string;
+      }
+    >({
+      invalidatesTags: ["SmsPacks"],
+      query: ({ id, ...body }) =>
+        id
+          ? { body, method: "PUT", url: `/console/sms-packs/${id}` }
+          : post("/console/sms-packs", body),
+    }),
+    smsPacks: build.query<{ packs: SmsPackRow[] }, void>({
+      providesTags: ["SmsPacks"],
+      query: () => "/console/sms-packs",
+    }),
     senderIdQueue: build.query<
       { more: boolean; queue: SenderIdQueueRow[] },
       void
@@ -511,6 +542,9 @@ export const {
   useWalletCaseQuery,
   useDecideSenderIdMutation,
   useSenderIdQueueQuery,
+  useGrantSmsCreditsMutation,
+  useSaveSmsPackMutation,
+  useSmsPacksQuery,
   useWalletQueueQuery,
   useAddCheckMutation,
   useAuditQuery,

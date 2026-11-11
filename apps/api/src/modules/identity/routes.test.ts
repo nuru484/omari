@@ -6,6 +6,7 @@ import request from "supertest";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { ownerDb } from "../../../test/db";
+import { freshPhone } from "../../../test/person";
 import { createApp } from "../../app";
 import {
   AUDIENCES,
@@ -91,11 +92,13 @@ interface Account {
 /** A person signed up on one phone. */
 async function account(): Promise<Account> {
   const who = visitor();
-  const phone = newPhone();
   const installationId = randomUUID();
-  await who
-    .post("/auth/otp", { installationId, phone, purpose: "SIGN_UP" })
-    .expect(202);
+  // The database is never emptied: a number that is somebody's already is drawn again.
+  const phone = await freshPhone((number) =>
+    who
+      .post("/auth/otp", { installationId, phone: number, purpose: "SIGN_UP" })
+      .expect(202),
+  );
   const response = await who
     .post("/auth/sign-up", {
       code: lastCode(phone),

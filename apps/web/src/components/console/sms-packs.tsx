@@ -1,0 +1,390 @@
+"use client";
+
+import { Money, type SmsPackRow } from "@omari/core";
+import { type SubmitEvent, useId, useState } from "react";
+
+import { ChangeError, ListState } from "@/components/business/shared";
+import { money } from "@/components/catalogue/shared";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  useGrantSmsCreditsMutation,
+  useSaveSmsPackMutation,
+  useSmsPacksQuery,
+} from "@/redux/console-api";
+
+const count = (n: number) => n.toLocaleString("en-GH");
+
+/** A whole number from 1 to a million as typed, or null. */
+const typedCount = (text: string): null | number => {
+  const tidy = text.trim().replaceAll(",", "");
+  if (!/^[0-9]{1,7}$/.test(tidy)) return null;
+  const n = Number(tidy);
+  return n >= 1 && n <= 1_000_000 ? n : null;
+};
+
+/** Adds a pack, or changes one. */
+function PackForm({
+  onClose,
+  pack,
+  position,
+}: {
+  onClose: () => void;
+  pack: null | SmsPackRow;
+  /** Where a new pack goes: after the last. */
+  position: number;
+}) {
+  const id = useId();
+  const [save, state] = useSaveSmsPackMutation();
+  const [name, setName] = useState(pack?.name ?? "");
+  const [credits, setCredits] = useState(pack ? String(pack.credits) : "");
+  const [price, setPrice] = useState(
+    pack ? money(pack.price).replace("GHS ", "").replaceAll(",", "") : "",
+  );
+  const [active, setActive] = useState(pack?.active ?? true);
+  const [problems, setProblems] = useState<{
+    credits?: string;
+    name?: string;
+    price?: string;
+  }>({});
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const tidyName = name.replace(/\s+/g, " ").trim();
+    const howMany = typedCount(credits);
+    let pesewas: null | string = null;
+    try {
+      const amount = Money.parse(price.trim().replaceAll(",", ""));
+      if (amount > 0n) pesewas = Money.toWire(amount);
+    } catch {
+      pesewas = null;
+    }
+    const found = {
+      ...(tidyName.length < 2 ? { name: "Give the pack a name." } : {}),
+      ...(howMany === null
+        ? { credits: "Enter a whole number, from 1 to 1,000,000." }
+        : {}),
+      ...(pesewas === null
+        ? { price: "Enter the price in cedis, such as 25 or 49.50." }
+        : {}),
+    };
+    setProblems(found);
+    if (howMany === null || pesewas === null || tidyName.length < 2) return;
+    void save({
+      active,
+      credits: howMany,
+      ...(pack ? { id: pack.id } : {}),
+      name: tidyName,
+      position: pack?.position ?? position,
+      price: pesewas,
+    }).then((result) => {
+      if (!result.error) onClose();
+    });
+  };
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !state.isLoading) onClose();
+      }}
+    >
+      <DialogContent>
+        <form onSubmit={submit} noValidate className="grid gap-5">
+          <DialogHeader>
+            <DialogTitle>{pack ? "Change the pack" : "Add a pack"}</DialogTitle>
+            <DialogDescription>
+              A purchase a business has already started keeps the price and
+              credits it started at. A change reaches what is bought next.
+            </DialogDescription>
+          </DialogHeader>
+          <ChangeError error={state.error} />
+          <Field {...(problems.name ? { "data-invalid": true } : {})}>
+            <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
+            <Input
+              id={`${id}-name`}
+              value={name}
+              maxLength={60}
+              autoComplete="off"
+              aria-invalid={problems.name ? true : undefined}
+              onChange={(event) => {
+                setName(event.target.value);
+              }}
+            />
+            {problems.name ? (
+              <FieldError>{problems.name}</FieldError>
+            ) : (
+              <FieldDescription>
+                What businesses see, such as Starter or 1,000 messages.
+              </FieldDescription>
+            )}
+          </Field>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field {...(problems.credits ? { "data-invalid": true } : {})}>
+              <FieldLabel htmlFor={`${id}-credits`}>Credits</FieldLabel>
+              <Input
+                id={`${id}-credits`}
+                value={credits}
+                inputMode="numeric"
+                maxLength={9}
+                autoComplete="off"
+                aria-invalid={problems.credits ? true : undefined}
+                onChange={(event) => {
+                  setCredits(event.target.value);
+                }}
+              />
+              {problems.credits ? (
+                <FieldError>{problems.credits}</FieldError>
+              ) : null}
+            </Field>
+            <Field {...(problems.price ? { "data-invalid": true } : {})}>
+              <FieldLabel htmlFor={`${id}-price`}>Price, in cedis</FieldLabel>
+              <Input
+                id={`${id}-price`}
+                value={price}
+                inputMode="decimal"
+                maxLength={14}
+                autoComplete="off"
+                aria-invalid={problems.price ? true : undefined}
+                onChange={(event) => {
+                  setPrice(event.target.value);
+                }}
+              />
+              {problems.price ? (
+                <FieldError>{problems.price}</FieldError>
+              ) : null}
+            </Field>
+          </div>
+          <div className="flex items-start gap-2">
+            <Checkbox
+              id={`${id}-active`}
+              className="mt-0.5"
+              checked={active}
+              onCheckedChange={(on) => {
+                setActive(on);
+              }}
+            />
+            <Label htmlFor={`${id}-active`} className="min-w-0">
+              On sale: businesses can buy it.
+            </Label>
+          </div>
+          <DialogFooter>
+            <DialogClose
+              render={<Button variant="outline" />}
+              disabled={state.isLoading}
+            >
+              Cancel
+            </DialogClose>
+            <Button type="submit" disabled={state.isLoading}>
+              {state.isLoading ? "Saving" : "Save"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * The bundles of SMS credits Omari sells (design 7.21). Packs are data:
+ * a price changes here, not in a release.
+ */
+export function SmsPacks() {
+  const packs = useSmsPacksQuery();
+  const [editing, setEditing] = useState<"new" | null | SmsPackRow>(null);
+  const rows = packs.data?.packs ?? [];
+  return (
+    <section className="grid gap-4">
+      <div className="grid gap-1">
+        <h1 className="type-page-title">SMS packs</h1>
+        <p className="type-help max-w-prose">
+          What a business can buy to send text messages. One credit sends one
+          part of one message. A business pays by mobile money, to Omari.
+        </p>
+      </div>
+      <div>
+        <Button
+          onClick={() => {
+            setEditing("new");
+          }}
+        >
+          Add a pack
+        </Button>
+      </div>
+      <ListState
+        error={packs.error}
+        loading={packs.isLoading}
+        onRetry={() => void packs.refetch()}
+        empty={
+          packs.data && rows.length === 0
+            ? "No pack yet. Businesses cannot buy credits until there is one."
+            : undefined
+        }
+      />
+      {rows.length > 0 ? (
+        <ul className="grid gap-3 sm:max-w-3xl">
+          {rows.map((row) => (
+            <li
+              key={row.id}
+              className="grid gap-3 rounded-control border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+            >
+              <div className="grid min-w-0 gap-1">
+                <p className="type-body font-semibold [overflow-wrap:anywhere]">
+                  {row.name}
+                </p>
+                <p className="type-body">
+                  {count(row.credits)}{" "}
+                  {row.credits === 1 ? "credit" : "credits"} for{" "}
+                  {money(row.price)}
+                </p>
+                <div>
+                  <Badge variant={row.active ? "success" : "secondary"}>
+                    {row.active ? "On sale" : "Not sold"}
+                  </Badge>
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setEditing(row);
+                }}
+              >
+                Change
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {editing ? (
+        <PackForm
+          pack={editing === "new" ? null : editing}
+          position={rows.length}
+          onClose={() => {
+            setEditing(null);
+          }}
+        />
+      ) : null}
+    </section>
+  );
+}
+
+/** A person at Omari gives a business credits, saying why (design 7.21). */
+export function GrantSmsCredits({
+  businessId,
+  businessName,
+  onClose,
+}: {
+  businessId: string;
+  businessName: string;
+  onClose: () => void;
+}) {
+  const id = useId();
+  const [grant, state] = useGrantSmsCreditsMutation();
+  const [credits, setCredits] = useState("");
+  const [reason, setReason] = useState("");
+  const [problems, setProblems] = useState<{
+    credits?: string;
+    reason?: string;
+  }>({});
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const howMany = typedCount(credits);
+    const why = reason.trim();
+    setProblems({
+      ...(howMany === null
+        ? { credits: "Enter a whole number, from 1 to 1,000,000." }
+        : {}),
+      ...(why.length < 3 ? { reason: "Say why, in a few words." } : {}),
+    });
+    if (howMany === null || why.length < 3) return;
+    void grant({ businessId, credits: howMany, reason: why }).then((result) => {
+      if (!result.error) onClose();
+    });
+  };
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !state.isLoading) onClose();
+      }}
+    >
+      <DialogContent>
+        <form onSubmit={submit} noValidate className="grid gap-5">
+          <DialogHeader>
+            <DialogTitle className="[overflow-wrap:anywhere]">
+              Give {businessName} SMS credits?
+            </DialogTitle>
+            <DialogDescription>
+              They are added at once and cannot be taken back. The business sees
+              them as given by Omari, with your reason, and it is kept in the
+              audit trail.
+            </DialogDescription>
+          </DialogHeader>
+          <ChangeError error={state.error} />
+          <Field {...(problems.credits ? { "data-invalid": true } : {})}>
+            <FieldLabel htmlFor={`${id}-credits`}>Credits</FieldLabel>
+            <Input
+              id={`${id}-credits`}
+              value={credits}
+              inputMode="numeric"
+              maxLength={9}
+              autoComplete="off"
+              className="sm:max-w-40"
+              aria-invalid={problems.credits ? true : undefined}
+              onChange={(event) => {
+                setCredits(event.target.value);
+              }}
+            />
+            {problems.credits ? (
+              <FieldError>{problems.credits}</FieldError>
+            ) : null}
+          </Field>
+          <Field {...(problems.reason ? { "data-invalid": true } : {})}>
+            <FieldLabel htmlFor={`${id}-reason`}>Reason</FieldLabel>
+            <Textarea
+              id={`${id}-reason`}
+              value={reason}
+              rows={3}
+              maxLength={300}
+              aria-invalid={problems.reason ? true : undefined}
+              onChange={(event) => {
+                setReason(event.target.value);
+              }}
+            />
+            {problems.reason ? (
+              <FieldError>{problems.reason}</FieldError>
+            ) : null}
+          </Field>
+          <DialogFooter>
+            <DialogClose
+              render={<Button variant="outline" />}
+              disabled={state.isLoading}
+            >
+              Cancel
+            </DialogClose>
+            <Button type="submit" disabled={state.isLoading}>
+              {state.isLoading ? "Giving" : "Give the credits"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -475,6 +475,7 @@ export {
   type SmsCreditEntryType,
   type SmsCreditEntryView,
   type SmsCreditsView,
+  smsCreditMoved,
   smsCreditWord,
   type SmsPackInput,
   type SmsPackRow,

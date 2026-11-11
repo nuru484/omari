@@ -137,7 +137,12 @@ function items(view: PayView): string {
 const MISSED_PROMPT = `<details><summary>No prompt on your phone?</summary><p>Keep this page open. On MTN, dial *170#, choose My Wallet, then My Approvals. On another network, open its mobile money menu and look for a payment waiting to be approved.</p><p>If nothing is there after a minute, tap Check again. You are not charged unless you approve.</p></details>`;
 
 /** The wallet a payment comes from, and the customer's own choice to hear from the shop. */
-const payerFields = (business: string, badNumber: boolean): string =>
+const payerFields = (
+  business: string,
+  badNumber: boolean,
+  /** Whether the payer may agree to the business's messages: not when the business itself is paying Omari. */
+  offerMessages = true,
+): string =>
   `<div><label for="msisdn">Your mobile money number</label><input id="msisdn" name="msisdn" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" placeholder="024 123 4567"${badNumber ? ' aria-invalid="true" aria-describedby="msisdn-error"' : ""}>${
     badNumber
       ? '<p class="error" id="msisdn-error">Enter a Ghana mobile money number, like 024 123 4567.</p>'
@@ -145,9 +150,11 @@ const payerFields = (business: string, badNumber: boolean): string =>
   }</div><fieldset><legend>Network</legend><div class="networks">${PAYER_NETWORKS.map(
     (network) =>
       `<label><input type="radio" name="network" value="${network}" required> ${NETWORK_NAME[network]}</label>`,
-  ).join(
-    "",
-  )}</div></fieldset><label class="check"><input type="checkbox" name="optIn" value="1"><span>${e(CONSENT_WORDING.text(business))}</span></label>`;
+  ).join("")}</div></fieldset>${
+    offerMessages
+      ? `<label class="check"><input type="checkbox" name="optIn" value="1"><span>${e(CONSENT_WORDING.text(business))}</span></label>`
+      : ""
+  }`;
 
 /** Why a shop's QR page gave the form back: which field, or the API's refusal. */
 export type ShopPayProblem = "amount" | "number" | ErrorCode;
@@ -212,7 +219,13 @@ export function payPage(
   const canPay = view.state === "PAYABLE" || view.state === "FAILED";
   // A sale, or what the customer owes the shop from before (design 7.17).
   const owed = view.purpose === "CREDIT_REPAYMENT";
-  const what = owed ? "Paying what you owe, reference" : "Sale";
+  // Or what a business buys from Omari itself: SMS credits (design 7.21).
+  const toOmari = view.purpose === "PLATFORM";
+  const what = owed
+    ? "Paying what you owe, reference"
+    : toOmari
+      ? "Purchase"
+      : "Sale";
   const badNumber = canPay && error === "VALIDATION_FAILED";
   const refusal =
     canPay && error && !badNumber
@@ -227,28 +240,36 @@ export function payPage(
       : view.state === "EXPIRED"
         ? "Payment to"
         : "You are paying"
-  }</p><h1>${e(view.business)}</h1><p class="verified">Verified business</p></header>`;
+  }</p><h1>${e(view.business)}</h1>${
+    toOmari ? "" : '<p class="verified">Verified business</p>'
+  }</header>`;
 
   let body: string;
   if (view.state === "PAID")
-    body = `<section class="box paid"><h2>Paid</h2><p class="amount" style="margin-top:8px">${amount}</p><p>${owed ? "For what you owed, reference" : "Sale"} <span class="id">${e(view.number)}</span></p>${
+    body = `<section class="box paid"><h2>Paid</h2><p class="amount" style="margin-top:8px">${amount}</p><p>${owed ? "For what you owed, reference" : toOmari ? "Purchase" : "Sale"} <span class="id">${e(view.number)}</span></p>${
       view.receiptPath
         ? `<a class="button" href="${e(view.receiptPath)}">See your receipt</a>`
         : ""
-    }</section><p style="margin-top:20px">The shop has been told. You can close this page.</p>`;
+    }</section><p style="margin-top:20px">${
+      toOmari
+        ? "Your SMS credits have been added. You can close this page and go back to Omari."
+        : "The shop has been told. You can close this page."
+    }</p>`;
   else {
     body = `<p class="amount">${amount}</p><p class="help" style="margin-top:4px">${what} <span class="id">${e(view.number)}</span></p>`;
     if (view.state === "WAITING")
       body += `<section class="box wait"><h2>Approve on your phone</h2><p>A request for ${amount} is on its way to your phone. Approve it there with your PIN.</p><p>This page checks every few seconds. Keep it open.</p><a class="link" href="${path}">Check again</a>${MISSED_PROMPT}</section>`;
     if (view.state === "EXPIRED")
-      body += `<section class="box"><h2>${owed ? "This link has expired" : "This sale has expired"}</h2><p>Nothing was paid here. Ask the shop for a new ${owed ? "link" : "QR code"}.</p></section>`;
+      body += toOmari
+        ? '<section class="box"><h2>This purchase has expired</h2><p>Nothing was paid here. Start it again from Messages in Omari.</p></section>'
+        : `<section class="box"><h2>${owed ? "This link has expired" : "This sale has expired"}</h2><p>Nothing was paid here. Ask the shop for a new ${owed ? "link" : "QR code"}.</p></section>`;
     if (view.state !== "EXPIRED") body += items(view);
     // UI-SPEC item 144: paused across Omari, the page says so and asks nothing.
     if (canPay && view.paused) body += PAUSED;
     else if (canPay)
       body += `<form method="post" action="${path}/submit">${
         refusal ? `<p class="alert" role="alert">${e(refusal)}</p>` : ""
-      }${payerFields(view.business, badNumber)}<button type="submit">Pay ${amount}</button></form>`;
+      }${payerFields(view.business, badNumber, !toOmari)}<button type="submit">Pay ${amount}</button></form>`;
   }
 
   const foot =
