@@ -11,6 +11,8 @@ import {
   zRequestInformation,
   zVerificationCheck,
   zSenderIdDecision,
+  zMessagesPause,
+  zSmsComplaint,
   zSmsCreditGrant,
   zSmsPackInput,
   zWalletDecision,
@@ -54,6 +56,7 @@ import {
 } from "./reconciliation.usecase";
 import { decideWalletChange, walletCase, walletQueue } from "./wallets.usecase";
 import { decideSenderId, senderIdQueue } from "./sender-ids.usecase";
+import { pauseMessages, recordComplaint } from "./messages.usecase";
 import { grantSmsCredits, saveSmsPack, smsPacks } from "./sms-credits.usecase";
 import {
   CONSOLE_COOKIE,
@@ -267,6 +270,32 @@ export function consoleRoutes(): Router {
       const grant = zSmsCreditGrant.parse(req.body);
       await grantSmsCredits(operatorOf(res), businessId, grant);
       res.status(204).end();
+    },
+  );
+
+  // A business's messages to customers: stopped, freed, complained of (design 7.20).
+  const SUSPEND = access("merchant.suspend");
+  router.post(
+    "/console/businesses/:businessId/messages",
+    SUSPEND,
+    requireOperator,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      const input = zMessagesPause.parse(req.body);
+      await pauseMessages(operatorOf(res), businessId, input);
+      res.status(204).end();
+    },
+  );
+  router.post(
+    "/console/businesses/:businessId/sms-complaints",
+    SUSPEND,
+    requireOperator,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      const { note } = zSmsComplaint.parse(req.body);
+      res
+        .status(201)
+        .json(await recordComplaint(operatorOf(res), businessId, note));
     },
   );
 

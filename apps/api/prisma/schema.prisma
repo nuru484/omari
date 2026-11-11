@@ -656,28 +656,32 @@ model VerificationCheck {
 
 /// What a business may change about how Omari works for it (design 6.1).
 model BusinessSettings {
-  businessId        String   @id @map("business_id") @db.Uuid
+  businessId        String    @id @map("business_id") @db.Uuid
   /// How long a phone may sell without reaching the server (design 6.2).
-  offlineWindowDays Int      @default(7) @map("offline_window_days")
+  offlineWindowDays Int       @default(7) @map("offline_window_days")
   /// How long after a sale a seller may take it back alone, and up to what
   /// value in pesewas; past either, a manager approves (design 6.4).
-  returnWindowDays  Int      @default(7) @map("return_window_days")
+  returnWindowDays  Int       @default(7) @map("return_window_days")
   /// How long after a sale recorded as an amount its products may still be
   /// attached (design 7.9).
-  attachWindowDays  Int      @default(7) @map("attach_window_days")
+  attachWindowDays  Int       @default(7) @map("attach_window_days")
   /// Whether a digital sale may take more than the book says is free,
   /// when the seller says to sell anyway (S15). Off: it is refused.
-  oversellDigital   Boolean  @default(false) @map("oversell_digital")
-  returnLimit       BigInt   @default(20000) @map("return_limit")
+  oversellDigital   Boolean   @default(false) @map("oversell_digital")
+  returnLimit       BigInt    @default(20000) @map("return_limit")
   /// The most a seller may take off a line without a manager, in
   /// hundredths of a percent (design 6.4): 500 is 5%.
-  discountLimitBp   Int      @default(500) @map("discount_limit_bp")
+  discountLimitBp   Int       @default(500) @map("discount_limit_bp")
   /// Whether a sale to a customer with a number texts them their receipt,
   /// using an SMS credit (design 7.19). Off until the business turns it on.
-  receiptSms        Boolean  @default(false) @map("receipt_sms")
+  receiptSms        Boolean   @default(false) @map("receipt_sms")
   /// A line the business adds at the foot of every receipt.
-  receiptFooter     String?  @map("receipt_footer") @db.VarChar(160)
-  updatedAt         DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  receiptFooter     String?   @map("receipt_footer") @db.VarChar(160)
+  /// Set while a person at Omari has stopped this business's messages to
+  /// customers (design 7.20), with why, which the business reads.
+  smsPausedAt       DateTime? @map("sms_paused_at") @db.Timestamptz(6)
+  smsPausedReason   String?   @map("sms_paused_reason") @db.VarChar(300)
+  updatedAt         DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
 
@@ -1126,12 +1130,13 @@ model Customer {
   /// What their stop link carries: 128 random bits, made when first needed.
   stopToken    String?      @unique @map("stop_token") @db.VarChar(22)
 
-  aliases  CustomerAlias[]
-  notes    CustomerNote[]
-  consents ConsentEvent[]
-  messages SmsMessage[]
-  sales    Sale[]
-  credit   CreditEntry[]
+  aliases   CustomerAlias[]
+  notes     CustomerNote[]
+  consents  ConsentEvent[]
+  messages  SmsMessage[]
+  campaigns CampaignRecipient[]
+  sales     Sale[]
+  credit    CreditEntry[]
 
   repayments CreditRepayment[]
 
@@ -2499,4 +2504,109 @@ model PlatformCharge {
   @@id([businessId, id])
   @@index([businessId, createdAt])
   @@map("platform_charge")
+}
+
+enum CampaignStatus {
+  /// Waiting for the time it was set to start.
+  SCHEDULED
+  SENDING
+  PAUSED
+  DONE
+  CANCELLED
+}
+
+enum CampaignPause {
+  /// Someone at the business paused it.
+  OWNER
+  /// What was set aside did not cover it.
+  NO_CREDITS
+}
+
+enum RecipientStatus {
+  /// Waiting its turn.
+  QUEUED
+  /// Handed over as a message; what became of it is on the message.
+  SENT
+  SKIPPED
+}
+
+enum RecipientSkip {
+  /// They no longer agreed when their turn came (INV-10).
+  CONSENT
+  /// They had asked to be forgotten.
+  GONE
+  /// The campaign was cancelled first.
+  CANCELLED
+}
+
+/// A message to many customers (design 7.20). Its recipients are fixed
+/// when it starts, with the credits to send them set aside.
+model Campaign {
+  businessId String         @map("business_id") @db.Uuid
+  id         String         @db.Uuid
+  /// As written, with its merge fields.
+  body       String         @db.VarChar(480)
+  /// Who it is for, as chosen: all who agreed, or those by branch, last
+  /// purchase or product.
+  audience   Json
+  status     CampaignStatus
+  pausedFor  CampaignPause? @map("paused_for")
+  /// When sending may begin.
+  sendAt     DateTime       @map("send_at") @db.Timestamptz(6)
+  /// The business's own sender name when it started; none for the shared one.
+  senderId   String?        @map("sender_id") @db.VarChar(11)
+  recipients Int
+  /// Credits set aside when it started: a part of a message each.
+  held       BigInt
+  createdBy  String         @map("created_by") @db.Uuid
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  startedAt  DateTime?      @map("started_at") @db.Timestamptz(6)
+  finishedAt DateTime?      @map("finished_at") @db.Timestamptz(6)
+
+  people CampaignRecipient[]
+
+  @@id([businessId, id])
+  @@index([status, sendAt])
+  @@index([businessId, createdAt])
+  @@map("campaign")
+}
+
+/// One customer a campaign is for. A customer is in a campaign once, and
+/// only a customer of the campaign's own business can be in it: both keys
+/// carry the business. Its id is the id of the message it becomes.
+model CampaignRecipient {
+  businessId String          @map("business_id") @db.Uuid
+  campaignId String          @map("campaign_id") @db.Uuid
+  id         String          @db.Uuid
+  customerId String          @map("customer_id") @db.Uuid
+  /// The text this customer gets, with its stop link.
+  body       String          @db.VarChar(1000)
+  segments   Int
+  status     RecipientStatus @default(QUEUED)
+  skipped    RecipientSkip?
+  doneAt     DateTime?       @map("done_at") @db.Timestamptz(6)
+
+  campaign Campaign @relation(fields: [businessId, campaignId], references: [businessId, id], onDelete: Restrict)
+  customer Customer @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@unique([businessId, campaignId, customerId])
+  @@index([businessId, campaignId, status, id])
+  @@map("campaign_recipient")
+}
+
+/// A complaint about a business's messages, recorded by a person at Omari
+/// (design 7.20).
+model SmsComplaint {
+  businessId String   @map("business_id") @db.Uuid
+  id         String   @db.Uuid
+  /// What was said, and by whom where it is known.
+  note       String   @db.VarChar(500)
+  /// The operator who recorded it.
+  recordedBy String   @map("recorded_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@id([businessId, id])
+  @@index([businessId, createdAt])
+  @@map("sms_complaint")
 }

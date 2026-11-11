@@ -49,6 +49,19 @@ export const SETTINGS = {
     max: 20,
     min: 3,
   },
+  "sms.campaign_daily": {
+    default: 10_000,
+    description:
+      "Customers one business may send messages to in a day, across all its messages.",
+    max: 1_000_000,
+    min: 10,
+  },
+  "sms.campaign_recipients": {
+    default: 5_000,
+    description: "Customers one message to customers may go to.",
+    max: 100_000,
+    min: 10,
+  },
   "pay.provider_paused": {
     default: 0,
     description:

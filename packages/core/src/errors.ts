@@ -94,6 +94,23 @@ export const ERRORS = {
     message: "Not enough SMS credits. Buy more to send.",
     status: 402,
   },
+  /** More people than a business may message at once, or in a day. */
+  CAMPAIGN_LIMIT: {
+    message:
+      "This is more people than you can message in a day. Choose a smaller group, or send the rest tomorrow.",
+    status: 409,
+  },
+  /** A person at Omari has stopped this business's messages to customers. */
+  MESSAGES_PAUSED: {
+    message:
+      "Omari has stopped your messages to customers for now. Contact Omari to find out why.",
+    status: 403,
+  },
+  NO_RECIPIENTS: {
+    message:
+      "Nobody in this group has agreed to messages, so there is nobody to send to.",
+    status: 409,
+  },
   EXPIRED_STOCK: {
     message:
       "Only stock past its date is left of something here. A manager must approve selling it.",

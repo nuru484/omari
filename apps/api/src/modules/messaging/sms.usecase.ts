@@ -46,6 +46,8 @@ export async function queueSms(
   message: {
     businessId: string;
     customerId?: null | string;
+    /** The id it is known by, where the caller already has one for it. */
+    id?: string;
     kind: SmsKind;
     /** Left out, the business's own approved sender name is used where it has one. */
     senderId?: null | string;
@@ -62,7 +64,7 @@ export async function queueSms(
       "VALIDATION_FAILED",
       `the message is longer than ${String(SMS_MAX_SEGMENTS)} texts`,
     );
-  const id = newId();
+  const id = message.id ?? newId();
   if (
     (message.kind === "RECEIPT" || message.kind === "REMINDER") &&
     !(await consumeCredits(
@@ -171,8 +173,8 @@ export async function sendQueuedSms(
       sent++;
     } catch (error) {
       failed++;
-      // What a receipt or reminder was charged comes back with its failure,
-      // in one transaction: a credit is never kept for a message not sent.
+      // What a message was charged comes back with its failure, in one
+      // transaction: a credit is never kept for a message not sent.
       await opsDb.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT set_config('app.business_id', ${message.business_id}, true)`;
         await tx.smsMessage.update({
@@ -185,7 +187,8 @@ export async function sendQueuedSms(
           },
           where,
         });
-        if (message.kind === "RECEIPT" || message.kind === "REMINDER")
+        // A notice is Omari's own cost; everything else was paid in credits.
+        if (message.kind !== "NOTICE")
           await addCredits(tx, "REFUND", {
             businessId: message.business_id,
             credits: BigInt(message.segments),

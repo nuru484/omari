@@ -1,4 +1,10 @@
-import { AppError, zId, zSenderIdRequest } from "@omari/core";
+import {
+  AppError,
+  zCampaignPreview,
+  zCampaignStart,
+  zId,
+  zSenderIdRequest,
+} from "@omari/core";
 import { Router } from "express";
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
@@ -6,6 +12,13 @@ import { z } from "zod";
 import { access } from "../../platform/access";
 import { env } from "../../platform/config";
 import { personOf, requirePerson } from "../identity";
+import {
+  changeCampaign,
+  getCampaign,
+  listCampaigns,
+  previewCampaign,
+  startCampaign,
+} from "./campaigns.usecase";
 import { creditsOf } from "./credits.usecase";
 import { requestSenderId, senderIdOf } from "./sender-id.usecase";
 import { readDeliveryReport, recordDeliveryReport } from "./sms.usecase";
@@ -71,6 +84,55 @@ export function messagingRoutes(): Router {
       .status(201)
       .json(await requestSenderId(personOf(res), businessId, name));
   });
+
+  // Messages to many customers (design 7.20).
+  const campaigns = "/businesses/:businessId/campaigns";
+  const zCampaign = z.strictObject({ businessId: zId, campaignId: zId });
+  router.get(campaigns, MANAGE, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    const { after } = z
+      .strictObject({ after: zId.optional() })
+      .parse(req.query);
+    res.json(await listCampaigns(personOf(res), businessId, after));
+  });
+  // Before the route that takes a campaign's id, so "preview" is never read as one.
+  router.post(
+    `${campaigns}/preview`,
+    MANAGE,
+    requirePerson,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      const input = zCampaignPreview.parse(req.body);
+      res.json(await previewCampaign(personOf(res), businessId, input));
+    },
+  );
+  router.post(campaigns, MANAGE, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    const input = zCampaignStart.parse(req.body);
+    res.status(201).json(await startCampaign(personOf(res), businessId, input));
+  });
+  router.get(
+    `${campaigns}/:campaignId`,
+    MANAGE,
+    requirePerson,
+    async (req, res) => {
+      const { businessId, campaignId } = zCampaign.parse(req.params);
+      res.json(await getCampaign(personOf(res), businessId, campaignId));
+    },
+  );
+  router.post(
+    `${campaigns}/:campaignId/:action`,
+    MANAGE,
+    requirePerson,
+    async (req, res) => {
+      const { action, businessId, campaignId } = zCampaign
+        .extend({ action: z.enum(["cancel", "pause", "resume"]) })
+        .parse(req.params);
+      res.json(
+        await changeCampaign(personOf(res), businessId, campaignId, action),
+      );
+    },
+  );
 
   return router;
 }
