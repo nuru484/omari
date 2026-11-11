@@ -445,7 +445,7 @@ Where the exit criteria stand (10 Nov 2026): importing 2,000 products takes a fe
 **Source gate:** "Verify ... report totals."
 
 ### 7.1 Expenses
-- [ ] `expense`, categories, photo, edit and delete rules
+- [~] `expense`, categories, photo, edit and delete rules. An expense has a category, an amount, the day it was spent (today or up to two years back), a branch, and may have a note and a photo of its receipt. A manager or the owner records it, for a branch they work in, and sees only their branches'; its id is made by the phone or browser, so one sent twice is kept once. A change keeps before and after in the audit trail. Deleting needs a reason: the expense stays on record, listed apart, counts for nothing, and is not changed any more. The photo is shrunk, stripped to its pixels and kept privately: only the expense's own people open it, never cached. A business starts with eight categories and can add, rename, archive and bring back; an archived one stays on the expenses that used it. Each record, change and delete says which day and branch it touches, for the rollups (7.3) (`modules/expenses/`, `expenses.test.ts`, `phone.e2e.test.ts`). Web: Expenses with the register, filters and total, the record with its photo, the form, deleting and the categories (UI-SPEC items 243, 244), walked at 1440, 1024, 768, 390 and 344 (11 Nov 2026). Phone: this month's expenses, adding one, its record with a photo, and deleting (item 229). Open: the phone walk **(owner walks)**; on the phone a photo is added and not shown, and changing an expense is on the web
 
 ### 7.2 Tax settings
 - [ ] `tax_rule`, categories, effective dates, inclusive and exclusive, in `packages/core`

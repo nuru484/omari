@@ -81,6 +81,7 @@ const MANAGING = [
   "manage/customers",
   "manage/customer-credit",
   "manage/sms-credits",
+  "manage/expenses",
   "manage/messages",
   "manage/message",
   "manage/message-new",

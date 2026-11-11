@@ -101,6 +101,12 @@ const MANAGE: {
     title: "Customers",
   },
   {
+    detail: "Rent, wages, transport and what else the business spends",
+    href: "/manage/expenses",
+    permission: "expense.record",
+    title: "Expenses",
+  },
+  {
     detail: "News and offers by text, to customers who agreed",
     href: "/manage/messages",
     permission: "campaign.manage",

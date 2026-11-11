@@ -528,3 +528,20 @@ export {
   zMessagesPause,
   zSmsComplaint,
 } from "./campaigns";
+export {
+  DEFAULT_EXPENSE_CATEGORIES,
+  EXPENSE_BACK_DAYS,
+  type ExpenseCategoryView,
+  expenseDayProblem,
+  type ExpenseEdit,
+  type ExpenseFilter,
+  type ExpenseInput,
+  type ExpenseList,
+  type ExpenseView,
+  zExpenseCategory,
+  zExpenseCategoryName,
+  zExpenseDelete,
+  zExpenseEdit,
+  zExpenseFilter,
+  zExpenseInput,
+} from "./expenses";

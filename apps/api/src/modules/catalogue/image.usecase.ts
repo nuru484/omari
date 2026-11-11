@@ -1,9 +1,9 @@
 import { AppError, newToken, type ProductView } from "@omari/core";
-import sharp from "sharp";
 
 import { writeAudit } from "../../platform/audit";
 import { requireApproved, withActor } from "../../platform/authz";
 import { logger } from "../../platform/logging";
+import { keptPicture } from "../../platform/picture";
 import { appendEvent } from "../../platform/outbox";
 import { scan } from "../../platform/scanner";
 import { putPublic } from "../../platform/storage";
@@ -18,31 +18,10 @@ interface Session {
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 /** The longest side a kept picture has: enough for a product row, small to sync. */
 const SIDE = 640;
-const KINDS = new Set(["jpeg", "png", "webp"]);
 
-/**
- * Turns what was sent into the picture that is kept: read by what its
- * bytes are, turned upright, shrunk to fit and written again as WebP, so
- * nothing the sender put in the file but its pixels survives.
- */
-export async function productPicture(bytes: Buffer): Promise<Buffer> {
-  try {
-    // A picture of more than 40 megapixels is not a product photo.
-    const picture = sharp(bytes, { limitInputPixels: 40_000_000 });
-    const { format } = await picture.metadata();
-    if (!KINDS.has(format)) throw new Error(`a ${format} file`);
-    return await picture
-      .rotate()
-      .resize(SIDE, SIDE, { fit: "inside", withoutEnlargement: true })
-      .webp({ quality: 78 })
-      .toBuffer();
-  } catch (error) {
-    throw new AppError(
-      "FILE_REJECTED",
-      `not a picture: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
-}
+/** The picture a product keeps: small enough for a row and to sync. */
+export const productPicture = (bytes: Buffer): Promise<Buffer> =>
+  keptPicture(bytes, SIDE);
 
 const announce = (
   tx: Parameters<typeof appendEvent>[0],

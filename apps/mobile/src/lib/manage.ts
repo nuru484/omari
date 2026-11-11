@@ -13,6 +13,9 @@ import type {
   CustomerRecord,
   CustomerRow,
   DeviceView,
+  ExpenseCategoryView,
+  ExpenseList,
+  ExpenseView,
   InvitationView,
   MemberRole,
   MembershipStatus,
@@ -264,6 +267,44 @@ export function createManage(session: Pick<Session, "request">) {
       (await get(
         at(businessId, `/customers/${customerId}/credit`),
       )) as CreditAccount,
+    /** What the business spends on: its expense categories, by name. */
+    expenseCategories: async (businessId: string) =>
+      (
+        (await get(at(businessId, "/expense-categories"))) as {
+          categories: ExpenseCategoryView[];
+        }
+      ).categories,
+    /** Expenses from a day on, newest first, with what they come to. */
+    expenses: async (businessId: string, from: string, after?: string) =>
+      (await get(
+        at(
+          businessId,
+          `/expenses?from=${from}${after ? `&after=${after}` : ""}`,
+        ),
+      )) as ExpenseList,
+    /** Records an expense. The same id again is the same expense. */
+    recordExpense: async (
+      businessId: string,
+      expense: {
+        amount: string;
+        branchId: string;
+        categoryId: string;
+        id: string;
+        note: null | string;
+        spentOn: string;
+      },
+    ) => (await post(at(businessId, "/expenses"), expense)) as ExpenseView,
+    /** Deletes an expense, saying why. It stays on record and counts for nothing. */
+    deleteExpense: async (businessId: string, id: string, reason: string) =>
+      (await post(at(businessId, `/expenses/${id}/delete`), {
+        reason,
+      })) as ExpenseView,
+    /** Gives an expense a photo of its receipt. */
+    setExpensePhoto: async (businessId: string, id: string, photo: Blob) =>
+      (await put(
+        at(businessId, `/expenses/${id}/photo`),
+        photo,
+      )) as ExpenseView,
     /** Messages sent to customers, newest first. */
     campaigns: async (businessId: string, after?: string) =>
       (await get(

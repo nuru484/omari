@@ -714,6 +714,8 @@ model Branch {
   transfersIn  StockTransfer[] @relation("transferTo")
   stocktakes   Stocktake[]
 
+  expenses Expense[]
+
   @@id([businessId, id])
   @@map("branch")
 }
@@ -2611,4 +2613,52 @@ model SmsComplaint {
   @@id([businessId, id])
   @@index([businessId, createdAt])
   @@map("sms_complaint")
+}
+
+/// What a business spends on, as it names it (design 7.22). The first
+/// ones are made for it; it can add, rename and archive.
+model ExpenseCategory {
+  businessId String    @map("business_id") @db.Uuid
+  id         String    @db.Uuid
+  name       String    @db.VarChar(60)
+  /// No longer offered for new expenses; those that used it keep it.
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  expenses Expense[]
+
+  @@id([businessId, id])
+  @@map("expense_category")
+}
+
+/// Money the business spent (design 7.22): the shop's own word, like cash.
+/// An edit keeps before and after in the audit trail; a deleted one stays,
+/// with why, and counts for nothing.
+model Expense {
+  businessId   String    @map("business_id") @db.Uuid
+  /// Made by the phone or browser, so one sent twice is kept once.
+  id           String    @db.Uuid
+  branchId     String    @map("branch_id") @db.Uuid
+  categoryId   String    @map("category_id") @db.Uuid
+  /// Pesewas.
+  amount       BigInt
+  /// The day it was spent, in Ghana.
+  spentOn      DateTime  @map("spent_on") @db.Date
+  note         String?   @db.VarChar(300)
+  /// Where its photo is kept, privately; none when it has none.
+  photoKey     String?   @map("photo_key") @db.VarChar(120)
+  /// The member who recorded it.
+  createdBy    String    @map("created_by") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedBy    String?   @map("deleted_by") @db.Uuid
+  deleteReason String?   @map("delete_reason") @db.VarChar(300)
+
+  branch   Branch          @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  category ExpenseCategory @relation(fields: [businessId, categoryId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, spentOn, id])
+  @@map("expense")
 }
