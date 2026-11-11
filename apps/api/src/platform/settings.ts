@@ -16,13 +16,6 @@ export const SETTINGS = {
     max: 60,
     min: 1,
   },
-  "fee.platform_basis_points": {
-    default: 0,
-    description:
-      "Omari's own fee on each mobile money payment, in hundredths of a percent (100 is 1%). A placeholder until plans exist.",
-    max: 1000,
-    min: 0,
-  },
   "invitation.days_open": {
     default: 7,
     description: "How many days a staff invitation stays open.",

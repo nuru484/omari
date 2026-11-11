@@ -18,6 +18,7 @@ import {
   recomputeRollups,
   ROLLUP_EVENTS,
 } from "./modules/reports";
+import { grantAllowances } from "./modules/plans";
 import { checkLedger } from "./modules/stock";
 import { dispatchUssdCharges } from "./modules/ussd";
 import { appDb, opsDb } from "./platform/db";
@@ -43,6 +44,8 @@ const workers = [
     "sms-send": async () => sendQueuedSms(),
     // Hands the next recipients of each message to customers over to be sent.
     "campaign-send": async () => sendCampaigns(),
+    // Each plan's monthly SMS credits, once a month a business.
+    "sms-allowance": async () => ({ given: await grantAllowances() }),
     // INV-11: every credit balance against the sum of its entries.
     "credit-check": async () => ({ mismatches: await checkCredit(opsDb) }),
     // INV-4: every position against the sum of its movements.
@@ -116,6 +119,13 @@ await writeSchedules([
     every: 3_600_000,
     id: "identity-sweep",
     job: "identity-sweep",
+    queue: "maintenance",
+  },
+  // Hourly: a new month, or a newly approved business, within the hour.
+  {
+    every: 3_600_000,
+    id: "sms-allowance",
+    job: "sms-allowance",
     queue: "maintenance",
   },
   // ponytail: every 24 hours from when the worker starts; pinned to the

@@ -1,8 +1,9 @@
 import { type DigitalSaleWire, newId } from "@omari/core";
 import request from "supertest";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 
 import { ownerDb } from "../../../test/db";
+import { onPlan } from "../../../test/shop";
 import { createApp } from "../../app";
 import { createDemoShop, type DemoShop } from "../../dev/demo-shop";
 import { appDb, opsDb, withTenant } from "../../platform/db";
@@ -17,17 +18,6 @@ import {
 
 // Omari's own fee is a platform setting shared by every test file's
 // database. This file reads it as 1.5% without writing it anywhere.
-vi.mock("../../platform/settings", async (original) => {
-  const actual = await original<typeof import("../../platform/settings")>();
-  return {
-    ...actual,
-    setting: (key: Parameters<typeof actual.setting>[0]) =>
-      key === "fee.platform_basis_points"
-        ? Promise.resolve(150)
-        : actual.setting(key),
-  };
-});
-
 /*
  * The provider port and the memory provider behind it (design 8.1, build
  * plan 4.2): the scripts that play each payment scenario of section 9, and
@@ -260,10 +250,11 @@ const deliver = (event: { body: string; signature: string }) =>
 describe("what a payment costs", () => {
   it("fixes Omari's fee on the attempt, and takes the provider's fee and the net from its event", async () => {
     const shop = await createDemoShop(opsDb);
+    const planId = await onPlan(shop.businessId, { feeBasisPoints: 150 });
     const { saleId, started } = await payment(shop, "0241234567");
     expect(started.status).toBe(202);
     const before = await attemptOf(shop, saleId);
-    // 1.5% of GHS 90.00.
+    // 1.5% of GHS 90.00, the plan's rate.
     expect(before).toMatchObject({
       netAmount: null,
       platformFee: 135n,
@@ -317,6 +308,16 @@ describe("what a payment costs", () => {
         }),
       ),
     ).rejects.toThrow(/permission denied/);
+
+    // A change of the plan's rate reaches the next payment only.
+    await opsDb.plan.update({
+      data: { feeBasisPoints: 200 },
+      where: { id: planId },
+    });
+    const next = await payment(shop, "0241234567");
+    expect(next.started.status).toBe(202);
+    expect((await attemptOf(shop, next.saleId)).platformFee).toBe(180n);
+    expect((await attemptOf(shop, saleId)).platformFee).toBe(135n);
   });
 });
 

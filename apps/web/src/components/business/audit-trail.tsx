@@ -36,6 +36,7 @@ const WORDS: Record<string, string> = {
   "ownership.transfer_cancelled": "Change of owner cancelled",
   "ownership.transfer_requested": "Change of owner asked for",
   "ownership.transferred": "Owner changed",
+  "plan.business_moved": "Moved to another plan",
   "sale.completed": "Sale completed",
   "sale.created": "Sale started",
   "sale.recorded": "Sale recorded",

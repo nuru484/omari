@@ -13,6 +13,8 @@ import {
   zSenderIdDecision,
   zMessagesPause,
   zSmsComplaint,
+  zPlanChange,
+  zPlanInput,
   zSmsCreditGrant,
   zSmsPackInput,
   zWalletDecision,
@@ -58,6 +60,7 @@ import { decideWalletChange, walletCase, walletQueue } from "./wallets.usecase";
 import { decideSenderId, senderIdQueue } from "./sender-ids.usecase";
 import { pauseMessages, recordComplaint } from "./messages.usecase";
 import { grantSmsCredits, saveSmsPack, smsPacks } from "./sms-credits.usecase";
+import { listPlans, moveToPlan, savePlan } from "./plans.usecase";
 import {
   CONSOLE_COOKIE,
   consoleCookieOf,
@@ -269,6 +272,34 @@ export function consoleRoutes(): Router {
       const { businessId } = zBusiness.parse(req.params);
       const grant = zSmsCreditGrant.parse(req.body);
       await grantSmsCredits(operatorOf(res), businessId, grant);
+      res.status(204).end();
+    },
+  );
+
+  // Plans, and which one a business is on (design 7.25).
+  router.get("/console/plans", PLANS, requireOperator, async (_req, res) => {
+    res.json({ plans: await listPlans(operatorOf(res)) });
+  });
+  router.post("/console/plans", PLANS, requireOperator, async (req, res) => {
+    const input = zPlanInput.parse(req.body);
+    res.status(201).json(await savePlan(operatorOf(res), null, input));
+  });
+  router.put("/console/plans/:id", PLANS, requireOperator, async (req, res) => {
+    const { id } = z.strictObject({ id: zId }).parse(req.params);
+    const input = zPlanInput.parse(req.body);
+    res.json(await savePlan(operatorOf(res), id, input));
+  });
+  router.put(
+    "/console/businesses/:businessId/plan",
+    PLANS,
+    requireOperator,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      await moveToPlan(
+        operatorOf(res),
+        businessId,
+        zPlanChange.parse(req.body),
+      );
       res.status(204).end();
     },
   );

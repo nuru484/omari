@@ -14,6 +14,7 @@ import {
 } from "../../platform/authz";
 import { isUniqueViolation, type Tx } from "../../platform/db";
 import { appendEvent } from "../../platform/outbox";
+import { requireRoom } from "../plans";
 import { freeDeviceCode } from "./domain/code";
 import { deviceByInstallation } from "./infra/device-lookup";
 
@@ -135,6 +136,7 @@ export async function registerDevice(
         const code = freeDeviceCode(new Set(codes.map((row) => row.code)));
         if (!code) throw new AppError("CONFLICT", "no device code is free");
         const status = actor.role === "OWNER" ? "ACTIVE" : "PENDING";
+        if (status === "ACTIVE") await requireRoom(tx, businessId, "phone");
         const created = await tx.device.create({
           data: {
             branchId: input.branchId,
@@ -226,6 +228,7 @@ export const approveDevice = (
   withActor(session, businessId, "device.manage", async (tx, actor) => {
     requireApproved(actor);
     const device = await managed(tx, actor, deviceId);
+    await requireRoom(tx, businessId, "phone");
     const moved = await setStatus(tx, actor, deviceId, ["PENDING"], "ACTIVE");
     if (moved.count === 0)
       throw new AppError("CONFLICT", `phone is ${device.status}`);

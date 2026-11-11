@@ -90,6 +90,21 @@ export const ERRORS = {
     message: "This request was already sent with different details.",
     status: 422,
   },
+  PLAN_LIMIT_BRANCHES: {
+    message:
+      "Your plan has room for no more branches. Close one, or ask Omari about a bigger plan.",
+    status: 403,
+  },
+  PLAN_LIMIT_PHONES: {
+    message:
+      "Your plan has room for no more phones. Remove one, or ask Omari about a bigger plan.",
+    status: 403,
+  },
+  PLAN_LIMIT_STAFF: {
+    message:
+      "Your plan has room for no more staff. Remove someone, or ask Omari about a bigger plan.",
+    status: 403,
+  },
   INSUFFICIENT_SMS_CREDITS: {
     message: "Not enough SMS credits. Buy more to send.",
     status: 402,

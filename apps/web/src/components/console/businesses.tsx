@@ -45,6 +45,7 @@ import {
   statusWord,
   when,
 } from "./shared";
+import { MoveToPlan } from "./plans";
 import { GrantSmsCredits } from "./sms-packs";
 
 /** UI-SPEC 4.1 item 49: every business, by status and by a search of name or merchant code. */
@@ -281,6 +282,7 @@ type Action =
   | "confirm"
   | "credits"
   | "open"
+  | "plan"
   | "reinstate"
   | "stop"
   | "suspend";
@@ -331,6 +333,7 @@ export function BusinessRecordPage() {
     ["Staff", String(business.staff)],
     ["Branches", String(business.branches)],
     ["Phones", String(business.phones)],
+    ["Plan", business.plan.name],
     [
       "Messages to customers",
       business.messages.stopped
@@ -416,6 +419,16 @@ export function BusinessRecordPage() {
             Give SMS credits
           </Button>
         ) : null}
+        {givesCredits ? (
+          <Button
+            variant="outline"
+            onClick={() => {
+              setAction("plan");
+            }}
+          >
+            Change plan
+          </Button>
+        ) : null}
         {business.ownerChangePending ? (
           <Button
             variant="outline"
@@ -464,6 +477,14 @@ export function BusinessRecordPage() {
         >
           You are about to see this business's staff, phones and payout wallet.
         </ReasonDialog>
+      ) : null}
+      {action === "plan" ? (
+        <MoveToPlan
+          businessId={businessId}
+          businessName={business.name}
+          current={business.plan.id}
+          onClose={close}
+        />
       ) : null}
       {action === "credits" ? (
         <GrantSmsCredits

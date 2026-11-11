@@ -13,6 +13,7 @@ import type { Prisma } from "../../../generated/prisma/client";
 
 import { appendEvent } from "../../platform/outbox";
 import { moveBusiness } from "../businesses";
+import { planOf } from "../plans";
 import { auditAs, type OperatorContext, withOperatorScope } from "./operator";
 
 export interface BusinessRow {
@@ -78,6 +79,7 @@ export interface BusinessProfile extends BusinessRow {
   };
   /** Whether a request to change the owner waits for an operator. */
   ownerChangePending: boolean;
+  plan: { id: string; name: string };
   phones: number;
   registration: BusinessRegistration;
   staff: number;
@@ -143,6 +145,10 @@ export const businessProfile = (
         phones: await tx.device.count({
           where: { businessId, status: { not: "REVOKED" } },
         }),
+        plan: await planOf(tx, businessId).then(({ id, name }) => ({
+          id,
+          name,
+        })),
         staff: _count.memberships,
       };
     },

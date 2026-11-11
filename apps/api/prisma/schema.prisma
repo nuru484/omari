@@ -488,6 +488,7 @@ model Business {
   settings           BusinessSettings?
   settlementAccounts SettlementAccount[]
   senderIds          SenderId[]
+  subscription       Subscription?
 
   @@map("business")
 }
@@ -2833,4 +2834,50 @@ model DailyTenderRollup {
 
   @@id([businessId, branchId, businessDate, method, evidenceClass])
   @@map("daily_tender_rollup")
+}
+
+/// What a business pays Omari each month and may do (design 7.25). Plans
+/// are the platform's data, set in the console: a change reaches every
+/// business on the plan, and a mobile money payment keeps the fee it was
+/// started with. A limit left empty is no limit.
+model Plan {
+  id             String   @id @db.Uuid
+  name           String   @db.VarChar(60)
+  /// Pesewas a month.
+  price          BigInt
+  /// Open branches.
+  maxBranches    Int?     @map("max_branches")
+  /// People working in the business besides the owner, invitations open included.
+  maxStaff       Int?     @map("max_staff")
+  /// Phones approved to work at once.
+  maxDevices     Int?     @map("max_devices")
+  /// SMS credits given each month.
+  smsAllowance   Int      @default(0) @map("sms_allowance")
+  /// Omari's fee on each mobile money payment, in hundredths of a percent.
+  feeBasisPoints Int      @default(0) @map("fee_basis_points")
+  /// Offered: a person at Omari can put a business on it.
+  active         Boolean  @default(true)
+  /// The plan a new business starts on. Exactly one plan is.
+  isDefault      Boolean  @default(false) @map("is_default")
+  position       Int      @default(0)
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  subscriptions Subscription[]
+
+  @@map("plan")
+}
+
+/// The plan a business is on (design 7.25). Made with the business, on the
+/// plan new businesses start on; a business with no row is on that plan.
+model Subscription {
+  businessId String   @id @map("business_id") @db.Uuid
+  planId     String   @map("plan_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  plan     Plan     @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@index([planId])
+  @@map("subscription")
 }

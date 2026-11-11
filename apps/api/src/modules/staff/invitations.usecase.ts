@@ -12,6 +12,7 @@ import { requireApproved, withActor } from "../../platform/authz";
 import { isUniqueViolation, withPerson, withTenant } from "../../platform/db";
 import { setting } from "../../platform/settings";
 import { sendSms } from "../../platform/sms";
+import { requireRoom } from "../plans";
 import { requireScope, type Session } from "./staff.usecase";
 
 const DAY = 24 * 3_600_000;
@@ -90,6 +91,7 @@ export async function inviteStaff(
         },
       });
       if (here > 0) throw new AppError("ALREADY_MEMBER");
+      await requireRoom(tx, businessId, "invitation");
       const [business, inviter] = [
         await tx.business.findUniqueOrThrow({
           select: { name: true },
@@ -220,6 +222,7 @@ export function acceptInvitation(
     });
     if (existing && existing.status !== "REMOVED")
       throw new AppError("ALREADY_MEMBER");
+    await requireRoom(tx, businessId, "member");
     const membershipId = existing?.id ?? newId();
     const standing = {
       allBranches: offer.allBranches,

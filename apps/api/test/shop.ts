@@ -107,3 +107,29 @@ export async function stepUp(who: TestPerson): Promise<void> {
     .post("/auth/step-up/verify", { code: lastCode(who.phone) })
     .expect(204);
 }
+
+/**
+ * Puts a business on a plan of its own, made for the test. The default
+ * plan is shared by every test, so a test never changes it.
+ */
+export async function onPlan(
+  businessId: string,
+  plan: {
+    feeBasisPoints?: number;
+    maxBranches?: null | number;
+    maxDevices?: null | number;
+    maxStaff?: null | number;
+    smsAllowance?: number;
+  } = {},
+): Promise<string> {
+  const id = newId();
+  await opsDb.plan.create({
+    data: { id, name: `Plan ${id.slice(-6)}`, price: 5000n, ...plan },
+  });
+  await opsDb.subscription.upsert({
+    create: { businessId, planId: id },
+    update: { planId: id },
+    where: { businessId },
+  });
+  return id;
+}

@@ -59,6 +59,7 @@ const SECTIONS: {
     label: "Settings",
     permission: "settings.manage",
   },
+  { href: "/console/plans", label: "Plans", permission: "plan.manage" },
   { href: "/console/sms-packs", label: "SMS packs", permission: "plan.manage" },
   { href: "/console/legal", label: "Legal", permission: "legal.publish" },
   {

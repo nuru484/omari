@@ -19,6 +19,8 @@ import type {
   ReconciliationRunView,
   WalletCaseView,
   SenderIdQueueRow,
+  PlanInput,
+  PlanRow,
   SmsPackRow,
   WalletQueueRow,
 } from "@omari/core";
@@ -91,6 +93,7 @@ export interface BusinessProfile extends BusinessRow {
   };
   ownerChangePending: boolean;
   phones: number;
+  plan: { id: string; name: string };
   registration: BusinessRegistration;
   staff: number;
 }
@@ -179,6 +182,7 @@ const tagged = apiSlice.enhanceEndpoints({
   addTagTypes: [
     "SenderIds",
     "SmsPacks",
+    "Plans",
     "Wallets",
     "Exceptions",
     "Reconciliation",
@@ -523,6 +527,35 @@ export const consoleApi = tagged.injectEndpoints({
           ? { body, method: "PUT", url: `/console/sms-packs/${id}` }
           : post("/console/sms-packs", body),
     }),
+    moveToPlan: build.mutation<
+      null,
+      { businessId: string; planId: string; reason: string }
+    >({
+      invalidatesTags: ["ConsoleBusiness", "Plans"],
+      query: ({ businessId, ...body }) => ({
+        body,
+        method: "PUT",
+        url: `/console/businesses/${businessId}/plan`,
+      }),
+    }),
+    plans: build.query<{ plans: PlanRow[] }, void>({
+      providesTags: ["Plans"],
+      query: () => "/console/plans",
+    }),
+    savePlan: build.mutation<
+      { id: string },
+      Omit<PlanInput, "price"> & {
+        id?: string;
+        /** Pesewas. */
+        price: string;
+      }
+    >({
+      invalidatesTags: ["Plans", "ConsoleBusiness"],
+      query: ({ id, ...body }) =>
+        id
+          ? { body, method: "PUT", url: `/console/plans/${id}` }
+          : post("/console/plans", body),
+    }),
     smsPacks: build.query<{ packs: SmsPackRow[] }, void>({
       providesTags: ["SmsPacks"],
       query: () => "/console/sms-packs",
@@ -567,6 +600,9 @@ export const {
   useRecordSmsComplaintMutation,
   useSaveSmsPackMutation,
   useSmsPacksQuery,
+  useMoveToPlanMutation,
+  usePlansQuery,
+  useSavePlanMutation,
   useWalletQueueQuery,
   useAddCheckMutation,
   useAuditQuery,

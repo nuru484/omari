@@ -3,6 +3,7 @@ import { AppError, type BranchView, newId } from "@omari/core";
 import { writeAudit } from "../../platform/audit";
 import { requireApproved, withActor } from "../../platform/authz";
 import type { Tx } from "../../platform/db";
+import { requireRoom } from "../plans";
 
 export interface Session {
   personId: string;
@@ -62,6 +63,7 @@ export const createBranch = (
 ): Promise<BranchView> =>
   withActor(session, businessId, "branch.manage", async (tx, actor) => {
     requireApproved(actor);
+    await requireRoom(tx, businessId, "branch");
     const id = newId();
     const data = {
       digitalAddress: input.digitalAddress ?? null,

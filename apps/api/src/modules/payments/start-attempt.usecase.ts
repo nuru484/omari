@@ -13,6 +13,7 @@ import { isUniqueViolation, opsDb, withTenant } from "../../platform/db";
 import { currentContext, reportError } from "../../platform/logging";
 import { setting } from "../../platform/settings";
 import { readBusiness } from "../businesses";
+import { planOf } from "../plans";
 import { waitForPayment } from "../sales";
 import { collectionProvider, notifyUrl } from "./infra/providers";
 import { readPayable, scopeOfToken } from "./pay-view.usecase";
@@ -115,9 +116,6 @@ export async function startAttempt(
     "platformChargeId" in target ? target.platformChargeId : null;
   const ip = currentContext()?.ip ?? null;
   await guardPrompts(saleId, payer.msisdn, ip, repaymentId, platformChargeId);
-  // Omari's fee is worked out now and kept on the attempt: a later change
-  // of rate does not reach back (D16).
-  const feeRate = await setting("fee.platform_basis_points");
 
   const attempt = await withTenant(businessId, async (tx) => {
     // INV-15: a business suspended after the sale was made takes no payment.
@@ -132,6 +130,9 @@ export async function startAttempt(
     if (state === "PAID") throw new AppError("SALE_NOT_PAYABLE");
     // A payment in progress is waited for as long as a sale may wait.
     if (saleId) await waitForPayment(tx, saleId);
+    // Omari's fee is the business's plan's, worked out now and kept on the
+    // attempt: a later change of rate or plan does not reach back (D16).
+    const feeRate = (await planOf(tx, businessId)).feeBasisPoints;
     // Where this money goes is fixed here, for good (INV-8): the business's
     // wallet, or for what it pays Omari, Omari's own account.
     const destination = platformChargeId

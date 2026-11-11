@@ -35,7 +35,7 @@ describe("the console's sections", () => {
 
   it("are empty for a role that opens nothing built yet", () => {
     expect(labels("refund.initiate")).toEqual([]);
-    expect(labels("plan.manage")).toEqual(["SMS packs"]);
+    expect(labels("plan.manage")).toEqual(["Plans", "SMS packs"]);
   });
 });
 
