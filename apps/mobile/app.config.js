@@ -16,6 +16,9 @@ const id = `app.omari.merchant${variant.suffix}`;
 export default () => ({
   name: variant.name,
   slug: "omari",
+  // The Expo account the builds are made under until the client has its own
+  // (build plan 9.0); the project moves with a transfer, not a rebuild.
+  owner: "manuru",
   version: "0.1.0",
   // A JavaScript update reaches only builds of the same version.
   runtimeVersion: { policy: "appVersion" },
@@ -75,4 +78,6 @@ export default () => ({
     ],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
+  // Names the Expo project the cloud builds belong to. Not a secret.
+  extra: { eas: { projectId: "2d1ea1fe-ab15-4ad1-b3d9-940b5430523f" } },
 });
