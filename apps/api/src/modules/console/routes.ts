@@ -8,6 +8,7 @@ import {
   zOperatorCreate,
   zOperatorRole,
   zOperatorSetup,
+  zReportPeriod,
   zRequestInformation,
   zVerificationCheck,
   zSenderIdDecision,
@@ -81,6 +82,7 @@ import {
 } from "./banks.usecase";
 import { setPersonLocked } from "./lock-person.usecase";
 import { pilotMeasures, stalePhones } from "./pilot.usecase";
+import { platformReport } from "./reports.usecase";
 import { revenue } from "./revenue.usecase";
 import {
   CONSOLE_COOKIE,
@@ -622,6 +624,18 @@ export function consoleRoutes(): Router {
   router.get("/console/pilot", READ, requireOperator, async (_req, res) => {
     res.json(await pilotMeasures(operatorOf(res)));
   });
+
+  // The whole platform for a period of days: sales, payments, messages.
+  router.get(
+    "/console/reports/platform",
+    READ,
+    requireOperator,
+    async (req, res) => {
+      res.json(
+        await platformReport(operatorOf(res), zReportPeriod.parse(req.query)),
+      );
+    },
+  );
 
   // A read, sent as a POST because it carries the operator's reason.
   router.post(`${business}/record`, READ, requireOperator, async (req, res) => {

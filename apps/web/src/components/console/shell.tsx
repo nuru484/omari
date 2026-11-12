@@ -4,6 +4,7 @@ import type { ConsoleSession, OperatorPermission } from "@omari/core";
 
 import {
   ChartColumn,
+  ChartNoAxesCombined,
   CreditCard,
   FileText,
   Gauge,
@@ -77,6 +78,12 @@ const SECTIONS: {
     href: "/console/pilot",
     icon: Gauge,
     label: "Pilot",
+    permission: "merchant.read",
+  },
+  {
+    href: "/console/reports",
+    icon: ChartNoAxesCombined,
+    label: "Reports",
     permission: "merchant.read",
   },
   {

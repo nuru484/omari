@@ -2,6 +2,7 @@
 
 import {
   coverageNotes,
+  daySplit,
   type ExceptionKind,
   flagWord,
   issueWords,
@@ -14,6 +15,7 @@ import {
   rateWord,
   reportInfo,
   type ReportName,
+  type ReportPeriod,
   REPORTS,
   type Reports,
   type ReportState,
@@ -24,6 +26,7 @@ import { useParams } from "next/navigation";
 import { type ReactNode, useId, useState } from "react";
 
 import { Confirm, ListState, when } from "@/components/business/shared";
+import { BarList, Share, Trend } from "@/components/reports/charts";
 import {
   BranchSelect,
   todayInGhana,
@@ -34,30 +37,33 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { columns } from "@/lib/chart";
+import { cn } from "@/lib/utils";
 import {
   useRecordReportExportMutation,
   useReportQuery,
 } from "@/redux/reports-api";
 
-const cedis = (wire: string) => Money.format(Money.fromWire(wire));
+export const cedis = (wire: string) => Money.format(Money.fromWire(wire));
 /** Cedis without the currency or commas, for a sheet: "1250.50". */
 const plain = (wire: string) =>
   cedis(wire).replace("GHS ", "").replaceAll(",", "");
-const count = (n: number) => n.toLocaleString("en-GH");
-const amountOf = (wire: string, unit: string) =>
+export const count = (n: number) => n.toLocaleString("en-GH");
+export const amountOf = (wire: string, unit: string) =>
   `${Quantity.format(Quantity.fromWire(wire))} ${unit}`;
 const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
-const dayWord = (day: string) =>
+export const dayWord = (day: string) =>
   `${String(Number(day.slice(8, 10)))} ${MONTHS[Number(day.slice(5, 7)) - 1] ?? ""} ${day.slice(0, 4)}`;
 const staffName = (row: StaffRow) =>
   row.name ?? "Customers, at the shop's code";
 
 /** A day so many days before another, as YYYY-MM-DD. */
-const daysBefore = (day: string, days: number) =>
+export const daysBefore = (day: string, days: number) =>
   new Date(Date.parse(day) - days * 86_400_000).toISOString().slice(0, 10);
 
 /** The periods a report is most often read for. */
-function presets(today: string) {
+export function presets(today: string) {
   const first = `${today.slice(0, 8)}01`;
   const lastOfPrevious = daysBefore(first, 1);
   return [
@@ -163,7 +169,7 @@ function Lines({
 
 function Part({ children, title }: { children: ReactNode; title: string }) {
   return (
-    <section className="grid gap-3">
+    <section className="panel grid content-start gap-3 print:border-0 print:p-0">
       <h2 className="type-section-title">{title}</h2>
       {children}
     </section>
@@ -208,89 +214,144 @@ export function State({ live, state }: { live: boolean; state: ReportState }) {
   );
 }
 
-type Body<K extends ReportName> = (report: Reports[K]) => {
+/** Pesewas as a number a chart can draw: far below where a number loses whole pesewas. */
+const amount = (wire: string) => Number(wire);
+const money = (pesewas: number) => cedis(String(Math.round(pesewas)));
+
+/** The headline figures of a report, on a surface of their own. */
+function Lead({ rows }: { rows: [string, string][] }) {
+  return (
+    <div className="panel print:border-0 print:p-0">
+      <Figures rows={rows} />
+    </div>
+  );
+}
+
+/** The three things that can stand behind money taken, as parts of a whole. */
+const behind = (split: {
+  credit: string;
+  reported: string;
+  verified: string;
+}) =>
+  [
+    ["Confirmed by the provider", split.verified, "s1"],
+    ["Recorded by you", split.reported, "s2"],
+    ["On credit", split.credit, "s3"],
+  ].map(([label, wire, tone]) => ({
+    label: label ?? "",
+    text: cedis(wire ?? "0"),
+    tone: tone as "s1" | "s2" | "s3",
+    value: amount(wire ?? "0"),
+  }));
+const BEHIND = [
+  { label: "Confirmed by the provider", tone: "s1" },
+  { label: "Recorded by you", tone: "s2" },
+  { label: "On credit", tone: "s3" },
+] as const;
+
+type Body<K extends ReportName> = (
+  report: Reports[K],
+  period: Pick<ReportPeriod, "from" | "to">,
+) => {
   /** What the sheet holds: a row of headings, then the rows. */
   csv: string[][];
   view: ReactNode;
 };
 
-const daily: Body<"daily"> = (r) => ({
-  csv: [
-    ["Day", "Sales", "Total", "Discount", "Tax", "Returns", "Returned", "Net"],
-    [
-      r.day,
-      String(r.sales),
-      plain(r.total),
-      plain(r.discount),
-      plain(r.tax),
-      String(r.returns),
-      plain(r.returned),
-      plain(r.net),
+const daily: Body<"daily"> = (r) => {
+  const split = daySplit(r);
+  return {
+    csv: [
+      [
+        "Day",
+        "Sales",
+        "Total",
+        "Discount",
+        "Tax",
+        "Returns",
+        "Returned",
+        "Net",
+      ],
+      [
+        r.day,
+        String(r.sales),
+        plain(r.total),
+        plain(r.discount),
+        plain(r.tax),
+        String(r.returns),
+        plain(r.returned),
+        plain(r.net),
+      ],
+      [],
+      ["Paid by", "Sales", "Amount", "Confirmed by the provider"],
+      ...r.byMethod.map((row) => [
+        methodWord(row.method),
+        String(row.count),
+        plain(row.amount),
+        row.verified ? "Yes" : "No",
+      ]),
+      [],
+      ["Sold by", "Sales", "Total", "Discount", "Returns", "Returned"],
+      ...r.byStaff.map((row) => [
+        staffName(row),
+        String(row.sales),
+        plain(row.total),
+        plain(row.discount),
+        String(row.returns),
+        plain(row.returned),
+      ]),
     ],
-    [],
-    ["Paid by", "Sales", "Amount", "Confirmed by the provider"],
-    ...r.byMethod.map((row) => [
-      methodWord(row.method),
-      String(row.count),
-      plain(row.amount),
-      row.verified ? "Yes" : "No",
-    ]),
-    [],
-    ["Sold by", "Sales", "Total", "Discount", "Returns", "Returned"],
-    ...r.byStaff.map((row) => [
-      staffName(row),
-      String(row.sales),
-      plain(row.total),
-      plain(row.discount),
-      String(row.returns),
-      plain(row.returned),
-    ]),
-  ],
-  view: (
-    <>
-      <Figures
-        rows={[
-          ["Sales", count(r.sales)],
-          ["Sold", cedis(r.total)],
-          ["Returned", `${cedis(r.returned)} in ${count(r.returns)}`],
-          ["Sold, less returns", cedis(r.net)],
-          ["Discount given", cedis(r.discount)],
-          ["Tax in the sales", cedis(r.tax)],
-          [
-            "Mobile money waiting now",
-            `${cedis(r.pending.amount)} in ${count(r.pending.count)}`,
-          ],
-        ]}
-      />
-      <Part title="How it was paid">
-        <Lines
-          empty="Nothing was paid on this day."
-          heads={["Way of paying", "Sales", "Amount"]}
-          rows={r.byMethod.map((row) => [
-            `${methodWord(row.method)}, ${row.verified ? "confirmed by the provider" : "recorded by you"}`,
-            count(row.count),
-            cedis(row.amount),
-          ])}
+    view: (
+      <>
+        <Lead
+          rows={[
+            ["Sales", count(r.sales)],
+            ["Sold", cedis(r.total)],
+            ["Returned", `${cedis(r.returned)} in ${count(r.returns)}`],
+            ["Sold, less returns", cedis(r.net)],
+            ["Discount given", cedis(r.discount)],
+            ["Tax in the sales", cedis(r.tax)],
+            [
+              "Mobile money waiting now",
+              `${cedis(r.pending.amount)} in ${count(r.pending.count)}`,
+            ],
+          ]}
         />
-      </Part>
-      <Part title="Who sold">
-        <Lines
-          empty="Nobody sold on this day."
-          heads={["Person", "Sales", "Sold", "Discount", "Returned"]}
-          rows={r.byStaff.map((row) => [
-            staffName(row),
-            count(row.sales),
-            cedis(row.total),
-            cedis(row.discount),
-            cedis(row.returned),
-          ])}
-        />
-      </Part>
-    </>
-  ),
-});
+        {r.sales > 0 ? (
+          <Part title="What stands behind the money">
+            <Share parts={behind(split)} />
+          </Part>
+        ) : null}
+        <Part title="How it was paid">
+          <Lines
+            empty="Nothing was paid on this day."
+            heads={["Way of paying", "Sales", "Amount"]}
+            rows={r.byMethod.map((row) => [
+              `${methodWord(row.method)}, ${row.verified ? "confirmed by the provider" : "recorded by you"}`,
+              count(row.count),
+              cedis(row.amount),
+            ])}
+          />
+        </Part>
+        <Part title="Who sold">
+          <Lines
+            empty="Nobody sold on this day."
+            heads={["Person", "Sales", "Sold", "Discount", "Returned"]}
+            rows={r.byStaff.map((row) => [
+              staffName(row),
+              count(row.sales),
+              cedis(row.total),
+              cedis(row.discount),
+              cedis(row.returned),
+            ])}
+          />
+        </Part>
+      </>
+    ),
+  };
+};
 
-const sales: Body<"sales"> = (r) => {
+const sales: Body<"sales"> = (r, period) => {
   const t = r.totals;
   const total = BigInt(t.total);
   const share = (part: string) =>
@@ -326,23 +387,37 @@ const sales: Body<"sales"> = (r) => {
     ],
     view: (
       <>
-        <Figures
+        <Lead
           rows={[
             ["Sales", count(t.sales)],
             ["Sold", cedis(t.total)],
             ["Returned", cedis(t.returned)],
             ["Sold, less returns", cedis(t.net)],
+            ["Discount given", cedis(t.discount)],
           ]}
         />
-        <Part title="What stands behind the money">
-          <Figures
-            rows={[
-              ["Confirmed by the provider", cedis(t.verified)],
-              ["Recorded by you", cedis(t.reported)],
-              ["On credit", cedis(t.credit)],
-              ["Discount given", cedis(t.discount)],
-            ]}
+        <Part title="Sales over these days">
+          <Trend
+            label="What was sold over these days, by what stands behind the money"
+            empty="Nothing was sold in these days."
+            format={money}
+            series={BEHIND}
+            columns={columns(
+              r.days.map((d) => ({
+                day: d.day,
+                values: [
+                  amount(d.verified),
+                  amount(d.reported),
+                  amount(d.credit),
+                ],
+              })),
+              period.from,
+              period.to,
+            )}
           />
+        </Part>
+        <Part title="What stands behind the money">
+          <Share parts={behind(t)} />
           <p className="type-help max-w-prose">
             Confirmed means the mobile money provider told Omari the customer
             paid. Recorded is your shop&apos;s own word: cash, or money sent to
@@ -410,7 +485,33 @@ const payments: Body<"payments"> = (r) => {
     ],
     view: (
       <>
-        <Figures rows={rows} />
+        <Lead rows={rows} />
+        {r.attempts > 0 ? (
+          <Part title="What became of the tries">
+            <Share
+              parts={[
+                {
+                  label: "Went through",
+                  text: count(r.succeeded),
+                  tone: "good",
+                  value: r.succeeded,
+                },
+                {
+                  label: "Did not go through",
+                  text: count(r.failed),
+                  tone: "bad",
+                  value: r.failed,
+                },
+                {
+                  label: "Still waiting",
+                  text: count(r.waiting),
+                  tone: "quiet",
+                  value: r.waiting,
+                },
+              ]}
+            />
+          </Part>
+        ) : null}
         <p className="type-help max-w-prose">
           Paid never means paid out: a payment reaches your wallet later, by the
           provider&apos;s own schedule. These figures are read as they stand
@@ -451,6 +552,18 @@ const products: Body<"products"> = (r) => {
     ],
     view: (
       <>
+        {r.best.length > 1 ? (
+          <Part title="What brought in most">
+            <BarList
+              rows={r.best.slice(0, 8).map((row) => ({
+                label: row.name,
+                note: `${amountOf(row.quantity, row.baseUnit)} sold`,
+                text: cedis(row.revenue),
+                value: amount(row.revenue),
+              }))}
+            />
+          </Part>
+        ) : null}
         <Part
           title={`What sold: ${count(r.sold)} ${r.sold === 1 ? "item" : "items"}`}
         >
@@ -514,7 +627,7 @@ const stock: Body<"stock"> = (r) => ({
   ],
   view: (
     <>
-      <Figures
+      <Lead
         rows={[
           ["Items with stock on record", count(r.items)],
           ...(r.value === undefined
@@ -577,17 +690,38 @@ const customers: Body<"customers"> = (r) => ({
   ],
   view: (
     <>
-      <Figures
+      <Lead
         rows={[
           ["Customers on record", count(r.total)],
           ["Added in these days", count(r.added)],
           ["Bought in these days", count(r.buyers)],
           ["Bought more than once", count(r.repeat)],
-          ["Agreed to messages", count(r.consent.agreed)],
-          ["Stopped messages", count(r.consent.stopped)],
-          ["Never asked", count(r.consent.none)],
         ]}
       />
+      <Part title="Messages from you">
+        <Share
+          parts={[
+            {
+              label: "Agreed to messages",
+              text: count(r.consent.agreed),
+              tone: "s1",
+              value: r.consent.agreed,
+            },
+            {
+              label: "Stopped messages",
+              text: count(r.consent.stopped),
+              tone: "s3",
+              value: r.consent.stopped,
+            },
+            {
+              label: "Never asked",
+              text: count(r.consent.none),
+              tone: "quiet",
+              value: r.consent.none,
+            },
+          ]}
+        />
+      </Part>
       <Part title="Who bought most">
         <Lines
           empty="No sale in these days named a customer."
@@ -614,7 +748,7 @@ const credit: Body<"credit"> = (r) => ({
   ],
   view: (
     <>
-      <Figures
+      <Lead
         rows={[
           ["Owed to you now", cedis(r.owed)],
           ["Customers owing", count(r.debtors)],
@@ -625,15 +759,19 @@ const credit: Body<"credit"> = (r) => ({
         ]}
       />
       <Part title="How old what is owed is">
-        <Lines
-          empty="Nobody owes you anything."
-          heads={["Owing for", "Customers", "Amount"]}
-          rows={r.ageing.map((row) => [
-            row.label,
-            count(row.customers),
-            cedis(row.amount),
-          ])}
-        />
+        {r.ageing.length === 0 ? (
+          <p className="type-help">Nobody owes you anything.</p>
+        ) : (
+          <BarList
+            tone="s3"
+            rows={r.ageing.map((row) => ({
+              label: row.label,
+              note: `${count(row.customers)} ${row.customers === 1 ? "customer" : "customers"}`,
+              text: cedis(row.amount),
+              value: amount(row.amount),
+            }))}
+          />
+        )}
         <p className="type-help max-w-prose">
           What is owed now is read as it stands, for the whole business: credit
           belongs to the customer, not to a branch.
@@ -661,19 +799,60 @@ const profit: Body<"profit"> = (r) => {
     ],
     view: (
       <>
-        <Lines
-          empty=""
-          heads={["", "Amount"]}
+        <Lead
           rows={[
             ["Sold", cedis(r.total)],
-            ["Less what was returned", `-${cedis(r.returned)}`],
-            ["Less tax", `-${cedis(r.tax)}`],
             ["Revenue", cedis(r.revenue)],
-            ["Less the cost of what was sold", `-${cedis(r.costOfGoods)}`],
-            ["Less expenses", `-${cedis(r.expenses)}`],
             ["Profit", cedis(r.profit)],
           ]}
         />
+        {amount(r.total) > 0 && amount(r.profit) >= 0 ? (
+          <Part title="Where what you sold went">
+            <Share
+              parts={[
+                {
+                  label: "The cost of what was sold",
+                  text: cedis(r.costOfGoods),
+                  tone: "s1",
+                  value: amount(r.costOfGoods),
+                },
+                {
+                  label: "Expenses",
+                  text: cedis(r.expenses),
+                  tone: "s3",
+                  value: amount(r.expenses),
+                },
+                {
+                  label: "Tax and returns",
+                  text: money(amount(r.tax) + amount(r.returned)),
+                  tone: "quiet",
+                  value: amount(r.tax) + amount(r.returned),
+                },
+                {
+                  label: "Left as profit",
+                  text: cedis(r.profit),
+                  tone: "s2",
+                  value: amount(r.profit),
+                },
+              ]}
+            />
+          </Part>
+        ) : null}
+        <Part title="How the profit is reached">
+          <Lines
+            empty=""
+            heads={["", "Amount"]}
+            rows={[
+              ["Sold", cedis(r.total)],
+              ["Less what was returned", `-${cedis(r.returned)}`],
+              ["Less tax", `-${cedis(r.tax)}`],
+              ["Revenue", cedis(r.revenue)],
+              ["Less the cost of what was sold", `-${cedis(r.costOfGoods)}`],
+              ["Less expenses", `-${cedis(r.expenses)}`],
+              ["Profit", cedis(r.profit)],
+            ]}
+          />
+        </Part>
         <Part title="What this report cannot see">
           {notes.length === 0 ? (
             <p className="type-body max-w-prose">
@@ -695,14 +874,18 @@ const profit: Body<"profit"> = (r) => {
           </p>
         </Part>
         <Part title="Expenses by category">
-          <Lines
-            empty="No expense was recorded in these days."
-            heads={["Category", "Amount"]}
-            rows={r.expensesByCategory.map((row) => [
-              row.name,
-              cedis(row.amount),
-            ])}
-          />
+          {r.expensesByCategory.length === 0 ? (
+            <p className="type-help">No expense was recorded in these days.</p>
+          ) : (
+            <BarList
+              tone="s3"
+              rows={r.expensesByCategory.map((row) => ({
+                label: row.name,
+                text: cedis(row.amount),
+                value: amount(row.amount),
+              }))}
+            />
+          )}
         </Part>
       </>
     ),
@@ -722,7 +905,7 @@ const tax: Body<"tax"> = (r) => ({
   ],
   view: (
     <>
-      <Figures
+      <Lead
         rows={[
           ["Tax charged", cedis(r.charged)],
           ["Went back with returns", cedis(r.returned)],
@@ -766,18 +949,34 @@ const staff: Body<"staff"> = (r) => ({
     ]),
   ],
   view: (
-    <Lines
-      empty="Nobody sold in these days."
-      heads={["Person", "Sales", "Sold", "Discount", "Returns", "Returned"]}
-      rows={r.rows.map((row) => [
-        staffName(row),
-        count(row.sales),
-        cedis(row.total),
-        cedis(row.discount),
-        count(row.returns),
-        cedis(row.returned),
-      ])}
-    />
+    <>
+      {r.rows.length > 1 ? (
+        <Part title="Who sold most">
+          <BarList
+            rows={r.rows.slice(0, 8).map((row) => ({
+              label: staffName(row),
+              note: `${count(row.sales)} ${row.sales === 1 ? "sale" : "sales"}`,
+              text: cedis(row.total),
+              value: amount(row.total),
+            }))}
+          />
+        </Part>
+      ) : null}
+      <Part title="Each person">
+        <Lines
+          empty="Nobody sold in these days."
+          heads={["Person", "Sales", "Sold", "Discount", "Returns", "Returned"]}
+          rows={r.rows.map((row) => [
+            staffName(row),
+            count(row.sales),
+            cedis(row.total),
+            cedis(row.discount),
+            count(row.returns),
+            cedis(row.returned),
+          ])}
+        />
+      </Part>
+    </>
   ),
 });
 
@@ -795,7 +994,7 @@ const exceptions: Body<"exceptions"> = (r) => ({
   ],
   view: (
     <>
-      <Figures rows={[["Held for a manager now", count(r.held)]]} />
+      <Lead rows={[["Held for a manager now", count(r.held)]]} />
       <Part title="Payment issues raised in these days">
         <Lines
           empty="No payment needed a look."
@@ -846,35 +1045,6 @@ const BOM = String.fromCharCode(0xfeff);
 export const toCsv = (rows: string[][]) =>
   rows.map((row) => row.map(cell).join(",")).join("\r\n");
 
-/** UI-SPEC item 231: the reports a member may open. */
-export function ReportsHub({ me }: { me: MembershipView }) {
-  const open = REPORTS.filter((name) => mayOpenReport(me.role, name));
-  return (
-    <section className="grid gap-4">
-      <div className="grid gap-1">
-        <h1 className="type-page-title">Reports</h1>
-        <p className="type-help max-w-prose">
-          How the business is doing, for the days you choose. Every figure comes
-          from your own sales, payments, stock and expenses.
-        </p>
-      </div>
-      <ul className="grid gap-3 sm:max-w-3xl">
-        {open.map((name) => (
-          <li key={name} className="grid gap-0.5 border-b pb-3">
-            <Link
-              href={`/app/b/${me.businessId}/reports/${name}`}
-              className="type-body font-semibold underline underline-offset-4"
-            >
-              {reportInfo(name).title}
-            </Link>
-            <p className="type-help">{reportInfo(name).about}</p>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 /**
  * UI-SPEC items 232 to 242: one report. The days and the branch it is
  * for, where its figures stand, the report itself, and taking it out as a
@@ -923,7 +1093,7 @@ export function ReportPage({ me }: { me: MembershipView }) {
   const info = reportInfo(name);
   // The body's own type follows the name: the map keeps the two together.
   const body = found.data
-    ? (BODIES[name] as Body<ReportName>)(found.data)
+    ? (BODIES[name] as Body<ReportName>)(found.data, period)
     : null;
   const live = name === "stock" || name === "payments" || name === "credit";
 
@@ -1035,13 +1205,20 @@ export function ReportPage({ me }: { me: MembershipView }) {
         </div>
       </div>
 
-      {ordered ? (
+      {!ordered ? null : found.isLoading ? (
+        <div role="status" aria-label="Loading" className="grid gap-5">
+          <Skeleton className="h-24 w-full rounded-surface" />
+          <Skeleton className="h-64 w-full rounded-surface" />
+          <Skeleton className="h-40 w-full rounded-surface" />
+        </div>
+      ) : (
         <ListState
           error={found.error}
-          loading={found.isLoading || (found.isFetching && !found.data)}
+          loading={false}
           onRetry={() => void found.refetch()}
         />
-      ) : (
+      )}
+      {ordered ? null : (
         <Alert variant="destructive">
           <AlertDescription>
             The first day is after the last. Choose days in order.
@@ -1049,7 +1226,12 @@ export function ReportPage({ me }: { me: MembershipView }) {
         </Alert>
       )}
       {found.data && body && ordered ? (
-        <>
+        <div
+          className={cn(
+            "grid gap-5 transition-opacity",
+            found.isFetching && "opacity-60",
+          )}
+        >
           <State live={live} state={found.data.state} />
           {body.view}
           <div className="flex flex-col gap-2 sm:flex-row print:hidden">
@@ -1070,7 +1252,7 @@ export function ReportPage({ me }: { me: MembershipView }) {
               Print, or save as a PDF
             </Button>
           </div>
-        </>
+        </div>
       ) : null}
       {taking ? (
         <Confirm

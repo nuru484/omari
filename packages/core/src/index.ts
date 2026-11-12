@@ -364,7 +364,13 @@ export {
   zBankUserInput,
 } from "./bank";
 export { HELP_REPORT, HELP_TOPICS, type HelpTopic } from "./help";
-export type { PilotMeasuresView, PilotWeek, StalePhoneRow } from "./pilot";
+export type {
+  PilotMeasuresView,
+  PilotWeek,
+  PlatformDay,
+  PlatformReport,
+  StalePhoneRow,
+} from "./pilot";
 export { zId, zMoney, zPhone, zQuantity } from "./schemas";
 export { isVersionBelow, zAppVersion } from "./versions";
 export {

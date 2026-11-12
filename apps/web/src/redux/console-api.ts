@@ -22,6 +22,7 @@ import type {
   WalletCaseView,
   SenderIdQueueRow,
   PilotMeasuresView,
+  PlatformReport,
   PlanInput,
   PlanRow,
   RevenueView,
@@ -618,6 +619,12 @@ export const consoleApi = tagged.injectEndpoints({
         phones: StalePhoneRow[];
       }) => ({ more: body.next !== null, phones: body.phones }),
     }),
+    platformReport: build.query<PlatformReport, { from: string; to: string }>({
+      // Figures move as sales arrive: the report is read again each time it is opened.
+      keepUnusedDataFor: 0,
+      query: (period) =>
+        `/console/reports/platform?${new URLSearchParams(period).toString()}`,
+    }),
     revenue: build.query<RevenueView, void>({
       providesTags: ["Revenue"],
       query: () => "/console/revenue",
@@ -695,6 +702,7 @@ export const {
   useSetBankUserActiveMutation,
   useSetPersonLockedMutation,
   usePilotMeasuresQuery,
+  usePlatformReportQuery,
   useRevenueQuery,
   useStalePhonesQuery,
   useSavePlanMutation,

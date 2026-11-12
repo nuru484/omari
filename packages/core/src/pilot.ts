@@ -4,6 +4,8 @@
  * sales they have not sent.
  */
 
+import type { BusinessStatus } from "./onboarding";
+
 /** A phone that has held something unsent for more than a day. */
 export interface StalePhoneRow {
   /** The app version it last reported, if it has said. */
@@ -47,4 +49,56 @@ export interface PilotMeasuresView {
   approvedBusinesses: number;
   /** The last eight weeks, this week first. */
   weeks: PilotWeek[];
+}
+
+/** One day across every business, from the rollups each business's own reports read. */
+export interface PlatformDay {
+  /** Businesses that sold that day. */
+  businesses: number;
+  credit: string;
+  day: string;
+  /** The shops' own word: cash, or money sent outside Omari. */
+  reported: string;
+  sales: number;
+  total: string;
+  /** Confirmed by the mobile money provider. */
+  verified: string;
+}
+
+/**
+ * The console's report on the whole of Omari for a period of days: who is
+ * on it, what they sold, the mobile money that went through and the
+ * messages sent. Amounts are pesewas as strings.
+ */
+export interface PlatformReport {
+  businesses: {
+    /** Every business by where it stands now, whatever the period. */
+    byStatus: { count: number; status: BusinessStatus }[];
+    /** Applications an operator decided in the period. */
+    decided: number;
+    /** Sold at least once in the period. */
+    selling: number;
+    /** Applications sent in the period. */
+    submitted: number;
+  };
+  /** The days something was sold, oldest first. */
+  days: PlatformDay[];
+  /** Text messages a provider took in the period, and what became of them. */
+  messages: { delivered: number; failed: number; sent: number };
+  /** Customers' mobile money started in the period; payments made to Omari are not here. */
+  payments: {
+    /** What went through. */
+    amount: string;
+    attempts: number;
+    byNetwork: { failed: number; network: string; succeeded: number }[];
+    failed: number;
+    /** Omari's fee on what went through. */
+    fees: string;
+    succeeded: number;
+    /** Not settled either way yet. */
+    waiting: number;
+  };
+  /** The ten businesses that sold most in the period. */
+  top: { businessId: string; name: string; sales: number; total: string }[];
+  totals: Omit<PlatformDay, "businesses" | "day"> & { returned: string };
 }

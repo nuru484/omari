@@ -612,7 +612,7 @@ Omari never asks for your PIN here.
 **Web (17)**
 
 230. **Home** (Web). Today, this month, exceptions, unsettled, devices, expiring.
-231. **Reports hub** (Web).
+231. **Reports hub** (Web). Opens on an overview for the days chosen (12 November 2026): what was sold with how it moved against the days before, the sales over the days as columns split by what stands behind the money, what brought in most, and mobile money; then every report as a card. Each report leads with its figures and draws what it can (columns over time, ranked bars, a bar cut to shares) above the table that holds the exact figures. A cashier and a stock keeper see their one report as a card, with no overview.
 232. **Sales report** (Web).
 233. **Payments report** (Web).
 234. **Products report** (Web).
@@ -660,6 +660,7 @@ Omari never asks for your PIN here.
 260. **Help** (Web). Same for owners.
 261. **Pilot measures** (Console). The targets in design 1.7, per week.
 262. **Stale devices** (Console). Devices with old queues, with contact details.
+262a. **Platform reports** (Console, 12 November 2026). Every business together for the days chosen, for an operator who may read businesses: what was sold and by how many businesses, the mobile money that went through and Omari's fee on it, sales over the days, who sold most, mobile money by network, messages sent, and where businesses stand now. Read from the same rollups a business's own reports read.
 
 ## 4.11 Phase 10: Bank assessment access
 

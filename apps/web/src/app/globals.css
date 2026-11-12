@@ -96,6 +96,9 @@
   --color-success-tint: var(--success-tint);
   --color-warning: var(--warning);
   --color-warning-tint: var(--warning-tint);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-input: var(--border-strong);
@@ -156,6 +159,11 @@
   /* Field and outline-button edges: 3:1 against the card, so they read as controls. */
   --border-strong: #8c96a3;
   --ring: #27348b;
+  /* What a chart tells apart by colour, in this order and never another:
+     checked together for colour-blind readers against the card. */
+  --series-1: #2f46c4;
+  --series-2: #1baf7a;
+  --series-3: #eda100;
 }
 
 .dark {
@@ -183,6 +191,9 @@
   --border: #283042;
   --border-strong: #5d6880;
   --ring: #8c98ee;
+  --series-1: #6377e8;
+  --series-2: #199e70;
+  --series-3: #c98500;
 }
 
 /* Geometry and type. Phone values first; 768px and up is the desk. */
@@ -220,6 +231,18 @@
    the name itself. */
 body:has([data-slot="sidebar-wrapper"]) .app-topbar {
   display: none;
+}
+
+/* A bar of a chart grows from the line it stands on. */
+@keyframes bar-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes bar-stretch {
+  from {
+    transform: scaleX(0);
+  }
 }
 
 @keyframes shimmer {
@@ -301,6 +324,20 @@ body:has([data-slot="sidebar-wrapper"]) .app-topbar {
   /* A page arrives: it rises a little as it fades in, once. */
   .page-enter {
     animation: page-enter var(--motion-slow) var(--motion-ease) both;
+  }
+  .bar-grow {
+    transform-origin: bottom;
+    animation: bar-grow 420ms var(--motion-ease) both;
+  }
+  .bar-stretch {
+    transform-origin: left;
+    animation: bar-stretch 420ms var(--motion-ease) both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bar-grow,
+    .bar-stretch {
+      animation: none;
+    }
   }
   /* A part of a page: a surface of its own, which answers the pointer. */
   .panel {
