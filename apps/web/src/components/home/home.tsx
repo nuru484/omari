@@ -70,7 +70,7 @@ function Card({
   title: string;
 }) {
   return (
-    <section className="grid content-start gap-3 border-t pt-4">
+    <section className="panel grid content-start gap-3">
       <h2 className="type-section-title">{title}</h2>
       {read.error || read.loading ? (
         <ListState
@@ -84,7 +84,7 @@ function Card({
       <p>
         <Link
           href={href}
-          className="type-body font-semibold underline underline-offset-4"
+          className="type-body font-semibold text-link underline-offset-4 hover:underline"
         >
           {more}
         </Link>
@@ -154,7 +154,7 @@ export function Home({ me }: { me: MembershipView }) {
         <h1 className="type-page-title">Home</h1>
         {day.data ? <State live={false} state={day.data.state} /> : null}
       </div>
-      <div className="grid gap-x-10 gap-y-6 @3xl:grid-cols-2">
+      <div className="grid gap-4 @3xl:grid-cols-2">
         {day.allowed ? (
           <Card
             title={own ? "Your day" : "Today"}

@@ -17,7 +17,7 @@ export default function BankLayout({ children }: { children: ReactNode }) {
   return (
     <AppDocument>
       <header className="flex h-14 items-center justify-between gap-3 border-b bg-card px-4">
-        <span className="min-w-0 text-base font-bold text-primary-strong">
+        <span className="font-display min-w-0 text-lg font-bold text-primary-strong">
           Omari <span className="font-normal text-foreground">bank access</span>
         </span>
         <ThemeToggle />

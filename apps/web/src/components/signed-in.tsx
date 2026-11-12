@@ -21,39 +21,13 @@ const SIGN_IN = "/app/sign-in";
 export function SignedIn({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { data, error, isFetching, refetch } = useMeQuery();
-  const [signOut, signingOut] = useSignOutMutation();
   const refused =
     error !== undefined && "status" in error && error.status === 401;
   useEffect(() => {
     if (refused) router.replace(SIGN_IN);
   }, [refused, router]);
 
-  if (data)
-    return (
-      <>
-        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 border-b bg-card px-4 py-1.5">
-          <p className="type-help">
-            Signed in as{" "}
-            <span className="whitespace-nowrap">
-              {localPhone(data.person.phone)}
-            </span>
-          </p>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={signingOut.isLoading}
-            onClick={() => {
-              void signOut().then(() => {
-                router.replace(SIGN_IN);
-              });
-            }}
-          >
-            Sign out
-          </Button>
-        </div>
-        {children}
-      </>
-    );
+  if (data) return children;
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-6">
@@ -80,6 +54,39 @@ export function SignedIn({ children }: { children: ReactNode }) {
         </div>
       )}
     </main>
+  );
+}
+
+/**
+ * Who is signed in, and the way out, for a page with no sidebar to carry
+ * them: the list of a person's businesses.
+ */
+export function AccountBar() {
+  const router = useRouter();
+  const { data } = useMeQuery();
+  const [signOut, signingOut] = useSignOutMutation();
+  if (!data) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 border-b bg-card px-4 py-1.5">
+      <p className="type-help">
+        Signed in as{" "}
+        <span className="whitespace-nowrap">
+          {localPhone(data.person.phone)}
+        </span>
+      </p>
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={signingOut.isLoading}
+        onClick={() => {
+          void signOut().then(() => {
+            router.replace(SIGN_IN);
+          });
+        }}
+      >
+        Sign out
+      </Button>
+    </div>
   );
 }
 

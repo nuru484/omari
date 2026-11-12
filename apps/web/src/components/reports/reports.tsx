@@ -75,11 +75,11 @@ function presets(today: string) {
 /** A few figures side by side: the label above, the figure below. */
 export function Figures({ rows }: { rows: [string, string][] }) {
   return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 @2xl:grid-cols-4">
+    <dl className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-5 gap-y-4">
       {rows.map(([label, value]) => (
         <div key={label} className="grid content-start gap-0.5">
           <dt className="type-help">{label}</dt>
-          <dd className="type-body font-semibold tabular-nums [overflow-wrap:anywhere]">
+          <dd className="type-figure tabular-nums [overflow-wrap:anywhere]">
             {value}
           </dd>
         </div>

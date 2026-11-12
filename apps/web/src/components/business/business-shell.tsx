@@ -1,14 +1,42 @@
 "use client";
 
-import { can, type MembershipView, type Permission } from "@omari/core";
-import { ChevronDown } from "lucide-react";
+import {
+  can,
+  localPhone,
+  type MembershipView,
+  type Permission,
+} from "@omari/core";
+import {
+  Banknote,
+  Boxes,
+  ChartColumn,
+  CreditCard,
+  HandCoins,
+  Landmark,
+  LayoutDashboard,
+  LifeBuoy,
+  type LucideIcon,
+  MessageSquare,
+  Package,
+  Percent,
+  Receipt,
+  ScrollText,
+  Smartphone,
+  Store,
+  TriangleAlert,
+  UserCog,
+  Users,
+  Wallet,
+} from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { AppShell } from "@/components/app-shell";
+import { AccountBar } from "@/components/signed-in";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
+import { useMeQuery, useSignOutMutation } from "@/redux/auth-api";
 import { useMembershipsQuery } from "@/redux/business-api";
 
 import { ListState, roleWord } from "./shared";
@@ -32,49 +60,53 @@ const isOpen = (membership: MembershipView) =>
 export function ChooseBusiness() {
   const memberships = useMembershipsQuery();
   return (
-    <main className="mx-auto grid w-full max-w-2xl gap-4 px-4 py-6">
-      <h1 className="type-page-title">Your businesses</h1>
-      <ListState
-        error={memberships.error}
-        loading={memberships.isLoading}
-        onRetry={() => void memberships.refetch()}
-        empty={
-          memberships.data?.length === 0
-            ? "You have no business on Omari yet. Open the Omari app on your phone to apply for one, or to accept an invitation."
-            : undefined
-        }
-      />
-      <ul className="grid gap-3">
-        {(memberships.data ?? []).map((membership) => (
-          <li
-            key={membership.businessId}
-            className="grid gap-2 rounded-control border bg-card p-4"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="type-body min-w-0 font-semibold [overflow-wrap:anywhere]">
-                {membership.name}
-              </p>
-              <Badge variant={isOpen(membership) ? "success" : "secondary"}>
-                {STATUS_WORDS[membership.status]}
-              </Badge>
-            </div>
-            <p className="type-help">{roleWord(membership.role)}</p>
-            {isOpen(membership) ? (
-              <Link
-                href={`/app/b/${membership.businessId}`}
-                className="type-body font-semibold text-primary-strong underline underline-offset-4"
-              >
-                Open {membership.name}
-              </Link>
-            ) : (
-              <p className="type-help">
-                Finish or follow the application in the Omari app on your phone.
-              </p>
-            )}
-          </li>
-        ))}
-      </ul>
-    </main>
+    <>
+      <AccountBar />
+      <main className="page-enter mx-auto grid w-full max-w-2xl gap-4 px-4 py-8">
+        <h1 className="type-page-title">Your businesses</h1>
+        <ListState
+          error={memberships.error}
+          loading={memberships.isLoading}
+          onRetry={() => void memberships.refetch()}
+          empty={
+            memberships.data?.length === 0
+              ? "You have no business on Omari yet. Open the Omari app on your phone to apply for one, or to accept an invitation."
+              : undefined
+          }
+        />
+        <ul className="grid gap-3">
+          {(memberships.data ?? []).map((membership) => (
+            <li
+              key={membership.businessId}
+              className="grid gap-2 rounded-surface border bg-card p-4 transition-surface hover:border-border-strong"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="type-body min-w-0 font-semibold [overflow-wrap:anywhere]">
+                  {membership.name}
+                </p>
+                <Badge variant={isOpen(membership) ? "success" : "secondary"}>
+                  {STATUS_WORDS[membership.status]}
+                </Badge>
+              </div>
+              <p className="type-help">{roleWord(membership.role)}</p>
+              {isOpen(membership) ? (
+                <Link
+                  href={`/app/b/${membership.businessId}`}
+                  className="type-body font-semibold text-primary-strong underline underline-offset-4"
+                >
+                  Open {membership.name}
+                </Link>
+              ) : (
+                <p className="type-help">
+                  Finish or follow the application in the Omari app on your
+                  phone.
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      </main>
+    </>
   );
 }
 
@@ -82,74 +114,115 @@ const TABS: {
   /** The heading it sits under in the menu; the pages of every day have none. */
   group?: "Payments" | "Settings" | "Support";
   href: string;
+  icon: LucideIcon;
   label: string;
   permission: Permission;
 }[] = [
-  { href: "home", label: "Home", permission: "report.view_operational" },
-  { href: "sales", label: "Sales", permission: "sale.view_own" },
-  { href: "stock", label: "Stock", permission: "stock.view" },
-  { href: "products", label: "Products", permission: "business.view" },
-  { href: "customers", label: "Customers", permission: "customer.view" },
-  { href: "messages", label: "Messages", permission: "campaign.manage" },
-  { href: "reports", label: "Reports", permission: "report.view_operational" },
-  { href: "expenses", label: "Expenses", permission: "expense.record" },
+  {
+    href: "home",
+    icon: LayoutDashboard,
+    label: "Home",
+    permission: "report.view_operational",
+  },
+  { href: "sales", icon: Receipt, label: "Sales", permission: "sale.view_own" },
+  { href: "stock", icon: Boxes, label: "Stock", permission: "stock.view" },
+  {
+    href: "products",
+    icon: Package,
+    label: "Products",
+    permission: "business.view",
+  },
+  {
+    href: "customers",
+    icon: Users,
+    label: "Customers",
+    permission: "customer.view",
+  },
+  {
+    href: "messages",
+    icon: MessageSquare,
+    label: "Messages",
+    permission: "campaign.manage",
+  },
+  {
+    href: "reports",
+    icon: ChartColumn,
+    label: "Reports",
+    permission: "report.view_operational",
+  },
+  {
+    href: "expenses",
+    icon: HandCoins,
+    label: "Expenses",
+    permission: "expense.record",
+  },
   {
     group: "Payments",
     href: "payouts",
+    icon: Banknote,
     label: "Payouts",
     permission: "report.view_financial",
   },
   {
     group: "Payments",
     href: "issues",
+    icon: TriangleAlert,
     label: "Payment issues",
     permission: "report.view_financial",
   },
   {
     group: "Settings",
     href: "staff",
+    icon: UserCog,
     label: "Staff",
     permission: "staff.manage",
   },
   {
     group: "Settings",
     href: "branches",
+    icon: Store,
     label: "Branches",
     permission: "business.view",
   },
   {
     group: "Settings",
     href: "devices",
+    icon: Smartphone,
     label: "Phones",
     permission: "device.manage",
   },
   {
     group: "Settings",
     href: "wallet",
+    icon: Wallet,
     label: "Payout wallet",
     permission: "settings.business",
   },
   {
     group: "Settings",
     href: "plan",
+    icon: CreditCard,
     label: "Plan and billing",
     permission: "subscription.manage",
   },
   {
     group: "Settings",
     href: "tax",
+    icon: Percent,
     label: "Tax",
     permission: "settings.business",
   },
   {
     group: "Settings",
     href: "bank-access",
+    icon: Landmark,
     label: "Bank access",
     permission: "bank.authorise",
   },
   {
     group: "Settings",
     href: "audit",
+    icon: ScrollText,
     label: "Audit trail",
     permission: "audit.view",
   },
@@ -157,6 +230,7 @@ const TABS: {
   {
     group: "Support",
     href: "help",
+    icon: LifeBuoy,
     label: "Help",
     permission: "business.view",
   },
@@ -167,13 +241,81 @@ export const tabsFor = (membership: MembershipView) =>
   TABS.filter((tab) => can(membership.role, tab.permission));
 
 /**
- * The frame of one business's pages: its name, and the pages the
- * signed-in member may open. Each page receives the member through
- * `children`.
- *
- * UI-SPEC 2.2: the pages sit in a rail on the left from 1024 px, and
- * behind a menu that names the page being read below that. Nothing here
- * decides what a member may do; the API does.
+ * The frame of one business's pages (UI-SPEC 2.2): its name, the pages the
+ * signed-in member may open, and who is signed in. It sits in the layout
+ * of a business's pages, so it stays while they change.
+ */
+export function BusinessFrame({
+  businessId,
+  children,
+}: {
+  businessId: string;
+  children: ReactNode;
+}) {
+  const router = useRouter();
+  const memberships = useMembershipsQuery();
+  const person = useMeQuery().data?.person;
+  const [signOut, signingOut] = useSignOutMutation();
+  const me = memberships.data?.find(
+    (membership) => membership.businessId === businessId,
+  );
+  const base = `/app/b/${businessId}`;
+  return (
+    <AppShell
+      home={me ? base : "/app"}
+      navLabel={me?.name ?? "Omari"}
+      loading={memberships.isLoading}
+      items={(me ? tabsFor(me) : []).map((tab) => ({
+        ...(tab.group ? { group: tab.group } : {}),
+        href: `${base}/${tab.href}`,
+        icon: tab.icon,
+        label: tab.label,
+      }))}
+      context={
+        me ? (
+          <>
+            <p
+              title={me.name}
+              className="type-body line-clamp-2 font-semibold [overflow-wrap:anywhere]"
+            >
+              {me.name}
+            </p>
+            <p className="type-help">
+              {roleWord(me.role)}.{" "}
+              <Link href="/app" className="underline underline-offset-4">
+                Switch business
+              </Link>
+            </p>
+          </>
+        ) : undefined
+      }
+      notice={
+        me?.status === "SUSPENDED" ? (
+          <Alert variant="warning" className="print:hidden">
+            <AlertDescription>
+              This business is suspended. You can read its records, and nothing
+              can be changed. Contact Omari support.
+            </AlertDescription>
+          </Alert>
+        ) : undefined
+      }
+      who={person ? `Signed in as ${localPhone(person.phone)}` : null}
+      signingOut={signingOut.isLoading}
+      onSignOut={() => {
+        void signOut().then(() => {
+          router.replace("/app/sign-in");
+        });
+      }}
+    >
+      {children}
+    </AppShell>
+  );
+}
+
+/**
+ * One page of a business: it waits for the signed-in member, says when the
+ * business cannot be found, and hands the member to the page through
+ * `children`. The frame around it is `BusinessFrame`.
  */
 export function BusinessShell({
   businessId,
@@ -182,111 +324,26 @@ export function BusinessShell({
   businessId: string;
   children: (me: MembershipView) => ReactNode;
 }) {
-  const pathname = usePathname();
   const memberships = useMembershipsQuery();
   const me = memberships.data?.find(
     (membership) => membership.businessId === businessId,
   );
-
-  if (!me)
-    return (
-      <main className="mx-auto w-full max-w-6xl px-4 py-6">
-        {memberships.data ? (
-          <Alert variant="destructive">
-            <AlertTitle>We could not find that business</AlertTitle>
-            <AlertDescription>
-              It may have been closed, or you may no longer work there.{" "}
-              <Link href="/app" className="underline underline-offset-4">
-                See your businesses
-              </Link>
-            </AlertDescription>
-          </Alert>
-        ) : (
-          <ListState
-            error={memberships.error}
-            loading={memberships.isLoading}
-            onRetry={() => void memberships.refetch()}
-          />
-        )}
-      </main>
-    );
-
-  const base = `/app/b/${businessId}`;
-  const tabs = tabsFor(me);
-  // A page under another, such as one report, keeps its place marked.
-  const isCurrent = (href: string) =>
-    pathname === `${base}/${href}` || pathname.startsWith(`${base}/${href}/`);
-  const links = (
-    <ul className="grid gap-0.5">
-      {tabs.map((tab, at) => (
-        <li key={tab.href}>
-          {tab.group && tabs[at - 1]?.group !== tab.group ? (
-            <p className="type-eyebrow px-2 pt-4 pb-1">{tab.group}</p>
-          ) : null}
-          <Link
-            href={`${base}/${tab.href}`}
-            aria-current={isCurrent(tab.href) ? "page" : undefined}
-            className={cn(
-              "type-control flex min-h-11 items-center rounded-control px-2 font-semibold lg:min-h-9",
-              isCurrent(tab.href)
-                ? "bg-muted text-foreground"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {tab.label}
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-  return (
-    <main className="mx-auto grid w-full max-w-7xl gap-5 px-4 py-6">
-      <div className="grid gap-1 print:hidden">
-        <p className="type-eyebrow">
-          <Link href="/app" className="underline underline-offset-4">
-            Your businesses
-          </Link>
-        </p>
-        <p className="type-section-title [overflow-wrap:anywhere]">{me.name}</p>
-        {me.status === "SUSPENDED" ? (
-          <Alert variant="warning">
-            <AlertDescription>
-              This business is suspended. You can read its records, and nothing
-              can be changed. Contact Omari support.
-            </AlertDescription>
-          </Alert>
-        ) : null}
-      </div>
-      <div className="grid gap-5 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-8">
-        {/* A page is a new shell, so the menu is shut again on each one. */}
-        <details className="group border-b lg:hidden print:hidden">
-          <summary className="type-control flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-semibold [&::-webkit-details-marker]:hidden">
-            <span className="min-w-0 [overflow-wrap:anywhere]">
-              {tabs.find((tab) => isCurrent(tab.href))?.label ?? "Menu"}
-            </span>
-            <span className="type-help flex flex-none items-center gap-1">
-              Menu
-              <ChevronDown
-                aria-hidden
-                className="size-4 group-open:rotate-180"
-              />
-            </span>
-          </summary>
-          <nav aria-label={me.name} className="pb-3">
-            {links}
-          </nav>
-        </details>
-        <nav
-          aria-label={me.name}
-          className="hidden content-start self-start lg:sticky lg:top-4 lg:grid lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto print:hidden"
-        >
-          {links}
-        </nav>
-        {/* Pages size their tables by the room left beside the rail, not by the window. */}
-        <div className="@container/main grid min-w-0 content-start gap-5">
-          {children(me)}
-        </div>
-      </div>
-    </main>
+  if (me) return children(me);
+  return memberships.data ? (
+    <Alert variant="destructive">
+      <AlertTitle>We could not find that business</AlertTitle>
+      <AlertDescription>
+        It may have been closed, or you may no longer work there.{" "}
+        <Link href="/app" className="underline underline-offset-4">
+          See your businesses
+        </Link>
+      </AlertDescription>
+    </Alert>
+  ) : (
+    <ListState
+      error={memberships.error}
+      loading={memberships.isLoading}
+      onRetry={() => void memberships.refetch()}
+    />
   );
 }

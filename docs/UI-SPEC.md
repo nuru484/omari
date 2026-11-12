@@ -80,7 +80,7 @@ Tabs depend on role. The first tab listed is where that role lands.
 
 ## 2.2 Owner and manager web
 
-Reuses Docavra's web kit and layout rules, restyled to Omari's tokens. A left rail with Home, Sales, Payments, Stock, Products, Customers, Messages, Reports, Expenses and Settings, collapsing to a top bar and menu below 1024 px. Selling is not here: the counter stays in the app (design D8). Registers use tables with search and filters where a list passes 8 entries. Records are read-only views with Edit opening a form.
+Reuses Docavra's web kit and layout rules, restyled to Omari's tokens. A left rail with Home, Sales, Payments, Stock, Products, Customers, Messages, Reports, Expenses and Settings, which is a sidebar with an icon for each page: it folds to its icons at the desk, and below 768 px slides in as a sheet from a menu button in the top bar. It sits in the layout, so it stays while pages change, and each page rises in as it arrives (none of this for a person who asks for reduced motion). The console uses the same sidebar. Selling is not here: the counter stays in the app (design D8). Registers use tables with search and filters where a list passes 8 entries. Records are read-only views with Edit opening a form.
 
 ## 2.3 Operator console
 
@@ -133,7 +133,7 @@ A starting direction, chosen for sunlight, low-end screens and trust.
 
 **Theme:** the app and payment page are light only. Web and console follow Docavra's kit, with light and dark.
 
-**Type.** Atkinson Hyperlegible Next for all UI, and Atkinson Hyperlegible Mono for sale numbers, codes and references. Designed for legibility and proven on Laafia at low resolution. Money uses tabular figures: Atkinson Hyperlegible Next has them (`tnum`, checked in the browser 10 Nov 2026), so amounts stay in the UI face.
+**Type.** Figtree for everything that is read, Bricolage Grotesque for what is announced (names, titles and the large amounts), and Atkinson Hyperlegible Mono for sale numbers, codes and references, where a zero must not pass for an O. Changed 12 November 2026 at the owner's request: the first choice, Atkinson Hyperlegible Next throughout, read as plain. Money uses tabular figures, which Figtree and Bricolage Grotesque both carry.
 
 | Role | App | Web |
 |---|---|---|
@@ -143,7 +143,7 @@ A starting direction, chosen for sunlight, low-end screens and trust.
 | Body | 16 | 14 |
 | Small | 14 | 13 |
 
-**Shape:** radius 6 on controls and cards, 12 on the top of sheets. Full pills only for status badges. **Icons:** one outline set, Lucide, at 20 and 24, with labels wherever meaning matters.
+**Shape:** one soft system: radius 10 on controls, 14 on cards and panels, 16 on the top of sheets (6 and 12 until 12 November 2026). Full pills only for status badges. **Icons:** one outline set, Lucide, at 20 and 24, with labels wherever meaning matters.
 
 ## 3.2 Spacing and layout
 

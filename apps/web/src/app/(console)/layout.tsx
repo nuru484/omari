@@ -16,8 +16,8 @@ export const metadata: Metadata = {
 export default function ConsoleLayout({ children }: { children: ReactNode }) {
   return (
     <AppDocument>
-      <header className="flex h-14 items-center justify-between gap-3 bg-foreground px-4 text-background">
-        <span className="min-w-0 text-base font-bold">
+      <header className="app-topbar flex h-14 items-center justify-between gap-3 bg-foreground px-4 text-background">
+        <span className="font-display min-w-0 text-lg font-bold">
           Omari <span className="font-normal">operator console</span>
         </span>
         <div className="[&_button]:text-background [&_button:hover]:bg-background/15">
