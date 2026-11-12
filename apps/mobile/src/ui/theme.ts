@@ -11,6 +11,8 @@ export const color = {
   line: "#DCE1E7",
   primary: "#27348B",
   primarySoft: "#E8EAF7",
+  /** The hero surface: deeper than the primary, so a button beside it still stands out. */
+  primaryDeep: "#141B52",
   onPrimary: "#FFFFFF",
   paid: "#067647",
   paidSoft: "#DCFAE6",
@@ -21,13 +23,14 @@ export const color = {
 } as const;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
-export const radius = { control: 6, sheet: 12 } as const;
+/** One soft system: controls, the cards that hold them, and the top of sheets. */
+export const radius = { control: 12, card: 16, sheet: 20 } as const;
 /** The smallest thing a thumb is asked to hit. */
 export const touch = 48;
 export const font = {
   small: 14,
   body: 16,
   section: 18,
-  title: 22,
+  title: 24,
   hero: 40,
 } as const;

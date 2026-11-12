@@ -222,6 +222,10 @@ export default function RootLayout() {
             screenOptions={{
               headerShown: false,
               contentStyle: { backgroundColor: color.bg },
+              // A screen slides in from the side it will leave by, the
+              // same on every phone.
+              animation: "ios_from_right",
+              animationDuration: 280,
             }}
           >
             <Stack.Protected guard={!signedIn} redirectTo={home}>

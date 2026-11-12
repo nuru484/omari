@@ -1,6 +1,7 @@
 import { can, localPhone, mayOpenReport, type Permission } from "@omari/core";
 import { useNetInfo } from "@react-native-community/netinfo";
 import { type Href, router } from "expo-router";
+import { View } from "react-native";
 
 import { roleWord } from "../lib/manage";
 import { placeFor } from "../lib/onboarding";
@@ -19,6 +20,22 @@ import {
 import { activeStaff } from "../lib/staff";
 import { confirm } from "../ui/confirm";
 import {
+  type LucideIcon,
+  Boxes,
+  ChartColumn,
+  Coins,
+  HandCoins,
+  Handshake,
+  KeyRound,
+  Landmark,
+  MessageSquare,
+  Package,
+  Smartphone,
+  Store,
+  TriangleAlert,
+  UserCog,
+  Users,
+  Wallet,
   Banknote,
   ClipboardCheck,
   Info,
@@ -27,6 +44,7 @@ import {
   QrCode,
   Plus,
   ReceiptText,
+  RefreshCw,
   ShieldCheck,
 } from "../ui/icons";
 import {
@@ -36,8 +54,19 @@ import {
   unsyncedTooLong,
 } from "../lib/sales";
 import { receiptsUnsent } from "../lib/sync";
-import { Banner, Body, Row, Screen, SectionTitle } from "../ui/kit";
+import {
+  Banner,
+  Body,
+  Button,
+  Enter,
+  Group,
+  Row,
+  Screen,
+  SectionTitle,
+  Tile,
+} from "../ui/kit";
 import { useActsAsSelf } from "../ui/manage";
+import { space } from "../ui/theme";
 import { Today } from "../ui/today";
 
 /** "Up to date", "3 waiting to sync" or "Offline": always in words (UI-SPEC 2.1). */
@@ -81,6 +110,7 @@ async function signOut() {
 const MANAGE: {
   detail: string;
   href: Href;
+  icon: LucideIcon;
   permission: Permission;
   title: string;
 }[] = [
@@ -88,90 +118,105 @@ const MANAGE: {
     detail: "Add what you sell, set prices and barcodes",
     href: "/manage/products",
     permission: "catalogue.manage",
+    icon: Package,
     title: "Products",
   },
   {
     detail: "What is on hand and what is low; receive and adjust",
     href: "/manage/stock",
     permission: "stock.view",
+    icon: Boxes,
     title: "Stock",
   },
   {
     detail: "The people who buy from you; add one with no internet",
     href: "/manage/customers",
     permission: "customer.view",
+    icon: Users,
     title: "Customers",
   },
   {
     detail: "The day, sales, stock and credit, to read, print or share",
     href: "/manage/reports",
     permission: "report.view_operational",
+    icon: ChartColumn,
     title: "Reports",
   },
   {
     detail: "Rent, wages, transport and what else the business spends",
     href: "/manage/expenses",
     permission: "expense.record",
+    icon: HandCoins,
     title: "Expenses",
   },
   {
     detail: "News and offers by text, to customers who agreed",
     href: "/manage/messages",
     permission: "campaign.manage",
+    icon: MessageSquare,
     title: "Messages to customers",
   },
   {
     detail: "What you have left for text messages to customers",
     href: "/manage/sms-credits",
     permission: "campaign.manage",
+    icon: Coins,
     title: "SMS credits",
   },
   {
     detail: "Invite people, change what they can do, reset a PIN",
     href: "/manage/staff",
     permission: "staff.manage",
+    icon: UserCog,
     title: "Staff",
   },
   {
     detail: "Approve, rename or remove a phone",
     href: "/manage/devices",
     permission: "device.manage",
+    icon: Smartphone,
     title: "Phones",
   },
   {
     detail: "Where your mobile money is paid out",
     href: "/manage/wallet",
     permission: "settings.business",
+    icon: Wallet,
     title: "Payout wallet",
   },
   {
     detail: "What has reached your wallet, and what is on its way",
     href: "/manage/payouts",
     permission: "report.view_financial",
+    icon: Landmark,
     title: "Payouts",
   },
   {
     detail: "Payments that need a look, and late ones to decide",
     href: "/manage/issues",
     permission: "report.view_financial",
+    icon: TriangleAlert,
     title: "Payment issues",
   },
   {
     detail: "Let a bank see your sales record, and end it",
     href: "/manage/bank-access",
     permission: "bank.authorise",
+    icon: Handshake,
     title: "Bank access",
   },
   {
     detail: "Add a branch, change one, or close it",
     href: "/manage/branches",
     permission: "branch.manage",
+    icon: Store,
     title: "Branches",
   },
   {
     detail: "Hand the business to someone else",
     href: "/manage/transfer",
     permission: "ownership.transfer",
+    icon: KeyRound,
     title: "Transfer ownership",
   },
 ];
@@ -256,151 +301,172 @@ export default function Home() {
           }}
         />
       ) : null}
-      <Row
-        title="Sync"
-        detail={
-          toLookAt > 0
-            ? `${syncLine(online, state)}. ${String(toLookAt)} to look at`
-            : syncLine(online, state)
-        }
-        onPress={() => {
-          router.push("/sync");
-        }}
-      />
+      {/* The server answers for whoever signed in, so only they are shown the day. */}
+      {self && me && mayOpenReport(me.role, "sales") ? (
+        <Enter index={0} style={{ gap: space.lg }}>
+          <Today businessId={me.businessId} />
+        </Enter>
+      ) : null}
+
       {sells ? (
-        <>
-          <Row
+        <Enter index={1} style={{ gap: space.md }}>
+          <Button
             icon={Banknote}
-            title="Sell"
-            detail="Take cash or mobile money for what you sell"
+            label="Sell"
             onPress={() => {
               router.push("/sell");
             }}
           />
-          <Row
-            icon={ReceiptText}
-            title="Sales"
-            detail="What this phone has sold"
-            onPress={() => {
-              router.push("/sales");
-            }}
-          />
-          <Row
-            icon={QrCode}
-            title="Shop QR"
-            detail="Customers scan it and type the amount. See what they paid."
-            onPress={() => {
-              router.push("/shop-qr");
-            }}
-          />
-        </>
+          <View style={{ flexDirection: "row", gap: space.md }}>
+            <Tile
+              icon={ReceiptText}
+              label="Sales"
+              onPress={() => {
+                router.push("/sales");
+              }}
+            />
+            <Tile
+              icon={QrCode}
+              label="Shop QR"
+              onPress={() => {
+                router.push("/shop-qr");
+              }}
+            />
+            <Tile icon={ShieldCheck} label="Switch staff" onPress={lock} />
+          </View>
+        </Enter>
       ) : null}
 
-      {/* The server answers for whoever signed in, so only they are shown the day. */}
-      {self && me && mayOpenReport(me.role, "sales") ? (
-        <Today businessId={me.businessId} />
-      ) : null}
-
-      <SectionTitle>On this phone</SectionTitle>
-      <Body muted>
-        {active
-          ? `${active.name}, ${roleWord(active.role)}`
-          : "Nobody has entered a PIN on this phone yet."}
-      </Body>
-      <Row
-        icon={ShieldCheck}
-        title="Switch staff"
-        detail="Hand this phone to a colleague. They enter their PIN."
-        onPress={lock}
-      />
-
-      {starting ? (
-        <Row
-          icon={Plus}
-          title="Add what you sell"
-          detail="Scan, type, or import your first products"
-          onPress={() => {
-            router.push("/manage/first-products");
-          }}
-        />
-      ) : null}
-      {manageable.length > 0 ? <SectionTitle>Manage</SectionTitle> : null}
-      {manageable.map((item) => (
-        <Row
-          key={item.title}
-          title={item.title}
-          detail={item.detail}
-          onPress={() => {
-            router.push(item.href);
-          }}
-        />
-      ))}
-
-      <SectionTitle>Help</SectionTitle>
-      <Row
-        icon={Info}
-        title="Help"
-        detail="How to sell, take mobile money, and whom to call"
-        onPress={() => {
-          router.push("/help");
-        }}
-      />
-
-      <SectionTitle>Account</SectionTitle>
-      {person ? (
-        <Body
-          muted
-        >{`This phone is signed in as ${localPhone(person.phone)}`}</Body>
-      ) : null}
-      {self ? (
-        <>
-          <Row
-            title="Change my PIN"
-            onPress={() => {
-              router.push("/manage/pin");
-            }}
-          />
-          <Row
-            title="Close or delete"
-            detail="Close the business, or delete your account"
-            onPress={() => {
-              router.push("/account");
-            }}
-          />
-          <Row
-            icon={LogOut}
-            title="Sign out"
-            onPress={() => {
-              void signOut();
-            }}
-          />
-        </>
-      ) : (
+      <Enter index={2} style={{ gap: space.md }}>
+        <SectionTitle>On this phone</SectionTitle>
         <Body muted>
-          Managing the business and signing out are for the person signed in.
-          Switch staff to hand the phone back to them.
+          {active
+            ? `${active.name}, ${roleWord(active.role)}`
+            : "Nobody has entered a PIN on this phone yet."}
         </Body>
-      )}
+        <Group>
+          <Row
+            icon={RefreshCw}
+            title="Sync"
+            detail={
+              toLookAt > 0
+                ? `${syncLine(online, state)}. ${String(toLookAt)} to look at`
+                : syncLine(online, state)
+            }
+            onPress={() => {
+              router.push("/sync");
+            }}
+          />
+          {sells ? null : (
+            <Row
+              icon={ShieldCheck}
+              title="Switch staff"
+              detail="Hand this phone to a colleague. They enter their PIN."
+              onPress={lock}
+            />
+          )}
+          {starting ? (
+            <Row
+              icon={Plus}
+              title="Add what you sell"
+              detail="Scan, type, or import your first products"
+              onPress={() => {
+                router.push("/manage/first-products");
+              }}
+            />
+          ) : null}
+        </Group>
+      </Enter>
+
+      {manageable.length > 0 ? (
+        <Enter index={3} style={{ gap: space.md }}>
+          <SectionTitle>Manage</SectionTitle>
+          <Group>
+            {manageable.map((item) => (
+              <Row
+                key={item.title}
+                icon={item.icon}
+                title={item.title}
+                detail={item.detail}
+                onPress={() => {
+                  router.push(item.href);
+                }}
+              />
+            ))}
+          </Group>
+        </Enter>
+      ) : null}
+
+      <Enter index={4} style={{ gap: space.md }}>
+        <SectionTitle>Account</SectionTitle>
+        {person ? (
+          <Body
+            muted
+          >{`This phone is signed in as ${localPhone(person.phone)}`}</Body>
+        ) : null}
+        <Group>
+          <Row
+            icon={Info}
+            title="Help"
+            detail="How to sell, take mobile money, and whom to call"
+            onPress={() => {
+              router.push("/help");
+            }}
+          />
+          {self ? (
+            <>
+              <Row
+                title="Change my PIN"
+                onPress={() => {
+                  router.push("/manage/pin");
+                }}
+              />
+              <Row
+                title="Close or delete"
+                detail="Close the business, or delete your account"
+                onPress={() => {
+                  router.push("/account");
+                }}
+              />
+              <Row
+                icon={LogOut}
+                title="Sign out"
+                onPress={() => {
+                  void signOut();
+                }}
+              />
+            </>
+          ) : null}
+        </Group>
+        {self ? null : (
+          <Body muted>
+            Managing the business and signing out are for the person signed in.
+            Switch staff to hand the phone back to them.
+          </Body>
+        )}
+      </Enter>
       {__DEV__ ? (
-        <>
+        <Enter index={5} style={{ gap: space.md }}>
           <SectionTitle>Build tools</SectionTitle>
-          <Row
-            icon={ClipboardCheck}
-            title="Phone checks"
-            detail="Encrypted store, sale rules on this phone, server"
-            onPress={() => {
-              router.push("/checks");
-            }}
-          />
-          <Row
-            icon={LayoutGrid}
-            title="Kit reference"
-            detail="Every component in every state"
-            onPress={() => {
-              router.push("/kit");
-            }}
-          />
-        </>
+          <Group>
+            <Row
+              icon={ClipboardCheck}
+              title="Phone checks"
+              detail="Encrypted store, sale rules on this phone, server"
+              onPress={() => {
+                router.push("/checks");
+              }}
+            />
+            <Row
+              icon={LayoutGrid}
+              title="Kit reference"
+              detail="Every component in every state"
+              onPress={() => {
+                router.push("/kit");
+              }}
+            />
+          </Group>
+        </Enter>
       ) : null}
     </Screen>
   );

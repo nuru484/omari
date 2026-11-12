@@ -22,7 +22,9 @@ import {
   useState,
 } from "react";
 import {
+  AccessibilityInfo,
   ActivityIndicator,
+  Animated,
   Keyboard,
   KeyboardAvoidingView,
   Pressable,
@@ -40,6 +42,75 @@ import {
 
 import { Text, TextInput } from "./text";
 import { color, font, radius, space, touch } from "./theme";
+
+// Asked once: a person who turned motion down gets none of ours.
+let calm = false;
+void AccessibilityInfo.isReduceMotionEnabled().then((reduced) => {
+  calm = reduced;
+});
+
+/**
+ * What a thing does under a thumb: it gives a little, at once, and springs
+ * back. The scale goes on an Animated.View around the pressable.
+ */
+function usePress() {
+  const [scale] = useState(() => new Animated.Value(1));
+  const to = (value: number) => () => {
+    if (calm) return;
+    Animated.spring(scale, {
+      bounciness: 0,
+      speed: 40,
+      toValue: value,
+      useNativeDriver: true,
+    }).start();
+  };
+  return { onPressIn: to(0.97), onPressOut: to(1), scale };
+}
+
+/**
+ * Something arrives: it rises a little as it fades in, once. A screen's
+ * body does it whole; the parts of Home come one after another by `index`,
+ * and past the eighth they come together, so nothing takes seconds to settle.
+ */
+export function Enter({
+  children,
+  index = 0,
+  style,
+}: {
+  children: ReactNode;
+  index?: number;
+  style?: ViewStyle;
+}) {
+  const [shown] = useState(() => new Animated.Value(calm ? 1 : 0));
+  useEffect(() => {
+    Animated.timing(shown, {
+      delay: Math.min(index, 8) * 45,
+      duration: 260,
+      toValue: 1,
+      useNativeDriver: true,
+    }).start();
+  }, [index, shown]);
+  return (
+    <Animated.View
+      style={[
+        style,
+        {
+          opacity: shown,
+          transform: [
+            {
+              translateY: shown.interpolate({
+                inputRange: [0, 1],
+                outputRange: [10, 0],
+              }),
+            },
+          ],
+        },
+      ]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
 
 /** Scrolls the field being typed in above the keyboard; fields call it on focus. */
 const RevealContext = createContext<() => void>(() => undefined);
@@ -105,7 +176,7 @@ export function Screen({
           </Pressable>
         ) : null}
         <View style={s.barText}>
-          <Text style={s.title} accessibilityRole="header" numberOfLines={1}>
+          <Text style={s.title} accessibilityRole="header" numberOfLines={2}>
             {title}
           </Text>
           {subtitle ? (
@@ -151,7 +222,7 @@ export function Screen({
               ) : undefined
             }
           >
-            {children}
+            <Enter style={s.arrives}>{children}</Enter>
           </ScrollView>
           {footer ? (
             <View
@@ -194,14 +265,17 @@ export function Button({
   const filled = tone === "primary" || tone === "danger";
   const ink = tone === "danger" ? color.danger : color.primary;
   const fg = filled ? color.onPrimary : ink;
+  const press = usePress();
   return (
-    <View style={style}>
+    <Animated.View style={[style, { transform: [{ scale: press.scale }] }]}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ disabled: disabled || busy, busy }}
         accessibilityHint={disabledReason}
         disabled={disabled || busy}
         onPress={onPress}
+        onPressIn={press.onPressIn}
+        onPressOut={press.onPressOut}
         style={({ pressed }) => [
           s.button,
           filled && { backgroundColor: ink, borderColor: ink },
@@ -217,7 +291,7 @@ export function Button({
         {busy ? <ActivityIndicator color={fg} style={s.spinner} /> : null}
       </Pressable>
       {disabledReason ? <Text style={s.reason}>{disabledReason}</Text> : null}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -430,6 +504,69 @@ export function Card({
   return <View style={[s.card, style]}>{children}</View>;
 }
 
+const InGroup = createContext(false);
+
+/**
+ * Rows that belong together, in one surface with a hairline between them,
+ * the way a phone's own settings are drawn. A stack of separate boxes says
+ * nothing about what goes with what.
+ */
+export function Group({ children }: { children: ReactNode }) {
+  return (
+    <InGroup.Provider value={true}>
+      <View style={s.group}>{children}</View>
+    </InGroup.Provider>
+  );
+}
+
+/**
+ * The one coloured surface on a screen: what matters most there, said
+ * large. Two faint rings sit behind the words, so it is not a flat block.
+ */
+export function Hero({ children }: { children: ReactNode }) {
+  return (
+    <View style={s.hero}>
+      <View style={s.heroRingLarge} />
+      <View style={s.heroRingSmall} />
+      {children}
+    </View>
+  );
+}
+
+/** One of a few things done many times a day: an icon, a word, a thumb-sized square. */
+export function Tile({
+  icon: Icon,
+  label,
+  onPress,
+}: {
+  icon: LucideIcon;
+  label: string;
+  onPress: () => void;
+}) {
+  const press = usePress();
+  return (
+    <Animated.View
+      style={[s.tileWrap, { transform: [{ scale: press.scale }] }]}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={onPress}
+        onPressIn={press.onPressIn}
+        onPressOut={press.onPressOut}
+        style={({ pressed }) => [s.tile, pressed && s.rowPressed]}
+      >
+        <View style={s.rowIcon}>
+          <Icon size={22} color={color.primary} />
+        </View>
+        <Text style={s.tileLabel} numberOfLines={2}>
+          {label}
+        </Text>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
 /** A settings-style row that goes somewhere. */
 export function Row({
   detail,
@@ -442,19 +579,35 @@ export function Row({
   onPress: () => void;
   title: string;
 }) {
+  const press = usePress();
+  const grouped = useContext(InGroup);
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [s.row, pressed && s.rowPressed]}
+    <Animated.View
+      style={grouped ? undefined : { transform: [{ scale: press.scale }] }}
     >
-      {Icon ? <Icon size={24} color={color.primary} /> : null}
-      <View style={s.rowText}>
-        <Text style={s.rowTitle}>{title}</Text>
-        {detail ? <Text style={s.help}>{detail}</Text> : null}
-      </View>
-      <ChevronRight size={20} color={color.muted} />
-    </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onPress}
+        onPressIn={press.onPressIn}
+        onPressOut={press.onPressOut}
+        style={({ pressed }) => [
+          s.row,
+          grouped && s.rowGrouped,
+          pressed && s.rowPressed,
+        ]}
+      >
+        {Icon ? (
+          <View style={s.rowIcon}>
+            <Icon size={22} color={color.primary} />
+          </View>
+        ) : null}
+        <View style={s.rowText}>
+          <Text style={s.rowTitle}>{title}</Text>
+          {detail ? <Text style={s.help}>{detail}</Text> : null}
+        </View>
+        <ChevronRight size={20} color={color.muted} />
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -590,10 +743,55 @@ export function Empty({ action, text }: { action?: ReactNode; text: string }) {
 
 export function Loading({ label }: { label: string }) {
   return (
-    <View style={[s.fill, s.loading]} accessibilityLabel={label}>
-      <ActivityIndicator color={color.primary} size="large" />
+    <View
+      style={[s.fill, s.loading]}
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+    >
+      <Skeleton height={28} width="55%" />
+      <Skeleton height={64} />
+      <Skeleton height={64} />
+      <Skeleton height={64} />
       <Text style={[s.text, s.mutedText]}>{label}</Text>
     </View>
+  );
+}
+
+/**
+ * The place of something that is coming, held at its size so nothing jumps
+ * when it arrives. It breathes rather than spins.
+ */
+export function Skeleton({
+  height,
+  width = "100%",
+}: {
+  height: number;
+  width?: `${number}%` | number;
+}) {
+  const [breath] = useState(() => new Animated.Value(0.55));
+  useEffect(() => {
+    if (calm) return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(breath, {
+          duration: 700,
+          toValue: 1,
+          useNativeDriver: true,
+        }),
+        Animated.timing(breath, {
+          duration: 700,
+          toValue: 0.55,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => {
+      loop.stop();
+    };
+  }, [breath]);
+  return (
+    <Animated.View style={[s.skeleton, { height, opacity: breath, width }]} />
   );
 }
 
@@ -615,21 +813,35 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  title: { fontSize: font.title, fontWeight: "700", color: color.text },
+  title: {
+    fontFamily: "display",
+    fontSize: font.title,
+    fontWeight: "700",
+    lineHeight: 30,
+    color: color.text,
+  },
+  arrives: { gap: space.lg },
   subtitle: { fontSize: font.small, color: color.muted },
-  body: { padding: space.lg, gap: space.lg },
+  body: { padding: space.lg },
+  // The bar that holds the main action floats over the page: the one
+  // place with depth. Everything resting on the page stays flat.
   footer: {
     paddingHorizontal: space.lg,
     paddingTop: space.md,
     backgroundColor: color.surface,
-    borderTopWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: color.line,
+    shadowColor: color.text,
+    shadowOffset: { width: 0, height: -6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    elevation: 12,
   },
-  pressed: { opacity: 0.7 },
+  pressed: { opacity: 0.85 },
   disabled: { opacity: 0.45 },
   hidden: { opacity: 0 },
   button: {
-    minHeight: touch,
+    minHeight: 52,
     borderRadius: radius.control,
     borderWidth: 1,
     borderColor: "transparent",
@@ -724,7 +936,7 @@ const s = StyleSheet.create({
   strong: { fontWeight: "700" },
   card: {
     backgroundColor: color.surface,
-    borderRadius: radius.control,
+    borderRadius: radius.card,
     borderWidth: 1,
     borderColor: color.line,
     padding: space.lg,
@@ -734,14 +946,73 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
-    minHeight: 56,
-    paddingVertical: space.sm,
+    minHeight: 64,
+    paddingVertical: space.md,
     paddingHorizontal: space.lg,
     backgroundColor: color.surface,
-    borderRadius: radius.control,
+    borderRadius: radius.card,
     borderWidth: 1,
     borderColor: color.line,
   },
+  rowIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.control,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: color.primarySoft,
+  },
+  skeleton: { borderRadius: radius.control, backgroundColor: color.line },
+  group: {
+    overflow: "hidden",
+    backgroundColor: color.surface,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: color.line,
+  },
+  rowGrouped: {
+    borderWidth: 0,
+    borderRadius: 0,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: color.line,
+  },
+  hero: {
+    overflow: "hidden",
+    gap: space.sm,
+    padding: space.xl,
+    borderRadius: radius.sheet,
+    backgroundColor: color.primaryDeep,
+  },
+  heroRingLarge: {
+    position: "absolute",
+    top: -96,
+    right: -80,
+    width: 256,
+    height: 256,
+    borderRadius: 128,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.14)",
+  },
+  heroRingSmall: {
+    position: "absolute",
+    top: -40,
+    right: -32,
+    width: 160,
+    height: 160,
+    borderRadius: 80,
+    backgroundColor: "rgba(255,255,255,0.06)",
+  },
+  tileWrap: { flex: 1 },
+  tile: {
+    minHeight: 96,
+    gap: space.sm,
+    padding: space.md,
+    backgroundColor: color.surface,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: color.line,
+  },
+  tileLabel: { fontSize: font.small, fontWeight: "700", color: color.text },
   rowPressed: { backgroundColor: color.primarySoft },
   rowText: { flex: 1, minWidth: 0 },
   rowTitle: { fontSize: font.body, fontWeight: "600", color: color.text },
@@ -817,15 +1088,21 @@ const s = StyleSheet.create({
     fontSize: font.body,
     color: color.text,
   },
-  section: { fontSize: font.section, fontWeight: "700", color: color.text },
+  section: {
+    fontFamily: "display",
+    fontSize: font.section,
+    fontWeight: "600",
+    marginTop: space.sm,
+    color: color.text,
+  },
   text: { fontSize: font.body, lineHeight: 23, color: color.text },
   mutedText: { color: color.muted },
   centred: { textAlign: "center" },
   empty: { alignItems: "center", gap: space.lg, padding: space.xl },
   loading: {
-    alignItems: "center",
     justifyContent: "center",
     gap: space.md,
+    padding: space.lg,
     backgroundColor: color.bg,
   },
 });
