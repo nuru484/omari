@@ -428,6 +428,21 @@ describe("branches", () => {
       "Main shop",
       "Kaneshie 2",
     ]);
+    // The spot it stands on: kept when a later change does not speak of it,
+    // and gone when the owner removes it.
+    const point = { latitude: 5.5658, longitude: -0.2358 };
+    const pinned = await shop.owner.as
+      .put(`${shop.path}/branches/${id}`, { ...input, point })
+      .expect(200);
+    expect(pinned.body).toMatchObject({ point });
+    const kept = await shop.owner.as
+      .put(`${shop.path}/branches/${id}`, { ...input, name: "Kaneshie 3" })
+      .expect(200);
+    expect(kept.body).toMatchObject({ name: "Kaneshie 3", point });
+    const cleared = await shop.owner.as
+      .put(`${shop.path}/branches/${id}`, { ...input, point: null })
+      .expect(200);
+    expect(cleared.body).toMatchObject({ point: null });
     await manager.as.post(`${shop.path}/branches`, input).expect(403);
     await manager.as.put(`${shop.path}/branches/${id}`, input).expect(403);
     await shop.owner.as

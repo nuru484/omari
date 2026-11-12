@@ -183,6 +183,7 @@ export {
   digitalAddressPlace,
   editableSteps,
   type GeoPoint,
+  mapLink,
   maskGhanaCard,
   MEMBER_ROLES,
   type MemberRole,

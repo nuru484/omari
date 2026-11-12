@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  digitalAddressPlace,
   type DocumentKind,
   localPhone,
+  mapLink,
   ONBOARDING_STEPS,
   type OnboardingStep,
   type VerificationCheckKind,
@@ -57,6 +59,14 @@ import {
   statusWord,
   when,
 } from "./shared";
+
+/** Which district and region a digital address is in, as a sentence, or nothing. */
+const addressPlace = (address: null | string): string => {
+  const where = digitalAddressPlace(address ?? "");
+  return where
+    ? `The address is in ${[where.district, where.region].filter(Boolean).join(", ")}. `
+    : "";
+};
 
 const registrationWord = (registration: string) =>
   registration === "REGISTERED" ? "Registered" : "Not registered";
@@ -533,6 +543,23 @@ export function VerificationCase() {
                     .filter(Boolean)
                     .join(", ")
                 : "None given"}
+              {view.branch ? (
+                <span className="type-help block">
+                  {addressPlace(view.branch.digitalAddress)}
+                  {view.branch.point ? (
+                    <a
+                      href={mapLink(view.branch.point)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline underline-offset-4"
+                    >
+                      Pinned on the map by the owner
+                    </a>
+                  ) : (
+                    "No spot on the map was given."
+                  )}
+                </span>
+              ) : null}
             </Fact>
             <Fact label="Owner's phone">
               {view.ownerPhone ? localPhone(view.ownerPhone) : "Unknown"}

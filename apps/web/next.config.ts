@@ -14,7 +14,8 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=()",
+    // Location is asked for once, when an owner pins a branch on the map.
+    value: "camera=(), microphone=(), geolocation=(self)",
   },
   ...(process.env.NODE_ENV === "production"
     ? [

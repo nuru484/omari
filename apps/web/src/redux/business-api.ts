@@ -7,6 +7,7 @@ import type {
   SuppliedDocumentView,
   BranchView,
   DeviceView,
+  GeoPoint,
   InvitationView,
   MemberRole,
   MembershipStatus,
@@ -14,6 +15,7 @@ import type {
   OtpSent,
   PayCodeView,
   PayerNetwork,
+  PlaceNear,
   StaffView,
   SubscriptionView,
   WalletView,
@@ -25,6 +27,7 @@ export interface BranchInput {
   digitalAddress: null | string;
   location: string;
   name: string;
+  point: GeoPoint | null;
 }
 
 export interface StaffInput {
@@ -284,6 +287,11 @@ export const businessApi = tagged.injectEndpoints({
         url: `/businesses/${businessId}/devices/${deviceId}/revoke`,
       }),
     }),
+    /** The name of the place at a point, when the map service knows one. */
+    placeNear: build.query<PlaceNear, GeoPoint>({
+      query: ({ latitude, longitude }) =>
+        `/places/near?latitude=${String(latitude)}&longitude=${String(longitude)}`,
+    }),
     saveBranch: build.mutation<
       BranchView,
       { branchId?: string; businessId: string; input: BranchInput }
@@ -362,6 +370,7 @@ export const {
   useResetPinMutation,
   useRevokeDeviceMutation,
   useRotatePayCodeMutation,
+  useLazyPlaceNearQuery,
   useSaveBranchMutation,
   useSetStandingMutation,
   useStaffQuery,

@@ -1,6 +1,7 @@
 import {
   digitalAddressPlace,
   type GeoPoint,
+  mapLink,
   zDigitalAddress,
   zGeoPoint,
 } from "@omari/core";
@@ -10,7 +11,7 @@ import { StyleSheet, View } from "react-native";
 
 import { failureText } from "../lib/auth-form";
 import { NeedsNewerApp } from "../lib/capture";
-import { currentPoint, LocationRefused, mapLink } from "../lib/location";
+import { currentPoint, LocationRefused } from "../lib/location";
 import { manage } from "../lib/runtime";
 import { LocateFixed, MapPin } from "./icons";
 import { Body, Button, Field } from "./kit";

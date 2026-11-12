@@ -5,6 +5,7 @@ import type {
   BusinessStatus,
   ConsoleSession,
   ConsoleSignInStep,
+  GeoPoint,
   DeviceStatus,
   DocumentKind,
   LegalKind,
@@ -47,6 +48,7 @@ export interface CaseView {
     digitalAddress: null | string;
     location: null | string;
     name: string;
+    point: GeoPoint | null;
   } | null;
   business: {
     category: BusinessCategory;

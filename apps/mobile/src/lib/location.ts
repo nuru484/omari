@@ -18,7 +18,3 @@ export async function currentPoint(): Promise<GeoPoint> {
   });
   return { latitude: coords.latitude, longitude: coords.longitude };
 }
-
-/** A point on a map anyone can open: OpenStreetMap, which asks nothing for it. */
-export const mapLink = ({ latitude, longitude }: GeoPoint): string =>
-  `https://www.openstreetmap.org/?mlat=${String(latitude)}&mlon=${String(longitude)}#map=18/${String(latitude)}/${String(longitude)}`;

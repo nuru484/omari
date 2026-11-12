@@ -154,6 +154,10 @@ export interface GeoPoint {
   longitude: number;
 }
 
+/** A point on a map anyone can open: OpenStreetMap, which asks nothing for it. */
+export const mapLink = ({ latitude, longitude }: GeoPoint): string =>
+  `https://www.openstreetmap.org/?mlat=${String(latitude)}&mlon=${String(longitude)}#map=18/${String(latitude)}/${String(longitude)}`;
+
 /** A place's name for a point, when the map service knows one. */
 export interface PlaceNear {
   place: null | string;

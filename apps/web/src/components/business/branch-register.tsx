@@ -2,10 +2,15 @@
 
 import {
   type BranchView,
-  type MembershipView,
   can,
+  digitalAddressPlace,
+  type GeoPoint,
+  mapLink,
+  type MembershipView,
   zDigitalAddress,
+  zGeoPoint,
 } from "@omari/core";
+import { LocateFixed, MapPin } from "lucide-react";
 import { type SubmitEvent, useId, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -36,6 +41,7 @@ import {
 import {
   useBranchesQuery,
   useCloseBranchMutation,
+  useLazyPlaceNearQuery,
   useSaveBranchMutation,
 } from "@/redux/business-api";
 
@@ -46,6 +52,47 @@ import {
   errorCode,
   ListState,
 } from "./shared";
+
+/** A branch's spot, on a map small enough to sit in a form. */
+function MapPreview({ point }: { point: GeoPoint }) {
+  const reach = 0.0025;
+  const box = [
+    point.longitude - reach,
+    point.latitude - reach,
+    point.longitude + reach,
+    point.latitude + reach,
+  ].join(",");
+  return (
+    <iframe
+      title="The branch on a map"
+      className="bg-muted h-44 w-full rounded-md border"
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      sandbox="allow-scripts allow-same-origin"
+      src={`https://www.openstreetmap.org/export/embed.html?bbox=${box}&layer=mapnik&marker=${String(point.latitude)},${String(point.longitude)}`}
+    />
+  );
+}
+
+/** Asks the browser where it is. Rejects with a sentence the form can show. */
+const whereAmI = (): Promise<GeoPoint> =>
+  new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        resolve({ latitude: coords.latitude, longitude: coords.longitude });
+      },
+      (refusal) => {
+        reject(
+          new Error(
+            refusal.code === refusal.PERMISSION_DENIED
+              ? "Your browser is not letting Omari see where you are. Allow location for this site, or type where the branch is."
+              : "Could not find where you are. Try again, or type where the branch is.",
+          ),
+        );
+      },
+      { enableHighAccuracy: true, timeout: 15_000 },
+    );
+  });
 
 function BranchDialog({
   branch,
@@ -61,6 +108,11 @@ function BranchDialog({
   const [name, setName] = useState(branch?.name ?? "");
   const [location, setLocation] = useState(branch?.location ?? "");
   const [address, setAddress] = useState(branch?.digitalAddress ?? "");
+  const [point, setPoint] = useState(branch?.point ?? null);
+  const [near, setNear] = useState<null | string>(null);
+  const [finding, setFinding] = useState(false);
+  const [note, setNote] = useState<string>();
+  const [placeNear] = useLazyPlaceNearQuery();
   const [problems, setProblems] = useState<{
     address?: string;
     location?: string;
@@ -73,9 +125,14 @@ function BranchDialog({
     const parsed = typed === "" ? null : zDigitalAddress.safeParse(typed);
     const found = {
       ...(name.trim().length < 2 ? { name: "Give the branch a name." } : {}),
-      ...(location.trim().length < 2 ? { location: "Say where it is." } : {}),
+      ...(location.trim().length < 2
+        ? { location: "Say where it is, so you can be found." }
+        : {}),
       ...(parsed && !parsed.success
-        ? { address: "A digital address looks like GA-183-8164." }
+        ? {
+            address:
+              "That is not a GhanaPost digital address. It looks like GA-183-8164: check it in the GhanaPostGPS app, or leave this empty.",
+          }
         : {}),
     };
     setProblems(found);
@@ -86,12 +143,40 @@ function BranchDialog({
         digitalAddress: parsed?.success ? parsed.data : null,
         location: location.trim(),
         name: name.trim(),
+        point,
       },
       ...(branch ? { branchId: branch.id } : {}),
     }).then((result) => {
       if (!result.error) onClose();
     });
   };
+  const locate = () => {
+    setFinding(true);
+    setNote(undefined);
+    whereAmI()
+      .then(async (found) => {
+        const parsed = zGeoPoint.safeParse(found);
+        if (!parsed.success) {
+          setNote(
+            "Your browser says you are outside Ghana. Type where the branch is instead.",
+          );
+          return;
+        }
+        setPoint(parsed.data);
+        // The name is a help, not a need: the spot is kept without it.
+        const place = (await placeNear(parsed.data)).data?.place ?? null;
+        setNear(place);
+        if (place)
+          setLocation((typed) => (typed.trim() === "" ? place : typed));
+      })
+      .catch((error: unknown) => {
+        setNote(error instanceof Error ? error.message : "Try again.");
+      })
+      .finally(() => {
+        setFinding(false);
+      });
+  };
+  const where = digitalAddressPlace(address);
   const field = (
     key: "address" | "location" | "name",
     label: string,
@@ -135,17 +220,82 @@ function BranchDialog({
             </DialogTitle>
           </DialogHeader>
           <ChangeError error={state.error} />
-          {field("name", "Branch name", name, setName, { max: 120 })}
+          {field("name", "Branch name", name, setName, {
+            max: 120,
+            placeholder: "Main shop",
+          })}
           {field("location", "Where is it?", location, setLocation, {
             help: "The market, street or landmark, and the town.",
             max: 200,
+            placeholder: "Makola Market, shed 14, Accra",
           })}
+          <div className="grid gap-2">
+            {point ? (
+              <>
+                <MapPreview point={point} />
+                <p
+                  className="type-help text-success flex items-start gap-2 font-semibold"
+                  aria-live="polite"
+                >
+                  <MapPin className="mt-0.5 size-4 flex-none" aria-hidden />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">
+                    {near
+                      ? `Pinned on the map, near ${near}.`
+                      : "Pinned on the map."}
+                  </span>
+                </p>
+              </>
+            ) : null}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={finding}
+                onClick={locate}
+              >
+                <LocateFixed aria-hidden />
+                {finding
+                  ? "Finding you"
+                  : point
+                    ? "Pin where I am now instead"
+                    : "Use my current location"}
+              </Button>
+              {point ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    setPoint(null);
+                    setNear(null);
+                  }}
+                >
+                  Remove the pin
+                </Button>
+              ) : null}
+            </div>
+            {note ? (
+              <p className="type-help text-destructive" role="alert">
+                {note}
+              </p>
+            ) : (
+              <p className="type-help">
+                Press it while you are at the branch. It saves the exact spot,
+                so you can be found.
+              </p>
+            )}
+          </div>
           {field(
             "address",
             "GhanaPost digital address (if it has one)",
             address,
             setAddress,
-            { max: 12, placeholder: "GA-183-8164" },
+            {
+              help: where
+                ? `This address is in ${[where.district, where.region].filter(Boolean).join(", ")}.`
+                : "From the GhanaPostGPS app: two letters, then seven or eight digits.",
+              max: 14,
+              placeholder: "GA-183-8164",
+            },
           )}
           <DialogFooter>
             <DialogClose render={<Button variant="outline" />}>
@@ -214,6 +364,18 @@ export function BranchRegister({ me }: { me: MembershipView }) {
         ) : null}
       </div>
     );
+  const onMap = (branch: BranchView) =>
+    branch.point ? (
+      <a
+        href={mapLink(branch.point)}
+        target="_blank"
+        rel="noreferrer"
+        className="type-help inline-flex items-center gap-1 underline underline-offset-4"
+      >
+        <MapPin className="size-3.5" aria-hidden />
+        On the map
+      </a>
+    ) : null;
   const status = (branch: BranchView) =>
     branch.status === "CLOSED" ? (
       <Badge variant="secondary">Closed</Badge>
@@ -258,6 +420,7 @@ export function BranchRegister({ me }: { me: MembershipView }) {
                     .filter(Boolean)
                     .join(". ")}
                 </p>
+                {onMap(branch)}
                 <div>{status(branch)}</div>
                 {actions(branch)}
               </li>
@@ -293,6 +456,7 @@ export function BranchRegister({ me }: { me: MembershipView }) {
                     >
                       {branch.location}
                     </span>
+                    {onMap(branch)}
                   </TableCell>
                   <TableCell className="type-identifier whitespace-nowrap">
                     {branch.digitalAddress}
