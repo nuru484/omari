@@ -30,8 +30,10 @@ describe("accepts", () => {
     expect(accepts("GHANA_CARD_FRONT", "image/png")).toBe(true);
   });
 
-  it("takes a PDF only for the certificate", () => {
+  it("takes a PDF for a certificate or a Ghana Card, never where a photo is the point", () => {
     expect(accepts("CERTIFICATE", "application/pdf")).toBe(true);
+    expect(accepts("GHANA_CARD_FRONT", "application/pdf")).toBe(true);
+    expect(accepts("GHANA_CARD_BACK", "application/pdf")).toBe(true);
     expect(accepts("SELFIE", "application/pdf")).toBe(false);
     expect(accepts("TRADING_PLACE", "application/pdf")).toBe(false);
   });

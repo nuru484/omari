@@ -20,7 +20,7 @@ export default function GhanaCard() {
     setProblem(
       parsed.success
         ? undefined
-        : "A Ghana Card number looks like GHA-123456789-0.",
+        : "That is not a Ghana Card number. Copy it from the front of your card: GHA, nine digits, then one digit.",
     );
     if (!parsed.success) return;
     void save(
@@ -78,13 +78,15 @@ export default function GhanaCard() {
       />
       <PhotoField
         label="Front of the card"
-        help="Lay the card flat in good light. All four corners must show."
+        help="Lay the card flat in good light. All four corners must show. A scanned PDF works too."
+        pdf
         added={view.documents.includes("GHANA_CARD_FRONT")}
         onPhoto={photo("GHANA_CARD_FRONT")}
       />
       <PhotoField
         label="Back of the card"
         help="Turn the card over and take it the same way."
+        pdf
         added={view.documents.includes("GHANA_CARD_BACK")}
         onPhoto={photo("GHANA_CARD_BACK")}
       />

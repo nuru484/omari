@@ -9,9 +9,12 @@ import {
   CameraRefused,
   capturePhoto,
   type CaptureSource,
+  FileTooBig,
+  NeedsNewerApp,
+  pickPdf,
 } from "../lib/capture";
 import { setApplication } from "../lib/runtime";
-import { Camera, Circle, CircleCheck, Image } from "./icons";
+import { Camera, Circle, CircleCheck, FileText, Image } from "./icons";
 import { Body, Button } from "./kit";
 import { Text } from "./text";
 import { color, font, radius, space, touch } from "./theme";
@@ -124,8 +127,9 @@ export function Choice<T extends string>({
 
 /**
  * One photo of the application: take it or choose it, see that it was
- * added, and take it again. The photo is sent as soon as it is taken, so
- * nothing waits on a Save button.
+ * added, and take it again. Where a scan will do as well, a PDF may be
+ * chosen instead. It is sent as soon as it is taken, so nothing waits on
+ * a Save button.
  */
 export function PhotoField({
   added,
@@ -133,6 +137,7 @@ export function PhotoField({
   help,
   label,
   onPhoto,
+  pdf = false,
 }: {
   added: boolean;
   /** Opens the front camera, for a selfie. */
@@ -141,6 +146,8 @@ export function PhotoField({
   label: string;
   /** Sends the photo. A rejection is shown under the buttons. */
   onPhoto: (photo: Blob) => Promise<void>;
+  /** Also takes a PDF, for a document that is often scanned. */
+  pdf?: boolean;
 }) {
   const [busy, setBusy] = useState<CaptureSource | null>(null);
   const [problem, setProblem] = useState<string>();
@@ -148,13 +155,17 @@ export function PhotoField({
   const take = (source: CaptureSource) => {
     setBusy(source);
     setProblem(undefined);
-    capturePhoto(source, { front })
-      .then((photo) => (photo ? onPhoto(photo) : undefined))
+    (source === "pdf" ? pickPdf() : capturePhoto(source, { front }))
+      .then((file) => (file ? onPhoto(file) : undefined))
       .catch((error: unknown) => {
         setProblem(
           error instanceof CameraRefused
             ? "Omari cannot use the camera. Allow it in your phone's settings, or choose a photo from the gallery."
-            : failureText(error),
+            : error instanceof FileTooBig
+              ? "That file is too big. Choose one under 5 MB, or take a photo instead."
+              : error instanceof NeedsNewerApp
+                ? "Update Omari to choose a PDF. A photo works now."
+                : failureText(error),
         );
       })
       .finally(() => {
@@ -169,7 +180,7 @@ export function PhotoField({
       {added ? (
         <View style={s.added} accessibilityLiveRegion="polite">
           <CircleCheck size={20} color={color.paid} />
-          <Text style={s.addedText}>Photo added</Text>
+          <Text style={s.addedText}>Added</Text>
         </View>
       ) : null}
       <Button
@@ -177,7 +188,7 @@ export function PhotoField({
         label={added ? "Take it again" : "Take photo"}
         tone={added ? "secondary" : "primary"}
         busy={busy === "camera"}
-        {...(busy === "gallery" ? { disabledReason: "" } : {})}
+        {...(busy !== null && busy !== "camera" ? { disabledReason: "" } : {})}
         onPress={() => {
           take("camera");
         }}
@@ -187,11 +198,23 @@ export function PhotoField({
         label="Choose from gallery"
         tone="text"
         busy={busy === "gallery"}
-        {...(busy === "camera" ? { disabledReason: "" } : {})}
+        {...(busy !== null && busy !== "gallery" ? { disabledReason: "" } : {})}
         onPress={() => {
           take("gallery");
         }}
       />
+      {pdf ? (
+        <Button
+          icon={FileText}
+          label="Choose a PDF"
+          tone="text"
+          busy={busy === "pdf"}
+          {...(busy !== null && busy !== "pdf" ? { disabledReason: "" } : {})}
+          onPress={() => {
+            take("pdf");
+          }}
+        />
+      ) : null}
       {problem ? (
         <Text style={s.problem} accessibilityLiveRegion="polite">
           {problem}

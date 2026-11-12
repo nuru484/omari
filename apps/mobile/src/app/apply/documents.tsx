@@ -24,7 +24,7 @@ export default function BusinessDocuments() {
     setProblem(
       parsed.success
         ? undefined
-        : "A TIN is a letter and ten digits, or your Ghana Card number.",
+        : "That is not a TIN. Check it against your certificate: a business's looks like C0012345679, and a person's is their Ghana Card number.",
     );
     if (!parsed.success) return;
     void save(
@@ -75,7 +75,8 @@ export default function BusinessDocuments() {
           />
           <PhotoField
             label="Registration certificate"
-            help="The whole certificate, flat, with every word readable."
+            help="The whole certificate, flat, with every word readable. A PDF of it works too."
+            pdf
             added={view.documents.includes("CERTIFICATE")}
             onPhoto={async (file) => {
               setApplication(

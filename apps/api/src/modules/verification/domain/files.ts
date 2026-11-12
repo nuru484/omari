@@ -28,6 +28,12 @@ export function sniff(bytes: Uint8Array): FileType | null {
   return null;
 }
 
-/** A photo for everything; a certificate may also be the PDF the registrar issued. */
+// A face and a trading place are photographed where they are.
+const PHOTO_ONLY = new Set<DocumentKind>(["SELFIE", "TRADING_PLACE"]);
+
+/**
+ * A photo for everything. A certificate may also be the PDF the registrar
+ * issued, and a Ghana Card the PDF a scanner made of it.
+ */
 export const accepts = (kind: DocumentKind, type: FileType): boolean =>
-  type !== "application/pdf" || kind === "CERTIFICATE";
+  type !== "application/pdf" || !PHOTO_ONLY.has(kind);

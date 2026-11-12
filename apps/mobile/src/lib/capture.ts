@@ -4,10 +4,34 @@ import * as ImagePicker from "expo-image-picker";
 /** The longest side sent, in pixels: a card's small print stays readable. */
 const MAX_SIDE = 1600;
 
-export type CaptureSource = "camera" | "gallery";
+export type CaptureSource = "camera" | "gallery" | "pdf";
+
+/** The most a document may weigh: the server refuses more. */
+const MAX_PDF_BYTES = 5 * 1024 * 1024;
 
 /** Thrown when the person has refused the camera; the screen says how to allow it. */
 export class CameraRefused extends Error {}
+/** Thrown for a file past what the server keeps. */
+export class FileTooBig extends Error {}
+/** Thrown when the installed app was built before a feature's native part was added. */
+export class NeedsNewerApp extends Error {}
+
+/** Picks a PDF already on the phone, such as a scanned certificate. Null when the person backed out. */
+export async function pickPdf(): Promise<Blob | null> {
+  // Loaded when asked for: an app built before the picker was added still opens.
+  const picker = await import("expo-document-picker").catch(() => {
+    throw new NeedsNewerApp();
+  });
+  const picked = await picker.getDocumentAsync({
+    copyToCacheDirectory: true,
+    multiple: false,
+    type: "application/pdf",
+  });
+  const asset = picked.canceled ? undefined : picked.assets[0];
+  if (!asset) return null;
+  if ((asset.size ?? 0) > MAX_PDF_BYTES) throw new FileTooBig();
+  return (await fetch(asset.uri)).blob();
+}
 
 /**
  * Takes a photo or picks one, then shrinks it to a JPEG of about a quarter
@@ -19,7 +43,7 @@ export class CameraRefused extends Error {}
  * when the designed screen calls for one.
  */
 export async function capturePhoto(
-  source: CaptureSource,
+  source: Exclude<CaptureSource, "pdf">,
   options: { front?: boolean } = {},
 ): Promise<Blob | null> {
   if (source === "camera") {
