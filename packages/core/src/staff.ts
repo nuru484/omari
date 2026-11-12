@@ -27,7 +27,6 @@ const OWNER: readonly MemberRole[] = ["OWNER"];
 export const PERMISSIONS = {
   /** Read the business's audit trail, operator reads included. */
   "audit.view": OWNER,
-  "bank.authorise": OWNER,
   "branch.manage": OWNER,
   "business.close": OWNER,
   /** Fill in, send and correct the business's application. */
@@ -255,7 +254,7 @@ export interface StaffOnPhone {
 }
 
 /** Who an audit entry was made by, as the business sees them. */
-export const AUDIT_ACTOR_KINDS = ["STAFF", "OMARI", "SYSTEM", "BANK"] as const;
+export const AUDIT_ACTOR_KINDS = ["STAFF", "OMARI", "SYSTEM"] as const;
 export type AuditActorKind = (typeof AUDIT_ACTOR_KINDS)[number];
 
 /** What narrows a business's audit trail. */

@@ -32,7 +32,6 @@ describe("the tabs of a business", () => {
       "Payout wallet",
       "Plan and billing",
       "Tax",
-      "Bank access",
       "Audit trail",
       "Help",
     ]);

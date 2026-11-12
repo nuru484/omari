@@ -71,10 +71,10 @@ export async function claim(
   }
 }
 
-// Sign-in and its codes, the console's and the banks' sign-in, and the pages anyone may
+// Sign-in and its codes, the console's sign-in, and the pages anyone may
 // open to pay or to stop messages. Providers' webhooks and USSD gateways
 // are not here: they prove themselves, and speak for many people at once.
-const OPEN_TO_ANYONE = /^\/(auth|console\/auth|bank\/auth|pay|shop|stop)\//;
+const OPEN_TO_ANYONE = /^\/(auth|console\/auth|pay|shop|stop)\//;
 
 /**
  * Bounds what one address may send to the routes that need no session

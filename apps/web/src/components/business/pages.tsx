@@ -44,7 +44,6 @@ import { StocktakeRecord, Stocktakes } from "@/components/stock/stocktakes";
 import { TransferRecord, Transfers } from "@/components/stock/transfers";
 
 import { AuditTrail } from "./audit-trail";
-import { BankAccess } from "./bank-access";
 import { BranchRegister } from "./branch-register";
 import { BusinessShell, tabsFor } from "./business-shell";
 import { ShopQr } from "./shop-qr";
@@ -281,14 +280,6 @@ export function ReportPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <Report me={me} />}
-    </BusinessShell>
-  );
-}
-
-export function BankAccessPage() {
-  return (
-    <BusinessShell businessId={useBusinessId()}>
-      {(me) => <BankAccess businessId={me.businessId} />}
     </BusinessShell>
   );
 }

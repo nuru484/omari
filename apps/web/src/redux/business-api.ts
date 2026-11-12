@@ -1,10 +1,6 @@
 import type {
   AuditActorKind,
   AuditEntryView,
-  BankAccessView,
-  BankAuthoriseInput,
-  BankReadView,
-  SuppliedDocumentView,
   BranchView,
   DeviceView,
   GeoPoint,
@@ -47,8 +43,6 @@ const tagged = apiSlice.enhanceEndpoints({
     "Wallet",
     "PayCode",
     "Subscription",
-    "BankAccess",
-    "BankDocuments",
   ],
 });
 
@@ -119,67 +113,6 @@ export const businessApi = tagged.injectEndpoints({
       query: ({ branchId, businessId }) => ({
         method: "POST",
         url: `/businesses/${businessId}/branches/${branchId}/pay-code/rotate`,
-      }),
-    }),
-    // Documents the business supplies to its banks itself.
-    bankDocuments: build.query<{ documents: SuppliedDocumentView[] }, string>({
-      providesTags: ["BankDocuments"],
-      query: (businessId) => `/businesses/${businessId}/bank-documents`,
-    }),
-    supplyBankDocument: build.mutation<
-      SuppliedDocumentView,
-      { businessId: string; file: File; title: string }
-    >({
-      invalidatesTags: ["BankDocuments"],
-      // The body is the file itself; the API reads what it is from its bytes.
-      query: ({ businessId, file, title }) => ({
-        body: file,
-        headers: { "Content-Type": "application/octet-stream" },
-        method: "PUT",
-        params: { title },
-        url: `/businesses/${businessId}/bank-documents`,
-      }),
-    }),
-    removeBankDocument: build.mutation<
-      null,
-      { businessId: string; id: string }
-    >({
-      invalidatesTags: ["BankDocuments"],
-      query: ({ businessId, id }) => ({
-        method: "POST",
-        url: `/businesses/${businessId}/bank-documents/${id}/remove`,
-      }),
-    }),
-    // Bank access (design 7.28): who may see the business's records.
-    bankAccess: build.query<BankAccessView, string>({
-      providesTags: ["BankAccess"],
-      query: (businessId) => `/businesses/${businessId}/bank-access`,
-    }),
-    authoriseBank: build.mutation<
-      { id: string },
-      { businessId: string } & BankAuthoriseInput
-    >({
-      invalidatesTags: ["BankAccess"],
-      query: ({ businessId, ...body }) => ({
-        body,
-        method: "POST",
-        url: `/businesses/${businessId}/bank-access`,
-      }),
-    }),
-    endBankAccess: build.mutation<null, { businessId: string; id: string }>({
-      invalidatesTags: ["BankAccess"],
-      query: ({ businessId, id }) => ({
-        method: "POST",
-        url: `/businesses/${businessId}/bank-access/${id}/end`,
-      }),
-    }),
-    bankReads: build.query<
-      { next: null | string; reads: BankReadView[] },
-      { after?: string; businessId: string }
-    >({
-      query: ({ after, businessId }) => ({
-        params: after ? { after } : {},
-        url: `/businesses/${businessId}/bank-access/reads`,
       }),
     }),
     wallet: build.query<WalletView, string>({
@@ -342,13 +275,6 @@ export const businessApi = tagged.injectEndpoints({
 /* eslint-enable @typescript-eslint/no-invalid-void-type */
 
 export const {
-  useBankDocumentsQuery,
-  useRemoveBankDocumentMutation,
-  useSupplyBankDocumentMutation,
-  useAuthoriseBankMutation,
-  useBankAccessQuery,
-  useBankReadsQuery,
-  useEndBankAccessMutation,
   useAppConfigQuery,
   useSubscriptionQuery,
   useCancelWalletChangeMutation,

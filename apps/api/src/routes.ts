@@ -2,7 +2,6 @@ import { type Express, Router } from "express";
 
 import { accountRoutes } from "./modules/account";
 import { auditRoutes } from "./modules/audit";
-import { bankRoutes } from "./modules/bank";
 import { businessRoutes } from "./modules/businesses";
 import { catalogueRoutes } from "./modules/catalogue";
 import { consoleRoutes } from "./modules/console";
@@ -54,7 +53,6 @@ export function mountRoutes(app: Express): void {
   v1.use(staffRoutes());
   v1.use(deviceRoutes());
   v1.use(consoleRoutes());
-  v1.use(bankRoutes());
   v1.use(syncRoutes());
   v1.use(salesRoutes({ minimumAppVersion: env.MIN_APP_VERSION }));
   v1.use(paymentRoutes());

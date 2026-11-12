@@ -9,7 +9,6 @@ import {
   FileText,
   Gauge,
   KeyRound,
-  Landmark,
   type LucideIcon,
   MessageSquare,
   Package,
@@ -139,12 +138,6 @@ const SECTIONS: {
     icon: KeyRound,
     label: "Roles",
     permission: "operator.manage",
-  },
-  {
-    href: "/console/banks",
-    icon: Landmark,
-    label: "Banks",
-    permission: "bank.manage",
   },
 ];
 

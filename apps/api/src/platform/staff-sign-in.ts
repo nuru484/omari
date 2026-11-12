@@ -10,9 +10,7 @@ import { newTotpSecret, totpUri, verifyTotp } from "./totp";
 
 /*
  * Signing in with an email, a password and an authenticator, always
- * (design 6.2): how operators enter the console and a bank's people enter
- * theirs. The two realms keep separate tables, cookies and sessions; what
- * they share is this check, so a fault in it is put right once.
+ * (design 6.2): how operators enter the console.
  */
 
 const MINUTE = 60_000;

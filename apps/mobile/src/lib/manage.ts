@@ -1,6 +1,4 @@
 import type {
-  BankAccessView,
-  BankAuthoriseInput,
   Audience,
   BranchView,
   BulkReminderPreview,
@@ -418,20 +416,6 @@ export function createManage(session: Pick<Session, "request">) {
       )) as RepaymentView,
     wallet: async (businessId: string) =>
       (await get(at(businessId, "/wallet"))) as WalletView,
-    /** Bank access (design 7.28): the banks to choose from, and what stands. */
-    bankAccess: async (businessId: string) =>
-      (await get(at(businessId, "/bank-access"))) as BankAccessView,
-    /** Lets a bank see the business's records. Needs a fresh code (`requestStepUp`, `stepUp`). */
-    authoriseBank: async (
-      businessId: string,
-      terms: BankAuthoriseInput,
-    ): Promise<void> => {
-      await post(at(businessId, "/bank-access"), terms);
-    },
-    /** Ends a bank's access at once. Needs no code. */
-    endBankAccess: async (businessId: string, id: string): Promise<void> => {
-      await post(at(businessId, `/bank-access/${id}/end`));
-    },
     transferOwnership: async (
       businessId: string,
       membershipId: string,

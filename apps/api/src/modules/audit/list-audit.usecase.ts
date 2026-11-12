@@ -9,13 +9,13 @@ import type { ActorType } from "../../../generated/prisma/client";
 import { withActor } from "../../platform/authz";
 
 const KIND: Record<ActorType, AuditActorKind> = {
-  BANK_USER: "BANK",
+  // A label Postgres keeps (an enum cannot lose one); nothing writes it.
+  BANK_USER: "SYSTEM",
   OPERATOR: "OMARI",
   PERSON: "STAFF",
   SYSTEM: "SYSTEM",
 };
 const TYPE: Record<AuditActorKind, ActorType> = {
-  BANK: "BANK_USER",
   OMARI: "OPERATOR",
   STAFF: "PERSON",
   SYSTEM: "SYSTEM",

@@ -42,7 +42,6 @@ const APPENDIX_A: [string, string][] = [
   ["staff.manage device.manage", "OM"],
   ["branch.manage settings.business", "O"],
   ["settlement.manage subscription.manage business.close", "O"],
-  ["bank.authorise", "O"],
   // Not in the appendix's extract: what onboarding, branches and phones need.
   ["business.onboard ownership.transfer", "O"],
   // The business's own audit trail, operator reads included (design 3.6).

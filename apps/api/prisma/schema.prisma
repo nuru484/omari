@@ -15,7 +15,8 @@ enum ActorType {
   PERSON
   OPERATOR
   SYSTEM
-  /// A person at a bank, in the bank realm (design 7.28).
+  /// Unused. Left from bank access, which was taken out of this build:
+  /// Postgres cannot drop an enum label and audit entries are never rewritten.
   BANK_USER
 }
 
@@ -24,6 +25,7 @@ enum Realm {
   WEB
   CONSOLE
   SYSTEM
+  /// Unused, as BANK_USER above.
   BANK
 }
 
@@ -274,164 +276,6 @@ model OperatorSession {
   @@map("operator_session")
 }
 
-/// A bank Omari has agreed to show businesses' records to, when a business
-/// says so (design 7.28). Its people sign in to their own realm.
-model Bank {
-  id        String   @id @db.Uuid
-  name      String   @unique @db.VarChar(120)
-  /// False once Omari stops working with it: its people can no longer sign
-  /// in, and no business can authorise it.
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  users          BankUser[]
-  authorizations DataAuthorization[]
-
-  @@map("bank")
-}
-
-enum BankUserStatus {
-  INVITED
-  ACTIVE
-  DEACTIVATED
-}
-
-/// A person at a bank. Signs in with email, password and an authenticator,
-/// as an operator does, and reads only what businesses authorised their
-/// bank to see.
-model BankUser {
-  id              String         @id @db.Uuid
-  bankId          String         @map("bank_id") @db.Uuid
-  email           String         @unique @db.VarChar(254)
-  name            String         @db.VarChar(80)
-  status          BankUserStatus @default(INVITED)
-  /// argon2id in PHC string format; null until they choose one.
-  passwordHash    String?        @map("password_hash") @db.VarChar(200)
-  /// Hash of the one-time token that lets them choose a password.
-  setupHash       String?        @unique @map("setup_hash") @db.Char(64)
-  setupExpiresAt  DateTime?      @map("setup_expires_at") @db.Timestamptz(6)
-  /// The authenticator's secret, sealed. Confirmed once a code from it came back.
-  totpSecretEnc   String?        @map("totp_secret_enc") @db.VarChar(200)
-  totpConfirmedAt DateTime?      @map("totp_confirmed_at") @db.Timestamptz(6)
-  /// The last time-step a code was accepted for: a code works once.
-  totpLastStep    BigInt?        @map("totp_last_step")
-  /// SHA-256 of each unused recovery code.
-  recoveryHashes  String[]       @default([]) @map("recovery_hashes")
-  failedSignIns   Int            @default(0) @map("failed_sign_ins")
-  lockedUntil     DateTime?      @map("locked_until") @db.Timestamptz(6)
-  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  bank     Bank              @relation(fields: [bankId], references: [id], onDelete: Restrict)
-  sessions BankSession[]
-  reads    ReportAccessLog[]
-
-  @@index([bankId])
-  @@map("bank_user")
-}
-
-model BankSession {
-  id         String    @id @db.Uuid
-  bankUserId String    @map("bank_user_id") @db.Uuid
-  tokenHash  String    @unique @map("token_hash") @db.Char(64)
-  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
-  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  bankUser BankUser @relation(fields: [bankUserId], references: [id], onDelete: Cascade)
-
-  @@index([bankUserId])
-  @@map("bank_session")
-}
-
-/// What an authorised bank may see of a business, beside its sales.
-enum BankScope {
-  /// Sales and how they were paid.
-  SALES
-  /// Sales, and how stock moved.
-  SALES_AND_STOCK
-}
-
-/// A business's own say-so that a named bank may see its records, for a
-/// time (design 7.28). Without a live one a bank reads nothing of the
-/// business (INV-16). Ending one is a new fact on the row, never a delete:
-/// what was authorised, and when it stopped, stays on record.
-model DataAuthorization {
-  businessId    String    @map("business_id") @db.Uuid
-  id            String    @db.Uuid
-  bankId        String    @map("bank_id") @db.Uuid
-  scope         BankScope
-  /// How many months back from today the bank may see.
-  historyMonths Int       @map("history_months")
-  /// The owner who authorised it.
-  grantedBy     String    @map("granted_by") @db.Uuid
-  grantedAt     DateTime  @default(now()) @map("granted_at") @db.Timestamptz(6)
-  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(6)
-  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(6)
-  revokedBy     String?   @map("revoked_by") @db.Uuid
-
-  business Business          @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  bank     Bank              @relation(fields: [bankId], references: [id], onDelete: Restrict)
-  reads    ReportAccessLog[]
-
-  @@id([businessId, id])
-  @@index([bankId, expiresAt])
-  @@map("data_authorization")
-}
-
-enum BankReadKind {
-  VIEW
-  EXPORT
-}
-
-/// Every time a bank's person read or took out a business's records
-/// (design 7.28): written in the transaction of the read itself, shown to
-/// the owner, and never changed.
-model ReportAccessLog {
-  businessId      String       @map("business_id") @db.Uuid
-  id              String       @db.Uuid
-  authorizationId String       @map("authorization_id") @db.Uuid
-  bankUserId      String       @map("bank_user_id") @db.Uuid
-  /// Who read, as they were named then: the log reads whole by itself.
-  readerName      String       @map("reader_name") @db.VarChar(80)
-  kind            BankReadKind
-  /// What was read: "profile", "report".
-  what            String       @db.VarChar(40)
-  /// The bank's own reference for the loan application it read this for.
-  reference       String?      @db.VarChar(60)
-  ip              String?      @db.Inet
-  at              DateTime     @default(now()) @db.Timestamptz(6)
-
-  authorization DataAuthorization @relation(fields: [businessId, authorizationId], references: [businessId, id], onDelete: Restrict)
-  bankUser      BankUser          @relation(fields: [bankUserId], references: [id], onDelete: Restrict)
-
-  @@id([businessId, id])
-  @@index([businessId, at])
-  @@map("report_access_log")
-}
-
-/// A document a business chose to show the banks it authorises: a
-/// certificate, a statement from its own bank (design 7.28). It is the
-/// business's own paper, shown under that label: Omari has not checked it.
-/// Taking one down hides it from banks; the file and its row stay.
-model BusinessSuppliedDocument {
-  businessId  String    @map("business_id") @db.Uuid
-  id          String    @db.Uuid
-  /// What the business calls it.
-  title       String    @db.VarChar(120)
-  contentType String    @map("content_type") @db.VarChar(40)
-  size        Int
-  sha256      String    @db.Char(64)
-  storageKey  String    @map("storage_key") @db.VarChar(200)
-  /// The owner who put it up.
-  uploadedBy  String    @map("uploaded_by") @db.Uuid
-  uploadedAt  DateTime  @default(now()) @map("uploaded_at") @db.Timestamptz(6)
-  removedAt   DateTime? @map("removed_at") @db.Timestamptz(6)
-
-  @@id([businessId, id])
-  @@index([businessId, uploadedAt])
-  @@map("business_supplied_document")
-}
-
 /// A value the client may change without a release (design 6.1). A key with
 /// no row takes the default written beside it in code.
 model PlatformSetting {
@@ -655,7 +499,6 @@ model Business {
   settings           BusinessSettings?
   settlementAccounts SettlementAccount[]
   senderIds          SenderId[]
-  dataAuthorizations DataAuthorization[]
   subscription       Subscription?
 
   @@map("business")

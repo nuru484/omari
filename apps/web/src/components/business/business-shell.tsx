@@ -12,7 +12,6 @@ import {
   ChartColumn,
   CreditCard,
   HandCoins,
-  Landmark,
   LayoutDashboard,
   LifeBuoy,
   type LucideIcon,
@@ -211,13 +210,6 @@ const TABS: {
     icon: Percent,
     label: "Tax",
     permission: "settings.business",
-  },
-  {
-    group: "Settings",
-    href: "bank-access",
-    icon: Landmark,
-    label: "Bank access",
-    permission: "bank.authorise",
   },
   {
     group: "Settings",

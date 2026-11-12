@@ -1,5 +1,4 @@
 import type {
-  BankRow,
   BusinessCategory,
   BusinessRegistration,
   BusinessStatus,
@@ -140,7 +139,7 @@ export interface SettingRow {
 export interface AuditRow {
   action: string;
   actorId: null | string;
-  actorType: "BANK_USER" | "OPERATOR" | "PERSON" | "SYSTEM";
+  actorType: "OPERATOR" | "PERSON" | "SYSTEM";
   after: unknown;
   before: unknown;
   businessId: null | string;
@@ -192,7 +191,6 @@ const query = (values: Record<string, string | undefined>) => {
 
 const tagged = apiSlice.enhanceEndpoints({
   addTagTypes: [
-    "Banks",
     "SenderIds",
     "SmsPacks",
     "Plans",
@@ -580,35 +578,6 @@ export const consoleApi = tagged.injectEndpoints({
           reason,
         }),
     }),
-    banks: build.query<{ banks: BankRow[] }, void>({
-      providesTags: ["Banks"],
-      query: () => "/console/banks",
-    }),
-    createBank: build.mutation<{ id: string }, { name: string }>({
-      invalidatesTags: ["Banks"],
-      query: (body) => post("/console/banks", body),
-    }),
-    setBankActive: build.mutation<null, { active: boolean; bankId: string }>({
-      invalidatesTags: ["Banks"],
-      query: ({ active, bankId }) =>
-        post(`/console/banks/${bankId}/active`, { active }),
-    }),
-    addBankUser: build.mutation<
-      { id: string; setupToken: string },
-      { bankId: string; email: string; name: string }
-    >({
-      invalidatesTags: ["Banks"],
-      query: ({ bankId, ...body }) =>
-        post(`/console/banks/${bankId}/users`, body),
-    }),
-    setBankUserActive: build.mutation<
-      null,
-      { active: boolean; bankId: string; userId: string }
-    >({
-      invalidatesTags: ["Banks"],
-      query: ({ active, bankId, userId }) =>
-        post(`/console/banks/${bankId}/users/${userId}/active`, { active }),
-    }),
     pilotMeasures: build.query<PilotMeasuresView, void>({
       query: () => "/console/pilot",
     }),
@@ -695,11 +664,6 @@ export const {
   useGiveSubscriptionTimeMutation,
   useRecordSubscriptionPaymentMutation,
   usePlansQuery,
-  useAddBankUserMutation,
-  useBanksQuery,
-  useCreateBankMutation,
-  useSetBankActiveMutation,
-  useSetBankUserActiveMutation,
   useSetPersonLockedMutation,
   usePilotMeasuresQuery,
   usePlatformReportQuery,

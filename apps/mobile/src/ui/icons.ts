@@ -42,6 +42,5 @@ export { default as UserCog } from "lucide-react-native/icons/user-cog";
 export { default as Smartphone } from "lucide-react-native/icons/smartphone";
 export { default as Landmark } from "lucide-react-native/icons/landmark";
 export { default as TriangleAlert } from "lucide-react-native/icons/triangle-alert";
-export { default as Handshake } from "lucide-react-native/icons/handshake";
 export { default as Store } from "lucide-react-native/icons/store";
 export { default as KeyRound } from "lucide-react-native/icons/key-round";

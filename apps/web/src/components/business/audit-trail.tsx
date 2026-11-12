@@ -25,10 +25,6 @@ const WORDS: Record<string, string> = {
   "business.reinstated": "Business reinstated",
   "business.rejected": "Application not approved",
   "business.submitted": "Application sent for review",
-  "bank_access.authorised": "Bank authorised to see your records",
-  "bank_access.ended": "Bank's access ended",
-  "bank_document.supplied": "Document put up for banks",
-  "bank_document.taken_down": "Document for banks taken down",
   "business.suspended": "Business suspended",
   "person.locked": "Sign-in locked by Omari",
   "person.unlocked": "Sign-in lock lifted by Omari",
@@ -86,7 +82,6 @@ export const actionWords = (action: string): string =>
   WORDS[action] ?? sentence(plain(action));
 
 const WHO_WORDS: Record<AuditActorKind, string> = {
-  BANK: "A bank you authorised",
   OMARI: "Omari",
   STAFF: "A member of staff",
   SYSTEM: "Omari, automatically",

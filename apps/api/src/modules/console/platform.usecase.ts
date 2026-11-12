@@ -1,6 +1,6 @@
 import { AppError } from "@omari/core";
 
-import type { Prisma } from "../../../generated/prisma/client";
+import type { ActorType, Prisma } from "../../../generated/prisma/client";
 
 import {
   forgetSettings,
@@ -96,7 +96,7 @@ export async function changeSetting(
 export interface AuditRow {
   action: string;
   actorId: null | string;
-  actorType: "BANK_USER" | "OPERATOR" | "PERSON" | "SYSTEM";
+  actorType: ActorType;
   after: unknown;
   before: unknown;
   businessId: null | string;

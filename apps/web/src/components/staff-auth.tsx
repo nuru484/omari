@@ -22,8 +22,8 @@ import {
 import { shownError } from "@/lib/api-error";
 
 /**
- * Where a sign-in form stands: the console and the banks' pages sign in
- * the same way, each to its own realm.
+ * Where a sign-in form stands: the console signs in this way, to its own
+ * realm.
  */
 export interface StaffRealm {
   /** The name the authenticator app shows for this account. */

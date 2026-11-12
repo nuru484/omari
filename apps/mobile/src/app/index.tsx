@@ -25,7 +25,6 @@ import {
   ChartColumn,
   Coins,
   HandCoins,
-  Handshake,
   KeyRound,
   Landmark,
   MessageSquare,
@@ -197,13 +196,6 @@ const MANAGE: {
     permission: "report.view_financial",
     icon: TriangleAlert,
     title: "Payment issues",
-  },
-  {
-    detail: "Let a bank see your sales record, and end it",
-    href: "/manage/bank-access",
-    permission: "bank.authorise",
-    icon: Handshake,
-    title: "Bank access",
   },
   {
     detail: "Add a branch, change one, or close it",
