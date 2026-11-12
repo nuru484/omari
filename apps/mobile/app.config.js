@@ -54,6 +54,17 @@ export default () => ({
       },
     ],
     [
+      "expo-location",
+      {
+        // Asked once, when the owner presses "Use my current location" for a branch.
+        locationWhenInUsePermission:
+          "Omari uses your location once, when you ask it to, to pin where your branch is.",
+        isAndroidBackgroundLocationEnabled: false,
+        isIosBackgroundLocationEnabled: false,
+      },
+    ],
+    "expo-document-picker",
+    [
       "expo-camera",
       {
         cameraPermission:

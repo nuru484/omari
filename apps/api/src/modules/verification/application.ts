@@ -49,6 +49,7 @@ export async function readApplication(
       digitalAddress: branch.digitalAddress,
       location: branch.location,
       name: branch.name,
+      point: branch.point,
     },
     business,
     documents,

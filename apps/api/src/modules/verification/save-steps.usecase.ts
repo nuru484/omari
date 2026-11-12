@@ -1,6 +1,7 @@
 import type {
   BusinessCategory,
   BusinessRegistration,
+  GeoPoint,
   OnboardingView,
 } from "@omari/core";
 
@@ -43,6 +44,7 @@ export const saveBranch = (
     digitalAddress?: null | string | undefined;
     location: string;
     name: string;
+    point?: GeoPoint | null | undefined;
   },
 ): Promise<OnboardingView> =>
   changeStep(session, businessId, "BRANCH", "branch.saved", (tx) =>
@@ -50,6 +52,7 @@ export const saveBranch = (
       digitalAddress: branch.digitalAddress ?? null,
       location: branch.location,
       name: branch.name,
+      point: branch.point,
     }),
   );
 

@@ -54,6 +54,7 @@ const DETAILS = {
   registration: "INFORMAL",
 } as const;
 const BRANCH = { location: "Makola Market, shed 14", name: "Main shop" };
+const MAKOLA = { latitude: 5.547912, longitude: -0.206399 };
 
 const jpeg = () =>
   Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), randomBytes(64)]);
@@ -243,7 +244,22 @@ describe("an application's steps", () => {
     await who.as
       .put(`${who.path}/details`, { ...DETAILS, name: "Adwoa Ventures" })
       .expect(200);
-    await who.as.put(`${who.path}/branch`, BRANCH).expect(200);
+    // The phone's own position comes with more digits than mean anything.
+    const first = await who.as
+      .put(`${who.path}/branch`, {
+        ...BRANCH,
+        point: { latitude: 5.5479123456, longitude: -0.2063987654 },
+      })
+      .expect(200);
+    expect((first.body as OnboardingView).branch?.point).toEqual(MAKOLA);
+    // A point that is not in Ghana is not where a shop here stands.
+    await who.as
+      .put(`${who.path}/branch`, {
+        ...BRANCH,
+        point: { latitude: 51.5, longitude: -0.12 },
+      })
+      .expect(400);
+    // A save that does not speak of the point keeps it.
     const again = await who.as
       .put(`${who.path}/branch`, {
         ...BRANCH,
@@ -258,6 +274,7 @@ describe("an application's steps", () => {
       digitalAddress: "GA-183-8164",
       location: BRANCH.location,
       name: "Makola shop",
+      point: MAKOLA,
     });
     expect(body.missing).not.toContain("BRANCH");
     // The second save changed the one branch; it did not add another.
@@ -276,8 +293,8 @@ describe("an application's steps", () => {
       before: { name: DETAILS.name },
     });
     expect(trail[3]).toMatchObject({
-      after: { name: "Makola shop" },
-      before: { name: "Main shop" },
+      after: { ...MAKOLA, name: "Makola shop" },
+      before: { ...MAKOLA, name: "Main shop" },
     });
   });
 
@@ -334,13 +351,13 @@ describe("an application's steps", () => {
     await complete(who);
     expect((await view(who)).missing).toEqual(["DOCUMENTS"]);
 
-    await who.as.put(`${who.path}/tin`, { tin: "c0003168923" }).expect(200);
+    await who.as.put(`${who.path}/tin`, { tin: "c0003168921" }).expect(200);
     const done = await who.as
       .upload(`${who.path}/documents/CERTIFICATE`, pdf(), "application/pdf")
       .expect(201);
 
     const body = done.body as OnboardingView;
-    expect(body.business.tin).toBe("C0003168923");
+    expect(body.business.tin).toBe("C0003168921");
     expect(body.missing).toEqual([]);
   });
 });
@@ -621,7 +638,7 @@ describe("POST /v1/businesses/:id/onboarding/submit", () => {
     await locked(who.as.put(`${who.path}/details`, DETAILS));
     await locked(who.as.put(`${who.path}/branch`, BRANCH));
     await locked(who.as.put(`${who.path}/ghana-card`, { number: CARD }));
-    await locked(who.as.put(`${who.path}/tin`, { tin: "C0003168923" }));
+    await locked(who.as.put(`${who.path}/tin`, { tin: "C0003168921" }));
     await locked(who.as.upload(`${who.path}/documents/SELFIE`, jpeg()));
     await locked(
       who.as.put(`${who.path}/wallet`, { msisdn: newPhone(), network: "MTN" }),
@@ -851,7 +868,7 @@ describe("INVARIANT: one business cannot reach another's application", () => {
     await stranger.as.put(`${path}/details`, DETAILS).expect(404);
     await stranger.as.put(`${path}/branch`, BRANCH).expect(404);
     await stranger.as.put(`${path}/ghana-card`, { number: CARD }).expect(404);
-    await stranger.as.put(`${path}/tin`, { tin: "C0003168923" }).expect(404);
+    await stranger.as.put(`${path}/tin`, { tin: "C0003168921" }).expect(404);
     await stranger.as.upload(`${path}/documents/SELFIE`, jpeg()).expect(404);
     await stranger.as
       .put(`${path}/wallet`, { msisdn: newPhone(), network: "MTN" })

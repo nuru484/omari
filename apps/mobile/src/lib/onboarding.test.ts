@@ -119,13 +119,13 @@ describe("stepSummary", () => {
       business: {
         ...empty.business,
         registration: "REGISTERED" as const,
-        tin: "C0003168923",
+        tin: "C0003168921",
       },
     };
-    expect(line("DOCUMENTS", registered)).toBe("TIN C0003168923");
+    expect(line("DOCUMENTS", registered)).toBe("TIN C0003168921");
     expect(
       line("DOCUMENTS", { ...registered, documents: ["CERTIFICATE"] }),
-    ).toBe("TIN C0003168923, certificate added");
+    ).toBe("TIN C0003168921, certificate added");
   });
 
   it("says when a wallet still waits for its code", () => {

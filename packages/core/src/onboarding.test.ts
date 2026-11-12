@@ -5,12 +5,14 @@ import {
   BUSINESS_STATUSES,
   type BusinessStatus,
   canBusinessMove,
+  digitalAddressPlace,
   editableSteps,
   maskGhanaCard,
   missingSteps,
   ONBOARDING_STEPS,
   stepOfDocument,
   zDigitalAddress,
+  zGeoPoint,
   zGhanaCard,
   zTin,
 } from "./onboarding";
@@ -168,25 +170,83 @@ describe("identifiers", () => {
   it("reads a Ghana Card number however it is typed, and masks it", () => {
     expect(zGhanaCard.parse("gha-123456789-0")).toBe("GHA-123456789-0");
     expect(zGhanaCard.parse(" GHA-123456789-0 ")).toBe("GHA-123456789-0");
+    // Typed with no dashes, or with spaces for them: the same number.
+    expect(zGhanaCard.parse("gha1234567890")).toBe("GHA-123456789-0");
+    expect(zGhanaCard.parse("GHA 123456789 0")).toBe("GHA-123456789-0");
     expect(maskGhanaCard("GHA-123456789-0")).toBe("GHA-******789-0");
   });
 
-  it.each(["GHA-12345678-0", "GHB-123456789-0", "123456789", ""])(
-    "refuses the card number %j",
-    (text) => {
-      expect(zGhanaCard.safeParse(text).success).toBe(false);
-    },
-  );
-
-  it("reads a TIN in either form", () => {
-    expect(zTin.parse("c0003168923")).toBe("C0003168923");
-    expect(zTin.parse("GHA-123456789-0")).toBe("GHA-123456789-0");
-    expect(zTin.safeParse("12345").success).toBe(false);
+  it.each([
+    "GHA-12345678-0",
+    "GHA-1234567890-1",
+    "GHB-123456789-0",
+    "GHA-12345678A-0",
+    "GHA-123456789",
+    "GHA--123456789-0",
+    "GHA-000000000-0",
+    "GHA-777777777-7",
+    "123456789",
+    "0241234567",
+    "",
+  ])("refuses the card number %j", (text) => {
+    expect(zGhanaCard.safeParse(text).success).toBe(false);
   });
 
-  it("reads a digital address", () => {
+  it("reads a TIN in either form", () => {
+    expect(zTin.parse("c0003168921")).toBe("C0003168921");
+    expect(zTin.parse("P00 1234567 9")).toBe("P0012345679");
+    expect(zTin.parse("GHA-123456789-0")).toBe("GHA-123456789-0");
+  });
+
+  it.each([
+    "12345",
+    // The last character checks the rest: one digit out is caught.
+    "C0003168923",
+    "C0003168912",
+    // Not a kind of taxpayer.
+    "A0003168921",
+    "C1103168921",
+    "C000316892",
+  ])("refuses the TIN %j", (text) => {
+    expect(zTin.safeParse(text).success).toBe(false);
+  });
+
+  it("reads a digital address however it is typed", () => {
     expect(zDigitalAddress.parse("ga-183-8164")).toBe("GA-183-8164");
-    expect(zDigitalAddress.safeParse("Accra").success).toBe(false);
+    expect(zDigitalAddress.parse("GA1838164")).toBe("GA-183-8164");
+    expect(zDigitalAddress.parse("ek 0012 3456")).toBe("EK-0012-3456");
+    expect(zDigitalAddress.parse("a2-045-1234")).toBe("A2-045-1234");
+  });
+
+  it.each([
+    "Accra",
+    // No region of Ghana starts a code with these letters.
+    "LA-183-8164",
+    "ZZ-183-8164",
+    "GA-18-8164",
+    "GA-183-816",
+    "GA-18345-8164",
+    "G1-183-8164",
+    "GA-183-8164-1",
+    "0241234567",
+  ])("refuses the digital address %j", (text) => {
+    expect(zDigitalAddress.safeParse(text).success).toBe(false);
+  });
+
+  it("says where a digital address is", () => {
+    expect(digitalAddressPlace("GA-183-8164")).toEqual({
+      district: "Accra Metropolitan District",
+      region: "Greater Accra",
+    });
+    // A district the list does not know still has its region.
+    expect(digitalAddressPlace("G9-183-8164")).toEqual({
+      district: null,
+      region: "Greater Accra",
+    });
+    expect(digitalAddressPlace("NT-0003-1234")?.region).toBe(
+      "Northern, North East or Savannah",
+    );
+    expect(digitalAddressPlace("nonsense")).toBeNull();
   });
 
   it("puts each document under the step that asks for it", () => {
@@ -194,5 +254,22 @@ describe("identifiers", () => {
     expect(stepOfDocument("SELFIE")).toBe("SELFIE");
     expect(stepOfDocument("CERTIFICATE")).toBe("DOCUMENTS");
     expect(stepOfDocument("TRADING_PLACE")).toBe("DOCUMENTS");
+  });
+});
+
+describe("a point on the ground", () => {
+  it("keeps a point in Ghana, to six places", () => {
+    expect(
+      zGeoPoint.parse({ latitude: 5.5502341234, longitude: -0.2174219876 }),
+    ).toEqual({ latitude: 5.550234, longitude: -0.217422 });
+  });
+
+  it.each([
+    // London, Lagos, and nowhere.
+    { latitude: 51.5, longitude: -0.12 },
+    { latitude: 6.52, longitude: 3.37 },
+    { latitude: 0, longitude: 0 },
+  ])("refuses a point outside Ghana: %j", (point) => {
+    expect(zGeoPoint.safeParse(point).success).toBe(false);
   });
 });

@@ -502,7 +502,7 @@ describe("the reports of a seeded two days", () => {
     const shop = await createDemoShop(opsDb, { onHand: 100_000n });
     const view = (
       await asOwner(shop)
-        .put("/tax", { enabled: true, inclusive: false, tin: "C0012345678" })
+        .put("/tax", { enabled: true, inclusive: false, tin: "C0012345679" })
         .expect(200)
     ).body as TaxSettingsView;
     const rates = (view.categories[0]?.rules ?? []).map(

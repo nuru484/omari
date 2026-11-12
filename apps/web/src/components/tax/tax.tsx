@@ -86,7 +86,7 @@ function SettingsForm({
     const typed = tin.trim() === "" ? null : zTin.safeParse(tin);
     if (typed && !typed.success) {
       setProblem(
-        "A TIN is a letter and ten digits, such as C0012345678, or a Ghana Card number.",
+        "A TIN is a letter and ten digits, such as C0012345679, or a Ghana Card number.",
       );
       return;
     }

@@ -1,47 +1,27 @@
-import { zDigitalAddress } from "@omari/core";
 import { router } from "expo-router";
 import { useState } from "react";
 
 import { onboarding, useApplication } from "../../lib/runtime";
 import { useSave } from "../../ui/apply";
 import { Banner, Button, Field, Screen } from "../../ui/kit";
+import { usePlace } from "../../ui/place";
 
 /** UI-SPEC 4.1 item 15: where the business sells from. More branches come later. */
 export default function FirstBranch() {
   const view = useApplication();
   const [name, setName] = useState(view?.branch?.name ?? "");
-  const [location, setLocation] = useState(view?.branch?.location ?? "");
-  const [address, setAddress] = useState(view?.branch?.digitalAddress ?? "");
-  const [problems, setProblems] = useState<{
-    address?: string;
-    location?: string;
-    name?: string;
-  }>({});
+  const [problem, setProblem] = useState<string>();
+  const place = usePlace(view?.branch);
   const { busy, failure, save } = useSave();
 
   const submit = () => {
     if (!view) return;
-    const typed = address.trim();
-    const parsed = typed === "" ? null : zDigitalAddress.safeParse(typed);
-    const found = {
-      ...(name.trim().length < 2
-        ? { name: "Give this branch a name, like Main shop." }
-        : {}),
-      ...(location.trim().length < 2
-        ? { location: "Say where it is, so we can find you." }
-        : {}),
-      ...(parsed && !parsed.success
-        ? { address: "A digital address looks like GA-183-8164." }
-        : {}),
-    };
-    setProblems(found);
-    if (Object.keys(found).length > 0) return;
+    const named = name.trim().length >= 2;
+    setProblem(named ? undefined : "Give this branch a name, like Main shop.");
+    const where = place.read();
+    if (!named || !where) return;
     void save(() =>
-      onboarding.saveBranch(view.business.id, {
-        digitalAddress: parsed?.success ? parsed.data : null,
-        location: location.trim(),
-        name: name.trim(),
-      }),
+      onboarding.saveBranch(view.business.id, { ...where, name: name.trim() }),
     );
   };
 
@@ -58,30 +38,12 @@ export default function FirstBranch() {
         label="Branch name"
         value={name}
         onChangeText={setName}
-        error={problems.name}
+        error={problem}
         placeholder="Main shop"
         autoCapitalize="words"
         maxLength={120}
       />
-      <Field
-        label="Where is it?"
-        value={location}
-        onChangeText={setLocation}
-        error={problems.location}
-        help="The market, street or landmark, and the town."
-        autoCapitalize="sentences"
-        maxLength={200}
-      />
-      <Field
-        label="GhanaPost digital address (if you have one)"
-        value={address}
-        onChangeText={setAddress}
-        error={problems.address}
-        placeholder="GA-183-8164"
-        autoCapitalize="characters"
-        autoCorrect={false}
-        maxLength={12}
-      />
+      {place.fields}
     </Screen>
   );
 }

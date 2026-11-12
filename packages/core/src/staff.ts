@@ -1,6 +1,11 @@
 import { z } from "zod";
 
-import { type MemberRole, zDigitalAddress } from "./onboarding";
+import {
+  type GeoPoint,
+  type MemberRole,
+  zDigitalAddress,
+  zGeoPoint,
+} from "./onboarding";
 import { zId, zPhone } from "./schemas";
 
 const ALL: readonly MemberRole[] = [
@@ -122,6 +127,7 @@ const zName = z.string().trim().min(2).max(120);
 
 export const zBranchInput = z.strictObject({
   digitalAddress: zDigitalAddress.nullable().optional(),
+  point: zGeoPoint.nullable().optional(),
   location: z.string().trim().min(2).max(200),
   name: zName,
 });
@@ -189,6 +195,7 @@ export interface BranchView {
   id: string;
   location: null | string;
   name: string;
+  point: GeoPoint | null;
   status: "CLOSED" | "OPEN";
 }
 

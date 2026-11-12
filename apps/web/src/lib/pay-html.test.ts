@@ -244,7 +244,7 @@ describe("the receipt", () => {
         ],
         total: "3646",
       },
-      tin: "C0012345678",
+      tin: "C0012345679",
     });
     expect(dom(html).querySelector("i")).toBeNull();
     expect(text(html)).toContain("VAT <i>, 15%");
@@ -252,7 +252,7 @@ describe("the receipt", () => {
     expect(text(html)).toContain("NHIL, 2.5%");
     expect(text(html)).toContain("Tax in all");
     expect(text(html)).toContain("Added on top of the prices");
-    expect(text(html)).toContain("TIN C0012345678");
+    expect(text(html)).toContain("TIN C0012345679");
   });
 
   it("says so when there was nothing to pay or nothing listed", () => {

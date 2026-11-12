@@ -1,8 +1,15 @@
-import { zBranchInput, zBusinessDetails, zId } from "@omari/core";
+import {
+  type PlaceNear,
+  zBranchInput,
+  zBusinessDetails,
+  zGeoPoint,
+  zId,
+} from "@omari/core";
 import { type Request, Router } from "express";
 import { z } from "zod";
 
 import { access } from "../../platform/access";
+import { placeNear } from "../../platform/geocoder";
 import { personOf, requirePerson, requireStepUp } from "../identity";
 import {
   closeBranch,
@@ -28,6 +35,21 @@ export function businessRoutes(): Router {
     requirePerson,
     async (_req, res) => {
       res.json({ businesses: await listMemberships(personOf(res).personId) });
+    },
+  );
+
+  // The name of the place at a point, for a branch's "use my current
+  // location". Only the point leaves the server, never who asked.
+  router.get(
+    "/places/near",
+    access("session"),
+    requirePerson,
+    async (req, res) => {
+      const point = zGeoPoint.parse({
+        latitude: Number(req.query.latitude),
+        longitude: Number(req.query.longitude),
+      });
+      res.json({ place: await placeNear(point) } satisfies PlaceNear);
     },
   );
 

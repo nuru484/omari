@@ -3,6 +3,7 @@ import type {
   BusinessRegistration,
   BusinessStatus,
   DocumentKind,
+  GeoPoint,
   LegalDocumentView,
   LegalKind,
   MembershipView,
@@ -53,7 +54,12 @@ export function createOnboarding(session: Pick<Session, "request">) {
     },
     saveBranch: async (
       businessId: string,
-      branch: { digitalAddress: null | string; location: string; name: string },
+      branch: {
+        digitalAddress: null | string;
+        location: string;
+        name: string;
+        point: GeoPoint | null;
+      },
     ) => view(await session.request("PUT", at(businessId, "/branch"), branch)),
     saveDetails: async (businessId: string, details: BusinessDetails) =>
       view(await session.request("PUT", at(businessId, "/details"), details)),

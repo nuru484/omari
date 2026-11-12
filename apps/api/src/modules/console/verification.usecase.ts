@@ -4,6 +4,7 @@ import {
   type BusinessRegistration,
   type BusinessStatus,
   type DocumentKind,
+  type GeoPoint,
   maskGhanaCard,
   newId,
   type OnboardingStep,
@@ -13,6 +14,7 @@ import {
 
 import { openField } from "../../platform/field-crypto";
 import { getPrivate } from "../../platform/storage";
+import { pointOf } from "../businesses";
 import { confirmOwnershipTransfer } from "../staff";
 import {
   approveApplication,
@@ -101,6 +103,7 @@ export interface CaseView {
     digitalAddress: null | string;
     location: null | string;
     name: string;
+    point: GeoPoint | null;
   } | null;
   business: {
     category: BusinessCategory;
@@ -165,7 +168,13 @@ export const openCase = (
         select: {
           branches: {
             orderBy: { id: "asc" },
-            select: { digitalAddress: true, location: true, name: true },
+            select: {
+              digitalAddress: true,
+              latitude: true,
+              location: true,
+              longitude: true,
+              name: true,
+            },
             take: 1,
           },
           category: true,
@@ -191,7 +200,14 @@ export const openCase = (
       const record = business?.verificationCase;
       if (!business || !record) throw new AppError("NOT_FOUND", "no such case");
       return {
-        branch: business.branches[0] ?? null,
+        branch: business.branches[0]
+          ? {
+              digitalAddress: business.branches[0].digitalAddress,
+              location: business.branches[0].location,
+              name: business.branches[0].name,
+              point: pointOf(business.branches[0]),
+            }
+          : null,
         business: {
           category: business.category,
           id: business.id,

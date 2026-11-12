@@ -18,6 +18,7 @@ import type {
   ExpenseCategoryView,
   ExpenseList,
   ExpenseView,
+  GeoPoint,
   InvitationView,
   MemberRole,
   MembershipStatus,
@@ -26,6 +27,7 @@ import type {
   OtpSent,
   PayerNetwork,
   PaymentIssueView,
+  PlaceNear,
   PayoutRow,
   PayoutsPending,
   PayoutView,
@@ -47,6 +49,7 @@ export interface BranchInput {
   digitalAddress: null | string;
   location: string;
   name: string;
+  point: GeoPoint | null;
 }
 
 export interface StaffInput {
@@ -142,6 +145,11 @@ export function createManage(session: Pick<Session, "request">) {
     },
     revokeDevice: async (businessId: string, deviceId: string) =>
       (await post(at(businessId, `/devices/${deviceId}/revoke`))) as DeviceView,
+    /** The name of the place at a point, when the map service knows one. */
+    placeNear: async (point: GeoPoint) =>
+      (await get(
+        `/places/near?latitude=${String(point.latitude)}&longitude=${String(point.longitude)}`,
+      )) as PlaceNear,
     saveBranch: async (
       businessId: string,
       input: BranchInput,

@@ -1,9 +1,10 @@
-import { AppError, type BranchView, newId } from "@omari/core";
+import { AppError, type BranchView, type GeoPoint, newId } from "@omari/core";
 
 import { writeAudit } from "../../platform/audit";
 import { requireApproved, withActor } from "../../platform/authz";
 import type { Tx } from "../../platform/db";
 import { requireRoom } from "../plans";
+import { branchForAudit, pointColumns, pointOf } from "./records";
 
 export interface Session {
   personId: string;
@@ -14,15 +15,33 @@ interface BranchInput {
   digitalAddress?: null | string | undefined;
   location: string;
   name: string;
+  /** Left out, an existing branch keeps the point it has. */
+  point?: GeoPoint | null | undefined;
 }
 
 const VIEW = {
   digitalAddress: true,
   id: true,
+  latitude: true,
   location: true,
+  longitude: true,
   name: true,
   status: true,
 } as const;
+
+const viewOf = ({
+  latitude,
+  longitude,
+  ...branch
+}: {
+  digitalAddress: null | string;
+  id: string;
+  latitude: { toString(): string } | null;
+  location: null | string;
+  longitude: { toString(): string } | null;
+  name: string;
+  status: "CLOSED" | "OPEN";
+}): BranchView => ({ ...branch, point: pointOf({ latitude, longitude }) });
 
 const readBranch = async (tx: Tx, businessId: string, id: string) => {
   const branch = await tx.branch.findUnique({
@@ -30,7 +49,7 @@ const readBranch = async (tx: Tx, businessId: string, id: string) => {
     where: { businessId_id: { businessId, id } },
   });
   if (!branch) throw new AppError("NOT_FOUND", "no such branch");
-  return branch;
+  return viewOf(branch);
 };
 
 /**
@@ -42,18 +61,20 @@ export const listBranches = (
   session: Session,
   businessId: string,
 ): Promise<BranchView[]> =>
-  withActor(session, businessId, "business.view", (tx, actor) =>
-    tx.branch.findMany({
-      orderBy: { id: "asc" },
-      select: VIEW,
-      take: 100,
-      where: {
-        businessId,
-        ...(actor.branches === "ALL"
-          ? {}
-          : { id: { in: [...actor.branches] } }),
-      },
-    }),
+  withActor(session, businessId, "business.view", async (tx, actor) =>
+    (
+      await tx.branch.findMany({
+        orderBy: { id: "asc" },
+        select: VIEW,
+        take: 100,
+        where: {
+          businessId,
+          ...(actor.branches === "ALL"
+            ? {}
+            : { id: { in: [...actor.branches] } }),
+        },
+      })
+    ).map(viewOf),
   );
 
 export const createBranch = (
@@ -65,16 +86,27 @@ export const createBranch = (
     requireApproved(actor);
     await requireRoom(tx, businessId, "branch");
     const id = newId();
+    const point = input.point ?? null;
     const data = {
       digitalAddress: input.digitalAddress ?? null,
       location: input.location,
       name: input.name,
+      point,
     };
-    await tx.branch.create({ data: { ...data, businessId, id } });
+    await tx.branch.create({
+      data: {
+        businessId,
+        digitalAddress: data.digitalAddress,
+        id,
+        location: data.location,
+        name: data.name,
+        ...pointColumns(point),
+      },
+    });
     await writeAudit(tx, {
       action: "branch.created",
       actor: { id: actor.personId, type: "PERSON" },
-      after: data,
+      after: branchForAudit(data),
       realm: actor.via,
       resource: { id, type: "branch" },
     });
@@ -94,16 +126,22 @@ export const updateBranch = (
       digitalAddress: input.digitalAddress ?? null,
       location: input.location,
       name: input.name,
+      point: input.point === undefined ? before.point : input.point,
     };
     await tx.branch.update({
-      data,
+      data: {
+        digitalAddress: data.digitalAddress,
+        location: data.location,
+        name: data.name,
+        ...pointColumns(input.point),
+      },
       where: { businessId_id: { businessId, id: branchId } },
     });
     await writeAudit(tx, {
       action: "branch.changed",
       actor: { id: actor.personId, type: "PERSON" },
-      after: data,
-      before,
+      after: branchForAudit(data),
+      before: branchForAudit(before),
       realm: actor.via,
       resource: { id: branchId, type: "branch" },
     });

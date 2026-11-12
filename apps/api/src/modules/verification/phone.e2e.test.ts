@@ -118,6 +118,7 @@ describe("a phone applying for a business", () => {
       digitalAddress: null,
       location: "Makola Market, shed 14",
       name: "Main shop",
+      point: null,
     });
     await app.saveGhanaCard(businessId, "GHA-123456789-0");
     await app.upload(businessId, "GHANA_CARD_FRONT", photo());
@@ -161,6 +162,7 @@ describe("a phone applying for a business", () => {
       digitalAddress: "GA-183-8164",
       location: "Kaneshie",
       name: "Main shop",
+      point: { latitude: 5.5658, longitude: -0.2358 },
     });
     await app.saveGhanaCard(businessId, "GHA-123456789-0");
     for (const kind of [

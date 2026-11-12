@@ -4,6 +4,7 @@ import {
   type BusinessRegistration,
   type BusinessStatus,
   canBusinessMove,
+  type GeoPoint,
   newId,
 } from "@omari/core";
 
@@ -30,15 +31,54 @@ export const readBusiness = (tx: Tx, businessId: string) =>
     where: { id: businessId },
   });
 
-const BRANCH = { digitalAddress: true, id: true, location: true, name: true };
+const BRANCH = {
+  digitalAddress: true,
+  id: true,
+  latitude: true,
+  location: true,
+  longitude: true,
+  name: true,
+} as const;
+
+/** A branch's point as its two columns. Left out when the sender did not speak of it. */
+export const pointColumns = (point: GeoPoint | null | undefined) =>
+  point === undefined
+    ? {}
+    : {
+        latitude: point?.latitude ?? null,
+        longitude: point?.longitude ?? null,
+      };
+
+/** And back: the point of a branch's row, or null when it has none. */
+export const pointOf = (row: {
+  latitude: { toString(): string } | null;
+  longitude: { toString(): string } | null;
+}): GeoPoint | null =>
+  row.latitude === null || row.longitude === null
+    ? null
+    : { latitude: Number(row.latitude), longitude: Number(row.longitude) };
+
+/** A branch as the audit trail keeps it: flat, its point as two numbers. */
+export const branchForAudit = <T extends { point: GeoPoint | null }>({
+  point,
+  ...rest
+}: T) => ({
+  ...rest,
+  latitude: point?.latitude ?? null,
+  longitude: point?.longitude ?? null,
+});
 
 /** The branch made during onboarding. Ids are UUIDv7, so the first made sorts first. */
-export const firstBranch = (tx: Tx, businessId: string) =>
-  tx.branch.findFirst({
+export async function firstBranch(tx: Tx, businessId: string) {
+  const row = await tx.branch.findFirst({
     orderBy: { id: "asc" },
     select: BRANCH,
     where: { businessId },
   });
+  if (!row) return null;
+  const { latitude, longitude, ...branch } = row;
+  return { ...branch, point: pointOf({ latitude, longitude }) };
+}
 
 export async function saveBusinessDetails(
   tx: Tx,
@@ -70,19 +110,34 @@ export async function saveTin(tx: Tx, businessId: string, tin: string) {
 export async function saveFirstBranch(
   tx: Tx,
   businessId: string,
-  branch: { digitalAddress: null | string; location: string; name: string },
+  {
+    point,
+    ...branch
+  }: {
+    digitalAddress: null | string;
+    location: string;
+    name: string;
+    point?: GeoPoint | null | undefined;
+  },
 ) {
+  const data = { ...branch, ...pointColumns(point) };
   const before = await firstBranch(tx, businessId);
+  const after = (id: string) =>
+    branchForAudit({
+      ...branch,
+      id,
+      point: point === undefined ? (before?.point ?? null) : point,
+    });
   if (before) {
     await tx.branch.update({
-      data: branch,
+      data,
       where: { businessId_id: { businessId, id: before.id } },
     });
-    return { after: { ...branch, id: before.id }, before };
+    return { after: after(before.id), before: branchForAudit(before) };
   }
   const id = newId();
-  await tx.branch.create({ data: { ...branch, businessId, id } });
-  return { after: { ...branch, id } };
+  await tx.branch.create({ data: { ...data, businessId, id } });
+  return { after: after(id) };
 }
 
 /**

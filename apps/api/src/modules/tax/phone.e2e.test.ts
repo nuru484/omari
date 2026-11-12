@@ -60,7 +60,7 @@ describe("a phone charging tax at the counter", () => {
       await saveTaxSettings(
         { personId: owner.personId, via: "APP" },
         shop.businessId,
-        { enabled: true, inclusive, tin: "C0012345678" },
+        { enabled: true, inclusive, tin: "C0012345679" },
       );
       await syncNow(owner.db, owner.api);
       expect(await readTax(owner.db)).toMatchObject({

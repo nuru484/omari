@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { GHANA_POST_DISTRICTS } from "./ghana-post-districts";
 import { zOtpCode } from "./identity";
 import { PAYER_NETWORKS, type PayerNetwork } from "./payments";
 import { zPhone } from "./schemas";
@@ -88,32 +89,132 @@ export const zBusinessDetails = z.strictObject({
   registration: z.enum(BUSINESS_REGISTRATIONS),
 });
 
-/** A GhanaPost digital address, such as GA-183-8164. */
+// The first letter of a digital address is its region. The regions made
+// in 2019 kept the letter of the region they were cut from.
+const ADDRESS_REGIONS: Readonly<Record<string, string>> = {
+  A: "Ashanti",
+  B: "Bono, Bono East or Ahafo",
+  C: "Central",
+  E: "Eastern",
+  G: "Greater Accra",
+  N: "Northern, North East or Savannah",
+  U: "Upper East",
+  V: "Volta or Oti",
+  W: "Western or Western North",
+  X: "Upper West",
+};
+const ADDRESS = /^([ABCEGNUVWX][A-Z2-9])-?(\d{3,4})-?(\d{4})$/;
+
+/**
+ * A GhanaPost digital address, such as GA-183-8164: a region letter and a
+ * district character, the postcode area (three or four digits), and the
+ * four digits of the place itself. Read with or without its dashes.
+ */
 export const zDigitalAddress = z
   .string()
-  .trim()
-  .toUpperCase()
-  .regex(/^[A-Z]{2}-\d{3,4}-\d{4}$/, "Not a GhanaPost digital address");
+  .transform((text) => text.replace(/\s/g, "").toUpperCase())
+  .pipe(z.string().regex(ADDRESS, "Not a GhanaPost digital address"))
+  .transform((text) => text.replace(ADDRESS, "$1-$2-$3"));
+
+/**
+ * Where a digital address is, as far as the code itself says: its region,
+ * and its district when the public list names it. Null for anything that
+ * is not a digital address. The exact spot is GhanaPost's to say.
+ */
+export function digitalAddressPlace(
+  text: string,
+): { district: null | string; region: string } | null {
+  const parsed = zDigitalAddress.safeParse(text);
+  if (!parsed.success) return null;
+  return {
+    district: GHANA_POST_DISTRICTS[parsed.data.slice(0, 2)] ?? null,
+    region: ADDRESS_REGIONS[parsed.data.charAt(0)] ?? "",
+  };
+}
+
+/**
+ * A point on the ground, as a phone or a browser gives its own position.
+ * Kept to Ghana and a little past its borders, and to about a tenth of a
+ * metre: more digits than that say nothing.
+ */
+export const zGeoPoint = z.strictObject({
+  latitude: z
+    .number()
+    .min(4.5)
+    .max(11.5)
+    .transform((n) => Math.round(n * 1e6) / 1e6),
+  longitude: z
+    .number()
+    .min(-3.5)
+    .max(1.5)
+    .transform((n) => Math.round(n * 1e6) / 1e6),
+});
+export interface GeoPoint {
+  latitude: number;
+  longitude: number;
+}
+
+/** A place's name for a point, when the map service knows one. */
+export interface PlaceNear {
+  place: null | string;
+}
 
 export const zFirstBranch = z.strictObject({
   digitalAddress: zDigitalAddress.nullable().optional(),
+  point: zGeoPoint.nullable().optional(),
   location: z.string().trim().min(2).max(200),
   name: zName,
 });
 
-/** A Ghana Card personal identification number, as printed: GHA-123456789-0. */
+const CARD = /^GHA-?(\d{9})-?(\d)$/;
+
+/**
+ * A Ghana Card personal identification number, as printed: GHA-123456789-0.
+ * Read with or without its dashes. One digit nine times over is what a
+ * person types to get past a form, and no card carries it. Whether the
+ * number is a real person's is the identity check's to say (design 8.7).
+ */
 export const zGhanaCard = z
   .string()
   .transform((text) => text.replace(/\s/g, "").toUpperCase())
-  .pipe(z.string().regex(/^GHA-\d{9}-\d$/, "Not a Ghana Card number"));
+  .pipe(
+    z
+      .string()
+      .regex(CARD, "Not a Ghana Card number")
+      .refine((text) => !/(\d)\1{8}/.test(text), "Not a Ghana Card number"),
+  )
+  .transform((text) => text.replace(CARD, "GHA-$1-$2"));
 
 export const zGhanaCardEntry = z.strictObject({ number: zGhanaCard });
 
-/** A taxpayer identification number: a letter and ten digits, or a Ghana Card number. */
-export const zTin = z
-  .string()
-  .transform((text) => text.replace(/\s/g, "").toUpperCase())
-  .pipe(z.string().regex(/^([A-Z]\d{10}|GHA-\d{9}-\d)$/, "Not a TIN"));
+// The revenue authority's check: the nine digits after the letter, each
+// times its place, summed and taken modulo 11; ten is written X.
+const tinChecks = (tin: string): boolean => {
+  let sum = 0;
+  for (let at = 1; at <= 9; at += 1) sum += at * Number(tin.charAt(at));
+  return tin.charAt(10) === (sum % 11 === 10 ? "X" : String(sum % 11));
+};
+
+/**
+ * A taxpayer identification number. A business's is a letter for the kind
+ * of taxpayer (P, C, G, Q or V), two zeros, seven digits and a check
+ * character. A person's is their Ghana Card number.
+ */
+export const zTin = z.union(
+  [
+    zGhanaCard,
+    z
+      .string()
+      .transform((text) => text.replace(/\s/g, "").toUpperCase())
+      .pipe(
+        z
+          .string()
+          .regex(/^[PCGQV]00\d{7}[\dX]$/, "Not a TIN")
+          .refine(tinChecks, "Not a TIN"),
+      ),
+  ],
+  "Not a TIN",
+);
 
 export const zTinEntry = z.strictObject({ tin: zTin });
 
@@ -135,6 +236,7 @@ export interface OnboardingView {
     digitalAddress: null | string;
     location: null | string;
     name: string;
+    point: GeoPoint | null;
   } | null;
   business: {
     category: BusinessCategory;

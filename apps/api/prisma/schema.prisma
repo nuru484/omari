@@ -869,6 +869,9 @@ model Branch {
   location       String?      @db.VarChar(200)
   /// GhanaPost digital address, where the owner has one.
   digitalAddress String?      @map("digital_address") @db.VarChar(16)
+  /// Where the branch stands, from a phone's or browser's own position.
+  latitude       Decimal?     @db.Decimal(8, 6)
+  longitude      Decimal?     @db.Decimal(9, 6)
   status         BranchStatus @default(OPEN)
   closedAt       DateTime?    @map("closed_at") @db.Timestamptz(6)
 

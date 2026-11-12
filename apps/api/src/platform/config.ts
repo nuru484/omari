@@ -27,6 +27,19 @@ const Env = z.object({
       (value) => Buffer.from(value, "base64").length === 32,
       "FIELD_ENCRYPTION_KEY must be 32 bytes in base64",
     ),
+  /**
+   * How this server names itself to the map service (GEOCODER_URL), sent as
+   * its User-Agent: the service's usage policy asks every caller for an
+   * application name and an address it can write to.
+   */
+  GEOCODER_CONTACT: optional(z.string().min(3).max(120)),
+  /**
+   * The map service that names the place at a point, for "use my current
+   * location": a Nominatim server, such as OpenStreetMap's own at
+   * https://nominatim.openstreetmap.org, which is free within its usage
+   * policy. Unset, a point is still kept and the place is typed by hand.
+   */
+  GEOCODER_URL: optional(z.url()),
   /** Frog's (Wigal's) API key and the username it belongs to. */
   FROG_API_KEY: optional(z.string().min(8)),
   FROG_USERNAME: optional(z.string().min(1)),
@@ -114,6 +127,10 @@ export const zEnv = Env.refine(
       value.NODE_ENV !== "production" ||
       !/\/\/(localhost|127\.)/.test(value.PUBLIC_PAY_URL),
     "Text messages carry links to PUBLIC_PAY_URL: set it to the address customers open",
+  )
+  .refine(
+    (value) => !value.GEOCODER_URL || Boolean(value.GEOCODER_CONTACT),
+    "GEOCODER_URL needs GEOCODER_CONTACT: the map service asks who is calling",
   )
   .refine((value) => {
     const frog = value.FROG_API_KEY && value.FROG_USERNAME;

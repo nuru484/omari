@@ -1,4 +1,4 @@
-import { type BranchView, zDigitalAddress } from "@omari/core";
+import type { BranchView } from "@omari/core";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 
@@ -7,6 +7,7 @@ import { manage } from "../../lib/runtime";
 import { confirm } from "../../ui/confirm";
 import { Banner, Button, Field, Loading, Screen } from "../../ui/kit";
 import { useBusiness, useRemote } from "../../ui/manage";
+import { usePlace } from "../../ui/place";
 import { toast } from "../../ui/toast";
 
 /** UI-SPEC 4.1 item 33: add or change a branch, or close it, with why not when it cannot be. */
@@ -39,44 +40,24 @@ function Editor({
 }) {
   const branchId = existing?.id;
   const [name, setName] = useState(existing?.name ?? "");
-  const [location, setLocation] = useState(existing?.location ?? "");
-  const [address, setAddress] = useState(existing?.digitalAddress ?? "");
-  const [problems, setProblems] = useState<{
-    address?: string;
-    location?: string;
-    name?: string;
-  }>({});
+  const [problem, setProblem] = useState<string>();
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
   const back = () => {
     router.back();
   };
   const closed = existing?.status === "CLOSED";
+  const place = usePlace(existing, !closed);
 
   const save = () => {
-    const typed = address.trim();
-    const parsed = typed === "" ? null : zDigitalAddress.safeParse(typed);
-    const found = {
-      ...(name.trim().length < 2 ? { name: "Give the branch a name." } : {}),
-      ...(location.trim().length < 2 ? { location: "Say where it is." } : {}),
-      ...(parsed && !parsed.success
-        ? { address: "A digital address looks like GA-183-8164." }
-        : {}),
-    };
-    setProblems(found);
-    if (Object.keys(found).length > 0) return;
+    const named = name.trim().length >= 2;
+    setProblem(named ? undefined : "Give the branch a name.");
+    const where = place.read();
+    if (!named || !where) return;
     setBusy(true);
     setFailure(undefined);
     manage
-      .saveBranch(
-        id,
-        {
-          digitalAddress: parsed?.success ? parsed.data : null,
-          location: location.trim(),
-          name: name.trim(),
-        },
-        branchId,
-      )
+      .saveBranch(id, { ...where, name: name.trim() }, branchId)
       .then(
         () => {
           toast(branchId ? "Branch saved." : "Branch added.");
@@ -133,31 +114,13 @@ function Editor({
         label="Branch name"
         value={name}
         onChangeText={setName}
-        error={problems.name}
+        error={problem}
         editable={!closed}
+        placeholder="Main shop"
         autoCapitalize="words"
         maxLength={120}
       />
-      <Field
-        label="Where is it?"
-        value={location}
-        onChangeText={setLocation}
-        error={problems.location}
-        editable={!closed}
-        help="The market, street or landmark, and the town."
-        maxLength={200}
-      />
-      <Field
-        label="GhanaPost digital address (if it has one)"
-        value={address}
-        onChangeText={setAddress}
-        error={problems.address}
-        editable={!closed}
-        placeholder="GA-183-8164"
-        autoCapitalize="characters"
-        autoCorrect={false}
-        maxLength={12}
-      />
+      {place.fields}
       {existing && !closed ? (
         <Button
           label="Close this branch"

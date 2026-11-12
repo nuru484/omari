@@ -41,7 +41,7 @@ afterAll(() =>
   ]),
 );
 
-const TIN = "C0012345678";
+const TIN = "C0012345679";
 const asOwner = (shop: DemoShop) => {
   const call = (method: "get" | "post" | "put", path: string) =>
     request(app)
