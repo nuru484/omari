@@ -160,6 +160,7 @@ export default function PaymentIssue() {
             ]}
           />
           <Field
+            placeholder="Customer was charged twice"
             label="Note (optional)"
             value={note}
             onChangeText={setNote}

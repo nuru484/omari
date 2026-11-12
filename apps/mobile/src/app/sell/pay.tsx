@@ -460,6 +460,7 @@ function Paying({ counter }: { counter: Counter }) {
           />
           <SectionTitle>Paid outside Omari</SectionTitle>
           <Field
+            placeholder="MoMo 024 123 4567"
             label="Where the money went (optional)"
             value={reference}
             onChangeText={setReference}

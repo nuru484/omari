@@ -119,6 +119,7 @@ function AskForChange({
           The new wallet's number
         </FieldLabel>
         <Input
+          placeholder="024 123 4567"
           id={`${id}-number`}
           value={msisdn}
           inputMode="tel"

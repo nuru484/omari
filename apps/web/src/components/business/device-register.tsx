@@ -92,6 +92,7 @@ function RenameDialog({
           <Field {...(problem ? { "data-invalid": true } : {})}>
             <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
             <Input
+              placeholder="Front counter tablet"
               id={`${id}-name`}
               value={name}
               maxLength={60}

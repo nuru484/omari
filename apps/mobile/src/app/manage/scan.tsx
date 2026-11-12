@@ -183,6 +183,7 @@ export default function Scanner() {
           )}
           <SectionTitle>Or type it</SectionTitle>
           <Field
+            placeholder="6001234567890"
             label="Barcode"
             value={typed}
             onChangeText={setTyped}

@@ -88,6 +88,7 @@ function Editor({ line, units }: { line: DraftLine; units: LocalItem[] }) {
       footer={<Button label="Done" onPress={save} />}
     >
       <Field
+        placeholder="3"
         label={`How many (${soldAs?.unit ?? line.unit})`}
         value={count}
         onChangeText={setCount}
@@ -108,6 +109,7 @@ function Editor({ line, units }: { line: DraftLine; units: LocalItem[] }) {
         />
       ) : null}
       <Field
+        placeholder="2.00"
         label="Discount on this line (GHS)"
         value={off}
         onChangeText={setOff}

@@ -334,6 +334,7 @@ function Arrival({
                     How many {line.unit} arrived
                   </FieldLabel>
                   <Input
+                    placeholder="12"
                     id={`${id}-${line.id}-count`}
                     value={typed[line.id] ?? ""}
                     inputMode="decimal"
@@ -452,6 +453,7 @@ function CallBack({
           <Field {...(problem ? { "data-invalid": true } : {})}>
             <FieldLabel htmlFor={`${id}-reason`}>Why</FieldLabel>
             <Textarea
+              placeholder="Sent to the wrong branch"
               id={`${id}-reason`}
               value={reason}
               maxLength={300}

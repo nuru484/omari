@@ -97,6 +97,7 @@ function StaffForm({
       <Field>
         <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
         <Input
+          placeholder="Abena Boateng"
           id={`${id}-name`}
           value={value.name}
           maxLength={80}

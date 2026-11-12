@@ -259,6 +259,7 @@ export default function ReturnItems() {
         }))}
       />
       <Field
+        placeholder="Customer brought it back unopened"
         label="Note (optional)"
         value={note}
         onChangeText={setNote}

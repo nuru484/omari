@@ -138,6 +138,7 @@ function Pay({
               Amount paid, in cedis
             </FieldLabel>
             <Input
+              placeholder="50.00"
               id={`${id}-amount`}
               value={typed}
               inputMode="decimal"
@@ -160,6 +161,7 @@ function Pay({
           <Field>
             <FieldLabel htmlFor={`${id}-note`}>Note (optional)</FieldLabel>
             <Input
+              placeholder="Paid in cash at the counter"
               id={`${id}-note`}
               value={note}
               maxLength={300}
@@ -257,6 +259,7 @@ function WriteOff({
               Amount to write off, in cedis
             </FieldLabel>
             <Input
+              placeholder="20.00"
               id={`${id}-amount`}
               value={typed}
               inputMode="decimal"
@@ -274,6 +277,7 @@ function WriteOff({
           <Field {...(problems.reason ? { "data-invalid": true } : {})}>
             <FieldLabel htmlFor={`${id}-reason`}>Why</FieldLabel>
             <Textarea
+              placeholder="They have moved away and cannot pay"
               id={`${id}-reason`}
               value={reason}
               maxLength={300}
@@ -371,6 +375,7 @@ function Terms({
               The most they may owe, in cedis
             </FieldLabel>
             <Input
+              placeholder="500.00"
               id={`${id}-limit`}
               value={limit}
               inputMode="decimal"

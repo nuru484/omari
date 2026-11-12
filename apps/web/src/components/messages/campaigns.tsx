@@ -295,6 +295,7 @@ export function NewCampaign({ me }: { me: MembershipView }) {
         <Field>
           <FieldLabel htmlFor={`${id}-text`}>Message</FieldLabel>
           <Textarea
+            placeholder="Fresh bread is ready at the shop today. Come and get some."
             ref={box}
             id={`${id}-text`}
             value={text}
@@ -386,6 +387,7 @@ export function NewCampaign({ me }: { me: MembershipView }) {
                   Find the product
                 </FieldLabel>
                 <Input
+                  placeholder="Name or barcode"
                   id={`${id}-search`}
                   value={search}
                   maxLength={120}
@@ -422,6 +424,7 @@ export function NewCampaign({ me }: { me: MembershipView }) {
           <Field {...(audience ? {} : { "data-invalid": true })}>
             <FieldLabel htmlFor={`${id}-days`}>In the last days</FieldLabel>
             <Input
+              placeholder="30"
               id={`${id}-days`}
               value={days}
               inputMode="numeric"

@@ -131,6 +131,7 @@ export default function Expiry() {
         <Body>{batchLine(chosen, today)}</Body>
         {failure ? <Banner tone="danger" text={failure} /> : null}
         <Field
+          placeholder="6"
           label={`How many ${chosen.baseUnit} to write off`}
           value={typed}
           onChangeText={(text) => {
@@ -142,6 +143,7 @@ export default function Expiry() {
           maxLength={12}
         />
         <Field
+          placeholder="Past its date, thrown away"
           label="Note (optional)"
           value={note}
           onChangeText={setNote}

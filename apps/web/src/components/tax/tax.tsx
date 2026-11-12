@@ -115,6 +115,7 @@ function SettingsForm({
           Taxpayer identification number (TIN)
         </FieldLabel>
         <Input
+          placeholder="C0012345679"
           id={`${id}-tin`}
           value={tin}
           maxLength={20}
@@ -250,6 +251,7 @@ function AddRule({
           <Field {...(problems.name ? { "data-invalid": true } : {})}>
             <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
             <Input
+              placeholder="VAT"
               id={`${id}-name`}
               value={name}
               maxLength={40}
@@ -271,6 +273,7 @@ function AddRule({
             <Field {...(problems.rate ? { "data-invalid": true } : {})}>
               <FieldLabel htmlFor={`${id}-rate`}>Rate, in percent</FieldLabel>
               <Input
+                placeholder="15"
                 id={`${id}-rate`}
                 value={rate}
                 inputMode="decimal"
@@ -476,6 +479,7 @@ function Category({
           }}
         >
           <Input
+            placeholder="Basic foodstuffs"
             aria-label={`New name for ${category.name}`}
             value={renaming}
             maxLength={60}
@@ -664,6 +668,7 @@ export function TaxSettings({ me }: { me: MembershipView }) {
                       Add a category
                     </FieldLabel>
                     <Input
+                      placeholder="Drinks"
                       id={`${id}-category`}
                       value={name}
                       maxLength={60}

@@ -104,6 +104,7 @@ function Unit({
   return (
     <>
       <Field
+        placeholder="carton"
         label="Sold as"
         value={unit.name}
         onChangeText={(name) => {
@@ -115,6 +116,7 @@ function Unit({
         maxLength={30}
       />
       <Field
+        placeholder="24"
         label={`Holds how many ${counted}`}
         value={unit.holds}
         onChangeText={(holds) => {
@@ -126,6 +128,7 @@ function Unit({
         maxLength={12}
       />
       <Field
+        placeholder="45.00"
         label="Price (GHS)"
         value={unit.price}
         onChangeText={(price) => {
@@ -136,6 +139,7 @@ function Unit({
         maxLength={14}
       />
       <Field
+        placeholder="6001234567890"
         label="Barcode, if it has one"
         value={unit.barcode}
         onChangeText={(barcode) => {
@@ -255,6 +259,7 @@ function Editor({
         />
       ) : null}
       <Field
+        placeholder="Milo 400g"
         label="Name"
         value={draft.name}
         onChangeText={(name) => {
@@ -376,6 +381,7 @@ function VariantFields({
       <SectionTitle>{title}</SectionTitle>
       {several ? (
         <Field
+          placeholder="500 g"
           label="Variant"
           value={variant.name}
           onChangeText={(name) => {
@@ -387,6 +393,7 @@ function VariantFields({
         />
       ) : null}
       <Field
+        placeholder="piece"
         label="Counted in"
         value={variant.baseUnit}
         onChangeText={(baseUnit) => {

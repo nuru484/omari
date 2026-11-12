@@ -81,6 +81,7 @@ export function BusinessList() {
             Name or merchant code
           </FieldLabel>
           <Input
+            placeholder="Name or merchant code"
             id={`${id}-search`}
             type="search"
             value={typed}

@@ -275,6 +275,7 @@ function SenderName({ me }: { me: MembershipView }) {
                     : "Ask for your own name"}
                 </FieldLabel>
                 <Input
+                  placeholder="Adwoas Shop"
                   id={`${id}-name`}
                   value={typed}
                   maxLength={11}
@@ -351,6 +352,7 @@ function ReceiptForm({
           A line at the foot of every receipt
         </FieldLabel>
         <Textarea
+          placeholder="Thank you for shopping with us"
           id={`${id}-footer`}
           value={footer}
           rows={2}

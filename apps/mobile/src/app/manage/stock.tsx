@@ -94,6 +94,7 @@ export default function Stock() {
         : {})}
     >
       <Field
+        placeholder="Name or barcode"
         label="Name or barcode"
         value={typed}
         onChangeText={setTyped}

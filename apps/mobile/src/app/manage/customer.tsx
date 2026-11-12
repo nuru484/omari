@@ -207,6 +207,7 @@ export default function Customer() {
       >
         {failure ? <Banner tone="danger" text={failure} /> : null}
         <Field
+          placeholder="Kwame Mensah"
           label="Name"
           value={name}
           onChangeText={setName}
@@ -215,6 +216,7 @@ export default function Customer() {
           maxLength={120}
         />
         <Field
+          placeholder="024 123 4567"
           label="Phone number"
           value={phone}
           onChangeText={(text) => {
@@ -340,6 +342,7 @@ export default function Customer() {
           {writes ? (
             <>
               <Field
+                placeholder="Likes to pay at the end of the month"
                 label="Add a note"
                 value={note}
                 onChangeText={(text) => {

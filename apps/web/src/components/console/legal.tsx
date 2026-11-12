@@ -167,6 +167,7 @@ function Publish({ onClose }: { onClose: () => void }) {
             <Field {...(problems.version ? { "data-invalid": true } : {})}>
               <FieldLabel htmlFor={`${id}-version`}>Version</FieldLabel>
               <Input
+                placeholder="2026-11"
                 id={`${id}-version`}
                 value={version}
                 maxLength={20}
@@ -188,6 +189,7 @@ function Publish({ onClose }: { onClose: () => void }) {
             <Field {...(problems.body ? { "data-invalid": true } : {})}>
               <FieldLabel htmlFor={`${id}-body`}>Text</FieldLabel>
               <Textarea
+                placeholder="By using Omari you agree to these terms."
                 id={`${id}-body`}
                 value={body}
                 rows={10}

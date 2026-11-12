@@ -119,6 +119,7 @@ function PackForm({
           <Field {...(problems.name ? { "data-invalid": true } : {})}>
             <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
             <Input
+              placeholder="Starter pack"
               id={`${id}-name`}
               value={name}
               maxLength={60}
@@ -140,6 +141,7 @@ function PackForm({
             <Field {...(problems.credits ? { "data-invalid": true } : {})}>
               <FieldLabel htmlFor={`${id}-credits`}>Credits</FieldLabel>
               <Input
+                placeholder="500"
                 id={`${id}-credits`}
                 value={credits}
                 inputMode="numeric"
@@ -157,6 +159,7 @@ function PackForm({
             <Field {...(problems.price ? { "data-invalid": true } : {})}>
               <FieldLabel htmlFor={`${id}-price`}>Price, in cedis</FieldLabel>
               <Input
+                placeholder="25.00"
                 id={`${id}-price`}
                 value={price}
                 inputMode="decimal"
@@ -341,6 +344,7 @@ export function GrantSmsCredits({
           <Field {...(problems.credits ? { "data-invalid": true } : {})}>
             <FieldLabel htmlFor={`${id}-credits`}>Credits</FieldLabel>
             <Input
+              placeholder="100"
               id={`${id}-credits`}
               value={credits}
               inputMode="numeric"
@@ -359,6 +363,7 @@ export function GrantSmsCredits({
           <Field {...(problems.reason ? { "data-invalid": true } : {})}>
             <FieldLabel htmlFor={`${id}-reason`}>Reason</FieldLabel>
             <Textarea
+              placeholder="Promised after a delayed payment"
               id={`${id}-reason`}
               value={reason}
               rows={3}

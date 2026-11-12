@@ -126,6 +126,7 @@ export default function CustomerCredit() {
         shop&apos;s own word. It works with no internet.
       </Body>
       <Field
+        placeholder="50.00"
         label="Amount paid (GHS)"
         value={amount}
         onChangeText={(text) => {
@@ -268,6 +269,7 @@ export default function CustomerCredit() {
           their book as a write-off, with your reason, and cannot be undone.
         </Body>
         <Field
+          placeholder="20.00"
           label="Amount to write off (GHS)"
           value={amount}
           onChangeText={(text) => {
@@ -279,6 +281,7 @@ export default function CustomerCredit() {
           maxLength={12}
         />
         <Field
+          placeholder="They have moved away and cannot pay"
           label="Why"
           value={reason}
           onChangeText={(text) => {
@@ -305,6 +308,7 @@ export default function CustomerCredit() {
           none.
         </Body>
         <Field
+          placeholder="500.00"
           label="The most they may owe (GHS)"
           value={amount}
           onChangeText={(text) => {

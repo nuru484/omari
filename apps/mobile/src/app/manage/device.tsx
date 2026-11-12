@@ -97,6 +97,7 @@ function Editor({
             />
           ) : null}
           <Field
+            placeholder="Front counter phone"
             label="Name"
             value={name}
             onChangeText={setName}

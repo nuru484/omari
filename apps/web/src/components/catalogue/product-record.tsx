@@ -141,6 +141,7 @@ function BranchPrice({
               Price at this branch (GHS)
             </FieldLabel>
             <Input
+              placeholder="12.50"
               id={`${id}-price`}
               value={typed}
               inputMode="decimal"

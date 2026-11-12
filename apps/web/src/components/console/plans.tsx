@@ -220,6 +220,7 @@ function PlanForm({
           <Field {...(problems.name ? { "data-invalid": true } : {})}>
             <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
             <Input
+              placeholder="Growth"
               id={`${id}-name`}
               value={name}
               maxLength={60}
@@ -234,10 +235,12 @@ function PlanForm({
           <div className="grid gap-5 sm:grid-cols-2">
             {textField("price", "Price a month, in cedis", price, setPrice, {
               help: "0 for a free plan.",
+              placeholder: "49.00",
               inputMode: "decimal",
             })}
             {textField("fee", "Fee on mobile money, in %", fee, setFee, {
               help: "Omari's share of each payment.",
+              placeholder: "1.5",
               inputMode: "decimal",
             })}
           </div>
@@ -261,6 +264,7 @@ function PlanForm({
             setAllowance,
             {
               help: "Given at the start of each month. 0 for none.",
+              placeholder: "200",
               inputMode: "numeric",
             },
           )}
@@ -501,6 +505,7 @@ export function MoveToPlan({
           <Field {...(problems.reason ? { "data-invalid": true } : {})}>
             <FieldLabel htmlFor={`${id}-reason`}>Reason</FieldLabel>
             <Textarea
+              placeholder="The owner asked for a bigger plan"
               id={`${id}-reason`}
               value={reason}
               rows={3}
@@ -587,6 +592,7 @@ export function GiveDays({
           <Field {...(problems.days ? { "data-invalid": true } : {})}>
             <FieldLabel htmlFor={`${id}-days`}>Days</FieldLabel>
             <Input
+              placeholder="30"
               id={`${id}-days`}
               value={days}
               inputMode="numeric"
@@ -603,6 +609,7 @@ export function GiveDays({
           <Field {...(problems.reason ? { "data-invalid": true } : {})}>
             <FieldLabel htmlFor={`${id}-reason`}>Reason</FieldLabel>
             <Textarea
+              placeholder="Payment was delayed by the network"
               id={`${id}-reason`}
               value={reason}
               rows={3}

@@ -310,6 +310,7 @@ function Documents({ businessId }: { businessId: string }) {
               What the document is
             </FieldLabel>
             <Input
+              placeholder="Business registration certificate"
               id={`${id}-title`}
               value={title}
               maxLength={120}

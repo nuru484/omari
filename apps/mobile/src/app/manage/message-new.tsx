@@ -163,6 +163,7 @@ export default function NewMessage() {
       >
         {failure ? <Banner tone="danger" text={failure} /> : null}
         <Field
+          placeholder="Fresh bread is ready at the shop today. Come and get some."
           label="Message"
           value={text}
           onChangeText={setText}
@@ -245,6 +246,7 @@ export default function NewMessage() {
         {kind === "PRODUCT" ? (
           <>
             <Field
+              placeholder="Name or barcode"
               label="Find the product"
               value={typed}
               onChangeText={setTyped}
@@ -278,6 +280,7 @@ export default function NewMessage() {
         ) : null}
         {kind === "BOUGHT" || kind === "NOT_BOUGHT" ? (
           <Field
+            placeholder="30"
             label="In the last days"
             value={days}
             onChangeText={setDays}

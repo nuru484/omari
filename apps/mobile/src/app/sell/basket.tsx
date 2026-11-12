@@ -101,6 +101,7 @@ function Lines({ counter }: { counter: Counter }) {
           />
           <SectionTitle>Discount</SectionTitle>
           <Field
+            placeholder="5.00"
             label="Off the whole sale (GHS)"
             value={off}
             onChangeText={(text) => {

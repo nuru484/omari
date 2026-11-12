@@ -120,6 +120,7 @@ function Reject({
           <Field {...(problem ? { "data-invalid": true } : {})}>
             <FieldLabel htmlFor={`${id}-note`}>Why</FieldLabel>
             <Textarea
+              placeholder="Customer did not pay"
               id={`${id}-note`}
               value={note}
               maxLength={300}

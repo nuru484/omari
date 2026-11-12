@@ -160,6 +160,7 @@ export default function Expenses() {
       >
         {failure ? <Banner tone="danger" text={failure} /> : null}
         <Field
+          placeholder="45.00"
           label="Amount, in cedis"
           value={amount}
           onChangeText={setAmount}
@@ -209,6 +210,7 @@ export default function Expenses() {
           />
         ) : null}
         <Field
+          placeholder="Bought cleaning supplies at Makola Market"
           label="Note (optional)"
           value={note}
           onChangeText={setNote}
@@ -250,6 +252,7 @@ export default function Expenses() {
           {`${cedis(expense.amount)} for ${expense.category.name}, ${dayWord(expense.spentOn)}. It stops counting in your totals and reports, and stays on record with your reason.`}
         </Body>
         <Field
+          placeholder="Entered twice by mistake"
           label="Reason"
           value={reason}
           onChangeText={setReason}

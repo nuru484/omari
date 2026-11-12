@@ -74,6 +74,7 @@ export function CustomerFields({
       <Field {...(problems.name ? { "data-invalid": true } : {})}>
         <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
         <Input
+          placeholder="Ama Owusu"
           id={`${id}-name`}
           value={name}
           maxLength={120}
@@ -351,6 +352,7 @@ export function Customers({ me }: { me: MembershipView }) {
         <Field className="min-w-0">
           <FieldLabel htmlFor={`${id}-search`}>Name or phone number</FieldLabel>
           <Input
+            placeholder="Name or phone number"
             id={`${id}-search`}
             type="search"
             value={typed}

@@ -163,6 +163,7 @@ function CreateOperator({
             <Field>
               <FieldLabel htmlFor={`${id}-email`}>Work email</FieldLabel>
               <Input
+                placeholder="ama@example.com"
                 id={`${id}-email`}
                 type="email"
                 autoComplete="off"
@@ -175,6 +176,7 @@ function CreateOperator({
             <Field>
               <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
               <Input
+                placeholder="Abena Boateng"
                 id={`${id}-name`}
                 autoComplete="off"
                 maxLength={80}
@@ -447,6 +449,7 @@ function RoleDialog({
           <Field>
             <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
             <Input
+              placeholder="Kwame Mensah"
               id={`${id}-name`}
               value={name}
               maxLength={60}

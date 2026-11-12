@@ -350,6 +350,7 @@ function Cancel({
           <Field {...(problem ? { "data-invalid": true } : {})}>
             <FieldLabel htmlFor={`${id}-reason`}>Why</FieldLabel>
             <Textarea
+              placeholder="Counted the wrong shelf"
               id={`${id}-reason`}
               value={reason}
               maxLength={300}

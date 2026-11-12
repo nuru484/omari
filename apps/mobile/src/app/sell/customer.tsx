@@ -99,6 +99,7 @@ export default function ChooseCustomer() {
         <>
           <SectionTitle>New customer</SectionTitle>
           <Field
+            placeholder="Ama Owusu"
             label="Name"
             value={name}
             onChangeText={setName}
@@ -107,6 +108,7 @@ export default function ChooseCustomer() {
             maxLength={120}
           />
           <Field
+            placeholder="024 123 4567"
             label="Phone number"
             value={phone}
             onChangeText={setPhone}
@@ -134,6 +136,7 @@ export default function ChooseCustomer() {
             }}
           />
           <Field
+            placeholder="Name or phone number"
             label="Name or number"
             value={text}
             onChangeText={setText}

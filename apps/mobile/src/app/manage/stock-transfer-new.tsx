@@ -245,6 +245,7 @@ export default function NewTransfer() {
         }}
       />
       <Field
+        placeholder="Restocking the Kasoa branch"
         label="Note (optional)"
         value={note}
         onChangeText={setNote}
@@ -276,6 +277,7 @@ function LineFields({
       <SectionTitle>{`${line.name}, ${line.unit.name}`}</SectionTitle>
       {line.batch ? <Body muted>{`Batch ${line.batch.number}`}</Body> : null}
       <Field
+        placeholder="12"
         label={`How many ${line.unit.name}`}
         value={line.count}
         onChangeText={onCount}

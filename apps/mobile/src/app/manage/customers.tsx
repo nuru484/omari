@@ -157,6 +157,7 @@ export default function Customers() {
         <>
           <SectionTitle>New customer</SectionTitle>
           <Field
+            placeholder="Abena Boateng"
             label="Name"
             value={name}
             onChangeText={setName}
@@ -165,6 +166,7 @@ export default function Customers() {
             maxLength={120}
           />
           <Field
+            placeholder="020 765 4321"
             label="Phone number"
             value={phone}
             onChangeText={setPhone}
@@ -277,6 +279,7 @@ export default function Customers() {
             )
           ) : (
             <Field
+              placeholder="Name or phone number"
               label="Name or number"
               value={text}
               onChangeText={setText}

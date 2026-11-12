@@ -71,6 +71,7 @@ export default function BusinessDetails() {
     >
       {failure ? <Banner tone="danger" text={failure} /> : null}
       <Field
+        placeholder="Adwoa's Provisions"
         label="Business name"
         value={name}
         onChangeText={setName}

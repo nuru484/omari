@@ -140,6 +140,7 @@ export function ReasonDialog({
           <Field {...(problem ? { "data-invalid": true } : {})}>
             <FieldLabel htmlFor={`${id}-reason`}>{label}</FieldLabel>
             <Textarea
+              placeholder="Checked with the owner by phone"
               id={`${id}-reason`}
               value={reason}
               maxLength={500}

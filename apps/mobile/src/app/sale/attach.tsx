@@ -141,6 +141,7 @@ export default function AttachProducts() {
       <MoneyLine label="The sale" amount={cedis(BigInt(sale.total))} />
       <MoneyLine label="These products" amount={cedis(totals.total)} total />
       <Field
+        placeholder="5.00"
         label="Discount that was given (GHS)"
         value={off}
         onChangeText={(typed) => {

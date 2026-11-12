@@ -206,6 +206,7 @@ function ForgetCustomer({
           <Field {...(problem ? { "data-invalid": true } : {})}>
             <FieldLabel htmlFor={`${id}-reason`}>Who asked, and how</FieldLabel>
             <Textarea
+              placeholder="Ama asked at the shop counter"
               id={`${id}-reason`}
               value={reason}
               maxLength={300}
@@ -447,6 +448,7 @@ function Notes({
           <Field {...(problem ? { "data-invalid": true } : {})}>
             <FieldLabel htmlFor={`${id}-note`}>Add a note</FieldLabel>
             <Textarea
+              placeholder="Likes to pay at the end of the month"
               id={`${id}-note`}
               value={text}
               maxLength={500}

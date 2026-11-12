@@ -80,6 +80,7 @@ function AddBank({ onClose }: { onClose: () => void }) {
           <Field>
             <FieldLabel htmlFor={`${id}-name`}>The bank&apos;s name</FieldLabel>
             <Input
+              placeholder="Sika Community Bank"
               id={`${id}-name`}
               autoComplete="off"
               maxLength={120}
@@ -162,6 +163,7 @@ function AddUser({ bank, onClose }: { bank: BankRow; onClose: () => void }) {
             <Field>
               <FieldLabel htmlFor={`${id}-email`}>Work email</FieldLabel>
               <Input
+                placeholder="kwame@example.com"
                 id={`${id}-email`}
                 type="email"
                 autoComplete="off"
@@ -174,6 +176,7 @@ function AddUser({ bank, onClose }: { bank: BankRow; onClose: () => void }) {
             <Field>
               <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
               <Input
+                placeholder="Kwame Mensah"
                 id={`${id}-name`}
                 autoComplete="off"
                 maxLength={80}

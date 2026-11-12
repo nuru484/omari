@@ -129,6 +129,7 @@ export default function ReceiveStock() {
         <Banner tone="danger" text="Add at least one item that came in." />
       ) : null}
       <Field
+        placeholder="Kwame Mensah Wholesale"
         label="Who it came from (if you want)"
         value={supplier}
         onChangeText={setSupplier}
@@ -193,6 +194,7 @@ function LineFields({
     <>
       <SectionTitle>{`${line.name}, ${line.unit.name}`}</SectionTitle>
       <Field
+        placeholder="24"
         label={`How many ${line.unit.name}`}
         value={line.count}
         onChangeText={(count) => {
@@ -204,6 +206,7 @@ function LineFields({
         maxLength={12}
       />
       <Field
+        placeholder="8.50"
         label={`Cost of one ${line.unit.name} (GHS)`}
         value={line.cost}
         onChangeText={(cost) => {
@@ -218,6 +221,7 @@ function LineFields({
       {line.tracksBatches ? (
         <>
           <Field
+            placeholder="B2411"
             label="Batch number"
             value={line.batch}
             onChangeText={(batch) => {

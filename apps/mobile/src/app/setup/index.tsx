@@ -84,6 +84,7 @@ function RegisterPhone({ businessId }: { businessId: string }) {
         />
       ) : null}
       <Field
+        placeholder="Front counter phone"
         label="A name for this phone"
         value={name}
         onChangeText={setName}

@@ -53,6 +53,7 @@ export default function QuickSale() {
       }
     >
       <Field
+        placeholder="25.00"
         label="Amount (GHS)"
         value={amount}
         onChangeText={setAmount}
@@ -62,6 +63,7 @@ export default function QuickSale() {
         autoFocus
       />
       <Field
+        placeholder="Phone charger"
         label="What it was for (optional)"
         value={note}
         onChangeText={setNote}

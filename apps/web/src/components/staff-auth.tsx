@@ -183,6 +183,7 @@ export function StaffSignInForm({
           <Field>
             <FieldLabel htmlFor={`${id}-email`}>Email</FieldLabel>
             <Input
+              placeholder="ama@example.com"
               id={`${id}-email`}
               type="email"
               autoComplete="username"

@@ -395,6 +395,7 @@ function Picker({
                   Name or barcode
                 </FieldLabel>
                 <Input
+                  placeholder="Name or barcode"
                   id={`${id}-search`}
                   type="search"
                   value={typed}
@@ -575,6 +576,7 @@ export function ReceiveStock({ me }: { me: MembershipView }) {
             Who it came from (if you want)
           </FieldLabel>
           <Input
+            placeholder="Kwame Mensah Wholesale"
             id={`${id}-supplier`}
             value={supplier}
             maxLength={120}
@@ -618,6 +620,7 @@ export function ReceiveStock({ me }: { me: MembershipView }) {
                       How many {line.unit.name}
                     </FieldLabel>
                     <Input
+                      placeholder="24"
                       id={`${id}-${line.id}-count`}
                       value={line.count}
                       inputMode="decimal"
@@ -652,6 +655,7 @@ export function ReceiveStock({ me }: { me: MembershipView }) {
                       Cost of one {line.unit.name} (GHS)
                     </FieldLabel>
                     <Input
+                      placeholder="8.50"
                       id={`${id}-${line.id}-cost`}
                       value={line.cost}
                       inputMode="decimal"
@@ -681,6 +685,7 @@ export function ReceiveStock({ me }: { me: MembershipView }) {
                         Batch number
                       </FieldLabel>
                       <Input
+                        placeholder="B2411"
                         id={`${id}-${line.id}-batch`}
                         value={line.batch}
                         autoComplete="off"
@@ -750,6 +755,7 @@ export function ReceiveStock({ me }: { me: MembershipView }) {
       <Field className="sm:max-w-xl">
         <FieldLabel htmlFor={`${id}-note`}>Note (if you want)</FieldLabel>
         <Input
+          placeholder="Delivered by the supplier this morning"
           id={`${id}-note`}
           value={note}
           maxLength={300}

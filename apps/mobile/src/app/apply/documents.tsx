@@ -53,6 +53,7 @@ export default function BusinessDocuments() {
       {registered ? (
         <>
           <Field
+            placeholder="C0012345679"
             label="TIN"
             value={tin}
             onChangeText={setTin}

@@ -137,6 +137,7 @@ export function ProductRegister({ me }: { me: MembershipView }) {
         <Field>
           <FieldLabel htmlFor={`${id}-search`}>Name or barcode</FieldLabel>
           <Input
+            placeholder="Name or barcode"
             id={`${id}-search`}
             type="search"
             value={typed}

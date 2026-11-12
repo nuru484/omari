@@ -164,6 +164,7 @@ function ExpenseForm({
             <Field {...(problems.amount ? { "data-invalid": true } : {})}>
               <FieldLabel htmlFor={`${id}-amount`}>Amount, in cedis</FieldLabel>
               <Input
+                placeholder="45.00"
                 id={`${id}-amount`}
                 value={amount}
                 inputMode="decimal"
@@ -222,6 +223,7 @@ function ExpenseForm({
           <Field>
             <FieldLabel htmlFor={`${id}-note`}>Note</FieldLabel>
             <Textarea
+              placeholder="Bought cleaning supplies at Makola Market"
               id={`${id}-note`}
               value={note}
               rows={2}
@@ -300,6 +302,7 @@ function DeleteExpense({
           <Field {...(problem ? { "data-invalid": true } : {})}>
             <FieldLabel htmlFor={`${id}-reason`}>Reason</FieldLabel>
             <Textarea
+              placeholder="Entered twice by mistake"
               id={`${id}-reason`}
               value={reason}
               rows={2}
@@ -566,6 +569,7 @@ function Categories({
                   }}
                 >
                   <Input
+                    placeholder="Transport"
                     aria-label={`New name for ${category.name}`}
                     value={renaming.name}
                     maxLength={60}
@@ -638,6 +642,7 @@ function Categories({
           <Field>
             <FieldLabel htmlFor={`${id}-new`}>Add a category</FieldLabel>
             <Input
+              placeholder="Utilities"
               id={`${id}-new`}
               value={name}
               maxLength={60}

@@ -184,6 +184,7 @@ export default function Stocktake() {
         </Body>
         {failure ? <Banner tone="danger" text={failure} /> : null}
         <Field
+          placeholder="Counted the wrong shelf"
           label="Why"
           value={why}
           onChangeText={(text) => {

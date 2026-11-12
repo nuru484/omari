@@ -146,6 +146,7 @@ function Adjust({
                 How many {row.baseUnit}
               </FieldLabel>
               <Input
+                placeholder="12"
                 id={`${id}-quantity`}
                 value={quantity}
                 inputMode="decimal"
@@ -182,6 +183,7 @@ function Adjust({
               Note{reason === "OTHER" ? "" : " (if you want)"}
             </FieldLabel>
             <Textarea
+              placeholder="Counted again after the delivery"
               id={`${id}-note`}
               value={note}
               rows={2}
@@ -267,6 +269,7 @@ function Reorder({
               Low at how many {row.baseUnit}
             </FieldLabel>
             <Input
+              placeholder="10"
               id={`${id}-level`}
               value={level}
               inputMode="decimal"
@@ -432,6 +435,7 @@ export function StockOverview({ me }: { me: MembershipView }) {
         <Field className="min-w-0">
           <FieldLabel htmlFor={`${id}-search`}>Name or barcode</FieldLabel>
           <Input
+            placeholder="Name or barcode"
             id={`${id}-search`}
             type="search"
             value={typedSearch}

@@ -208,6 +208,7 @@ export default function Transfer() {
         </Body>
         {failure ? <Banner tone="danger" text={failure} /> : null}
         <Field
+          placeholder="Sent to the wrong branch"
           label="Why"
           value={why}
           onChangeText={(text) => {
@@ -312,6 +313,7 @@ function ArrivalFields({
     <>
       <SectionTitle>{itemName(line)}</SectionTitle>
       <Field
+        placeholder="12"
         label={`How many ${line.unit} arrived`}
         value={value}
         onChangeText={onCount}

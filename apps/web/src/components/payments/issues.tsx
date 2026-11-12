@@ -201,6 +201,7 @@ function RefundForm({
       <Field>
         <FieldLabel htmlFor={`${id}-note`}>Note (optional)</FieldLabel>
         <Input
+          placeholder="Customer was charged twice"
           id={`${id}-note`}
           value={note}
           maxLength={300}

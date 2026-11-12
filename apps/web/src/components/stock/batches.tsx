@@ -155,6 +155,7 @@ function WriteOff({
               How many {batch.baseUnit} to write off
             </FieldLabel>
             <Input
+              placeholder="6"
               id={`${id}-quantity`}
               value={typed}
               inputMode="decimal"
@@ -177,6 +178,7 @@ function WriteOff({
           <Field>
             <FieldLabel htmlFor={`${id}-note`}>Note (optional)</FieldLabel>
             <Input
+              placeholder="Spoiled in the heat"
               id={`${id}-note`}
               value={note}
               maxLength={300}

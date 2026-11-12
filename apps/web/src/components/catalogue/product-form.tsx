@@ -123,6 +123,7 @@ function Unit({
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Typed
           label="Sold as"
+          placeholder="Carton"
           value={unit.name}
           maxLength={30}
           problem={problems[`${at}.name`]}
@@ -132,6 +133,7 @@ function Unit({
         />
         <Typed
           label={`Holds how many ${baseUnit.trim() || "piece"}`}
+          placeholder="24"
           value={unit.holds}
           inputMode="decimal"
           maxLength={12}
@@ -142,6 +144,7 @@ function Unit({
         />
         <Typed
           label="Price (GHS)"
+          placeholder="45.00"
           value={unit.price}
           inputMode="decimal"
           maxLength={14}
@@ -152,6 +155,7 @@ function Unit({
         />
         <Typed
           label="Barcode, if it has one"
+          placeholder="6001234567890"
           value={unit.barcode}
           maxLength={32}
           spellCheck={false}
@@ -201,6 +205,7 @@ function Variant({
         {named ? (
           <Typed
             label="Variant"
+            placeholder="500 g"
             hint="Such as Small, 500 ml, or Red."
             value={variant.name}
             maxLength={80}
@@ -212,6 +217,7 @@ function Variant({
         ) : null}
         <Typed
           label="Counted in"
+          placeholder="piece"
           hint="What one of it is: piece, kg, litre."
           value={variant.baseUnit}
           maxLength={20}
@@ -365,6 +371,7 @@ function Form({
       <section className="grid gap-4 sm:grid-cols-2">
         <Typed
           label="Name"
+          placeholder="Milo 400g"
           value={draft.name}
           maxLength={120}
           problem={problems.name}

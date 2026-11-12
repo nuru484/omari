@@ -272,6 +272,7 @@ export function ReturnDialog({
           <Field>
             <FieldLabel htmlFor={`${id}-note`}>Note (optional)</FieldLabel>
             <Textarea
+              placeholder="Customer brought it back unopened"
               id={`${id}-note`}
               value={note}
               maxLength={300}

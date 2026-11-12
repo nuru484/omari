@@ -461,6 +461,7 @@ export function BankReportView({ businessId }: { businessId: string }) {
             Your reference for this application (optional)
           </FieldLabel>
           <Input
+            placeholder="Kasoa shop application"
             id={`${id}-reference`}
             value={reference}
             maxLength={60}

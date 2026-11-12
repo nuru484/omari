@@ -113,6 +113,7 @@ export default function NewStocktake() {
         )
       ) : null}
       <Field
+        placeholder="Counting the back shelves first"
         label="Note (optional)"
         value={note}
         onChangeText={setNote}

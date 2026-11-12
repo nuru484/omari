@@ -274,6 +274,7 @@ function IngredientFields({
     <>
       <SectionTitle>{line.name}</SectionTitle>
       <Field
+        placeholder="2"
         label={`How many ${line.unit.name}`}
         value={line.typed}
         onChangeText={onTyped}

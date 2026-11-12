@@ -309,6 +309,7 @@ export default function Count() {
         ) : null}
         {units.map((unit, index) => (
           <Field
+            placeholder="12"
             key={unit.unitId}
             label={`How many ${unit.unit}`}
             value={fields[unit.unitId] ?? ""}
@@ -396,6 +397,7 @@ export default function Count() {
             }}
           />
           <Field
+            placeholder="Name or barcode"
             label="Or find by name"
             value={typed}
             onChangeText={setTyped}

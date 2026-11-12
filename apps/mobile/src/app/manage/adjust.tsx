@@ -151,6 +151,7 @@ export default function AdjustStock() {
         onChange={setDirection}
       />
       <Field
+        placeholder="12"
         label={`How many ${unit}`}
         value={quantity}
         onChangeText={setQuantity}
@@ -168,6 +169,7 @@ export default function AdjustStock() {
         onChange={setReason}
       />
       <Field
+        placeholder="Counted again after the delivery"
         label={reason === "OTHER" ? "Why" : "Note (if you want)"}
         value={note}
         onChangeText={setNote}
@@ -177,6 +179,7 @@ export default function AdjustStock() {
 
       <SectionTitle>Low level</SectionTitle>
       <Field
+        placeholder="10"
         label={`Low at how many ${unit}`}
         value={level}
         onChangeText={setLevel}

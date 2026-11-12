@@ -192,6 +192,7 @@ function IngredientPicker({
             Find an ingredient by name or barcode
           </FieldLabel>
           <Input
+            placeholder="Name or barcode"
             id={`${id}-search`}
             type="search"
             value={typed}
@@ -336,6 +337,7 @@ function RecipeForm({
                         How many {line.baseUnit}
                       </FieldLabel>
                       <Input
+                        placeholder="2"
                         id={`${id}-${line.variantId}`}
                         value={line.typed}
                         inputMode="decimal"
