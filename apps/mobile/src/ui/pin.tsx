@@ -7,13 +7,16 @@ import { roleWord } from "../lib/manage";
 import {
   canUseBiometrics,
   chooseBiometrics,
+  manage,
   prefersBiometrics,
+  sync,
   unlock,
   unlockByBiometrics,
   useLocal,
 } from "../lib/runtime";
 import { activeStaff, listLocalStaff, type LocalStaff } from "../lib/staff";
 import { confirm } from "./confirm";
+import { useBusiness, useStepUp } from "./manage";
 import { Banner, Body, Button, Field, Loading, Row, Screen } from "./kit";
 import { space } from "./theme";
 
@@ -133,6 +136,9 @@ export function Unlock() {
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [fingerprint, setFingerprint] = useState(false);
+  const [renewing, setRenewing] = useState(false);
+  const business = useBusiness();
+  const stepUp = useStepUp();
   // Whoever used the phone last is offered first; anyone else taps their name.
   const who = chosen ?? (staff?.length === 1 ? staff[0] : last) ?? null;
 
@@ -151,6 +157,46 @@ export function Unlock() {
 
   if (staff === null) return <Loading label="Opening Omari" />;
 
+  // The phone is signed in as one person. Nobody stands above an owner to
+  // reset their PIN, so that person proves themselves by a texted code and
+  // chooses a new one here. Everyone else is reset by whoever manages them.
+  const own = who !== null && who.id === business?.membershipId;
+  const forgot = own
+    ? null
+    : who?.role === "OWNER"
+      ? "Sign in with your own phone number on your phone to choose a new one."
+      : "Ask a manager or the owner to reset it, then sign in and choose a new one.";
+
+  if (own && renewing)
+    return (
+      <Screen
+        title="Choose a new PIN"
+        onBack={() => {
+          setRenewing(false);
+        }}
+      >
+        {stepUp.prompt ?? (
+          <>
+            <Body muted>
+              This needs the internet. We text a code to your own number to
+              confirm it is you.
+            </Body>
+            <ChoosePin
+              submitLabel="Save new PIN"
+              onChosen={async (chosenPin) => {
+                await stepUp.run(async () => {
+                  await manage.setPin(business.businessId, chosenPin);
+                  // The phone checks PINs from its own copy, which a sync refreshes.
+                  await sync();
+                  await unlock(who.id, chosenPin);
+                });
+              }}
+            />
+          </>
+        )}
+      </Screen>
+    );
+
   if (!who)
     return (
       <Screen title="Who is selling?">
@@ -161,7 +207,7 @@ export function Unlock() {
             title={member.name}
             detail={
               member.locked
-                ? "Locked. Ask a manager to reset your PIN."
+                ? "Locked: too many wrong PINs."
                 : roleWord(member.role)
             }
             onPress={() => {
@@ -183,7 +229,7 @@ export function Unlock() {
           setPin("");
           setProblem(
             verdict === "LOCKED"
-              ? `Too many wrong PINs. Ask a manager to reset your PIN, then sign in and choose a new one.`
+              ? `Too many wrong PINs. ${forgot ?? "Choose a new PIN to carry on."}`
               : "That PIN is not right. Try again.",
           );
           return;
@@ -221,7 +267,7 @@ export function Unlock() {
       {who.locked ? (
         <Banner
           tone="danger"
-          text={`${String(PIN_MAX_TRIES)} wrong PINs were entered for you on this phone. Ask a manager to reset your PIN, then sign in and choose a new one.`}
+          text={`${String(PIN_MAX_TRIES)} wrong PINs were entered for you on this phone. ${forgot ?? "Choose a new PIN to carry on."}`}
         />
       ) : (
         <>
@@ -242,12 +288,18 @@ export function Unlock() {
               }}
             />
           ) : null}
-          <Body muted>
-            Forgot your PIN? A manager can reset it. Then sign in with your
-            phone number and choose a new one.
-          </Body>
+          {forgot ? <Body muted>{`Forgot your PIN? ${forgot}`}</Body> : null}
         </>
       )}
+      {own ? (
+        <Button
+          label={who.locked ? "Choose a new PIN" : "Forgot your PIN?"}
+          tone={who.locked ? "primary" : "text"}
+          onPress={() => {
+            setRenewing(true);
+          }}
+        />
+      ) : null}
       {staff.length > 1 ? (
         <Button
           label="I am someone else"
