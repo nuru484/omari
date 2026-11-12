@@ -61,6 +61,10 @@ describe("a report on the phone", () => {
       "Customers, at the shop's code, 1 sale",
       "GHS 45.00",
     ]);
+    // What compares things carries a figure for each row, to draw a bar from.
+    expect(figures?.values).toBeUndefined();
+    expect(paid?.values).toEqual([9000, 4500]);
+    expect(sold?.values).toEqual([4500]);
   });
 
   it("says where today stands and what needs someone, for Home", () => {

@@ -96,7 +96,8 @@ export function Today({ businessId }: { businessId: string }) {
 }
 
 const soft = "rgba(255,255,255,0.8)";
-const s = StyleSheet.create({
+/** How figures are written on the hero surface; a report leads with the same. */
+export const heroText = StyleSheet.create({
   eyebrow: {
     alignSelf: "flex-start",
     overflow: "hidden",
@@ -141,3 +142,4 @@ const s = StyleSheet.create({
   },
   note: { paddingHorizontal: space.lg, paddingVertical: space.md },
 });
+const s = heroText;

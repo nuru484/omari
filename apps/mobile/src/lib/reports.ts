@@ -28,6 +28,8 @@ export interface ReportPart {
   note?: string;
   rows: [label: string, figure: string][];
   title?: string;
+  /** Where the rows are compared with each other: a figure for each, to draw its bar from. */
+  values?: number[];
 }
 
 const cedis = (wire: string) => Money.format(Money.fromWire(wire));
@@ -84,6 +86,7 @@ const PARTS: { [K in PhoneReport]: (report: Reports[K]) => ReportPart[] } = {
         cedis(row.amount),
       ]),
       title: "How old what is owed is",
+      values: r.ageing.map((row) => Number(row.amount)),
     },
   ],
   daily: (r) => [
@@ -107,6 +110,7 @@ const PARTS: { [K in PhoneReport]: (report: Reports[K]) => ReportPart[] } = {
         cedis(row.amount),
       ]),
       title: "How it was paid",
+      values: r.byMethod.map((row) => Number(row.amount)),
     },
     {
       empty: "Nobody sold on this day.",
@@ -115,6 +119,7 @@ const PARTS: { [K in PhoneReport]: (report: Reports[K]) => ReportPart[] } = {
         cedis(row.total),
       ]),
       title: "Who sold",
+      values: r.byStaff.map((row) => Number(row.total)),
     },
   ],
   sales: (r) => {
@@ -141,6 +146,7 @@ const PARTS: { [K in PhoneReport]: (report: Reports[K]) => ReportPart[] } = {
           ["On credit", cedis(t.credit)],
         ],
         title: "What stands behind the money",
+        values: [Number(t.verified), Number(t.reported), Number(t.credit)],
       },
       {
         note: `${share} of what was sold had its products named. The rest was recorded as amounts alone, so reports by product cannot see it.`,
@@ -154,6 +160,7 @@ const PARTS: { [K in PhoneReport]: (report: Reports[K]) => ReportPart[] } = {
           cedis(d.total),
         ]),
         title: "By day",
+        values: r.days.map((d) => Number(d.total)),
       },
     ];
   },

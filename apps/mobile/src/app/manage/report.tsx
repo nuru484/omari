@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { useState } from "react";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { failureText } from "../../lib/auth-form";
 import {
@@ -10,23 +11,28 @@ import {
   isPhoneReport,
   periods,
   reportHtml,
+  type ReportPart,
   reportParts,
   stateNotes,
 } from "../../lib/reports";
 import { manage } from "../../lib/runtime";
-import { Choice } from "../../ui/apply";
 import { confirm } from "../../ui/confirm";
 import {
   Banner,
   Body,
   Button,
+  Card,
   Empty,
+  Enter,
+  Hero,
   Loading,
-  MoneyLine,
   Screen,
-  SectionTitle,
+  Skeleton,
 } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
+import { Text } from "../../ui/text";
+import { color, font, space, touch } from "../../ui/theme";
+import { heroText } from "../../ui/today";
 import { toast } from "../../ui/toast";
 
 /**
@@ -118,7 +124,7 @@ export default function Report() {
   return (
     <Screen
       title={info.title}
-      subtitle={span}
+      subtitle={branch ? `${span}, ${branch.name}` : span}
       onBack={back}
       onRefresh={reload}
       footer={
@@ -131,14 +137,14 @@ export default function Report() {
         ) : undefined
       }
     >
-      <Choice
+      <Chips
         label="Days"
         value={chosen}
         onChange={setChosen}
         options={choices.map((one) => ({ label: one.label, value: one.label }))}
       />
       {(branches.data?.length ?? 0) > 1 ? (
-        <Choice
+        <Chips
           label="Branch"
           value={branchId}
           onChange={setBranchId}
@@ -154,7 +160,11 @@ export default function Report() {
       {problem ? (
         <LoadProblem text={problem} onRetry={() => void reload()} />
       ) : report === null ? (
-        <Body muted>Reading the figures.</Body>
+        <View accessibilityLabel="Reading the figures" style={s.waiting}>
+          <Skeleton height={176} />
+          <Skeleton height={132} />
+          <Skeleton height={132} />
+        </View>
       ) : (
         <>
           {notes.map((note) =>
@@ -167,7 +177,9 @@ export default function Report() {
             ),
           )}
           {parts.map((part, at) => (
-            <PartView key={part.title ?? String(at)} part={part} />
+            <Enter key={part.title ?? String(at)} index={at}>
+              {at === 0 ? <Lead part={part} /> : <PartView part={part} />}
+            </Enter>
           ))}
           <Button
             label="Print"
@@ -181,18 +193,171 @@ export default function Report() {
   );
 }
 
-function PartView({ part }: { part: ReturnType<typeof reportParts>[number] }) {
+/** A choice of a few, side by side in one line that scrolls, so the figures stay in sight. */
+function Chips({
+  label,
+  onChange,
+  options,
+  value,
+}: {
+  label: string;
+  onChange: (value: string) => void;
+  options: { label: string; value: string }[];
+  value: string;
+}) {
   return (
-    <>
-      {part.title ? <SectionTitle>{part.title}</SectionTitle> : null}
-      {part.rows.length === 0 && part.empty ? (
-        <Empty text={part.empty} />
-      ) : (
-        part.rows.map(([label, figure]) => (
-          <MoneyLine key={label} label={label} amount={figure} whole />
-        ))
-      )}
-      {part.note ? <Body muted>{part.note}</Body> : null}
-    </>
+    <View style={s.chips}>
+      <Text style={s.chipsLabel}>{label}</Text>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        accessibilityRole="radiogroup"
+        accessibilityLabel={label}
+        contentContainerStyle={s.chipLine}
+      >
+        {options.map((option) => {
+          const on = option.value === value;
+          return (
+            <Pressable
+              key={option.value}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              onPress={() => {
+                onChange(option.value);
+              }}
+              style={[s.chip, on && s.chipOn]}
+            >
+              <Text style={[s.chipText, on && s.chipTextOn]} numberOfLines={1}>
+                {option.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
   );
 }
+
+/** What a report leads with: its first figure large, the rest of its headline under it. */
+function Lead({ part }: { part: ReportPart }) {
+  const [first, ...rest] = part.rows;
+  if (!first) return null;
+  return (
+    <Hero>
+      <Text style={heroText.quiet}>{first[0]}</Text>
+      <Text
+        style={heroText.amount}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.6}
+      >
+        {first[1]}
+      </Text>
+      {rest.length > 0 ? (
+        <View style={heroText.rest}>
+          {rest.map(([label, figure]) => (
+            <View key={label} style={heroText.line}>
+              <Text style={heroText.lineLabel}>{label}</Text>
+              <Text style={heroText.lineFigure}>{figure}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </Hero>
+  );
+}
+
+/** One part of a report on a surface of its own; rows that are compared each get a bar. */
+function PartView({ part }: { part: ReportPart }) {
+  const max = Math.max(0, ...(part.values ?? []));
+  return (
+    <Card>
+      {part.title ? <Text style={s.title}>{part.title}</Text> : null}
+      {part.rows.length === 0 && part.empty ? (
+        <Body muted>{part.empty}</Body>
+      ) : (
+        part.rows.map(([label, figure], at) => {
+          const value = part.values?.[at] ?? 0;
+          return (
+            <View key={`${label}:${String(at)}`} style={s.row}>
+              <View style={s.words}>
+                <Text style={s.label}>{label}</Text>
+                <Text style={s.figure}>{figure}</Text>
+              </View>
+              {part.values ? (
+                <View style={s.track}>
+                  <View
+                    style={[
+                      s.bar,
+                      {
+                        width:
+                          max > 0 && value > 0
+                            ? `${String(Math.max(2, (value / max) * 100))}%`
+                            : "0%",
+                      },
+                    ]}
+                  />
+                </View>
+              ) : null}
+            </View>
+          );
+        })
+      )}
+      {part.note ? <Body muted>{part.note}</Body> : null}
+    </Card>
+  );
+}
+
+const s = StyleSheet.create({
+  waiting: { gap: space.md },
+  chips: { gap: space.sm },
+  chipsLabel: { fontSize: font.small, fontWeight: "600", color: color.muted },
+  chipLine: { gap: space.sm },
+  chip: {
+    justifyContent: "center",
+    minHeight: touch,
+    maxWidth: 260,
+    paddingHorizontal: space.lg,
+    borderRadius: touch / 2,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: color.surface,
+  },
+  chipOn: { borderColor: color.primary, backgroundColor: color.primary },
+  chipText: { fontSize: font.body, fontWeight: "600", color: color.text },
+  chipTextOn: { color: color.onPrimary },
+  title: {
+    fontFamily: "display",
+    fontSize: font.section,
+    fontWeight: "700",
+    color: color.text,
+  },
+  row: { gap: space.sm },
+  words: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    gap: space.md,
+  },
+  label: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: font.body,
+    lineHeight: 22,
+    color: color.text,
+  },
+  figure: {
+    flexShrink: 0,
+    fontSize: font.body,
+    fontWeight: "700",
+    color: color.text,
+    fontVariant: ["tabular-nums"],
+  },
+  track: {
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: color.primarySoft,
+    overflow: "hidden",
+  },
+  bar: { height: 8, borderRadius: 4, backgroundColor: color.primary },
+});

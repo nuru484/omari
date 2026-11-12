@@ -32,6 +32,7 @@ export { default as PackageCheck } from "lucide-react-native/icons/package-check
 export { default as WifiOff } from "lucide-react-native/icons/wifi-off";
 export { default as Package } from "lucide-react-native/icons/package";
 export { default as Boxes } from "lucide-react-native/icons/boxes";
+export { default as CalendarDays } from "lucide-react-native/icons/calendar-days";
 export { default as Users } from "lucide-react-native/icons/users";
 export { default as ChartColumn } from "lucide-react-native/icons/chart-column";
 export { default as HandCoins } from "lucide-react-native/icons/hand-coins";

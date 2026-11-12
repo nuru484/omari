@@ -2,8 +2,16 @@ import { mayOpenReport, reportInfo } from "@omari/core";
 import { router } from "expo-router";
 
 import { PHONE_REPORTS } from "../../lib/reports";
-import { Body, Empty, Loading, Row, Screen } from "../../ui/kit";
+import { Boxes, CalendarDays, HandCoins, ReceiptText } from "../../ui/icons";
+import { Body, Empty, Enter, Group, Loading, Row, Screen } from "../../ui/kit";
 import { useBusiness } from "../../ui/manage";
+
+const ICONS = {
+  credit: HandCoins,
+  daily: CalendarDays,
+  sales: ReceiptText,
+  stock: Boxes,
+};
 
 /** UI-SPEC item 224: the reports this member may open on the phone. */
 export default function Reports() {
@@ -22,16 +30,21 @@ export default function Reports() {
       {open.length === 0 ? (
         <Empty text="There is no report for your role on the phone." />
       ) : (
-        open.map((name) => (
-          <Row
-            key={name}
-            title={reportInfo(name).title}
-            detail={reportInfo(name).about}
-            onPress={() => {
-              router.push(`/manage/report?name=${name}`);
-            }}
-          />
-        ))
+        <Enter>
+          <Group>
+            {open.map((name) => (
+              <Row
+                key={name}
+                icon={ICONS[name]}
+                title={reportInfo(name).title}
+                detail={reportInfo(name).about}
+                onPress={() => {
+                  router.push(`/manage/report?name=${name}`);
+                }}
+              />
+            ))}
+          </Group>
+        </Enter>
       )}
       <Body muted>
         Payments, products, customers, profit, tax, staff and exceptions are in
