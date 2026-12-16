@@ -1,7 +1,10 @@
+import type { RequestHandler } from "express";
+
 import { type Job, Queue, UnrecoverableError, Worker } from "bullmq";
 
 import { env } from "./config";
 import { logger, reportError, withContext } from "./logging";
+import { markInUse, mayRun } from "./wake";
 
 /** Retry policy per queue (design 5.4). A queue is added when its first consumer arrives. */
 export const QUEUES = {
@@ -31,6 +34,9 @@ export function queue(name: QueueName): Queue {
         removeOnFail: { age: 30 * 24 * 3600 },
       },
     });
+    held.on("error", (error) => {
+      logger.warn({ err: error, queue: name }, "queue error");
+    });
     queues.set(name, held);
   }
   return held;
@@ -41,6 +47,11 @@ export const closeQueues = async (): Promise<void> => {
   queues.clear();
 };
 
+/** What a job on an `every` schedule carries. */
+interface Paced {
+  paced?: true;
+}
+
 export type Handler = (job: Job) => Promise<unknown>;
 
 /** Runs a queue's jobs. A job that fails its last try is reported as dead-lettered. */
@@ -50,10 +61,11 @@ export function startWorker(
 ): Worker {
   const worker = new Worker(
     name,
-    (job) => {
+    async (job) => {
       const handler = handlers[job.name];
       if (!handler)
         throw new UnrecoverableError(`No handler for job ${job.name}`);
+      if ((job.data as Paced).paced && !(await mayRun(job.name))) return null;
       return withContext({ requestId: `job:${job.id ?? job.name}` }, () =>
         handler(job),
       );
@@ -80,12 +92,49 @@ export function startWorker(
   return worker;
 }
 
-export interface Schedule {
-  every: number;
-  id: string;
-  job: string;
-  queue: QueueName;
-}
+let signalling: Promise<unknown> | undefined;
+
+/**
+ * Asks the worker to publish the events just written, a second from now:
+ * one job for every write in that second. Never fails its caller: the
+ * relay also runs by itself each minute while Omari is in use.
+ */
+export const signalRelay = (): Promise<unknown> =>
+  (signalling ??= queue("maintenance")
+    .add(
+      "outbox-relay",
+      {},
+      {
+        // The window closes before the job starts, so a write it would miss asks for the next.
+        deduplication: { id: "outbox-relay", ttl: 900 },
+        delay: 1_000,
+        removeOnComplete: true,
+      },
+    )
+    .catch((error: unknown) => {
+      logger.warn({ err: error }, "outbox relay not signalled");
+    })
+    .finally(() => {
+      signalling = undefined;
+    }));
+
+/** Notes each request, and has what a write leaves behind picked up once it is answered. */
+export const noteUse: RequestHandler = (req, res, next) => {
+  void markInUse();
+  if (req.method !== "GET") res.on("close", () => void signalRelay());
+  next();
+};
+
+/**
+ * A repeating job. `every` is for one that looks for work: it keeps its
+ * pace while Omari is in use and runs once an hour otherwise (wake.ts).
+ * `cron` is for one that must run at its time whoever is there, read in
+ * Accra's time; such jobs share their minute, so they wake the database
+ * once between them.
+ */
+export type Schedule = { id: string; job: string; queue: QueueName } & (
+  { cron: string } | { every: number }
+);
 
 /**
  * Writes the repeating jobs at worker start. Idempotent, so every worker may
@@ -97,8 +146,13 @@ export async function writeSchedules(
   for (const s of schedules)
     await queue(s.queue).upsertJobScheduler(
       s.id,
-      { every: s.every },
-      { name: s.job },
+      "cron" in s
+        ? { pattern: s.cron, tz: "Africa/Accra" }
+        : { every: s.every },
+      {
+        data: ("cron" in s ? {} : { paced: true }) satisfies Paced,
+        name: s.job,
+      },
     );
   const declared = new Set(schedules.map((s) => `${s.queue}/${s.id}`));
   for (const name of Object.keys(QUEUES) as QueueName[])

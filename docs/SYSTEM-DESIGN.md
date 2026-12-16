@@ -561,6 +561,8 @@ BullMQ over Redis. Postgres stays authoritative: every job can be rebuilt from t
 | `notifications` | Push and in-app notifications | 5 | In-app record remains |
 | `maintenance` | Invariant checks, retention, backup verification, subscription dunning | 1 | Alert |
 
+**The database sleeps when nobody is using Omari** (`platform/wake.ts`). Neon bills the hours a database is awake and puts it to sleep after five minutes with no queries, so no timer may ask it anything round the clock. Every request notes in Redis that Omari is in use, for twenty minutes. While it is, the frequent jobs (queued SMS, USSD charges, payment sweeps, rollups and the like) keep their own pace; otherwise only the first firing of each hour runs, to catch what was left. Hourly and nightly jobs run at fixed times, hourly on the hour and nightly at 02:00 in Accra, so they share one waking. A new frequent job is written with `every`, which does this by itself, and a health check asks `/health`, never `/ready`.
+
 Completing a sale from a provider event runs in the worker with actor `SYSTEM` and a reference to the event. It calls the same use case as everything else, under the same invariants.
 
 ## 5.5 Read models
@@ -684,7 +686,7 @@ Zod at the HTTP request, the domain constructor and the response serialiser. Ext
 
 ## 6.11 Domain events and the outbox
 
-Events are appended to `outbox` in the same transaction as the state change. A relay publishes them to BullMQ and marks them dispatched. Exactly-once state change with at-least-once delivery. Consumers must tolerate duplicates and unknown fields. Catalogue in Appendix C.
+Events are appended to `outbox` in the same transaction as the state change. A relay publishes them to BullMQ and marks them dispatched. Each write asks for the relay, which runs about a second later; it is not polled. A timer each minute while Omari is in use catches what that missed. Exactly-once state change with at-least-once delivery. Consumers must tolerate duplicates and unknown fields. Catalogue in Appendix C.
 
 ## 6.12 File storage
 

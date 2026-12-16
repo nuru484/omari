@@ -44,11 +44,12 @@ services:
       omari-redis: { condition: service_healthy }
     volumes: ["omari-files:/app/apps/api/.storage"]
     healthcheck:
+      # Not /ready: that asks the database, and would never let it sleep.
       test:
         - CMD
         - node
         - -e
-        - "fetch('http://127.0.0.1:4000/ready').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+        - "fetch('http://127.0.0.1:4000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
       interval: 15s
       timeout: 5s
       start_period: 30s

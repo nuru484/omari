@@ -3,6 +3,7 @@ import * as Sentry from "@sentry/node";
 import { createApp } from "./app";
 import { env } from "./platform/config";
 import { appDb, opsDb } from "./platform/db";
+import { closeQueues, noteUse } from "./platform/jobs";
 import { logger, reportError } from "./platform/logging";
 import { closeRateLimits } from "./platform/rate-limit";
 import { mountRoutes } from "./routes";
@@ -20,7 +21,10 @@ const withTimeout = <T>(work: Promise<T>, ms: number) =>
   ]);
 
 const app = createApp({
-  mount: mountRoutes,
+  mount: (routes) => {
+    routes.use("/v1", noteUse);
+    mountRoutes(routes);
+  },
   ready: async () => {
     if (stopping) return false;
     await withTimeout(appDb.$queryRaw`SELECT 1`, 2_000);
@@ -47,6 +51,7 @@ function stop(signal: string) {
       appDb.$disconnect(),
       opsDb.$disconnect(),
       closeRateLimits(),
+      closeQueues(),
       Sentry.close(2_000),
     ]).then(() => process.exit(error ? 1 : 0));
   });

@@ -19,6 +19,12 @@ let connecting: Promise<unknown> | undefined;
 // Connects at the first count, not when the file is read.
 const connected = () => (connecting ??= redis.connect().catch(() => undefined));
 
+/** The connection itself, for other marks that must never hold up their caller. */
+export const redisNow = async (): Promise<Redis> => {
+  await connected();
+  return redis;
+};
+
 export const closeRateLimits = async (): Promise<void> => {
   await connecting;
   redis.disconnect();
