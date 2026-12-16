@@ -327,6 +327,8 @@ describe("a burst sent all at once", () => {
       shops.map(async (shop) => tokenOf(await codeOf(shop))),
     );
     const msisdn = payer();
+    // An earlier run may have drawn this number: the database is never emptied.
+    const started = new Date();
 
     const answers = await Promise.all(
       [...tokens, ...tokens].map((token) =>
@@ -337,7 +339,10 @@ describe("a burst sent all at once", () => {
     expect(answers.filter(({ status }) => status === 201)).toHaveLength(3);
     expect(
       await opsDb.paymentAttempt.count({
-        where: { payerMsisdn: `+233${msisdn.slice(1)}` },
+        where: {
+          initiatedAt: { gte: started },
+          payerMsisdn: `+233${msisdn.slice(1)}`,
+        },
       }),
     ).toBe(3);
   });
