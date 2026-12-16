@@ -6,3 +6,6 @@
 docs
 **/*.test.ts
 apps/api/test
+**/.next
+**/.storage
+apps/mobile

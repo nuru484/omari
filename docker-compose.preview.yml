@@ -1,0 +1,112 @@
+# The preview a client tries before launch, run by Dokploy from this file.
+# Never production: payments are the memory provider's, so no money moves,
+# and the API runs as "development" because production refuses that provider.
+#
+# Every ${NAME} comes from the service's Environment tab in Dokploy. Other
+# projects share dokploy-network, so each name on it starts with omari-.
+x-api: &api
+  build:
+    context: .
+    dockerfile: apps/api/Dockerfile
+  image: omari-preview-api
+  restart: unless-stopped
+  environment:
+    NODE_ENV: development
+    PORT: "4000"
+    DATABASE_URL: ${DATABASE_URL:?}
+    OPS_DATABASE_URL: ${OPS_DATABASE_URL:?}
+    REDIS_URL: redis://omari-redis:6379/0
+    AUTH_SECRET: ${AUTH_SECRET:?}
+    FIELD_ENCRYPTION_KEY: ${FIELD_ENCRYPTION_KEY:?}
+    MEMORY_PROVIDER_SECRET: ${MEMORY_PROVIDER_SECRET:?}
+    MEMORY_PROVIDER_CONFIRM_MS: ${MEMORY_PROVIDER_CONFIRM_MS:-4000}
+    PUBLIC_PAY_URL: ${PUBLIC_PAY_URL:?}
+    CONSOLE_URL: ${PUBLIC_PAY_URL:?}/console
+    SMS_PROVIDER: ${SMS_PROVIDER:?}
+    SMS_SENDER_ID: ${SMS_SENDER_ID:?}
+    FROG_API_KEY: ${FROG_API_KEY:-}
+    FROG_USERNAME: ${FROG_USERNAME:-}
+    SMS_WEBHOOK_SECRET: ${SMS_WEBHOOK_SECRET:-}
+    TRUST_PROXY: "1"
+
+services:
+  omari-migrate:
+    <<: *api
+    command: ["npx", "prisma", "migrate", "deploy"]
+    restart: "no"
+    environment:
+      MIGRATE_DATABASE_URL: ${MIGRATE_DATABASE_URL:?}
+
+  omari-api:
+    <<: *api
+    depends_on:
+      omari-migrate: { condition: service_completed_successfully }
+      omari-redis: { condition: service_healthy }
+    volumes: ["omari-files:/app/apps/api/.storage"]
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:4000/ready').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+    networks: [default, dokploy-network]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=dokploy-network
+      - traefik.http.routers.omari-api.rule=Host(`${API_HOST:?}`)
+      - traefik.http.routers.omari-api.entrypoints=websecure
+      - traefik.http.routers.omari-api.tls.certresolver=letsencrypt
+      - traefik.http.services.omari-api.loadbalancer.server.port=4000
+
+  omari-worker:
+    <<: *api
+    command: ["node", "--import", "tsx", "src/worker.ts"]
+    depends_on:
+      omari-migrate: { condition: service_completed_successfully }
+      omari-redis: { condition: service_healthy }
+
+  omari-web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args: { API_INTERNAL_URL: "http://omari-api:4000" }
+    image: omari-preview-web
+    restart: unless-stopped
+    depends_on:
+      omari-api: { condition: service_healthy }
+    networks: [default, dokploy-network]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=dokploy-network
+      - traefik.http.routers.omari-web.rule=Host(`${WEB_HOST:?}`)
+      - traefik.http.routers.omari-web.entrypoints=websecure
+      - traefik.http.routers.omari-web.tls.certresolver=letsencrypt
+      - traefik.http.services.omari-web.loadbalancer.server.port=3000
+
+  omari-redis:
+    image: redis:8
+    restart: unless-stopped
+    # BullMQ needs noeviction: a key dropped for memory is a lost job.
+    command:
+      [
+        "redis-server",
+        "--appendonly",
+        "yes",
+        "--maxmemory-policy",
+        "noeviction",
+      ]
+    volumes: ["omari-redis:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+
+volumes:
+  omari-files:
+  omari-redis:
+
+networks:
+  dokploy-network:
+    external: true

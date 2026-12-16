@@ -18,10 +18,14 @@ RUN npm ci --workspace @omari/api --omit=dev && npm cache clean --force
 
 COPY packages/core/src packages/core/src
 COPY apps/api/src apps/api/src
+# The one-off commands: the first operator, the placeholder terms.
+COPY apps/api/scripts apps/api/scripts
 COPY apps/api/tsconfig.json apps/api/
 COPY tsconfig.base.json ./
 
-USER node
 WORKDIR /app/apps/api
+# A volume mounted here takes this folder's owner, so the API can write to it.
+RUN mkdir .storage && chown node:node .storage
+USER node
 EXPOSE 4000
 CMD ["node", "--import", "tsx", "src/server.ts"]
