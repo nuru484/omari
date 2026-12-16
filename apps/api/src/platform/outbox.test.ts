@@ -1,4 +1,5 @@
 import { newId } from "@omari/core";
+import { Queue } from "bullmq";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { appDb, opsDb, withTenant } from "./db";
@@ -70,10 +71,33 @@ describe("relayOutbox", () => {
       "maintenance",
       type,
       expect.objectContaining({ businessId: a, eventId: id, type }),
-      `${id}:${type}`,
+      `${id}-${type}`,
     );
     expect(await relayOutbox(opsDb, publish)).toMatchObject({ published: 0 });
     expect(publish).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives each event an id the real queue takes, once", async () => {
+    const type = `test.${newId()}`;
+    routeEvent(type, "maintenance");
+    const id = await withTenant(a, (tx) => appendEvent(tx, event(type)));
+    // A queue of its own, so no other file's worker takes the job.
+    const real = new Queue(`outbox-test-${newId()}`, {
+      connection: { url: process.env.REDIS_URL ?? "" },
+    });
+    const publish: Publisher = (_q, name, payload, jobId) =>
+      real.add(name, payload, { jobId });
+    try {
+      expect(await relayOutbox(opsDb, publish)).toMatchObject({
+        failed: 0,
+        published: 1,
+      });
+      await publish("maintenance", type, {}, `${id}-${type}`);
+      expect(await real.getJobCountByTypes("waiting")).toBe(1);
+    } finally {
+      await real.obliterate({ force: true });
+      await real.close();
+    }
   });
 
   it("marks an event nobody consumes without publishing it", async () => {

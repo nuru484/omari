@@ -137,8 +137,8 @@ export async function relayOutbox(
                 type: row.type,
                 version: row.version,
               },
-              // One job id per event and route: a re-add after a partial failure is ignored by the queue.
-              `${row.id}:${target.jobName}`,
+              // One job id per event and route: a re-add after a partial failure is ignored by the queue, which refuses an id with a colon.
+              `${row.id}-${target.jobName}`,
             );
           await tx.outboxEvent.update({
             data: {
