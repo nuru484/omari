@@ -69,24 +69,6 @@ services:
       omari-migrate: { condition: service_completed_successfully }
       omari-redis: { condition: service_healthy }
 
-  omari-web:
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile
-      args: { API_INTERNAL_URL: "http://omari-api:4000" }
-    image: omari-preview-web
-    restart: unless-stopped
-    depends_on:
-      omari-api: { condition: service_healthy }
-    networks: [default, dokploy-network]
-    labels:
-      - traefik.enable=true
-      - traefik.docker.network=dokploy-network
-      - traefik.http.routers.omari-web.rule=Host(`${WEB_HOST:?}`)
-      - traefik.http.routers.omari-web.entrypoints=websecure
-      - traefik.http.routers.omari-web.tls.certresolver=letsencrypt
-      - traefik.http.services.omari-web.loadbalancer.server.port=3000
-
   omari-redis:
     image: redis:8
     restart: unless-stopped

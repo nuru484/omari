@@ -14,7 +14,7 @@
       "distribution": "internal",
       "env": {
         "APP_VARIANT": "preview",
-        "EXPO_PUBLIC_API_URL": "https://omari-api.manuru.dev",
+        "EXPO_PUBLIC_API_URL": "https://api.omari.manuru.dev",
         "EXPO_PUBLIC_PAY_URL": "https://omari.manuru.dev/pay"
       },
       "android": { "buildType": "apk" }
