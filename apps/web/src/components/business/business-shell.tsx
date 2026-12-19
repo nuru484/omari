@@ -28,6 +28,7 @@ import {
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
+import { ButtonLink } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 
@@ -96,10 +97,15 @@ export function ChooseBusiness() {
           onRetry={() => void memberships.refetch()}
           empty={
             memberships.data?.length === 0
-              ? "You have no business on Omari yet. Open the Omari app on your phone to apply for one, or to accept an invitation."
+              ? "You have no business on Omari yet. Start one here, or open the Omari app on your phone to accept an invitation."
               : undefined
           }
         />
+        {memberships.data?.length === 0 ? (
+          <ButtonLink href="/app/start" className="justify-self-start">
+            Start a business
+          </ButtonLink>
+        ) : null}
         <ul className="grid gap-3">
           {(memberships.data ?? []).map((membership) => (
             <li

@@ -1,4 +1,9 @@
-import type { SignInResult, WebSession } from "@omari/core";
+import type {
+  LegalDocumentView,
+  OtpSent,
+  SignInResult,
+  WebSession,
+} from "@omari/core";
 
 import { apiSlice } from "./api-slice";
 
@@ -24,6 +29,28 @@ export const authApi = apiSlice.injectEndpoints({
         void dispatch(authApi.util.upsertQueryData("me", undefined, session));
       },
     }),
+    /** Texts the code that proves a number, to someone signing up. */
+    requestSignUpCode: build.mutation<OtpSent, string>({
+      query: (phone) => ({
+        body: { phone, purpose: "SIGN_UP" },
+        method: "POST",
+        url: "/auth/otp",
+      }),
+    }),
+    /** Creates the account and signs this browser in, with the one code. */
+    signUp: build.mutation<WebSession, Required<WebCredentials>>({
+      query: (body) => ({ body, method: "POST", url: "/auth/web/sign-up" }),
+      async onQueryStarted(_credentials, { dispatch, queryFulfilled }) {
+        const { data } = await queryFulfilled.catch(() => ({ data: null }));
+        // The session starts here: later calls find its CSRF token in `me`.
+        if (data)
+          void dispatch(authApi.util.upsertQueryData("me", undefined, data));
+      },
+    }),
+    /** The terms in force, whose version starting a business accepts. */
+    terms: build.query<LegalDocumentView, void>({
+      query: () => "/legal/terms",
+    }),
     signOut: build.mutation<null, void>({
       query: () => ({ method: "POST", url: "/auth/sign-out" }),
       async onQueryStarted(_nothing, { dispatch, queryFulfilled }) {
@@ -37,4 +64,11 @@ export const authApi = apiSlice.injectEndpoints({
 
 /* eslint-enable @typescript-eslint/no-invalid-void-type */
 
-export const { useMeQuery, useSignInMutation, useSignOutMutation } = authApi;
+export const {
+  useMeQuery,
+  useRequestSignUpCodeMutation,
+  useSignInMutation,
+  useSignOutMutation,
+  useSignUpMutation,
+  useTermsQuery,
+} = authApi;

@@ -26,13 +26,8 @@ export async function LegalPage({ kind }: { kind: LegalKind }) {
   const document = await readLegal(kind);
   const other: LegalKind = kind === "TERMS" ? "PRIVACY" : "TERMS";
   return (
-    <main className="mx-auto w-full max-w-2xl px-4 py-10">
-      <p className="type-body">
-        <Link href="/" className="font-semibold text-primary">
-          Omari
-        </Link>
-      </p>
-      <h1 className="type-page-title mt-6">{TITLES[kind]}</h1>
+    <div className="mx-auto w-full max-w-2xl px-4 py-12">
+      <h1 className="type-page-title">{TITLES[kind]}</h1>
       {document ? (
         <>
           <p className="type-help mt-1">
@@ -56,6 +51,6 @@ export async function LegalPage({ kind }: { kind: LegalKind }) {
           {TITLES[other]}
         </Link>
       </p>
-    </main>
+    </div>
   );
 }

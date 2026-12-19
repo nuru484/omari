@@ -2,6 +2,7 @@ import type {
   AuditActorKind,
   AuditEntryView,
   BranchView,
+  BusinessCategory,
   DeviceView,
   GeoPoint,
   InvitationView,
@@ -180,6 +181,19 @@ export const businessApi = tagged.injectEndpoints({
     appConfig: build.query<{ supportPhone: null | string }, void>({
       query: () => "/app-config",
     }),
+    /** Starts a business that sells at once (design 7.2). */
+    startBusiness: build.mutation<
+      { businessId: string },
+      {
+        category: BusinessCategory;
+        name: string;
+        network: PayerNetwork;
+        termsVersion: string;
+      }
+    >({
+      invalidatesTags: ["Memberships"],
+      query: (body) => ({ body, method: "POST", url: "/businesses" }),
+    }),
     memberships: build.query<MembershipView[], void>({
       providesTags: ["Memberships"],
       query: () => "/me/businesses",
@@ -275,6 +289,7 @@ export const businessApi = tagged.injectEndpoints({
 /* eslint-enable @typescript-eslint/no-invalid-void-type */
 
 export const {
+  useStartBusinessMutation,
   useAppConfigQuery,
   useSubscriptionQuery,
   useCancelWalletChangeMutation,
