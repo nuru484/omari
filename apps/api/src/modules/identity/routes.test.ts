@@ -290,6 +290,66 @@ describe("POST /v1/auth/otp/check", () => {
   });
 });
 
+describe("POST /v1/auth/web/sign-up", () => {
+  it("creates the person and signs the browser in with the one code, so a business can be started at once", async () => {
+    const who = visitor();
+    const phone = await freshPhone((number) =>
+      who.post("/auth/otp", { phone: number, purpose: "SIGN_UP" }).expect(202),
+    );
+
+    const response = await who
+      .post("/auth/web/sign-up", {
+        code: lastCode(phone),
+        password: PASSWORD,
+        phone,
+      })
+      .expect(201);
+
+    expect((response.body as { csrfToken: string }).csrfToken).toBeTruthy();
+    expect(JSON.stringify(response.body)).not.toMatch(/sessionToken|browser/);
+    const cookie = (response.get("Set-Cookie") ?? [])
+      .map((line) => line.split(";")[0])
+      .join("; ");
+    const me = await request(app)
+      .get("/v1/auth/me")
+      .set("Cookie", cookie)
+      .expect(200);
+    expect(me.body).toMatchObject({ person: { phone } });
+    // The browser is known from here on: no code at the next sign-in.
+    const again = await request(app)
+      .post("/v1/auth/web/sign-in")
+      .set("Cookie", cookie)
+      .send({ password: PASSWORD, phone })
+      .expect(200);
+    expect((again.body as { step: string }).step).toBe("DONE");
+  });
+
+  it("refuses a wrong code and a number that is somebody's already", async () => {
+    const taken = await account();
+    const who = visitor();
+    const phone = await freshPhone((number) =>
+      who.post("/auth/otp", { phone: number, purpose: "SIGN_UP" }).expect(202),
+    );
+
+    await who
+      .post("/auth/web/sign-up", {
+        code: wrong(lastCode(phone)),
+        password: PASSWORD,
+        phone,
+      })
+      .expect(422);
+    await who
+      .post("/auth/web/sign-up", {
+        code: "123456",
+        password: PASSWORD,
+        phone: taken.phone,
+      })
+      // No code was ever texted to a number that has an account.
+      .expect(410);
+    expect(await opsDb.person.count({ where: { phone } })).toBe(0);
+  });
+});
+
 describe("POST /v1/auth/sign-up", () => {
   it("creates the person, hashes the password and signs the phone in", async () => {
     const owner = await account();

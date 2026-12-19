@@ -1,23 +1,29 @@
-import { AppError, type AppSession, newId } from "@omari/core";
+import { AppError, type AppSession, newId, newToken } from "@omari/core";
 
 import { writeAudit } from "../../platform/audit";
-import { hashToken } from "../../platform/auth";
-import { appDb, isUniqueViolation } from "../../platform/db";
+import { csrfTokenFor, hashToken } from "../../platform/auth";
+import { appDb, isUniqueViolation, type Tx } from "../../platform/db";
 import { hashPassword } from "../../platform/password";
 import { checkOtp, otpError } from "./otp";
-import { appSession, openDeviceSession } from "./sessions";
+import { appSession, openDeviceSession, openWebSession } from "./sessions";
+import type { WebSignedIn } from "./sign-in.usecase";
+
+interface NewPerson {
+  code: string;
+  password: string;
+  phone: string;
+}
 
 /**
  * Creates the person a phone number belongs to, once the code texted to it
- * comes back, and signs this phone in. The password is hashed only after
- * the code proves right.
+ * comes back, and opens their first session in the same transaction. The
+ * password is hashed only after the code proves right.
  */
-export async function signUp(input: {
-  code: string;
-  installationId: string;
-  password: string;
-  phone: string;
-}): Promise<AppSession> {
+async function createPerson<T>(
+  input: NewPerson,
+  realm: "APP" | "WEB",
+  open: (tx: Tx, personId: string) => Promise<T>,
+): Promise<{ id: string; opened: T }> {
   const { phone } = input;
   const result = await appDb
     .$transaction(async (tx) => {
@@ -33,15 +39,11 @@ export async function signUp(input: {
           phone,
         },
       });
-      const opened = await openDeviceSession(
-        tx,
-        id,
-        hashToken(input.installationId),
-      );
+      const opened = await open(tx, id);
       await writeAudit(tx, {
         action: "person.signed_up",
         actor: { id, type: "PERSON" },
-        realm: "APP",
+        realm,
         resource: { id, type: "person" },
       });
       return { id, opened, verdict };
@@ -51,9 +53,40 @@ export async function signUp(input: {
       throw error;
     });
   if (result.verdict !== "OK") throw otpError(result.verdict);
-  return appSession(
-    { id: result.id, phone },
-    result.opened.sessionId,
-    result.opened.refreshToken,
+  return { id: result.id, opened: result.opened };
+}
+
+/** Signs a new person up on a phone, and signs that phone in. */
+export async function signUp(
+  input: { installationId: string } & NewPerson,
+): Promise<AppSession> {
+  const { id, opened } = await createPerson(input, "APP", (tx, personId) =>
+    openDeviceSession(tx, personId, hashToken(input.installationId)),
   );
+  return appSession(
+    { id, phone: input.phone },
+    opened.sessionId,
+    opened.refreshToken,
+  );
+}
+
+/**
+ * Signs a new person up from a browser, and signs that browser in: the
+ * code that proved the number proves the browser too, so no second code
+ * is asked for (design 6.2).
+ */
+export async function signUpWeb(
+  input: NewPerson,
+  browserToken: string | undefined,
+): Promise<WebSignedIn> {
+  const browser = browserToken ?? newToken();
+  const { id, opened } = await createPerson(input, "WEB", (tx, personId) =>
+    openWebSession(tx, personId, hashToken(browser)),
+  );
+  return {
+    browserToken: browser,
+    csrfToken: csrfTokenFor(opened),
+    person: { id, phone: input.phone },
+    sessionToken: opened,
+  };
 }

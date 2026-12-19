@@ -8,8 +8,9 @@ import {
   zSignUp,
   zStepUpVerify,
   zWebSignIn,
+  zWebSignUp,
 } from "@omari/core";
-import { type CookieOptions, Router } from "express";
+import { type CookieOptions, type Response, Router } from "express";
 import { z } from "zod";
 import { access } from "../../platform/access";
 
@@ -25,9 +26,9 @@ import {
   SESSION_COOKIE,
 } from "./require-person";
 import { resetPassword } from "./reset-password.usecase";
-import { signInApp, signInWeb } from "./sign-in.usecase";
+import { signInApp, signInWeb, type WebSignedIn } from "./sign-in.usecase";
 import { signOut } from "./sign-out.usecase";
-import { signUp } from "./sign-up.usecase";
+import { signUp, signUpWeb } from "./sign-up.usecase";
 import { requestStepUp, verifyStepUp } from "./step-up.usecase";
 
 // Host-only cookies: each web host keeps its own, so one realm's cookie is
@@ -72,15 +73,8 @@ export function identityRoutes(): Router {
     res.status(204).end();
   });
 
-  router.post("/auth/web/sign-in", access("public"), async (req, res) => {
-    const result = await signInWeb(
-      zWebSignIn.parse(req.body),
-      cookieOf(req, BROWSER_COOKIE),
-    );
-    if (result.step === "CODE") {
-      res.json(result);
-      return;
-    }
+  /** Hands a browser its session, and the mark that it has signed in before. */
+  const signedIn = (res: Response, result: WebSignedIn) => {
     const { browserToken, sessionToken, ...body } = result;
     res.cookie(SESSION_COOKIE, sessionToken, {
       ...COOKIE,
@@ -90,7 +84,23 @@ export function identityRoutes(): Router {
       ...COOKIE,
       maxAge: BROWSER_COOKIE_TTL_MS,
     });
-    res.json(body);
+    return body;
+  };
+
+  router.post("/auth/web/sign-up", access("public"), async (req, res) => {
+    const result = await signUpWeb(
+      zWebSignUp.parse(req.body),
+      cookieOf(req, BROWSER_COOKIE),
+    );
+    res.status(201).json(signedIn(res, result));
+  });
+
+  router.post("/auth/web/sign-in", access("public"), async (req, res) => {
+    const result = await signInWeb(
+      zWebSignIn.parse(req.body),
+      cookieOf(req, BROWSER_COOKIE),
+    );
+    res.json(result.step === "CODE" ? result : signedIn(res, result));
   });
 
   // No session is required: signing out with nothing to end still succeeds,
