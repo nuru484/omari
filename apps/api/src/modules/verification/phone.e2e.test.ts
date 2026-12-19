@@ -97,8 +97,8 @@ async function send(app: Awaited<ReturnType<typeof owner>>, id: string) {
   return app.submit(id, terms?.version ?? "");
 }
 
-describe("a phone applying for a business", () => {
-  it("starts on the application, fills every step, sends it, and opens the counter once approved", async () => {
+describe("a phone starting a business", () => {
+  it("opens the counter as soon as the shop is named, then sends its verification details and is approved", async () => {
     const app = await owner();
     expect(placeFor(await app.memberships())).toEqual({
       businessId: null,
@@ -108,11 +108,18 @@ describe("a phone applying for a business", () => {
     const businessId = await app.start({
       category: "MARKET",
       name: "Adwoa's Provisions",
-      registration: "INFORMAL",
+      network: "MTN",
+      termsVersion: TEST_TERMS,
     });
+    // Selling starts here: nothing waits on Omari.
     expect(placeFor(await app.memberships())).toEqual({
       businessId,
-      place: "APPLY",
+      place: "HOME",
+    });
+    expect((await app.view(businessId)).wallet).toEqual({
+      msisdn: app.phone,
+      network: "MTN",
+      verified: true,
     });
     await app.saveBranch(businessId, {
       digitalAddress: null,
@@ -125,22 +132,20 @@ describe("a phone applying for a business", () => {
     await app.upload(businessId, "GHANA_CARD_BACK", photo());
     await app.upload(businessId, "SELFIE", photo());
     const nearly = await app.upload(businessId, "TRADING_PLACE", photo());
-    expect(nearly.missing).toEqual(["WALLET"]);
+    expect(nearly.missing).toEqual([]);
     expect(nearly.ghanaCard).toBe("GHA-******789-0");
 
-    const wallet = newPhone();
-    const sent = await app.setWallet(businessId, {
-      msisdn: wallet,
-      network: "MTN",
-    });
-    expect(Date.parse(sent.resendAt)).toBeGreaterThan(Date.now());
-    const ready = await app.verifyWallet(businessId, lastCode(wallet));
-    expect(ready.missing).toEqual([]);
+    // Left unsent past its day, the counter shuts by the phone's own clock.
+    const [mine] = await app.memberships();
+    if (!mine) throw new Error("no business");
+    const late = new Date(Date.parse(mine.verificationDueAt) + 1000);
+    expect(placeFor([mine], late).place).toBe("APPLY");
 
     const waiting = await send(app, businessId);
     expect(waiting.business.status).toBe("SUBMITTED");
     expect(waiting.editable).toEqual([]);
-    expect(placeFor(await app.memberships()).place).toBe("APPLY");
+    // Sent, it sells on while Omari checks, however late the day.
+    expect(placeFor(await app.memberships(), late).place).toBe("HOME");
 
     await startReview(REVIEWER, businessId);
     await approveApplication(REVIEWER, businessId);
@@ -156,7 +161,8 @@ describe("a phone applying for a business", () => {
     const businessId = await app.start({
       category: "RETAIL",
       name: "Kofi Electricals",
-      registration: "INFORMAL",
+      network: "MTN",
+      termsVersion: TEST_TERMS,
     });
     await app.saveBranch(businessId, {
       digitalAddress: "GA-183-8164",
@@ -172,9 +178,6 @@ describe("a phone applying for a business", () => {
       "TRADING_PLACE",
     ] as const)
       await app.upload(businessId, kind, photo());
-    const wallet = newPhone();
-    await app.setWallet(businessId, { msisdn: wallet, network: "TELECEL" });
-    await app.verifyWallet(businessId, lastCode(wallet));
     await send(app, businessId);
     await startReview(REVIEWER, businessId);
 
@@ -196,12 +199,13 @@ describe("a phone applying for a business", () => {
     expect((await send(app, businessId)).business.status).toBe("SUBMITTED");
   });
 
-  it("withdraws its application with a fresh code, then deletes the account", async () => {
+  it("closes its business with a fresh code, then deletes the account", async () => {
     const app = await owner();
     const businessId = await app.start({
       category: "FOOD",
       name: "Auntie Esi's Kitchen",
-      registration: "INFORMAL",
+      network: "MTN",
+      termsVersion: TEST_TERMS,
     });
     await expect(app.manage.closeBusiness(businessId)).rejects.toMatchObject({
       code: "STEP_UP_REQUIRED",
@@ -228,7 +232,8 @@ describe("a phone applying for a business", () => {
     const businessId = await app.start({
       category: "FOOD",
       name: "Auntie Ama's Kitchen",
-      registration: "INFORMAL",
+      network: "MTN",
+      termsVersion: TEST_TERMS,
     });
 
     await expect(

@@ -44,7 +44,7 @@ const APPLYING = [
   "apply/ghana-card",
   "apply/selfie",
   "apply/documents",
-  "apply/wallet",
+  "apply/start",
 ];
 // A person's own account: closing their business, deleting the account, and
 // the terms they agree to. Open while applying, and at the counter only to
@@ -233,7 +233,13 @@ export default function RootLayout() {
               ))}
             </Stack.Protected>
             <Stack.Protected
-              guard={signedIn && place === "APPLY"}
+              // Starting a business, and its owner's verification details,
+              // which are sent while the counter is already open.
+              guard={
+                signedIn &&
+                (place === "APPLY" ||
+                  (ready && self && membership.role === "OWNER"))
+              }
               redirectTo={home}
             >
               {APPLYING.map((name) => (

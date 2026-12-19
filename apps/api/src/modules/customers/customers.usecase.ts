@@ -9,7 +9,7 @@ import {
 } from "@omari/core";
 
 import { writeAudit } from "../../platform/audit";
-import { requireApproved, withActor } from "../../platform/authz";
+import { requireTrading, withActor } from "../../platform/authz";
 import { isUniqueViolation, type Tx } from "../../platform/db";
 import { recordConsent } from "./consent.usecase";
 import { resolveCustomer } from "./resolve";
@@ -130,7 +130,7 @@ export async function createCustomer(
 ): Promise<CustomerSaved> {
   const save = () =>
     withActor(session, businessId, "customer.create", async (tx, actor) => {
-      requireApproved(actor);
+      requireTrading(actor);
       return saveCustomer(tx, { ...actor, role: actor.role }, input);
     });
   try {

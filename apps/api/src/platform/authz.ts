@@ -1,5 +1,7 @@
 import {
   AppError,
+  type BusinessStanding,
+  businessStanding,
   type BusinessStatus,
   can,
   type MemberRole,
@@ -15,6 +17,8 @@ export interface Actor {
   /** The branches they work in: every branch, or the ones named. */
   branches: "ALL" | readonly string[];
   businessId: string;
+  /** Whether the business may trade now, and if not, why (design 7.2). */
+  businessStanding: BusinessStanding;
   businessStatus: BusinessStatus;
   membershipId: string;
   personId: string;
@@ -23,8 +27,8 @@ export interface Actor {
 }
 
 /**
- * Applying needs no approval, and neither does giving up: an application
- * can be withdrawn. Everything else needs a business that was approved.
+ * Sending verification details is open to a business that has stopped for
+ * want of them, and so is giving up: an application can be withdrawn.
  */
 const BEFORE_APPROVAL = new Set<Permission>([
   "business.close",
@@ -34,9 +38,10 @@ const BEFORE_APPROVAL = new Set<Permission>([
 /**
  * Fails closed (design 6.3): the actor's role must hold the permission, the
  * thing acted on must belong to the actor's business and, when it sits in a
- * branch, to one of the actor's branches, and the business must have been
- * approved. A suspended business keeps its permissions here; the use cases
- * that change things ask `requireApproved` as well (design 2.3).
+ * branch, to one of the actor's branches, and the business must not be
+ * closed. A business that may not trade keeps its permissions here, so it
+ * reads its records; the use cases that change things ask `requireTrading`
+ * as well (design 2.3).
  */
 export function authorize(
   actor: Actor,
@@ -53,20 +58,29 @@ export function authorize(
     !actor.branches.includes(resource.branchId)
   )
     throw refuse("outside the member's branches");
-  if (
-    !BEFORE_APPROVAL.has(permission) &&
-    actor.businessStatus !== "APPROVED" &&
-    actor.businessStatus !== "SUSPENDED"
-  )
+  if (!BEFORE_APPROVAL.has(permission) && actor.businessStanding === "CLOSED")
     throw new AppError("BUSINESS_NOT_APPROVED");
 }
 
-/** A suspended business reads its records and changes nothing (design 2.3). */
-export function requireApproved(actor: Actor): void {
-  if (actor.businessStatus === "SUSPENDED")
-    throw new AppError("BUSINESS_SUSPENDED");
-  if (actor.businessStatus !== "APPROVED")
-    throw new AppError("BUSINESS_NOT_APPROVED");
+/** Why a business that may not trade is refused, or nothing when it may. */
+export function refuseUnlessTrading(standing: BusinessStanding): void {
+  if (standing === "OPEN") return;
+  throw new AppError(
+    standing === "SUSPENDED"
+      ? "BUSINESS_SUSPENDED"
+      : standing === "VERIFY"
+        ? "VERIFICATION_DUE"
+        : "BUSINESS_NOT_APPROVED",
+  );
+}
+
+/**
+ * A business trades from the day it signs up (design 7.2). One that is
+ * suspended, rejected, or past its days of grace with no verification
+ * details sent reads its records and changes nothing (design 2.3).
+ */
+export function requireTrading(actor: Actor): void {
+  refuseUnlessTrading(actor.businessStanding);
 }
 
 /** The member a person is in a business, read in a transaction scoped to it. */
@@ -79,7 +93,7 @@ export async function actorIn(
     select: {
       allBranches: true,
       branches: { select: { branchId: true } },
-      business: { select: { status: true } },
+      business: { select: { status: true, verificationDueAt: true } },
       id: true,
       role: true,
       status: true,
@@ -98,6 +112,10 @@ export async function actorIn(
         ? "ALL"
         : membership.branches.map(({ branchId }) => branchId),
     businessId,
+    businessStanding: businessStanding(
+      membership.business.status,
+      membership.business.verificationDueAt,
+    ),
     businessStatus: membership.business.status,
     membershipId: membership.id,
     personId: session.personId,

@@ -32,6 +32,23 @@ export const zPlanInput = z.strictObject({
 });
 export type PlanInput = z.infer<typeof zPlanInput>;
 
+/** A plan as the public site offers it. */
+export type PlanOffer = Omit<PlanRow, "active" | "businesses" | "position">;
+
+/**
+ * What a visitor is told before signing up: the plans on offer and the
+ * terms a new business starts on, all of them set in the console.
+ */
+export interface SiteOffers {
+  plans: PlanOffer[];
+  /** Days free from sign-up. */
+  trialDays: number;
+  /** Whole cedis of mobile money a business may take before Omari verifies it. */
+  unverifiedLimitGhs: number;
+  /** Days a new business has to send its verification details. */
+  verificationDays: number;
+}
+
 /** A plan as the console lists it, with how many businesses are on it. */
 export interface PlanRow {
   active: boolean;

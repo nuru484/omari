@@ -18,7 +18,7 @@ import { setting } from "../../platform/settings";
 import { type Sms, sendSms } from "../../platform/sms";
 
 /*
- * Subscriptions (design 4.6, 7.25, build plan 8.2): a trial from approval,
+ * Subscriptions (design 4.6, 7.25, build plan 8.2): a trial from sign-up,
  * then a month at a time, paid on the web. TRIAL and ACTIVE run to the day
  * paid through; PAST_DUE keeps everything for the grace days; SUSPENDED
  * turns off mobile money and messages to customers, and nothing else.
@@ -282,7 +282,7 @@ export async function cycleSubscriptions(
   const due = await opsDb.$queryRaw<{ id: string }[]>`
     SELECT b.id FROM business b
     LEFT JOIN subscription s ON s.business_id = b.id
-    WHERE b.status = 'APPROVED'
+    WHERE b.status NOT IN ('REJECTED', 'CLOSED')
       AND (${only}::uuid IS NULL OR b.id = ${only}::uuid)
       AND (s.status IS NULL OR s.status <> 'CANCELLED')
       AND (s.paid_through IS NULL OR s.paid_through <= ${soon})

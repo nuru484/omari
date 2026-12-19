@@ -1,7 +1,7 @@
 import { AppError, type CategoryView, newId } from "@omari/core";
 
 import { writeAudit } from "../../platform/audit";
-import { requireApproved, withActor } from "../../platform/authz";
+import { requireTrading, withActor } from "../../platform/authz";
 import { isUniqueViolation, type Tx } from "../../platform/db";
 
 interface Session {
@@ -57,7 +57,7 @@ export const createCategory = (
 ): Promise<CategoryView> =>
   named(() =>
     withActor(session, businessId, "catalogue.manage", async (tx, actor) => {
-      requireApproved(actor);
+      requireTrading(actor);
       const last = await tx.category.aggregate({
         _max: { position: true },
         where: { businessId },
@@ -85,7 +85,7 @@ export const renameCategory = (
 ): Promise<void> =>
   named(() =>
     withActor(session, businessId, "catalogue.manage", async (tx, actor) => {
-      requireApproved(actor);
+      requireTrading(actor);
       const where = { businessId_id: { businessId, id: categoryId } };
       const before = await tx.category.findUnique({ where });
       if (!before || before.deletedAt)
@@ -113,7 +113,7 @@ export const orderCategories = (
   ids: readonly string[],
 ): Promise<CategoryView[]> =>
   withActor(session, businessId, "catalogue.manage", async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const held = await tx.category.findMany({
       select: { id: true },
       where: { businessId, ...LIVE },
@@ -141,7 +141,7 @@ export const removeCategory = (
   categoryId: string,
 ): Promise<void> =>
   withActor(session, businessId, "catalogue.manage", async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const where = { businessId_id: { businessId, id: categoryId } };
     const before = await tx.category.findUnique({ where });
     if (!before || before.deletedAt)

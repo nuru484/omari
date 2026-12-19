@@ -54,7 +54,7 @@ export const ERRORS = {
     status: 409,
   },
   BUSINESS_NOT_APPROVED: {
-    message: "Your business is not approved yet.",
+    message: "This business is not open on Omari. Contact Omari support.",
     status: 403,
   },
   BUSINESS_SUSPENDED: {
@@ -238,10 +238,19 @@ export const ERRORS = {
     message: "The terms have changed. Read them again before you send.",
     status: 409,
   },
+  UNVERIFIED_LIMIT: {
+    message:
+      "This shop cannot take more mobile money until Omari has verified it. Pay another way.",
+    status: 409,
+  },
   UNAUTHENTICATED: { message: "Please sign in again.", status: 401 },
   VALIDATION_FAILED: {
     message: "Some details are not right. Check them and try again.",
     status: 400,
+  },
+  VERIFICATION_DUE: {
+    message: "Send your verification details to keep selling.",
+    status: 403,
   },
 } as const satisfies Record<string, { message: string; status: number }>;
 

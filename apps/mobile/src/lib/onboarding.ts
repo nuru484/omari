@@ -1,16 +1,15 @@
-import type {
-  BusinessCategory,
-  BusinessRegistration,
-  BusinessStatus,
-  DocumentKind,
-  GeoPoint,
-  LegalDocumentView,
-  LegalKind,
-  MembershipView,
-  OnboardingStep,
-  OnboardingView,
-  OtpSent,
-  PayerNetwork,
+import {
+  type BusinessCategory,
+  type BusinessRegistration,
+  businessStanding,
+  type DocumentKind,
+  type GeoPoint,
+  type LegalDocumentView,
+  type LegalKind,
+  type MembershipView,
+  type OnboardingStep,
+  type OnboardingView,
+  type PayerNetwork,
 } from "@omari/core";
 
 import { ApiError } from "./api";
@@ -20,6 +19,15 @@ export interface BusinessDetails {
   category: BusinessCategory;
   name: string;
   registration: BusinessRegistration;
+}
+
+/** All that starting a business asks (design 7.2). */
+export interface ShopStart {
+  category: BusinessCategory;
+  name: string;
+  /** The network of the number the owner signed up with: payouts go there. */
+  network: PayerNetwork;
+  termsVersion: string;
 }
 
 /** The server's side of an application, as the signed-in owner. */
@@ -69,17 +77,7 @@ export function createOnboarding(session: Pick<Session, "request">) {
       ),
     saveTin: async (businessId: string, tin: string) =>
       view(await session.request("PUT", at(businessId, "/tin"), { tin })),
-    /** Names the payout wallet; a code is texted to its number. */
-    setWallet: async (
-      businessId: string,
-      wallet: { msisdn: string; network: PayerNetwork },
-    ) =>
-      (await session.request(
-        "PUT",
-        at(businessId, "/wallet"),
-        wallet,
-      )) as OtpSent,
-    async start(details: BusinessDetails): Promise<string> {
+    async start(details: ShopStart): Promise<string> {
       const { businessId } = (await session.request(
         "POST",
         "/businesses",
@@ -101,12 +99,6 @@ export function createOnboarding(session: Pick<Session, "request">) {
           file,
         ),
       ),
-    verifyWallet: async (businessId: string, code: string) =>
-      view(
-        await session.request("POST", at(businessId, "/wallet/verify"), {
-          code,
-        }),
-      ),
     view: async (businessId: string) =>
       view(await session.request("GET", at(businessId))),
   };
@@ -116,28 +108,57 @@ export type Onboarding = ReturnType<typeof createOnboarding>;
 
 /** Where the app opens for a signed-in person. */
 export type Place =
-  /** The counter: the person's business is approved. */
+  /** The counter: the person's business may trade, or Omari has paused it. */
   | "HOME"
-  /** Filling in, correcting, or waiting on an application. */
+  /**
+   * Starting a business, or one that cannot sell until its verification
+   * details are sent or that Omari turned away.
+   */
   | "APPLY";
 
-const OPEN: readonly BusinessStatus[] = ["APPROVED", "SUSPENDED"];
-
 /**
- * The business the app works for and where it opens (design 7.2): the
- * counter once any business of the person's is approved, the application
- * otherwise. `businessId` is null when the person has no business to
- * continue and starts a new application.
+ * The business the app works for and where it opens (design 7.2). A
+ * business trades from the day it starts, so the counter opens at once;
+ * the phone's own clock closes it on the day the verification details fall
+ * due, internet or none. `businessId` is null when the person has no
+ * business and starts one.
  */
-export function placeFor(memberships: readonly MembershipView[]): {
+export function placeFor(
+  memberships: readonly MembershipView[],
+  now: Date = new Date(),
+): {
   businessId: null | string;
   place: Place;
 } {
-  const open = memberships.find((m) => OPEN.includes(m.status));
+  const open = memberships.find((m) =>
+    ["OPEN", "SUSPENDED"].includes(
+      businessStanding(m.status, m.verificationDueAt, now),
+    ),
+  );
   if (open) return { businessId: open.businessId, place: "HOME" };
   // Newest first, as the server lists them. A closed business is over.
   const current = memberships.find((m) => m.status !== "CLOSED");
   return { businessId: current?.businessId ?? null, place: "APPLY" };
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * What an owner is told at the counter while the business is not verified
+ * yet; null when there is nothing to do.
+ */
+export function verifyNotice(
+  membership: Pick<MembershipView, "role" | "status" | "verificationDueAt">,
+  now: Date = new Date(),
+): null | string {
+  if (membership.role !== "OWNER") return null;
+  if (membership.status === "NEEDS_INFO")
+    return "Omari needs a little more from you to verify your business.";
+  if (membership.status !== "DRAFT") return null;
+  const days = Math.ceil(
+    (new Date(membership.verificationDueAt).getTime() - now.getTime()) / DAY_MS,
+  );
+  return `Send your verification details ${days <= 1 ? "today" : `within ${String(days)} days`} to keep selling.`;
 }
 
 const STEP_TITLES: Record<OnboardingStep, string> = {
@@ -146,7 +167,6 @@ const STEP_TITLES: Record<OnboardingStep, string> = {
   DOCUMENTS: "Business documents",
   GHANA_CARD: "Ghana Card",
   SELFIE: "Selfie",
-  WALLET: "Payout wallet",
 };
 
 export const stepTitle = (step: OnboardingStep): string => STEP_TITLES[step];
@@ -173,7 +193,6 @@ export const networkWord = (network: PayerNetwork): string =>
 export function stepSummary(
   step: OnboardingStep,
   view: OnboardingView,
-  localPhone: (e164: string) => string,
 ): null | string {
   const has = (kind: DocumentKind) => view.documents.includes(kind);
   const photos = (kinds: DocumentKind[]) => {
@@ -214,9 +233,5 @@ export function stepSummary(
       );
     case "SELFIE":
       return has("SELFIE") ? "Photo added" : null;
-    case "WALLET":
-      return view.wallet
-        ? `${networkWord(view.wallet.network)} ${localPhone(view.wallet.msisdn)}${view.wallet.verified ? "" : ", not confirmed yet"}`
-        : null;
   }
 }

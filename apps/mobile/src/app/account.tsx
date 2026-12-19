@@ -13,7 +13,7 @@ import { Banner, Body, Button, Screen, SectionTitle } from "../ui/kit";
 import { useBusiness, useStepUp } from "../ui/manage";
 
 /**
- * UI-SPEC 4.1 item 37: close the business, or withdraw its application, and
+ * UI-SPEC 4.1 item 37: close the business, and
  * delete the account. Each says what stops and what is kept, asks once more,
  * and needs a fresh code. Neither can be undone.
  */
@@ -26,15 +26,12 @@ export default function CloseOrDelete() {
   const [closed, setClosed] = useState<null | string>(null);
 
   const owned = business?.role === "OWNER" ? business : null;
-  const trading = owned?.status === "APPROVED";
   // A suspended business is Omari's to release first; a declined one is over.
   const closable =
     owned !== null &&
     !["CLOSED", "REJECTED", "SUSPENDED"].includes(owned.status);
   const ownsOpen = memberships.some(
-    (m) =>
-      m.role === "OWNER" &&
-      (m.status === "APPROVED" || m.status === "SUSPENDED"),
+    (m) => m.role === "OWNER" && !["CLOSED", "REJECTED"].includes(m.status),
   );
 
   const run = (kind: "close" | "delete", change: () => Promise<void>) => {
@@ -53,13 +50,9 @@ export default function CloseOrDelete() {
   const close = async () => {
     if (!owned) return;
     const sure = await confirm({
-      title: trading
-        ? `Close ${owned.name} for good?`
-        : "Withdraw this application?",
-      body: trading
-        ? "Selling and payments stop on every phone, and your staff lose access. This cannot be undone."
-        : "Omari stops reviewing it. You can start a new application later.",
-      confirm: trading ? "Close the business" : "Withdraw",
+      title: `Close ${owned.name} for good?`,
+      body: "Selling and payments stop on every phone, and your staff lose access. This cannot be undone.",
+      confirm: "Close the business",
       cancel: "Keep it",
     });
     if (!sure) return;
@@ -98,13 +91,10 @@ export default function CloseOrDelete() {
           {closed ? <Banner tone="info" text={`${closed} is closed.`} /> : null}
           {closable ? (
             <>
-              <SectionTitle>
-                {trading ? `Close ${owned.name}` : "Withdraw your application"}
-              </SectionTitle>
+              <SectionTitle>{`Close ${owned.name}`}</SectionTitle>
               <Body>
-                {trading
-                  ? "Closing stops selling and payments on every phone at once. Staff lose access and their phones are removed from the business."
-                  : "Withdrawing ends the review of your application."}
+                Closing stops selling and payments on every phone at once. Staff
+                lose access and their phones are removed from the business.
               </Body>
               <Body muted>
                 Omari keeps the records of sales, payments and stock, the
@@ -113,7 +103,7 @@ export default function CloseOrDelete() {
                 ask Omari for a copy.
               </Body>
               <Button
-                label={trading ? "Close the business" : "Withdraw application"}
+                label="Close the business"
                 tone="secondary"
                 busy={busy === "close"}
                 onPress={() => {

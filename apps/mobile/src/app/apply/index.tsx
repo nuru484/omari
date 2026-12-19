@@ -22,8 +22,9 @@ import {
   useMemberships,
   usePerson,
 } from "../../lib/runtime";
-import { Agree, useSave } from "../../ui/apply";
+import { useSave } from "../../ui/apply";
 import { LoadProblem, useRemote } from "../../ui/manage";
+import { StartShop } from "./start";
 import { confirm } from "../../ui/confirm";
 import { Circle, CircleCheck, LogOut } from "../../ui/icons";
 import {
@@ -43,7 +44,6 @@ const ROUTES: Record<OnboardingStep, Href> = {
   DOCUMENTS: "/apply/documents",
   GHANA_CARD: "/apply/ghana-card",
   SELFIE: "/apply/selfie",
-  WALLET: "/apply/wallet",
 };
 
 async function signOut() {
@@ -73,7 +73,7 @@ function Account() {
       />
       <Row
         title="Close or delete"
-        detail="Withdraw your application, or delete your account"
+        detail="Close your business, or delete your account"
         onPress={() => {
           router.push("/account");
         }}
@@ -129,16 +129,16 @@ function Invitations() {
           />
         </View>
       ))}
-      <SectionTitle>Or start your own business</SectionTitle>
+      <SectionTitle>Or start your own shop</SectionTitle>
     </>
   );
 }
 
-/** The steps of a draft, or the ones a reviewer reopened, and the way to send it. */
+/** The steps not yet sent, or the ones a reviewer reopened, and the way to send them. */
 function Steps({ view }: { view: OnboardingView }) {
-  const [agreed, setAgreed] = useState(false);
   const { busy, failure, save } = useSave();
-  // The terms in force: agreeing names this version (design 11.4).
+  // Sending names the terms in force, agreed to when the shop was started
+  // (design 11.4).
   const terms = useRemote(
     async () => ({ version: (await onboarding.legal("TERMS"))?.version }),
     "terms",
@@ -149,11 +149,9 @@ function Steps({ view }: { view: OnboardingView }) {
   const blocked =
     view.missing.length > 0
       ? "Finish every step first."
-      : !version
-        ? "The terms are not ready to read yet."
-        : agreed
-          ? undefined
-          : "Agree to the terms first.";
+      : version
+        ? undefined
+        : "Omari cannot be reached yet. Try again shortly.";
   return (
     <>
       {failure ? <Banner tone="danger" text={failure} /> : null}
@@ -164,7 +162,7 @@ function Steps({ view }: { view: OnboardingView }) {
         />
       ) : (
         <Body>
-          {`${String(done)} of ${String(ONBOARDING_STEPS.length)} steps done. Your answers are saved as you go, so you can finish later.`}
+          {`${String(done)} of ${String(ONBOARDING_STEPS.length)} steps done. Have your Ghana Card with you. Your answers are saved as you go, so you can finish later.`}
         </Body>
       )}
       {view.editable.map((step) => (
@@ -172,44 +170,20 @@ function Steps({ view }: { view: OnboardingView }) {
           key={step}
           icon={view.missing.includes(step) ? Circle : CircleCheck}
           title={stepTitle(step)}
-          detail={stepSummary(step, view, localPhone) ?? "Not done yet"}
+          detail={stepSummary(step, view) ?? "Not done yet"}
           onPress={() => {
             router.push(ROUTES[step]);
           }}
         />
       ))}
       {asked ? (
-        <Body muted>The rest of your application stays as you sent it.</Body>
+        <Body muted>The rest of your details stay as you sent them.</Body>
       ) : null}
-      <SectionTitle>Before you send</SectionTitle>
       {terms.problem ? (
         <LoadProblem text={terms.problem} onRetry={() => void terms.reload()} />
-      ) : terms.data && !version ? (
-        <Banner
-          tone="warning"
-          text="Omari's terms have not been published yet. You can send your application once they are."
-        />
       ) : null}
-      <Row
-        title="Read the terms"
-        {...(version ? { detail: `Version ${version}` } : {})}
-        onPress={() => {
-          router.push("/legal?kind=terms");
-        }}
-      />
-      <Row
-        title="Read the privacy notice"
-        onPress={() => {
-          router.push("/legal?kind=privacy");
-        }}
-      />
-      <Agree
-        checked={agreed}
-        onChange={setAgreed}
-        label="I have read and agree to Omari's terms and privacy notice."
-      />
       <Button
-        label={asked ? "Send again" : "Send for review"}
+        label={asked ? "Send again" : "Send for verification"}
         busy={busy}
         disabledReason={blocked}
         onPress={() => {
@@ -218,9 +192,6 @@ function Steps({ view }: { view: OnboardingView }) {
             () => onboarding.submit(view.business.id, version),
             () => undefined,
           ).finally(() => {
-            // If the terms changed meanwhile, the new ones are read and
-            // agreed to afresh.
-            setAgreed(false);
             void terms.reload();
           });
         }}
@@ -230,14 +201,26 @@ function Steps({ view }: { view: OnboardingView }) {
 }
 
 /**
- * The application (UI-SPEC 4.1, items 21 to 24): its steps while it can be
- * changed, then where it stands. Approval opens the counter by itself.
+ * Starting a shop, then its verification (UI-SPEC 4.1, items 21 to 24):
+ * the steps while they can be changed, then where Omari's check stands.
+ * The counter is open meanwhile; it shuts only if the details are not sent
+ * by their day, and opens again by itself when they are.
  */
 export default function Application() {
   const memberships = useMemberships();
   const view = useApplication();
-  const { businessId } = placeFor(memberships ?? []);
+  const { businessId, place } = placeFor(memberships ?? []);
   const [problem, setProblem] = useState<string>();
+  // Reached from the counter, this is one screen among many: it has a way
+  // back, and the account is managed from the counter.
+  const visiting = place === "HOME";
+  const back = visiting
+    ? {
+        onBack: () => {
+          router.back();
+        },
+      }
+    : {};
 
   const reload = useCallback(
     () =>
@@ -258,34 +241,11 @@ export default function Application() {
   }, [businessId, reload]);
 
   if (businessId === null)
-    return (
-      <Screen
-        title="Set up your business"
-        footer={
-          <Button
-            label="Start"
-            onPress={() => {
-              router.push("/apply/details");
-            }}
-          />
-        }
-      >
-        <Invitations />
-        <Body>
-          Before you can sell with Omari, we check who you are and where payouts
-          should go. It takes about ten minutes.
-        </Body>
-        <Body>
-          Have your Ghana Card with you, and the phone of your mobile money
-          wallet.
-        </Body>
-        <Account />
-      </Screen>
-    );
+    return <StartShop above={<Invitations />} below={<Account />} />;
 
   if (view?.business.id !== businessId)
     return problem ? (
-      <Screen title="Your application" onRefresh={reload}>
+      <Screen title="Verify your business" onRefresh={reload} {...back}>
         <Banner
           tone="danger"
           text={problem}
@@ -294,51 +254,62 @@ export default function Application() {
             void reload();
           }}
         />
-        <Account />
+        {visiting ? null : <Account />}
       </Screen>
     ) : (
-      <Loading label="Opening your application" />
+      <Loading label="Opening your details" />
     );
 
   const { status } = view.business;
   return (
     <Screen
       title={view.business.name}
-      subtitle="Your application"
+      subtitle="Verify your business"
       onRefresh={reload}
+      {...back}
     >
       {problem ? <Banner tone="danger" text={problem} /> : null}
       {status === "DRAFT" || status === "NEEDS_INFO" ? (
-        <Steps view={view} />
+        <>
+          {visiting ? null : (
+            <Banner
+              tone="warning"
+              text="Selling is paused until you send these details. Your sales and records are safe, and selling opens again as soon as you send them."
+            />
+          )}
+          <Steps view={view} />
+        </>
       ) : status === "REJECTED" ? (
         <>
-          <Banner tone="danger" text="Your business was not approved." />
+          <Banner tone="danger" text="Omari could not verify your business." />
           {view.reviewNote ? <Body>{view.reviewNote}</Body> : null}
           <Body muted>
-            If this can be put right, you can apply again with the correct
-            details.
+            Your records are kept. If this can be put right, you can start again
+            with the correct details; you will send them before you sell.
           </Body>
           <Button
-            label="Start a new application"
+            label="Start again"
             onPress={() => {
-              router.push("/apply/details?fresh=1");
+              router.push("/apply/start");
             }}
           />
         </>
+      ) : status === "APPROVED" || status === "SUSPENDED" ? (
+        <Banner tone="info" text="Omari has verified your business." />
       ) : (
         <>
-          <Banner tone="info" text="Your application is being reviewed." />
+          <Banner tone="info" text="Omari is checking your details." />
           <Body>
-            We check your details and documents. We aim to decide within one
-            working day.
+            You can keep selling meanwhile. We aim to decide within one working
+            day.
           </Body>
           <Body muted>
             Pull down to check for a decision. You cannot change your answers
-            while we review them.
+            while we check them.
           </Body>
         </>
       )}
-      <Account />
+      {visiting ? null : <Account />}
     </Screen>
   );
 }

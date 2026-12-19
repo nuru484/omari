@@ -1,7 +1,7 @@
 import { AppError, newToken, type ProductView } from "@omari/core";
 
 import { writeAudit } from "../../platform/audit";
-import { requireApproved, withActor } from "../../platform/authz";
+import { requireTrading, withActor } from "../../platform/authz";
 import { logger } from "../../platform/logging";
 import { keptPicture } from "../../platform/picture";
 import { appendEvent } from "../../platform/outbox";
@@ -56,7 +56,7 @@ export async function setProductImage(
     businessId,
     "catalogue.manage",
     async (tx, actor) => {
-      requireApproved(actor);
+      requireTrading(actor);
       await readProduct(tx, businessId, productId);
     },
   );
@@ -72,7 +72,7 @@ export async function setProductImage(
     businessId,
     "catalogue.manage",
     async (tx, actor) => {
-      requireApproved(actor);
+      requireTrading(actor);
       await tx.product.update({
         data: { imageKey, updatedAt: new Date() },
         where: { businessId_id: { businessId, id: productId } },
@@ -96,7 +96,7 @@ export const removeProductImage = (
   productId: string,
 ): Promise<ProductView> =>
   withActor(session, businessId, "catalogue.manage", async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const before = await readProduct(tx, businessId, productId);
     if (before.imageUrl === null) return before;
     await tx.product.update({

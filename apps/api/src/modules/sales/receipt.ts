@@ -8,7 +8,7 @@ import {
 } from "@omari/core";
 
 import { writeAudit } from "../../platform/audit";
-import { requireApproved, withActor } from "../../platform/authz";
+import { requireTrading, withActor } from "../../platform/authz";
 import { env } from "../../platform/config";
 import { type Tx } from "../../platform/db";
 import { queueSms } from "../messaging";
@@ -124,7 +124,7 @@ export const saveReceiptSettings = (
   input: ReceiptSettings,
 ): Promise<ReceiptSettings> =>
   withActor(session, businessId, "settings.business", async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const before = await read(tx, businessId);
     const data = {
       receiptFooter: input.footer,

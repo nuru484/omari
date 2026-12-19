@@ -1,10 +1,4 @@
-import {
-  type PlaceNear,
-  zBranchInput,
-  zBusinessDetails,
-  zGeoPoint,
-  zId,
-} from "@omari/core";
+import { type PlaceNear, zBranchInput, zGeoPoint, zId } from "@omari/core";
 import { type Request, Router } from "express";
 import { z } from "zod";
 
@@ -18,7 +12,6 @@ import {
   updateBranch,
 } from "./branches.usecase";
 import { closeBusiness } from "./close-business.usecase";
-import { createBusiness } from "./create-business.usecase";
 import { listMemberships } from "./list-memberships.usecase";
 
 const zBusiness = z.strictObject({ businessId: zId });
@@ -50,16 +43,6 @@ export function businessRoutes(): Router {
         longitude: Number(req.query.longitude),
       });
       res.json({ place: await placeNear(point) } satisfies PlaceNear);
-    },
-  );
-
-  router.post(
-    "/businesses",
-    access("session"),
-    requirePerson,
-    async (req, res) => {
-      const details = zBusinessDetails.parse(req.body);
-      res.status(201).json(await createBusiness(personOf(res), details));
     },
   );
 

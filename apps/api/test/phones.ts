@@ -79,6 +79,7 @@ export async function approvedShop(personId: string, onHand = 20_000n) {
         merchantCode: await freeMerchantCode(opsDb),
         name: "Adwoa's Provisions",
         status: "APPROVED",
+        verificationDueAt: new Date(),
       },
     }),
     opsDb.branch.create({

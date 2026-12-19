@@ -3,15 +3,11 @@ import {
   type BusinessCategory,
   type BusinessRegistration,
 } from "@omari/core";
-import { router, useLocalSearchParams } from "expo-router";
+import { router } from "expo-router";
 import { useState } from "react";
 
 import { categoryWord } from "../../lib/onboarding";
-import {
-  onboarding,
-  refreshMemberships,
-  useApplication,
-} from "../../lib/runtime";
+import { onboarding, useApplication } from "../../lib/runtime";
 import { Choice, useSave } from "../../ui/apply";
 import { Banner, Button, Field, Screen } from "../../ui/kit";
 
@@ -24,14 +20,9 @@ const REGISTRATIONS: { label: string; value: BusinessRegistration }[] = [
   { label: "Not registered", value: "INFORMAL" },
 ];
 
-/**
- * UI-SPEC 4.1 item 14. The first save starts the application; opened with
- * `fresh`, it starts a new one beside an application that was not approved.
- */
+/** UI-SPEC 4.1 item 14: the details Omari verifies the business by. */
 export default function BusinessDetails() {
-  const { fresh } = useLocalSearchParams<{ fresh?: string }>();
-  const current = useApplication();
-  const view = fresh ? null : current;
+  const view = useApplication();
   const [name, setName] = useState(view?.business.name ?? "");
   const [category, setCategory] = useState<BusinessCategory | null>(
     view?.business.category ?? null,
@@ -42,6 +33,7 @@ export default function BusinessDetails() {
   const [nameProblem, setNameProblem] = useState<string>();
   const { busy, failure, save, setFailure } = useSave();
 
+  if (!view) return null;
   const submit = () => {
     const trimmed = name.trim();
     setNameProblem(
@@ -53,12 +45,7 @@ export default function BusinessDetails() {
       return;
     }
     const details = { category, name: trimmed, registration };
-    void save(async () => {
-      if (view) return onboarding.saveDetails(view.business.id, details);
-      const businessId = await onboarding.start(details);
-      await refreshMemberships();
-      return onboarding.view(businessId);
-    });
+    void save(() => onboarding.saveDetails(view.business.id, details));
   };
 
   return (

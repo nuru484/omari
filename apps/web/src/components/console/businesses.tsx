@@ -37,6 +37,7 @@ import {
   useRecordSubscriptionPaymentMutation,
   useRecordSmsComplaintMutation,
   useSetPersonLockedMutation,
+  useDecideMutation,
   useSetSuspendedMutation,
 } from "@/redux/console-api";
 
@@ -387,7 +388,8 @@ type Action =
   | "plan"
   | "reinstate"
   | "stop"
-  | "suspend";
+  | "suspend"
+  | "turn-away";
 
 /**
  * UI-SPEC 4.1 items 50 to 52: a business's profile, read-only. The parts
@@ -399,6 +401,7 @@ export function BusinessRecordPage() {
   const profile = useBusinessProfileQuery(businessId);
   const [openRecord, opened] = useOpenRecordMutation();
   const [setSuspended] = useSetSuspendedMutation();
+  const [decide] = useDecideMutation();
   const [confirmOwnerChange] = useConfirmOwnerChangeMutation();
   const [pauseMessages] = usePauseMessagesMutation();
   const [recordPayment] = useRecordSubscriptionPaymentMutation();
@@ -486,6 +489,19 @@ export function BusinessRecordPage() {
             }}
           >
             Suspend
+          </Button>
+        ) : null}
+        {/* A business trades before Omari has verified it (design 7.2). */}
+        {["DRAFT", "IN_REVIEW", "NEEDS_INFO", "SUBMITTED"].includes(
+          business.status,
+        ) && me.data?.operator.permissions.includes("verification.review") ? (
+          <Button
+            variant="destructive-outline"
+            onClick={() => {
+              setAction("turn-away");
+            }}
+          >
+            Turn away
           </Button>
         ) : null}
         {business.status === "SUSPENDED" ? (
@@ -702,6 +718,21 @@ export function BusinessRecordPage() {
         >
           Its phones stop selling and taking payments at their next contact. It
           can still read its records. Nothing is deleted.
+        </ReasonDialog>
+      ) : null}
+      {action === "turn-away" ? (
+        <ReasonDialog
+          title={`Turn ${business.name} away?`}
+          confirmLabel="Turn away"
+          destructive
+          onClose={close}
+          onConfirm={(reason) =>
+            decide({ businessId, kind: "reject", reason }).then(failed)
+          }
+        >
+          This business is not verified yet. Turned away, it stops selling and
+          taking payments for good, and its owner is shown your reason. It can
+          still read its records.
         </ReasonDialog>
       ) : null}
       {action === "reinstate" ? (

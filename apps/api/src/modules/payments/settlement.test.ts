@@ -160,6 +160,7 @@ describe("the first wallet of a business", () => {
           merchantCode: await freeMerchantCode(opsDb),
           name: "Adwoa's Provisions",
           status: "IN_REVIEW",
+          verificationDueAt: new Date(),
         },
       }),
       opsDb.verificationCase.create({

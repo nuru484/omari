@@ -7,7 +7,7 @@ import {
 import { z } from "zod";
 
 import { writeAudit } from "../../platform/audit";
-import { authorize, requireApproved, withActor } from "../../platform/authz";
+import { authorize, requireTrading, withActor } from "../../platform/authz";
 import { SaleAlreadyRecorded } from "../sales";
 import { applyOp, OperationUnknown } from "./apply-ops.usecase";
 
@@ -105,7 +105,7 @@ export const reviewOp = (
   input: z.output<typeof zOpReview>,
 ): Promise<{ status: "APPLIED" | "DUPLICATE" | "REJECTED" }> =>
   withActor(session, businessId, REVIEW, async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const op = await tx.syncOp.findFirst({
       include: { device: true, member: { select: { personId: true } } },
       where: { businessId, opId },

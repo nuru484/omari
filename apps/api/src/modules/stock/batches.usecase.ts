@@ -14,7 +14,7 @@ import { writeAudit } from "../../platform/audit";
 import {
   type Actor,
   authorize,
-  requireApproved,
+  requireTrading,
   withActor,
 } from "../../platform/authz";
 import { isUniqueViolation, type Tx } from "../../platform/db";
@@ -140,7 +140,7 @@ async function openBranch(
   permission: "stock.adjust" | "stock.write_off",
   branchId: string,
 ): Promise<void> {
-  requireApproved(actor);
+  requireTrading(actor);
   const { businessId } = actor;
   authorize(actor, permission, { branchId, businessId });
   const branch = await tx.branch.findUnique({
@@ -234,7 +234,7 @@ export const correctBatch = (
   expiresOn: null | string,
 ): Promise<{ expiresOn: null | string }> =>
   withActor(session, businessId, "stock.adjust", async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const batch = await tx.batch.findUnique({
       select: { expiresOn: true, number: true },
       where: { businessId_id: { businessId, id: batchId } },

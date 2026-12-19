@@ -1,4 +1,4 @@
-import type { MembershipView } from "@omari/core";
+import { businessStanding, type MembershipView } from "@omari/core";
 
 import { withPerson } from "../../platform/db";
 
@@ -14,7 +14,14 @@ export async function listMemberships(
     tx.membership.findMany({
       orderBy: { createdAt: "desc" },
       select: {
-        business: { select: { id: true, name: true, status: true } },
+        business: {
+          select: {
+            id: true,
+            name: true,
+            status: true,
+            verificationDueAt: true,
+          },
+        },
         id: true,
         pinVerifier: true,
         role: true,
@@ -31,6 +38,8 @@ export async function listMemberships(
     membershipId: id,
     name: business.name,
     role,
+    standing: businessStanding(business.status, business.verificationDueAt),
     status: business.status,
+    verificationDueAt: business.verificationDueAt.toISOString(),
   }));
 }

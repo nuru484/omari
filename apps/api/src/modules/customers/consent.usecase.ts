@@ -13,7 +13,7 @@ import {
   type StopView,
 } from "@omari/core";
 
-import { requireApproved, withActor } from "../../platform/authz";
+import { requireTrading, withActor } from "../../platform/authz";
 import { opsDb, type Tx, withTenant } from "../../platform/db";
 import { resolveCustomer } from "./resolve";
 
@@ -134,7 +134,7 @@ export const setConsent = (
   record: ConsentRecord,
 ): Promise<ConsentView> =>
   withActor(session, businessId, "customer.create", async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const id = await resolveCustomer(tx, businessId, customerId);
     const customer = id
       ? await tx.customer.findUnique({

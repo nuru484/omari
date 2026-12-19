@@ -4,7 +4,7 @@ import { type Href, router } from "expo-router";
 import { View } from "react-native";
 
 import { roleWord } from "../lib/manage";
-import { placeFor } from "../lib/onboarding";
+import { placeFor, verifyNotice } from "../lib/onboarding";
 import {
   local,
   lock,
@@ -233,6 +233,8 @@ export default function Home() {
   const self = useActsAsSelf();
   const manageable =
     self && me ? MANAGE.filter((item) => can(me.role, item.permission)) : [];
+  // Until Omari has verified the business, its owner is shown what is due.
+  const verify = self && me ? verifyNotice(me) : null;
   // Nothing to sell yet: whoever may add products is shown how.
   const held = useLocal(listVariants);
   const late = useLocal(unsyncedTooLong);
@@ -259,6 +261,16 @@ export default function Home() {
         <Banner
           tone="info"
           text="Bringing your products to this phone. It uses a little data, and pictures are not downloaded. If it stops, it carries on from where it was."
+        />
+      ) : null}
+      {verify ? (
+        <Banner
+          tone="warning"
+          text={verify}
+          actionLabel="Verify"
+          onAction={() => {
+            router.push("/apply");
+          }}
         />
       ) : null}
       {release.updateRequired ? (

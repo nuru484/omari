@@ -3,6 +3,7 @@ import type { BusinessStatus, MembershipView } from "@omari/core";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { ownerDb } from "../../../test/db";
+import { TEST_TERMS } from "../../../test/legal";
 import { signedUp, type TestPerson } from "../../../test/person";
 import { shopWithOwner, stepUp } from "../../../test/shop";
 import { createApp } from "../../app";
@@ -146,12 +147,13 @@ describe("closing a business", () => {
     },
   );
 
-  it("lets the owner of a withdrawn draft start another", async () => {
+  it("lets the owner of a closed unverified business start another", async () => {
     const person = await signedUp(app);
     const details = {
       category: "RETAIL",
       name: "Adwoa Ventures",
-      registration: "INFORMAL",
+      network: "MTN",
+      termsVersion: TEST_TERMS,
     };
     const first = await person.as.post("/businesses", details).expect(201);
     const { businessId } = first.body as { businessId: string };

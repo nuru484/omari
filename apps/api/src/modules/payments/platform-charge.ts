@@ -7,7 +7,7 @@ import {
 import { randomInt } from "node:crypto";
 
 import { writeAudit } from "../../platform/audit";
-import { requireApproved, withActor } from "../../platform/authz";
+import { requireTrading, withActor } from "../../platform/authz";
 import { opsDb, type Tx } from "../../platform/db";
 import { setting } from "../../platform/settings";
 import { addCredits } from "../messaging";
@@ -177,7 +177,7 @@ export const buySmsCredits = (
   input: { id: string; packId: string },
 ): Promise<SmsPurchaseView> =>
   withActor(session, businessId, "sms_credits.buy", async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const now = new Date();
     const again = await tx.platformCharge.findFirst({
       where: { businessId, id: input.id },

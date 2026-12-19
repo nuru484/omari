@@ -10,7 +10,7 @@ import {
 import type { DeviceContext } from "../devices";
 
 import { writeAudit } from "../../platform/audit";
-import { authorize, requireApproved, withActor } from "../../platform/authz";
+import { authorize, requireTrading, withActor } from "../../platform/authz";
 import { type Tx, withTenant } from "../../platform/db";
 import { appendEvent } from "../../platform/outbox";
 import { sellLines } from "../stock";
@@ -202,7 +202,7 @@ export const attachByMember = (
   input: AttachInput,
 ): Promise<void> =>
   withActor(session, businessId, PERMISSION, async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     await attachDetails(
       tx,
       businessId,

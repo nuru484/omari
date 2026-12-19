@@ -5,9 +5,8 @@ import {
   zGhanaCardEntry,
   zId,
   zSubmitApplication,
+  zStartBusiness,
   zTinEntry,
-  zWalletEntry,
-  zWalletVerify,
 } from "@omari/core";
 import express, { type Request, Router } from "express";
 import { z } from "zod";
@@ -22,9 +21,9 @@ import {
   saveDetails,
   saveGhanaCard,
 } from "./save-steps.usecase";
+import { startBusiness } from "./start-business.usecase";
 import { submitApplication } from "./submit-application.usecase";
 import { uploadDocument } from "./upload-document.usecase";
-import { setWallet, verifyWallet } from "./wallet.usecase";
 
 const zBusiness = z.strictObject({ businessId: zId });
 const zDocument = z.strictObject({
@@ -39,6 +38,16 @@ export function verificationRoutes(): Router {
   const router = Router();
   const base = "/businesses/:businessId/onboarding";
   const ONBOARD = access("business.onboard");
+
+  router.post(
+    "/businesses",
+    access("session"),
+    requirePerson,
+    async (req, res) => {
+      const details = zStartBusiness.parse(req.body);
+      res.status(201).json(await startBusiness(personOf(res), details));
+    },
+  );
 
   router.get(base, ONBOARD, requirePerson, async (req, res) => {
     res.json(await getApplication(personOf(res), businessOf(req)));
@@ -77,23 +86,6 @@ export function verificationRoutes(): Router {
       res
         .status(201)
         .json(await uploadDocument(personOf(res), businessId, kind, bytes));
-    },
-  );
-
-  router.put(`${base}/wallet`, ONBOARD, requirePerson, async (req, res) => {
-    const wallet = zWalletEntry.parse(req.body);
-    res
-      .status(202)
-      .json(await setWallet(personOf(res), businessOf(req), wallet));
-  });
-
-  router.post(
-    `${base}/wallet/verify`,
-    ONBOARD,
-    requirePerson,
-    async (req, res) => {
-      const { code } = zWalletVerify.parse(req.body);
-      res.json(await verifyWallet(personOf(res), businessOf(req), code));
     },
   );
 

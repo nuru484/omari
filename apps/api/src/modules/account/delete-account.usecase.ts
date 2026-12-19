@@ -1,8 +1,7 @@
-import { AppError, canBusinessMove } from "@omari/core";
+import { AppError } from "@omari/core";
 
 import { writeAudit } from "../../platform/audit";
 import { appDb } from "../../platform/db";
-import { closeIn } from "../businesses";
 import { revokeAllSessions } from "../identity";
 
 /**
@@ -40,9 +39,11 @@ export function deleteAccount(session: {
       where: { personId, status: { not: "REMOVED" } },
     });
     const owned = memberships.filter((member) => member.role === "OWNER");
+    // A business trades from the day it starts (design 7.2), so its owner
+    // closes it first, whatever Omari has decided about it so far.
     if (
-      owned.some(({ business }) =>
-        ["APPROVED", "SUSPENDED"].includes(business.status),
+      owned.some(
+        ({ business }) => !["CLOSED", "REJECTED"].includes(business.status),
       )
     )
       throw new AppError("OWNS_BUSINESS");
@@ -50,12 +51,8 @@ export function deleteAccount(session: {
     for (const member of memberships) {
       const { businessId } = member;
       await inBusiness(businessId);
-      if (member.role === "OWNER") {
-        // Declined or closed already: the record stays as it ended.
-        if (canBusinessMove(member.business.status, "CLOSED"))
-          await closeIn(tx, session, businessId);
-        continue;
-      }
+      // Declined or closed already: the record stays as it ended.
+      if (member.role === "OWNER") continue;
       await tx.membership.update({
         data: {
           pinSalt: null,

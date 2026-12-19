@@ -19,7 +19,7 @@ import { writeAudit } from "../../platform/audit";
 import {
   type Actor,
   authorize,
-  requireApproved,
+  requireTrading,
   withActor,
 } from "../../platform/authz";
 import { isUniqueViolation, type Tx } from "../../platform/db";
@@ -100,7 +100,7 @@ export async function saveExpenseCategory(
       businessId,
       PERMISSION,
       async (tx, actor) => {
-        requireApproved(actor);
+        requireTrading(actor);
         await withDefaults(tx, businessId);
         const where = { businessId_id: { businessId, id: input.id } };
         const before = await tx.expenseCategory.findUnique({ where });
@@ -147,7 +147,7 @@ export async function archiveExpenseCategory(
       businessId,
       PERMISSION,
       async (tx, actor) => {
-        requireApproved(actor);
+        requireTrading(actor);
         const where = { businessId_id: { businessId, id } };
         const before = await tx.expenseCategory.findUnique({ where });
         if (!before)
@@ -299,7 +299,7 @@ export async function recordExpense(
       businessId,
       PERMISSION,
       async (tx, actor) => {
-        requireApproved(actor);
+        requireTrading(actor);
         await withDefaults(tx, businessId);
         // The same id again is the same expense, for whoever may see it:
         // an id that is another branch's answers as if there were none.
@@ -446,7 +446,7 @@ export const editExpense = (
   input: ExpenseEdit,
 ): Promise<ExpenseView> =>
   withActor(session, businessId, PERMISSION, async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const before = await find(tx, actor, id);
     if (before.deletedAt)
       throw new AppError("CONFLICT", "a deleted expense is not changed");
@@ -488,7 +488,7 @@ export const deleteExpense = (
   reason: string,
 ): Promise<ExpenseView> =>
   withActor(session, businessId, PERMISSION, async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const before = await find(tx, actor, id);
     if (before.deletedAt) return viewOf(tx, businessId, before);
     const now = new Date();
@@ -530,7 +530,7 @@ export async function setExpensePhoto(
   bytes: Buffer,
 ): Promise<ExpenseView> {
   const allowed = (tx: Tx, actor: Actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     return find(tx, actor, id);
   };
   // Before anything is stored: the sender may change this expense.
@@ -567,7 +567,7 @@ export const removeExpensePhoto = (
   id: string,
 ): Promise<ExpenseView> =>
   withActor(session, businessId, PERMISSION, async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const before = await find(tx, actor, id);
     if (before.photoKey === null) return viewOf(tx, businessId, before);
     const row = await tx.expense.update({

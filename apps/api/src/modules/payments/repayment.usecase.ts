@@ -2,7 +2,7 @@ import { AppError, newId, newToken, type RepaymentView } from "@omari/core";
 import { randomInt } from "node:crypto";
 
 import { writeAudit } from "../../platform/audit";
-import { type Actor, requireApproved, withActor } from "../../platform/authz";
+import { type Actor, requireTrading, withActor } from "../../platform/authz";
 import type { Tx } from "../../platform/db";
 import { setting } from "../../platform/settings";
 import { LIVE_ATTEMPT } from "./domain/pay-state";
@@ -98,7 +98,7 @@ export const askRepayment = (
   amount: bigint | undefined,
 ): Promise<RepaymentView> =>
   withActor(session, businessId, "credit.collect", async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const now = new Date();
     // The customer's row is locked: two members asking at once make one link.
     const [customer] = await tx.$queryRaw<{ balance: bigint }[]>`
@@ -220,7 +220,7 @@ export const cancelRepayment = (
   customerId: string,
 ): Promise<RepaymentView> =>
   withActor(session, businessId, "credit.collect", async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     if (await endOpenLink(tx, businessId, customerId))
       await writeAudit(tx, {
         action: "credit.repayment_link_cancelled",

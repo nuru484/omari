@@ -74,6 +74,7 @@ async function application(name = "Adwoa's Provisions") {
         merchantCode: await freeMerchantCode(opsDb),
         name,
         status: "SUBMITTED",
+        verificationDueAt: new Date(),
       },
     }),
     opsDb.branch.create({

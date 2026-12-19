@@ -459,10 +459,13 @@ describe("POST /v1/sync/push", () => {
     expect(await onHand(shop)).toBe(20_000n);
   });
 
-  it("refuses a business that is not approved (INV-15), and holds a suspended one's sales", async () => {
-    const draft = await createDemoShop(opsDb, { businessStatus: "IN_REVIEW" });
+  it("refuses a business whose verification is overdue (INV-15), and holds a suspended one's sales", async () => {
+    const draft = await createDemoShop(opsDb, {
+      businessStatus: "DRAFT",
+      verificationDueAt: new Date(Date.now() - 1000),
+    });
     const res = await push(draft, [saleOp(draft)]).expect(403);
-    expect(res.body.code).toBe("BUSINESS_NOT_APPROVED");
+    expect(res.body.code).toBe("VERIFICATION_DUE");
     const suspended = await createDemoShop(opsDb, {
       businessStatus: "SUSPENDED",
     });

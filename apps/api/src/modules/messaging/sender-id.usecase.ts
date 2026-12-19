@@ -1,7 +1,7 @@
 import { AppError, newId, type SenderIdView } from "@omari/core";
 
 import { writeAudit } from "../../platform/audit";
-import { requireApproved, withActor } from "../../platform/authz";
+import { requireTrading, withActor } from "../../platform/authz";
 import { env } from "../../platform/config";
 import { isUniqueViolation, type Tx } from "../../platform/db";
 
@@ -72,7 +72,7 @@ export async function requestSenderId(
       businessId,
       "campaign.manage",
       async (tx, actor) => {
-        requireApproved(actor);
+        requireTrading(actor);
         if ((await approvedSender(tx, businessId)) === name)
           return read(tx, businessId);
         const waiting = await tx.senderId.count({

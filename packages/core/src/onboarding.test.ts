@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   type ApplicationFacts,
   BUSINESS_STATUSES,
+  businessStanding,
   type BusinessStatus,
   canBusinessMove,
   digitalAddressPlace,
@@ -34,6 +35,10 @@ const LEGAL: [BusinessStatus, BusinessStatus][] = [
   ["SUBMITTED", "CLOSED"],
   ["IN_REVIEW", "CLOSED"],
   ["NEEDS_INFO", "CLOSED"],
+  // A business trades before it is verified, so Omari can stop one early.
+  ["DRAFT", "REJECTED"],
+  ["SUBMITTED", "REJECTED"],
+  ["NEEDS_INFO", "REJECTED"],
 ];
 const isLegal = (from: BusinessStatus, to: BusinessStatus) =>
   LEGAL.some(([a, b]) => a === from && b === to);
@@ -58,8 +63,37 @@ describe("business status moves", () => {
 
   it("covers every pair of statuses", () => {
     expect(PAIRS).toHaveLength(64);
-    expect(LEGAL).toHaveLength(13);
+    expect(LEGAL).toHaveLength(16);
   });
+});
+
+describe("businessStanding", () => {
+  const due = new Date("2026-12-22T10:00:00Z");
+  const before = new Date("2026-12-22T09:59:59Z");
+  const after = new Date("2026-12-22T10:00:00Z");
+
+  it("lets a new business trade until its verification falls due", () => {
+    expect(businessStanding("DRAFT", due, before)).toBe("OPEN");
+    expect(businessStanding("DRAFT", due.toISOString(), before)).toBe("OPEN");
+  });
+
+  it("stops a business that sent nothing by the due day", () => {
+    expect(businessStanding("DRAFT", due, after)).toBe("VERIFY");
+  });
+
+  it.each(["SUBMITTED", "IN_REVIEW", "NEEDS_INFO", "APPROVED"] as const)(
+    "keeps a %s business trading whatever the day",
+    (status) => {
+      expect(businessStanding(status, due, after)).toBe("OPEN");
+    },
+  );
+
+  it.each(["REJECTED", "SUSPENDED", "CLOSED"] as const)(
+    "stops a %s business",
+    (status) => {
+      expect(businessStanding(status, due, before)).toBe(status);
+    },
+  );
 });
 
 describe("missingSteps", () => {
@@ -74,7 +108,6 @@ describe("missingSteps", () => {
     ghanaCard: true,
     registration: "INFORMAL",
     tin: false,
-    walletVerified: true,
   };
 
   it("finds nothing missing in a complete informal application", () => {
@@ -89,7 +122,6 @@ describe("missingSteps", () => {
         ghanaCard: false,
         registration: "INFORMAL",
         tin: false,
-        walletVerified: false,
       }),
     ).toEqual(ONBOARDING_STEPS.filter((step) => step !== "DETAILS"));
   });
@@ -113,7 +145,6 @@ describe("missingSteps", () => {
       { documents: ["GHANA_CARD_FRONT", "GHANA_CARD_BACK", "SELFIE"] },
       "DOCUMENTS",
     ],
-    ["an unconfirmed wallet", { walletVerified: false }, "WALLET"],
   ] as const)("is missing a step with %s", (_what, change, step) => {
     expect(missingSteps({ ...complete, ...change })).toEqual([step]);
   });

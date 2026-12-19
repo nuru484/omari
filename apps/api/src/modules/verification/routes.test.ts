@@ -13,14 +13,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { ownerDb } from "../../../test/db";
 import { TEST_TERMS } from "../../../test/legal";
-import {
-  caller,
-  lastCode,
-  newPhone,
-  signedUp,
-  type TestPerson,
-  wrongCode,
-} from "../../../test/person";
+import { caller, signedUp, type TestPerson } from "../../../test/person";
 import { createApp } from "../../app";
 import { freeMerchantCode } from "../../dev/demo-shop";
 import { appDb, opsDb } from "../../platform/db";
@@ -53,6 +46,13 @@ const DETAILS = {
   name: "Adwoa's Provisions",
   registration: "INFORMAL",
 } as const;
+/** What starting a business asks: the whole of signing up after the code. */
+const START = {
+  category: "RETAIL",
+  name: "Adwoa's Provisions",
+  network: "MTN",
+  termsVersion: TEST_TERMS,
+} as const;
 const BRANCH = { location: "Makola Market, shed 14", name: "Main shop" };
 const MAKOLA = { latitude: 5.547912, longitude: -0.206399 };
 
@@ -67,31 +67,21 @@ interface Applicant extends TestPerson {
   path: string;
 }
 
-/** A person with a draft business. */
-async function applicant(details: object = DETAILS): Promise<Applicant> {
+/** A person with a business just started, its verification details not yet sent. */
+async function applicant(
+  details: { registration: string } = DETAILS,
+): Promise<Applicant> {
   const person = await signedUp(app);
-  const created = await person.as.post("/businesses", details).expect(201);
+  const created = await person.as.post("/businesses", START).expect(201);
   const { businessId } = created.body as { businessId: string };
-  return {
-    ...person,
-    businessId,
-    path: `/businesses/${businessId}/onboarding`,
-  };
+  const path = `/businesses/${businessId}/onboarding`;
+  if (details.registration !== DETAILS.registration)
+    await person.as.put(`${path}/details`, details).expect(200);
+  return { ...person, businessId, path };
 }
 
 const view = async (who: Applicant) =>
   (await who.as.get(who.path).expect(200)).body as OnboardingView;
-
-/** Confirms a wallet through the code texted to it. */
-async function confirmWallet(who: Applicant, msisdn = newPhone()) {
-  await who.as
-    .put(`${who.path}/wallet`, { msisdn, network: "MTN" })
-    .expect(202);
-  await who.as
-    .post(`${who.path}/wallet/verify`, { code: lastCode(msisdn) })
-    .expect(200);
-  return msisdn;
-}
 
 /** Finishes every step of an informal trader's application. */
 async function complete(who: Applicant) {
@@ -104,7 +94,6 @@ async function complete(who: Applicant) {
     "TRADING_PLACE",
   ])
     await who.as.upload(`${who.path}/documents/${kind}`, jpeg()).expect(201);
-  await confirmWallet(who);
 }
 
 const submit = (who: Applicant) =>
@@ -122,14 +111,19 @@ const statusOf = async (businessId: string) =>
   (await opsDb.business.findUniqueOrThrow({ where: { id: businessId } }))
     .status;
 
+/** The business's own trail; its wallet starting at sign-up is told apart. */
 const audits = (businessId: string) =>
   opsDb.auditEvent.findMany({
     orderBy: { occurredAt: "asc" },
-    where: { businessId },
+    where: {
+      action: { not: { startsWith: "settlement_account." } },
+      businessId,
+    },
   });
 
 describe("POST /v1/businesses", () => {
-  it("starts a draft with the person as owner, a merchant code, a case and settings", async () => {
+  it("starts a business ready to trade: its owner, a branch, the sign-up number as its wallet, and three days to send its details", async () => {
+    const before = Date.now();
     const who = await applicant();
 
     const business = await opsDb.business.findUniqueOrThrow({
@@ -142,13 +136,35 @@ describe("POST /v1/businesses", () => {
       { personId: who.personId, role: "OWNER" },
     ]);
     expect(business.settings?.offlineWindowDays).toBe(7);
-    expect(business.verificationCase?.submissions).toBe(0);
+    expect(business.verificationCase).toMatchObject({
+      submissions: 0,
+      termsVersion: TEST_TERMS,
+      walletMsisdn: who.phone,
+      walletNetwork: "MTN",
+    });
+    expect(business.verificationCase?.walletVerifiedAt).not.toBeNull();
+    const due = business.verificationDueAt.getTime();
+    expect(due).toBeGreaterThanOrEqual(before + 3 * 86_400_000);
+    expect(due).toBeLessThanOrEqual(Date.now() + 3 * 86_400_000);
+    expect(
+      await opsDb.branch.findMany({
+        select: { location: true, name: true },
+        where: { businessId: who.businessId },
+      }),
+    ).toEqual([{ location: null, name: "Main branch" }]);
+    // Paid to the number the owner signed up with, from the first day.
+    expect(
+      await opsDb.settlementAccount.findMany({
+        select: { msisdn: true, network: true, status: true },
+        where: { businessId: who.businessId },
+      }),
+    ).toEqual([{ msisdn: who.phone, network: "MTN", status: "ACTIVE" }]);
     expect(await audits(who.businessId)).toMatchObject([
       {
         action: "business.created",
         actorId: who.personId,
         actorType: "PERSON",
-        after: DETAILS,
+        after: START,
       },
     ]);
     const mine = await who.as.get("/me/businesses").expect(200);
@@ -160,7 +176,9 @@ describe("POST /v1/businesses", () => {
           membershipId: business.memberships[0]?.id,
           name: DETAILS.name,
           role: "OWNER",
+          standing: "OPEN",
           status: "DRAFT",
+          verificationDueAt: business.verificationDueAt.toISOString(),
         },
       ],
     });
@@ -170,28 +188,30 @@ describe("POST /v1/businesses", () => {
     const person = await signedUp(app);
 
     const answers = await Promise.all([
-      person.as.post("/businesses", DETAILS),
-      person.as.post("/businesses", DETAILS),
+      person.as.post("/businesses", START),
+      person.as.post("/businesses", START),
     ]);
 
     expect(answers.map((answer) => answer.status).sort()).toEqual([201, 409]);
-    await person.as.post("/businesses", DETAILS).expect(409);
+    await person.as.post("/businesses", START).expect(409);
     expect(
       await opsDb.membership.count({ where: { personId: person.personId } }),
     ).toBe(1);
   });
 
   it.each([
-    ["no name", { ...DETAILS, name: " " }],
-    ["a category that does not exist", { ...DETAILS, category: "BANK" }],
-    ["a status of its own choosing", { ...DETAILS, status: "APPROVED" }],
+    ["no name", { ...START, name: " " }],
+    ["a category that does not exist", { ...START, category: "BANK" }],
+    ["a network that does not exist", { ...START, network: "VODAFONE" }],
+    ["no terms accepted", { ...START, termsVersion: undefined }],
+    ["a status of its own choosing", { ...START, status: "APPROVED" }],
   ])("refuses %s", async (_what, body) => {
     const person = await signedUp(app);
     await person.as.post("/businesses", body).expect(400);
   });
 
   it("refuses someone who is not signed in", async () => {
-    await caller(app).post("/businesses", DETAILS).expect(401);
+    await caller(app).post("/businesses", START).expect(401);
     await caller(app).get("/me/businesses").expect(401);
   });
 
@@ -214,7 +234,12 @@ describe("an application's steps", () => {
     const who = await applicant();
 
     expect(await view(who)).toEqual({
-      branch: null,
+      branch: {
+        digitalAddress: null,
+        location: null,
+        name: "Main branch",
+        point: null,
+      },
       business: {
         ...DETAILS,
         id: who.businessId,
@@ -222,19 +247,12 @@ describe("an application's steps", () => {
         tin: null,
       },
       documents: [],
-      editable: [
-        "DETAILS",
-        "BRANCH",
-        "GHANA_CARD",
-        "SELFIE",
-        "DOCUMENTS",
-        "WALLET",
-      ],
+      editable: ["DETAILS", "BRANCH", "GHANA_CARD", "SELFIE", "DOCUMENTS"],
       ghanaCard: null,
-      missing: ["BRANCH", "GHANA_CARD", "SELFIE", "DOCUMENTS", "WALLET"],
+      missing: ["BRANCH", "GHANA_CARD", "SELFIE", "DOCUMENTS"],
       reviewNote: null,
       submittedAt: null,
-      wallet: null,
+      wallet: { msisdn: who.phone, network: "MTN", verified: true },
     });
   });
 
@@ -338,8 +356,6 @@ describe("an application's steps", () => {
     ["branch", "put", { name: "Main shop" }],
     ["ghana-card", "put", { number: "GHA-12345-0" }],
     ["tin", "put", { tin: "12345" }],
-    ["wallet", "put", { msisdn: "0244123456", network: "VODAFONE" }],
-    ["wallet/verify", "post", { code: "12345" }],
     ["submit", "post", {}],
   ] as const)("refuses a malformed %s", async (step, method, body) => {
     const who = await applicant();
@@ -474,89 +490,6 @@ describe("PUT /v1/businesses/:id/onboarding/documents/:kind", () => {
   });
 });
 
-describe("the payout wallet", () => {
-  it("texts a code to the wallet's number, and confirms the wallet when it comes back", async () => {
-    const who = await applicant();
-    const msisdn = newPhone();
-
-    await who.as
-      .put(`${who.path}/wallet`, { msisdn, network: "TELECEL" })
-      .expect(202);
-
-    expect((await view(who)).wallet).toEqual({
-      msisdn,
-      network: "TELECEL",
-      verified: false,
-    });
-    const code = lastCode(msisdn);
-    const refused = await who.as
-      .post(`${who.path}/wallet/verify`, { code: wrongCode(code) })
-      .expect(422);
-    expect((refused.body as { code: string }).code).toBe("OTP_INVALID");
-    // The wrong try was kept, though the request failed.
-    const challenge = await appDb.otpChallenge.findFirstOrThrow({
-      where: { phone: msisdn, purpose: "WALLET" },
-    });
-    expect(challenge.attempts).toBe(1);
-
-    const confirmed = await who.as
-      .post(`${who.path}/wallet/verify`, { code })
-      .expect(200);
-
-    const body = confirmed.body as OnboardingView;
-    expect(body.wallet?.verified).toBe(true);
-    expect(body.missing).not.toContain("WALLET");
-    expect(
-      await opsDb.verificationCheck.findMany({
-        orderBy: { kind: "desc" },
-        select: { kind: true, passed: true },
-        where: { businessId: who.businessId },
-      }),
-      // The code came back, and the network said whose wallet it is.
-    ).toEqual([
-      { kind: "WALLET_OTP", passed: true },
-      { kind: "WALLET_NAME", passed: true },
-    ]);
-  });
-
-  it("does not accept the owner's sign-up code for the wallet", async () => {
-    const who = await applicant();
-    await who.as
-      .put(`${who.path}/wallet`, { msisdn: who.phone, network: "MTN" })
-      .expect(202);
-    const walletCode = lastCode(who.phone);
-    const signUpCode = await appDb.otpChallenge.count({
-      where: { phone: who.phone, purpose: "SIGN_UP" },
-    });
-    expect(signUpCode).toBe(1);
-
-    // Only the code sent for the wallet confirms it.
-    await who.as
-      .post(`${who.path}/wallet/verify`, { code: walletCode })
-      .expect(200);
-  });
-
-  it("makes a changed wallet prove itself again", async () => {
-    const who = await applicant();
-    await confirmWallet(who);
-
-    await who.as
-      .put(`${who.path}/wallet`, { msisdn: newPhone(), network: "AT" })
-      .expect(202);
-
-    const now = await view(who);
-    expect(now.wallet?.verified).toBe(false);
-    expect(now.missing).toContain("WALLET");
-  });
-
-  it("has nothing to confirm before a wallet is named", async () => {
-    const who = await applicant();
-    await who.as
-      .post(`${who.path}/wallet/verify`, { code: "123456" })
-      .expect(422);
-  });
-});
-
 describe("POST /v1/businesses/:id/onboarding/submit", () => {
   it("refuses an unfinished application and names the steps missing", async () => {
     const who = await applicant();
@@ -566,7 +499,7 @@ describe("POST /v1/businesses/:id/onboarding/submit", () => {
 
     expect(refused.body).toMatchObject({
       code: "APPLICATION_INCOMPLETE",
-      details: { missing: ["GHANA_CARD", "SELFIE", "DOCUMENTS", "WALLET"] },
+      details: { missing: ["GHANA_CARD", "SELFIE", "DOCUMENTS"] },
     });
     expect(await statusOf(who.businessId)).toBe("DRAFT");
   });
@@ -604,7 +537,7 @@ describe("POST /v1/businesses/:id/onboarding/submit", () => {
     expect(
       await opsDb.outboxEvent.findMany({
         select: { payload: true, type: true },
-        where: { businessId: who.businessId },
+        where: { businessId: who.businessId, type: "business.submitted" },
       }),
     ).toEqual([
       {
@@ -640,17 +573,13 @@ describe("POST /v1/businesses/:id/onboarding/submit", () => {
     await locked(who.as.put(`${who.path}/ghana-card`, { number: CARD }));
     await locked(who.as.put(`${who.path}/tin`, { tin: "C0003168921" }));
     await locked(who.as.upload(`${who.path}/documents/SELFIE`, jpeg()));
-    await locked(
-      who.as.put(`${who.path}/wallet`, { msisdn: newPhone(), network: "MTN" }),
-    );
-    await locked(who.as.post(`${who.path}/wallet/verify`, { code: "123456" }));
     await locked(submit(who));
   });
 
   it("flags for the reviewer an owner who already owns a business, without refusing", async () => {
     const first = await submitted();
     const created = await first.as
-      .post("/businesses", { ...DETAILS, name: "Adwoa's Second Shop" })
+      .post("/businesses", { ...START, name: "Adwoa's Second Shop" })
       .expect(201);
     const { businessId } = created.body as { businessId: string };
     const second: Applicant = {
@@ -687,12 +616,12 @@ describe("the reviewer's decisions", () => {
       select: { type: true },
       where: { businessId: who.businessId },
     });
-    // Approved, the wallet it applied with starts taking payouts at once.
+    // The wallet has taken payouts since the business signed up.
     expect(events.map((event) => event.type)).toEqual([
+      "settlement_account.activated",
       "business.submitted",
       "business.in_review",
       "business.approved",
-      "settlement_account.activated",
     ]);
     expect(
       await opsDb.settlementAccount.findMany({
@@ -779,16 +708,38 @@ describe("the reviewer's decisions", () => {
       approveApplication(REVIEWER, sent.businessId),
     ).rejects.toMatchObject({ code: "CONFLICT" });
     await expect(
-      rejectApplication(REVIEWER, sent.businessId, "No reason"),
+      approveApplication(REVIEWER, draft.businessId),
     ).rejects.toMatchObject({ code: "CONFLICT" });
 
     expect(await statusOf(draft.businessId)).toBe("DRAFT");
     expect(await statusOf(sent.businessId)).toBe("SUBMITTED");
     expect(
       await opsDb.outboxEvent.count({
-        where: { businessId: draft.businessId },
+        where: {
+          businessId: draft.businessId,
+          type: { startsWith: "business." },
+        },
       }),
     ).toBe(0);
+  });
+
+  it("lets Omari stop a business that trades unverified, at any point before a decision", async () => {
+    const draft = await applicant();
+    const sent = await submitted();
+
+    await rejectApplication(REVIEWER, draft.businessId, "Not a real shop.");
+    await rejectApplication(REVIEWER, sent.businessId, "Not a real shop.");
+
+    expect(await statusOf(draft.businessId)).toBe("REJECTED");
+    expect(await statusOf(sent.businessId)).toBe("REJECTED");
+    const mine = await draft.as.get("/me/businesses").expect(200);
+    expect(mine.body).toMatchObject({ businesses: [{ standing: "REJECTED" }] });
+    // Starting again, they send their details before they sell.
+    await draft.as.post("/businesses", START).expect(201);
+    const again = await draft.as.get("/me/businesses").expect(200);
+    expect(again.body).toMatchObject({
+      businesses: [{ standing: "VERIFY" }, { standing: "REJECTED" }],
+    });
   });
 
   it("needs a message and a step to ask for more, and a reason to decline", async () => {
@@ -845,6 +796,7 @@ describe("INVARIANT: the database allows only the status moves of design 4.6", (
         merchantCode: await freeMerchantCode(opsDb),
         name: "Guard",
         status: from,
+        verificationDueAt: new Date(),
       },
     });
 
@@ -871,19 +823,13 @@ describe("INVARIANT: one business cannot reach another's application", () => {
     await stranger.as.put(`${path}/tin`, { tin: "C0003168921" }).expect(404);
     await stranger.as.upload(`${path}/documents/SELFIE`, jpeg()).expect(404);
     await stranger.as
-      .put(`${path}/wallet`, { msisdn: newPhone(), network: "MTN" })
-      .expect(404);
-    await stranger.as
-      .post(`${path}/wallet/verify`, { code: "123456" })
-      .expect(404);
-    await stranger.as
       .post(`${path}/submit`, { termsVersion: TEST_TERMS })
       .expect(404);
 
     expect(await view(owner)).toMatchObject({
       business: { name: DETAILS.name },
       documents: [],
-      wallet: null,
+      wallet: { msisdn: owner.phone },
     });
     expect(
       await opsDb.verificationDocument.count({

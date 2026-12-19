@@ -8,7 +8,7 @@ import {
 } from "@omari/core";
 
 import { writeAudit } from "../../platform/audit";
-import { authorize, requireApproved, withActor } from "../../platform/authz";
+import { authorize, requireTrading, withActor } from "../../platform/authz";
 import { appendEvent } from "../../platform/outbox";
 import { readProduct } from "./products.usecase";
 
@@ -29,7 +29,7 @@ export const setBranchPrice = (
   price: bigint | null,
 ): Promise<ProductView> =>
   withActor(session, businessId, "price.manage", async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const { branchId, unitId } = place;
     authorize(actor, "price.manage", { branchId, businessId });
     const [unit, branch] = [

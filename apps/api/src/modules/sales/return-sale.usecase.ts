@@ -25,7 +25,7 @@ import { Prisma } from "../../../generated/prisma/client";
 import type { DeviceContext } from "../devices";
 
 import { writeAudit } from "../../platform/audit";
-import { authorize, requireApproved, withActor } from "../../platform/authz";
+import { authorize, requireTrading, withActor } from "../../platform/authz";
 import { type Tx, withTenant } from "../../platform/db";
 import { appendEvent } from "../../platform/outbox";
 import { moveStock } from "../stock";
@@ -556,7 +556,7 @@ export const returnByMember = (
   input: ReturnInput,
 ): Promise<ReturnView> =>
   withActor(session, businessId, PERMISSION, (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     return returnSale(
       tx,
       businessId,

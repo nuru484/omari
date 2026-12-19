@@ -2,6 +2,7 @@ import type { RequestHandler, Response } from "express";
 
 import { AppError } from "@omari/core";
 
+import { refuseUnlessTrading } from "../../platform/authz";
 import { countSessionRequest } from "../../platform/rate-limit";
 import { fromBearer } from "../identity";
 import { deviceByInstallation } from "./infra/device-lookup";
@@ -18,8 +19,8 @@ export interface DeviceContext {
 }
 
 /**
- * Admits a phone that is registered and active for an approved business
- * (INV-15), with an active member of that business signed in on it, and
+ * Admits a phone that is registered and active for a business that may
+ * trade (INV-15), with an active member of that business signed in on it, and
  * refuses everything else before any use case runs. A phone is known by its
  * install: whichever member signs in on it acts through it.
  */
@@ -37,12 +38,7 @@ export const requireDevice: RequestHandler = async (req, res, next) => {
   if (device.status !== "ACTIVE") throw new AppError("DEVICE_PENDING");
   if (device.member?.status !== "ACTIVE")
     throw new AppError("FORBIDDEN", "not an active member of the business");
-  if (device.businessStatus !== "APPROVED")
-    throw new AppError(
-      device.businessStatus === "SUSPENDED"
-        ? "BUSINESS_SUSPENDED"
-        : "BUSINESS_NOT_APPROVED",
-    );
+  refuseUnlessTrading(device.businessStanding);
   const context: DeviceContext = {
     branchId: device.branchId,
     businessId: device.businessId,
@@ -80,15 +76,18 @@ export const admitPush: RequestHandler = async (req, res, next) => {
   // operation is always somebody's.
   if (!device.member)
     throw new AppError("FORBIDDEN", "not a member of the business");
+  // A business stopped for want of verification details keeps what its
+  // phones hold: they send it again once the details are in, and nothing
+  // sold before the day is left for a manager to wave through.
   if (
-    device.businessStatus !== "APPROVED" &&
-    device.businessStatus !== "SUSPENDED"
+    device.businessStanding !== "OPEN" &&
+    device.businessStanding !== "SUSPENDED"
   )
-    throw new AppError("BUSINESS_NOT_APPROVED");
+    refuseUnlessTrading(device.businessStanding);
   const hold: HoldReason | null =
     device.status === "REVOKED"
       ? "DEVICE_REVOKED"
-      : device.businessStatus === "SUSPENDED"
+      : device.businessStanding === "SUSPENDED"
         ? "BUSINESS_SUSPENDED"
         : device.member.status !== "ACTIVE"
           ? "FORBIDDEN"

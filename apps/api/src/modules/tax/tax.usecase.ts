@@ -10,7 +10,7 @@ import {
 } from "@omari/core";
 
 import { writeAudit } from "../../platform/audit";
-import { type Actor, requireApproved, withActor } from "../../platform/authz";
+import { type Actor, requireTrading, withActor } from "../../platform/authz";
 import { isUniqueViolation, type Tx } from "../../platform/db";
 import { appendEvent } from "../../platform/outbox";
 
@@ -135,7 +135,7 @@ export const saveTaxSettings = (
   input: TaxSettingsInput,
 ): Promise<TaxSettingsView> =>
   withActor(session, businessId, PERMISSION, async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const before = await read(tx, businessId);
     if (input.enabled) await withDefaults(tx, actor);
     const data = {
@@ -176,7 +176,7 @@ export const addTaxRule = (
   input: TaxRuleInput,
 ): Promise<void> =>
   withActor(session, businessId, PERMISSION, async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     if ((await tx.taxRule.count({ where: { businessId, id: input.id } })) > 0)
       return;
     const category = await tx.taxCategory.count({
@@ -221,7 +221,7 @@ export const endTaxRule = (
   effectiveTo: null | string,
 ): Promise<void> =>
   withActor(session, businessId, PERMISSION, async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const where = { businessId_id: { businessId, id } };
     const rule = await tx.taxRule.findUnique({ where });
     if (!rule) throw new AppError("NOT_FOUND", "no such tax rule");
@@ -262,7 +262,7 @@ export const removeTaxRule = (
   id: string,
 ): Promise<void> =>
   withActor(session, businessId, PERMISSION, async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const where = { businessId_id: { businessId, id } };
     const rule = await tx.taxRule.findUnique({ where });
     if (!rule) throw new AppError("NOT_FOUND", "no such tax rule");
@@ -292,7 +292,7 @@ export async function saveTaxCategory(
 ): Promise<void> {
   try {
     await withActor(session, businessId, PERMISSION, async (tx, actor) => {
-      requireApproved(actor);
+      requireTrading(actor);
       const where = { businessId_id: { businessId, id: input.id } };
       const before = await tx.taxCategory.findUnique({ where });
       if (!before && !adding)
@@ -343,7 +343,7 @@ export const setProductTax = (
   categoryId: null | string,
 ): Promise<void> =>
   withActor(session, businessId, PERMISSION, async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const where = { businessId_id: { businessId, id: productId } };
     const product = await tx.product.findUnique({
       select: { taxCategoryId: true },

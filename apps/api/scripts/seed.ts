@@ -4,7 +4,7 @@ import { opsDb } from "../src/platform/db";
 
 /*
  * Local only. Puts one demo product with opening stock into each open
- * branch of the business approved most recently, so its phones have
+ * branch of the business started most recently, so its phones have
  * something to sell before the catalogue screens exist (build plan 2.1).
  * Safe to run again: a branch that already has the product is left alone.
  */
@@ -23,7 +23,8 @@ const business = await opsDb.business.findFirst({
     id: true,
     name: true,
   },
-  where: { status: "APPROVED" },
+  // Every business that may trade, verified or not (design 7.2).
+  where: { status: { notIn: ["CLOSED", "REJECTED"] } },
 });
 
 if (!business) {

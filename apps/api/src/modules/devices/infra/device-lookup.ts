@@ -1,5 +1,6 @@
+import { type BusinessStanding, businessStanding } from "@omari/core";
+
 import type {
-  BusinessStatus,
   DeviceStatus,
   MembershipStatus,
 } from "../../../../generated/prisma/client";
@@ -8,7 +9,8 @@ import { opsDb } from "../../../platform/db";
 export interface DeviceRecord {
   branchId: string;
   businessId: string;
-  businessStatus: BusinessStatus;
+  /** Whether the business may trade now, and if not, why (design 7.2). */
+  businessStanding: BusinessStanding;
   code: string;
   deviceId: string;
   /** The signed-in person's membership in the phone's business, if any. */
@@ -46,6 +48,7 @@ export async function deviceByInstallation(
                 where: { personId },
               },
               status: true,
+              verificationDueAt: true,
             },
           },
         },
@@ -66,7 +69,10 @@ export async function deviceByInstallation(
   return {
     branchId: device.branchId,
     businessId: device.businessId,
-    businessStatus: device.branch.business.status,
+    businessStanding: businessStanding(
+      device.branch.business.status,
+      device.branch.business.verificationDueAt,
+    ),
     code: device.code,
     deviceId: device.id,
     member: device.branch.business.memberships[0] ?? null,

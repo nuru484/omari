@@ -9,7 +9,7 @@ import { writeAudit } from "../../platform/audit";
 import {
   type Actor,
   authorize,
-  requireApproved,
+  requireTrading,
   withActor,
 } from "../../platform/authz";
 import { isUniqueViolation, type Tx } from "../../platform/db";
@@ -113,7 +113,7 @@ export async function registerDevice(
       businessId,
       "device.register",
       async (tx, actor) => {
-        requireApproved(actor);
+        requireTrading(actor);
         authorize(actor, "device.register", {
           branchId: input.branchId,
           businessId,
@@ -226,7 +226,7 @@ export const approveDevice = (
   deviceId: string,
 ): Promise<DeviceView> =>
   withActor(session, businessId, "device.manage", async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const device = await managed(tx, actor, deviceId);
     await requireRoom(tx, businessId, "phone");
     const moved = await setStatus(tx, actor, deviceId, ["PENDING"], "ACTIVE");

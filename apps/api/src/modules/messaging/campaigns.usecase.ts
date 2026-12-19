@@ -20,7 +20,7 @@ import {
 
 import { Prisma } from "../../../generated/prisma/client";
 import { writeAudit } from "../../platform/audit";
-import { requireApproved, withActor } from "../../platform/authz";
+import { requireTrading, withActor } from "../../platform/authz";
 import { env } from "../../platform/config";
 import {
   isUniqueViolation,
@@ -214,7 +214,7 @@ export async function startCampaign(
       businessId,
       "campaign.manage",
       async (tx, actor) => {
-        requireApproved(actor);
+        requireTrading(actor);
         const { id } = input;
         if ((await tx.campaign.count({ where: { businessId, id } })) > 0)
           return view(tx, businessId, id);
@@ -704,7 +704,7 @@ export const changeCampaign = (
       });
     } else if (action === "resume") {
       if (status !== "PAUSED") throw refuse();
-      requireApproved(actor);
+      requireTrading(actor);
       await tx.campaign.update({
         data: {
           pausedFor: null,

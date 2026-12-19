@@ -67,7 +67,6 @@ export async function readApplication(
       ghanaCard: record.ghanaCardEnc !== null,
       registration: business.registration,
       tin: business.tin !== null,
-      walletVerified: wallet?.verified === true,
     }),
     reviewNote: record.reviewNote,
     submittedAt: record.submittedAt?.toISOString() ?? null,

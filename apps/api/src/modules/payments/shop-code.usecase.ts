@@ -1,5 +1,6 @@
 import {
   AppError,
+  businessStanding,
   newId,
   newToken,
   type PayCodeView,
@@ -12,7 +13,7 @@ import { randomInt } from "node:crypto";
 import type { DeviceContext } from "../devices";
 
 import { writeAudit } from "../../platform/audit";
-import { authorize, requireApproved, withActor } from "../../platform/authz";
+import { authorize, requireTrading, withActor } from "../../platform/authz";
 import { opsDb, type Tx, withTenant } from "../../platform/db";
 import { currentContext } from "../../platform/logging";
 import { setting } from "../../platform/settings";
@@ -142,7 +143,7 @@ export const rotatePayCode = (
   withActor(session, businessId, "branch.manage", async (tx, actor) => {
     // Role and branch, then a business in good standing, before anything changes.
     authorize(actor, "branch.manage", { branchId, businessId });
-    requireApproved(actor);
+    requireTrading(actor);
     const old = await tx.staticPayCode.updateMany({
       data: { rotatedAt: new Date(), status: "ROTATED" },
       where: { branchId, businessId, status: "ACTIVE" },
@@ -237,7 +238,10 @@ export async function openCustomerSale(
   return withTenant(businessId, async (tx) => {
     // INV-15: only an approved business, at an open branch, takes a payment.
     const branch = await tx.branch.findFirst({
-      select: { business: { select: { status: true } }, status: true },
+      select: {
+        business: { select: { status: true, verificationDueAt: true } },
+        status: true,
+      },
       where: { businessId, id: branchId },
     });
     const wallet = await tx.settlementAccount.count({
@@ -245,7 +249,10 @@ export async function openCustomerSale(
     });
     if (
       branch?.status !== "OPEN" ||
-      branch.business.status !== "APPROVED" ||
+      businessStanding(
+        branch.business.status,
+        branch.business.verificationDueAt,
+      ) !== "OPEN" ||
       wallet === 0
     )
       throw new AppError("NO_ACTIVE_SETTLEMENT_ACCOUNT", `shop ${businessId}`);

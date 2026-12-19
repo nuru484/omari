@@ -287,14 +287,19 @@ export async function refreshMemberships(): Promise<void> {
   }
 }
 
-/** Reads the application of the business the person is applying with, if there is one. */
+/**
+ * Reads the verification details of the business the person owns, if there
+ * is one. Only an owner has any, and nobody else is shown the way to them.
+ */
 export async function refreshApplication(): Promise<void> {
-  const { businessId, place } = placeFor(state.memberships ?? []);
-  if (place !== "APPLY" || businessId === null) {
+  const list = state.memberships ?? [];
+  const { businessId } = placeFor(list);
+  const mine = list.find((m) => m.businessId === businessId);
+  if (mine?.role !== "OWNER") {
     set({ application: null });
     return;
   }
-  setApplication(await onboarding.view(businessId));
+  setApplication(await onboarding.view(mine.businessId));
 }
 
 /**

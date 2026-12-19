@@ -8,7 +8,7 @@ import {
 } from "@omari/core";
 
 import { writeAudit } from "../../platform/audit";
-import { type Actor, requireApproved, withActor } from "../../platform/authz";
+import { type Actor, requireTrading, withActor } from "../../platform/authz";
 import type { Tx } from "../../platform/db";
 
 export interface Session {
@@ -174,7 +174,7 @@ export const updateStaff = (
   },
 ): Promise<StaffView> =>
   withActor(session, businessId, "staff.manage", async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const before = await readMember(tx, businessId, membershipId);
     requireManageable(actor, before);
     if (!canManageRole(actor.role, change.role))
@@ -239,7 +239,7 @@ export const setStanding = (
   status: MembershipStatus,
 ): Promise<void> =>
   withActor(session, businessId, "staff.manage", async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const before = await readMember(tx, businessId, membershipId);
     requireManageable(actor, before);
     if (before.status === status) return;

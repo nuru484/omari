@@ -23,7 +23,7 @@ This also installs the git hooks: lint-staged on commit, the message rules on th
 ```bash
 cp apps/api/.env.example apps/api/.env   # the local passwords in it are fine as they are
 npm run db:setup -w @omari/api           # once: roles, the omari and omari_test databases, migrations
-npm run seed -w @omari/api               # after a business is approved: puts a demo product with stock in each of its branches
+npm run seed -w @omari/api               # once a business exists: puts a demo product with stock in each of its branches
 npm run api                              # API on :4000: /health, /ready
 npm run worker                           # outbox relay and scheduled jobs
 ```
@@ -40,17 +40,17 @@ npm run operator -w @omari/api -- ama@example.com "Ama Owusu"   # prints the lin
 
 At their first sign-in the console shows a secret to add to an authenticator app (Google Authenticator, Authy, 1Password), then eight recovery codes, once. Set `CONSOLE_URL` when the console is not at `http://localhost:3000/console`. Operators made in the console get the same kind of link, shown once to whoever made them, to pass on by hand until the platform sends mail.
 
-An application can only be sent once terms are published, because it accepts them by version. The real texts are published in the console under Legal; on a development machine this publishes a marked placeholder for the terms and the privacy notice when there is none:
+A business can only be started once terms are published, because starting it accepts them by version. The real texts are published in the console under Legal; on a development machine this publishes a marked placeholder for the terms and the privacy notice when there is none:
 
 ```bash
 npm run legal -w @omari/api
 ```
 
-An application sent from the app is decided in the console's verification queue. The terminal still works for a quick local walk; each command acts on the application sent most recently:
+A business trades from sign-up and has three days to send its verification details (design 7.2). Details sent from the app are decided in the console's verification queue. The terminal still works for a quick local walk; each command acts on the details sent most recently:
 
 ```bash
 npm run review -w @omari/api -- approve
-npm run review -w @omari/api -- more SELFIE,WALLET "The selfie is too dark. Take it again in daylight."
+npm run review -w @omari/api -- more SELFIE,GHANA_CARD "The selfie is too dark. Take it again in daylight."
 npm run review -w @omari/api -- reject "The Ghana Card does not match the selfie."
 ```
 
@@ -60,7 +60,7 @@ The API counts some limits in Redis: what one address may send to the routes tha
 
 `db:setup` connects with the default `psql` login, which must be a superuser on the local cluster. It is safe to run again.
 
-A business is paid out to a wallet (its settlement account). An approved business starts on the wallet it applied with, and its payee is made at the provider straight away; a wallet change waits for an operator (Wallet changes in the console) and then for the cooling period, after which the worker starts it. Without `npm run worker` running, an approved change never starts. The cooling period is the platform setting `wallet.cooling_hours` (24), under Settings in the console.
+A business is paid out to a wallet (its settlement account). A new business starts on the number its owner signed up with, and its payee is made at the provider straight away; a wallet change waits for an operator (Wallet changes in the console) and then for the cooling period, after which the worker starts it. Without `npm run worker` running, an approved change never starts. The cooling period is the platform setting `wallet.cooling_hours` (24), under Settings in the console.
 
 The database roles: `omari_owner` owns the schema and runs migrations, `omari_app` is what the API and worker use (row-level security always applies, 30-second statement and transaction limits), `omari_ops` bypasses row-level security for operator paths and the outbox relay, and `omari_backup` reads every row and writes none. Each environment creates them with `apps/api/prisma/roles.sql`.
 
@@ -143,9 +143,9 @@ The phone runs a development build: the app with its native parts (SQLCipher, Se
 
 4. Create an account: the app opens on Welcome. Choose Create account, give a Ghana number (any will do locally, nothing is texted), and read the six-digit code from the API's terminal, on the line `[sms to +233...]`. Choose a password. Closing and reopening the app keeps you signed in. Signing in again on the same phone asks for no code, and a second phone is asked for one. An `apps/api/.env` made before sign-in existed needs `AUTH_SECRET` and `FIELD_ENCRYPTION_KEY` from `.env.example`.
 
-   Apply for a business: after sign-up the app opens on Set up your business. Start, then do the six steps: business details, first branch, Ghana Card (number and a photo of each side), selfie, business documents, payout wallet. The wallet's code prints in the API's terminal like the sign-in code. Answers are saved step by step, so signing out and back in carries on. Agree to the terms and send. The screen then says the application is being reviewed and nothing can be changed. Decide it from the terminal (section 2, `npm run review`): `approve` opens Home by itself when the app comes to the front or is pulled down, `more SELFIE "..."` shows the message and reopens only that step, `reject "..."` shows the reason and offers a new application. Installing these screens needs a fresh development build, because the camera packages are native.
+   Start your shop: after sign-up the app opens on Your shop. Give the business name, what it sells and the network of your number, agree to the terms and choose Start selling. Nothing waits on Omari: the next screens set up the phone and Home opens. Home then carries a banner counting the days left to send the verification details; Verify opens the five steps (business details, first branch, Ghana Card with a photo of each side, selfie, business documents). Answers are saved step by step. Send them, and decide from the terminal (section 2, `npm run review`): `approve` clears the banner, `more SELFIE "..."` shows the message and reopens only that step, `reject "..."` stops the business and shows the reason. To see selling stop on the due day without waiting, move it back: `psql -d omari -c "UPDATE business SET verification_due_at = now() WHERE status = 'DRAFT'"`. Installing these screens needs a fresh development build, because the camera packages are native.
 
-5. Set up the phone: once the business is approved the app asks for two things before the counter opens. Choose your PIN (six digits, typed twice; `111111` and `123456` are refused). Then Set up this phone: with one branch there is nothing to choose, so name the phone and continue. The owner's own phone works at once, and Home opens. Closing and reopening the app now asks for the PIN first.
+5. Set up the phone: once the business is started the app asks for two things before the counter opens. Choose your PIN (six digits, typed twice; `111111` and `123456` are refused). Then Set up this phone: with one branch there is nothing to choose, so name the phone and continue. The owner's own phone works at once, and Home opens. Closing and reopening the app now asks for the PIN first.
 
    On Home, open Phone checks. Every line must say Passed: the encrypted store, the sale rules on the phone's own engine, and the server. Kit reference shows each component in each state.
 

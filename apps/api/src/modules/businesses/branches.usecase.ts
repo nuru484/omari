@@ -1,7 +1,7 @@
 import { AppError, type BranchView, type GeoPoint, newId } from "@omari/core";
 
 import { writeAudit } from "../../platform/audit";
-import { requireApproved, withActor } from "../../platform/authz";
+import { requireTrading, withActor } from "../../platform/authz";
 import type { Tx } from "../../platform/db";
 import { requireRoom } from "../plans";
 import { branchForAudit, pointColumns, pointOf } from "./records";
@@ -83,7 +83,7 @@ export const createBranch = (
   input: BranchInput,
 ): Promise<BranchView> =>
   withActor(session, businessId, "branch.manage", async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     await requireRoom(tx, businessId, "branch");
     const id = newId();
     const point = input.point ?? null;
@@ -120,7 +120,7 @@ export const updateBranch = (
   input: BranchInput,
 ): Promise<BranchView> =>
   withActor(session, businessId, "branch.manage", async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const before = await readBranch(tx, businessId, branchId);
     const data = {
       digitalAddress: input.digitalAddress ?? null,
@@ -160,7 +160,7 @@ export const closeBranch = (
   branchId: string,
 ): Promise<BranchView> =>
   withActor(session, businessId, "branch.manage", async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const before = await readBranch(tx, businessId, branchId);
     if (before.status === "CLOSED") return before;
     const [stocked, phones, open, moving] = [

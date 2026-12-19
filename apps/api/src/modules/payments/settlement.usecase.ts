@@ -1,5 +1,6 @@
 import {
   AppError,
+  type BusinessStatus,
   maskWallet,
   newId,
   type OtpSent,
@@ -13,7 +14,7 @@ import type { Prisma } from "../../../generated/prisma/client";
 
 import { writeAudit } from "../../platform/audit";
 import { hashToken } from "../../platform/auth";
-import { requireApproved, withActor } from "../../platform/authz";
+import { requireTrading, withActor } from "../../platform/authz";
 import { opsDb, type Tx, withTenant } from "../../platform/db";
 import { reportError } from "../../platform/logging";
 import { appendEvent } from "../../platform/outbox";
@@ -117,11 +118,24 @@ export async function activeDestination(
 }
 
 /**
- * Opens the first settlement account of a business, for the wallet it
- * applied with, in the transaction that approves it. That wallet's number
- * was proved during the application and a person has just reviewed the
- * whole case, so it waits for nothing: the worker makes its payee and
- * starts it. Does nothing for a business that already has an account.
+ * A business is paid from the day it signs up (design 7.2), so its wallet
+ * starts while it is still unverified; one that was stopped or closed
+ * starts nothing.
+ */
+const TAKES_PAYOUTS: ReadonlySet<BusinessStatus> = new Set([
+  "DRAFT",
+  "SUBMITTED",
+  "IN_REVIEW",
+  "NEEDS_INFO",
+  "APPROVED",
+]);
+
+/**
+ * Opens the first settlement account of a business, for the number its
+ * owner signed up with, in the transaction that starts it. That number was
+ * proved by the code texted to it, so it waits for nothing: the worker
+ * makes its payee and starts it. Does nothing for a business that already
+ * has an account.
  */
 export async function openFirstAccount(
   tx: Tx,
@@ -164,7 +178,7 @@ export async function openFirstAccount(
       accountId: id,
       businessId,
       detail:
-        "The code texted to the wallet's number came back, during the application.",
+        "The code texted to the wallet's number came back, when its owner signed up.",
       id: newId(),
       kind: "OTP",
       passed: true,
@@ -204,7 +218,7 @@ export async function requestWalletChange(
     businessId,
     OWNER,
     async (tx, actor) => {
-      requireApproved(actor);
+      requireTrading(actor);
       const { active, pending } = await findStanding(tx, businessId);
       if (active?.msisdn === wallet.msisdn && active.network === wallet.network)
         throw new AppError("CONFLICT", "that wallet is the one already in use");
@@ -296,7 +310,7 @@ export async function confirmWalletChange(
     businessId,
     OWNER,
     async (tx, actor) => {
-      requireApproved(actor);
+      requireTrading(actor);
       // A wrong code is returned, not thrown: the spent try must commit.
       const verdict = await checkOtp(tx, asked.msisdn, "WALLET", code);
       if (verdict !== "OK") return { verdict };
@@ -427,7 +441,7 @@ export async function activateDue(
   for (const account of due) {
     const { businessId, id } = account;
     // A suspended or closed business gets no new wallet while it is so.
-    if (account.business.status !== "APPROVED") continue;
+    if (!TAKES_PAYOUTS.has(account.business.status)) continue;
     try {
       if (!account.providerPayeeCode) {
         const { payeeCode } = await collectionProvider().createPayee({

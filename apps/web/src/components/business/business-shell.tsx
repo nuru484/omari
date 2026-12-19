@@ -41,19 +41,46 @@ import { useMembershipsQuery } from "@/redux/business-api";
 import { ListState, roleWord } from "./shared";
 
 const STATUS_WORDS: Record<MembershipView["status"], string> = {
-  APPROVED: "Approved",
+  APPROVED: "Verified",
   CLOSED: "Closed",
-  DRAFT: "Application not sent",
-  IN_REVIEW: "In review",
+  DRAFT: "Not verified yet",
+  IN_REVIEW: "Being verified",
   NEEDS_INFO: "More information needed",
-  REJECTED: "Not approved",
-  SUBMITTED: "In review",
+  REJECTED: "Not verified",
+  SUBMITTED: "Being verified",
   SUSPENDED: "Suspended",
 };
 
-/** Whether the owner web has anything to show for a business yet. */
-const isOpen = (membership: MembershipView) =>
-  membership.status === "APPROVED" || membership.status === "SUSPENDED";
+/**
+ * Whether the owner web has anything to show for a business: it trades
+ * from the day it starts, and its records stay readable after (design 7.2).
+ */
+const isOpen = (membership: MembershipView) => membership.status !== "CLOSED";
+
+const dueDay = new Intl.DateTimeFormat("en-GH", {
+  day: "numeric",
+  month: "long",
+  weekday: "long",
+});
+
+/**
+ * What a member is told above every page about where the business stands
+ * with Omari; null when all is well.
+ */
+export function standingNotice(me: MembershipView): null | string {
+  if (me.standing === "SUSPENDED")
+    return "This business is suspended. You can read its records, and nothing can be changed. Contact Omari support.";
+  if (me.standing === "REJECTED")
+    return "Omari could not verify this business, so it cannot sell. You can still read and export its records.";
+  if (me.standing === "VERIFY")
+    return "Selling is paused until the verification details are sent. The owner sends them from the Omari app on their phone, and selling opens again at once.";
+  if (me.role !== "OWNER") return null;
+  if (me.status === "NEEDS_INFO")
+    return "Omari needs a little more from you to verify this business. Open the Omari app on your phone to see what.";
+  if (me.status === "DRAFT")
+    return `Send your verification details by ${dueDay.format(new Date(me.verificationDueAt))} to keep selling. Open the Omari app on your phone and choose Verify.`;
+  return null;
+}
 
 /** UI-SPEC 4.1 item 39: the businesses a person belongs to. */
 export function ChooseBusiness() {
@@ -83,7 +110,11 @@ export function ChooseBusiness() {
                 <p className="type-body min-w-0 font-semibold [overflow-wrap:anywhere]">
                   {membership.name}
                 </p>
-                <Badge variant={isOpen(membership) ? "success" : "secondary"}>
+                <Badge
+                  variant={
+                    membership.status === "APPROVED" ? "success" : "secondary"
+                  }
+                >
                   {STATUS_WORDS[membership.status]}
                 </Badge>
               </div>
@@ -96,10 +127,7 @@ export function ChooseBusiness() {
                   Open {membership.name}
                 </Link>
               ) : (
-                <p className="type-help">
-                  Finish or follow the application in the Omari app on your
-                  phone.
-                </p>
+                <p className="type-help">This business is closed.</p>
               )}
             </li>
           ))}
@@ -252,6 +280,7 @@ export function BusinessFrame({
     (membership) => membership.businessId === businessId,
   );
   const base = `/app/b/${businessId}`;
+  const notice = me ? standingNotice(me) : null;
   return (
     <AppShell
       home={me ? base : "/app"}
@@ -282,12 +311,9 @@ export function BusinessFrame({
         ) : undefined
       }
       notice={
-        me?.status === "SUSPENDED" ? (
+        notice ? (
           <Alert variant="warning" className="print:hidden">
-            <AlertDescription>
-              This business is suspended. You can read its records, and nothing
-              can be changed. Contact Omari support.
-            </AlertDescription>
+            <AlertDescription>{notice}</AlertDescription>
           </Alert>
         ) : undefined
       }

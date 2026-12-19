@@ -37,13 +37,13 @@ export function age(iso: string, now: number = Date.now()): string {
 }
 
 const STATUS_WORDS: Record<string, string> = {
-  APPROVED: "Approved",
+  APPROVED: "Verified",
   CLOSED: "Closed",
-  DRAFT: "Draft",
+  DRAFT: "Trading, details not sent",
   IN_REVIEW: "In review",
   NEEDS_INFO: "More information asked",
-  REJECTED: "Not approved",
-  SUBMITTED: "Submitted",
+  REJECTED: "Turned away",
+  SUBMITTED: "Details sent",
   SUSPENDED: "Suspended",
 };
 export const statusWord = (status: string): string =>

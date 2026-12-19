@@ -490,6 +490,9 @@ model Business {
   tin          String?              @db.VarChar(20)
   version      Int                  @default(1)
   createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// When a business that has sent no verification details stops trading
+  /// (design 7.2). Past it, a DRAFT business reads and changes nothing.
+  verificationDueAt DateTime        @map("verification_due_at") @db.Timestamptz(6)
 
   branches           Branch[]
   memberships        Membership[]

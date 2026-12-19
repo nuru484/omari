@@ -48,6 +48,8 @@ export async function createDemoShop(
   ops: Db,
   options: {
     businessStatus?: BusinessStatus;
+    /** When an unverified shop's details fall due: three days on, unless said. */
+    verificationDueAt?: Date;
     deviceCode?: string;
     deviceStatus?: DeviceStatus;
     name?: string;
@@ -110,6 +112,8 @@ export async function createDemoShop(
         merchantCode: code,
         name: options.name ?? "Adwoa's Provisions",
         status: options.businessStatus ?? "APPROVED",
+        verificationDueAt:
+          options.verificationDueAt ?? new Date(Date.now() + 3 * 86_400_000),
       },
     }),
     ops.branch.create({

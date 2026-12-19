@@ -13,7 +13,7 @@ import {
 import type { Prisma } from "../../../generated/prisma/client";
 
 import { writeAudit } from "../../platform/audit";
-import { type Actor, requireApproved, withActor } from "../../platform/authz";
+import { type Actor, requireTrading, withActor } from "../../platform/authz";
 import { type Tx } from "../../platform/db";
 
 /*
@@ -228,7 +228,7 @@ export const saveRecipe = (
   input: RecipeInput,
 ): Promise<RecipeView> =>
   withActor(session, businessId, "recipe.manage", async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     // One change of a recipe at a time: versions are numbered in order.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${variantId}, 0))`;
     const made = await tx.variant.findFirst({

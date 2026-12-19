@@ -2,6 +2,7 @@ import {
   AppError,
   type BusinessCategory,
   type BusinessRegistration,
+  businessStanding,
   type BusinessStatus,
   canBusinessMove,
   type GeoPoint,
@@ -30,6 +31,23 @@ export const readBusiness = (tx: Tx, businessId: string) =>
     select: DETAILS,
     where: { id: businessId },
   });
+
+/**
+ * Whether a business may trade now, and whether Omari has verified it
+ * (design 7.2), read in the caller's transaction.
+ */
+export async function tradingOf(tx: Tx, businessId: string) {
+  const { name, status, verificationDueAt } =
+    await tx.business.findUniqueOrThrow({
+      select: { name: true, status: true, verificationDueAt: true },
+      where: { id: businessId },
+    });
+  return {
+    name,
+    standing: businessStanding(status, verificationDueAt),
+    verified: status === "APPROVED" || status === "SUSPENDED",
+  };
+}
 
 const BRANCH = {
   digitalAddress: true,

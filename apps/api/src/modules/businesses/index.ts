@@ -7,5 +7,6 @@ export {
   saveBusinessDetails,
   saveFirstBranch,
   saveTin,
+  tradingOf,
 } from "./records";
 export { businessRoutes } from "./routes";

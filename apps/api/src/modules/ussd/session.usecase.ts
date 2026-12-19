@@ -1,4 +1,4 @@
-import { AppError, isMerchantCode, newId } from "@omari/core";
+import { AppError, businessStanding, isMerchantCode, newId } from "@omari/core";
 
 import type { UssdSession } from "../../../generated/prisma/client";
 import type { UssdCallback, UssdReply } from "./domain/gateway";
@@ -249,7 +249,12 @@ async function step(
       // A mistyped code fails on its check digit, with no lookup (S8).
       const shop = isMerchantCode(input)
         ? await opsDb.business.findUnique({
-            select: { id: true, name: true, status: true },
+            select: {
+              id: true,
+              name: true,
+              status: true,
+              verificationDueAt: true,
+            },
             where: { merchantCode: input },
           })
         : null;
@@ -265,10 +270,10 @@ async function step(
           where: { businessId: shop.id, status: "ACTIVE" },
         }),
       );
-      // INV-15: only an approved business with a wallet in use is paid,
-      // and nobody is while mobile money is paused.
+      // INV-15: only a business that may trade, with a wallet in use, is
+      // paid, and nobody is while mobile money is paused.
       if (
-        shop.status !== "APPROVED" ||
+        businessStanding(shop.status, shop.verificationDueAt) !== "OPEN" ||
         wallet === 0 ||
         (await providerPaused())
       )

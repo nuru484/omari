@@ -15,7 +15,7 @@ import { writeAudit } from "../../platform/audit";
 import {
   type Actor,
   authorize,
-  requireApproved,
+  requireTrading,
   withActor,
 } from "../../platform/authz";
 import { isUniqueViolation, type Tx } from "../../platform/db";
@@ -278,7 +278,7 @@ const priceRow = (
 
 /** A change to the catalogue also names a price, so it needs both permissions. */
 function requireManager(actor: Actor): void {
-  requireApproved(actor);
+  requireTrading(actor);
   authorize(actor, "price.manage", { businessId: actor.businessId });
 }
 
@@ -525,7 +525,7 @@ export const setProductArchived = (
   archived: boolean,
 ): Promise<ProductView> =>
   withActor(session, businessId, "catalogue.manage", async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const before = await readProduct(tx, businessId, productId);
     const status: CatalogueStatus = archived ? "ARCHIVED" : "ACTIVE";
     if (before.status === status) return before;

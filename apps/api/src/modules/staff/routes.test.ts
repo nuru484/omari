@@ -754,8 +754,29 @@ describe("INVARIANT: staff routes reach only one's own business", () => {
     expect(await roleOf(shop.businessId, cashier.membershipId)).toBe("CASHIER");
   });
 
-  it("refuses a business that is not approved yet, and someone not signed in", async () => {
-    const draft = await shopWithOwner(app, { status: "DRAFT" });
+  it("lets a new business work before it is verified, until its details are overdue", async () => {
+    const fresh = await shopWithOwner(app, { status: "DRAFT" });
+    const overdue = await shopWithOwner(app, {
+      status: "DRAFT",
+      verificationDueAt: new Date(Date.now() - 1000),
+    });
+
+    await fresh.owner.as
+      .post(`${fresh.path}/invitations`, invite(newPhone()))
+      .expect(201);
+    // Overdue, it reads its records and changes nothing.
+    await overdue.owner.as.get(`${overdue.path}/staff`).expect(200);
+    expect(
+      code(
+        await overdue.owner.as
+          .post(`${overdue.path}/invitations`, invite(newPhone()))
+          .expect(403),
+      ),
+    ).toBe("VERIFICATION_DUE");
+  });
+
+  it("refuses a closed business, and someone not signed in", async () => {
+    const draft = await shopWithOwner(app, { status: "CLOSED" });
 
     expect(
       code(await draft.owner.as.get(`${draft.path}/staff`).expect(403)),

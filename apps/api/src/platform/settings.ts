@@ -195,10 +195,24 @@ export const SETTINGS = {
     min: 1,
   },
   "subscription.trial_days": {
-    default: 30,
+    default: 14,
     description:
-      "Days a newly approved business uses Omari before its first invoice is due.",
+      "Days a new business uses Omari free, from the day it signs up, before its first invoice is due.",
     max: 365,
+    min: 0,
+  },
+  "verification.grace_days": {
+    default: 3,
+    description:
+      "Days a new business may trade before it must have sent its verification details. A business that has sent none by then reads its records and changes nothing until it does.",
+    max: 90,
+    min: 0,
+  },
+  "verification.unverified_limit_ghs": {
+    default: 2000,
+    description:
+      "The most mobile money, in cedis, a business may take in all before Omari has verified it. Cash and credit sales are not counted.",
+    max: 1_000_000,
     min: 0,
   },
   "wallet.cooling_hours": {

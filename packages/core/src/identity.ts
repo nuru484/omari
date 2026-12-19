@@ -56,6 +56,9 @@ export const zSignIn = z.strictObject({
 
 export const zWebSignIn = zSignIn.omit({ installationId: true });
 
+/** Signing up from a browser: the code proves the number, and this browser with it. */
+export const zWebSignUp = zSignUp.omit({ installationId: true });
+
 export const zRefresh = z.strictObject({
   refreshToken: z.string().min(20).max(200),
 });

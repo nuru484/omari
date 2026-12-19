@@ -124,17 +124,17 @@ describe("a month", () => {
 });
 
 describe("a subscription", () => {
-  it("starts a trial when the business is approved, and not before", async () => {
+  it("starts a trial of fourteen days for a business from sign-up, verified or not, and none for one Omari turned away", async () => {
     const now = new Date();
-    const shop = await createDemoShop(opsDb);
-    const draft = await createDemoShop(opsDb, { businessStatus: "SUBMITTED" });
+    const shop = await createDemoShop(opsDb, { businessStatus: "DRAFT" });
+    const draft = await createDemoShop(opsDb, { businessStatus: "REJECTED" });
 
     await cycle(shop, now);
     await cycle(draft, now);
 
     const sub = await subscriptionOf(shop);
     expect(sub.status).toBe("TRIAL");
-    expect(sub.paidThrough?.getTime()).toBe(now.getTime() + 30 * DAY);
+    expect(sub.paidThrough?.getTime()).toBe(now.getTime() + 14 * DAY);
     expect(
       await opsDb.subscription.findUnique({
         where: { businessId: draft.businessId },

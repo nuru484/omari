@@ -12,7 +12,7 @@ import {
 } from "@omari/core";
 
 import { writeAudit } from "../../platform/audit";
-import { requireApproved, withActor } from "../../platform/authz";
+import { requireTrading, withActor } from "../../platform/authz";
 import { type Db, opsDb, type Tx } from "../../platform/db";
 import { alert } from "../../platform/logging";
 import { recordCreditPayment, resolveCustomer } from "./customers.usecase";
@@ -228,7 +228,7 @@ export const takeCreditPayment = (
   payment: CreditPayment,
 ): Promise<CreditAccount> =>
   withActor(session, businessId, "credit.collect", async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     await payCredit(tx, actor, customerId, payment, new Date());
     return readAccount(tx, businessId, customerId);
   });
@@ -244,7 +244,7 @@ export const writeOffCredit = (
   input: CreditWriteOff,
 ): Promise<CreditAccount> =>
   withActor(session, businessId, "credit.write_off", async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const customer = await debtor(tx, businessId, customerId);
     const again = await tx.creditEntry.count({
       where: { businessId, id: input.id },
@@ -294,7 +294,7 @@ export const setCreditTerms = (
   terms: CreditTerms,
 ): Promise<CreditAccount> =>
   withActor(session, businessId, "credit.terms", async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const customer = await debtor(tx, businessId, customerId);
     if (customer.anonymisedAt)
       throw new AppError("CONFLICT", "the customer was forgotten");

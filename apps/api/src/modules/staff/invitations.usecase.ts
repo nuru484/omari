@@ -8,7 +8,7 @@ import {
 } from "@omari/core";
 
 import { writeAudit } from "../../platform/audit";
-import { requireApproved, withActor } from "../../platform/authz";
+import { requireTrading, withActor } from "../../platform/authz";
 import { isUniqueViolation, withPerson, withTenant } from "../../platform/db";
 import { setting } from "../../platform/settings";
 import { sendSms } from "../../platform/sms";
@@ -79,7 +79,7 @@ export async function inviteStaff(
     businessId,
     "staff.manage",
     async (tx, actor) => {
-      requireApproved(actor);
+      requireTrading(actor);
       if (!canManageRole(actor.role, input.role))
         throw new AppError("FORBIDDEN", `cannot invite a ${input.role}`);
       const branchIds = await requireScope(tx, actor, input);

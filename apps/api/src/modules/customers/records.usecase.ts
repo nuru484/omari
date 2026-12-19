@@ -14,7 +14,7 @@ import {
 } from "@omari/core";
 
 import { writeAudit } from "../../platform/audit";
-import { type Actor, requireApproved, withActor } from "../../platform/authz";
+import { type Actor, requireTrading, withActor } from "../../platform/authz";
 import { csvLine, parseCsv } from "../../platform/csv";
 import { isUniqueViolation, type Tx } from "../../platform/db";
 import { consentOf } from "./consent.usecase";
@@ -155,7 +155,7 @@ export async function editCustomer(
       businessId,
       "customer.create",
       async (tx, actor) => {
-        requireApproved(actor);
+        requireTrading(actor);
         const customer = await inUse(tx, businessId, customerId);
         const renumbered = customer.phone !== edit.phone;
         if (renumbered || customer.name !== edit.name) {
@@ -193,7 +193,7 @@ export const noteCustomer = (
   note: CustomerNote,
 ): Promise<CustomerRecord> =>
   withActor(session, businessId, "customer.create", async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const customer = await inUse(tx, businessId, customerId);
     const again = await tx.customerNote.count({
       where: { businessId, id: note.id },
@@ -338,7 +338,7 @@ export const importCustomers = (
     businessId,
     "customer.import",
     async (tx, actor) => {
-      requireApproved(actor);
+      requireTrading(actor);
       const { problems, rows } = readSheet(input.csv);
       const held = new Set(
         (
@@ -431,7 +431,7 @@ export const forgetCustomer = (
   reason: string,
 ): Promise<CustomerRecord> =>
   withActor(session, businessId, "customer.erase", async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const resolved = await resolveCustomer(tx, businessId, customerId);
     const customer = resolved
       ? await tx.customer.findUnique({

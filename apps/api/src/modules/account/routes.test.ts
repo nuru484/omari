@@ -89,7 +89,7 @@ describe("deleting an account", () => {
     await person.as.get("/auth/me").expect(200);
   });
 
-  it.each(["APPROVED", "SUSPENDED"] as const)(
+  it.each(["DRAFT", "IN_REVIEW", "APPROVED", "SUSPENDED"] as const)(
     "is refused to the owner of a business that is %s, and changes nothing",
     async (status) => {
       const shop = await shopWithOwner(app, { status });
@@ -107,22 +107,16 @@ describe("deleting an account", () => {
     },
   );
 
-  it("withdraws the applications the person owns", async () => {
-    const draft = await shopWithOwner(app, { status: "DRAFT" });
-    const { owner } = draft;
-    await stepUp(owner);
+  it("goes ahead once the business is closed or was turned away", async () => {
+    const over = await shopWithOwner(app, { status: "REJECTED" });
+    await stepUp(over.owner);
 
-    await owner.as.post("/me/delete").expect(204);
+    await over.owner.as.post("/me/delete").expect(204);
 
     const business = await opsDb.business.findUniqueOrThrow({
-      where: { id: draft.businessId },
+      where: { id: over.businessId },
     });
-    expect(business.status).toBe("CLOSED");
-    expect(
-      await opsDb.auditEvent.count({
-        where: { action: "business.closed", businessId: draft.businessId },
-      }),
-    ).toBe(1);
+    expect(business.status).toBe("REJECTED");
   });
 
   it("takes the person out of the businesses they work for, and keeps their record there", async () => {

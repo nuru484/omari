@@ -33,7 +33,7 @@ export interface TestShop {
  */
 export async function shopWithOwner(
   app: Express,
-  options: { status?: BusinessStatus } = {},
+  options: { status?: BusinessStatus; verificationDueAt?: Date } = {},
 ): Promise<TestShop> {
   const person = await signedUp(app);
   const businessId = newId();
@@ -48,6 +48,8 @@ export async function shopWithOwner(
         merchantCode: code,
         name: "Adwoa's Provisions",
         status: options.status ?? "APPROVED",
+        verificationDueAt:
+          options.verificationDueAt ?? new Date(Date.now() + 3 * 86_400_000),
       },
     }),
     opsDb.branch.create({

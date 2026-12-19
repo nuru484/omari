@@ -208,7 +208,6 @@ const STEP_WORDS: Record<OnboardingStep, string> = {
   DOCUMENTS: "Business documents",
   GHANA_CARD: "Ghana Card",
   SELFIE: "Selfie",
-  WALLET: "Payout wallet",
 };
 
 /**

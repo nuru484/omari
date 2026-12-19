@@ -1,7 +1,7 @@
 import { AppError, newId } from "@omari/core";
 
 import { writeAudit } from "../../platform/audit";
-import { requireApproved, withActor } from "../../platform/authz";
+import { requireTrading, withActor } from "../../platform/authz";
 import { type Db, isUniqueViolation, opsDb } from "../../platform/db";
 import { appendEvent } from "../../platform/outbox";
 import { readMember, type Session } from "./staff.usecase";
@@ -21,7 +21,7 @@ export function requestOwnershipTransfer(
     businessId,
     "ownership.transfer",
     async (tx, actor) => {
-      requireApproved(actor);
+      requireTrading(actor);
       if (!session.steppedUp) throw new AppError("STEP_UP_REQUIRED");
       const target = await readMember(tx, businessId, toMembershipId);
       if (target.id === actor.membershipId || target.status !== "ACTIVE")

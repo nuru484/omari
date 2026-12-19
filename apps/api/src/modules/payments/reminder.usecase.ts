@@ -13,7 +13,7 @@ import {
 } from "@omari/core";
 
 import { writeAudit } from "../../platform/audit";
-import { type Actor, requireApproved, withActor } from "../../platform/authz";
+import { type Actor, requireTrading, withActor } from "../../platform/authz";
 import { env } from "../../platform/config";
 import type { Tx } from "../../platform/db";
 import { queueSms } from "../messaging";
@@ -200,7 +200,7 @@ export const sendReminder = (
   customerId: string,
 ): Promise<RemindersSent> =>
   withActor(session, businessId, "credit.collect", async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     const now = new Date();
     // The customer's row is held: two members reminding at once remind once.
     await tx.$queryRaw`
@@ -285,7 +285,7 @@ export const sendReminders = (
     businessId,
     "credit.collect",
     async (tx, actor) => {
-      requireApproved(actor);
+      requireTrading(actor);
       const now = new Date();
       const { due, reminded } = await round(tx, businessId, now);
       const business = await nameOf(tx, businessId);

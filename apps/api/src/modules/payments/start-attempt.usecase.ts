@@ -13,13 +13,14 @@ import { isUniqueViolation, opsDb, withTenant } from "../../platform/db";
 import { currentContext, reportError } from "../../platform/logging";
 import { type Claim, claim } from "../../platform/rate-limit";
 import { setting } from "../../platform/settings";
-import { readBusiness } from "../businesses";
+import { tradingOf } from "../businesses";
 import { planOf, refuseWhileSuspended } from "../plans";
 import { waitForPayment } from "../sales";
 import { collectionProvider, notifyUrl } from "./infra/providers";
 import { readPayable, scopeOfToken } from "./pay-view.usecase";
 import { PLATFORM_PAYEE } from "./platform-charge";
 import { activeDestination } from "./settlement.usecase";
+import { refuseOverUnverifiedLimit } from "./unverified-limit";
 
 const TEN_MINUTES_MS = 10 * 60_000;
 
@@ -148,12 +149,17 @@ export async function startAttempt(
   const ip = currentContext()?.ip ?? null;
   await guardPrompts(saleId, payer.msisdn, ip, repaymentId, platformChargeId);
   const places = await claimPrompt(payer.msisdn, ip);
+  const unverifiedLimit =
+    BigInt(await setting("verification.unverified_limit_ghs")) * 100n;
 
   const attempt = await withTenant(businessId, async (tx) => {
-    // INV-15: a business suspended after the sale was made takes no payment.
-    const business = await readBusiness(tx, businessId);
-    if (business.status !== "APPROVED")
-      throw new AppError("SALE_NOT_PAYABLE", `business is ${business.status}`);
+    // INV-15: a business stopped after the sale was made takes no payment.
+    const business = await tradingOf(tx, businessId);
+    if (business.standing !== "OPEN")
+      throw new AppError(
+        "SALE_NOT_PAYABLE",
+        `business is ${business.standing}`,
+      );
     // What a business pays Omari is the way out of a suspension.
     if (!platformChargeId) await refuseWhileSuspended(tx, businessId);
     const payment = await readPayable(tx, target);
@@ -174,6 +180,8 @@ export async function startAttempt(
       : await activeDestination(tx, businessId);
     const id = newId();
     const { amount, tenderId } = payment;
+    if (!business.verified && !platformChargeId)
+      await refuseOverUnverifiedLimit(tx, businessId, amount, unverifiedLimit);
     // The waiting tender is paid by whichever way the customer is using
     // now: the same sale may be tried on the page and then dialled.
     const method = channel === "USSD" ? "USSD" : "QR";

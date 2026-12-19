@@ -1,27 +1,32 @@
-import {
-  localPhone,
-  type MembershipView,
-  type OnboardingView,
-} from "@omari/core";
+import { type MembershipView, type OnboardingView } from "@omari/core";
 import { describe, expect, it } from "vitest";
 
-import { placeFor, stepSummary } from "./onboarding";
+import { placeFor, stepSummary, verifyNotice } from "./onboarding";
+
+const NOW = new Date("2026-12-19T10:00:00Z");
+const SOON = "2026-12-22T10:00:00.000Z";
+const PAST = "2026-12-19T09:59:59.000Z";
 
 const member = (
   businessId: string,
   status: MembershipView["status"],
+  verificationDueAt = SOON,
 ): MembershipView => ({
   businessId,
   hasPin: true,
   membershipId: `m-${businessId}`,
   name: businessId,
   role: "OWNER",
+  // The phone works the standing out itself, by its own clock.
+  standing: "OPEN",
   status,
+  verificationDueAt,
 });
+const place = (...members: MembershipView[]) => placeFor(members, NOW);
 
 describe("placeFor", () => {
-  it("starts a new application for a person with no business", () => {
-    expect(placeFor([])).toEqual({ businessId: null, place: "APPLY" });
+  it("starts a business for a person with none", () => {
+    expect(place()).toEqual({ businessId: null, place: "APPLY" });
   });
 
   it.each([
@@ -29,41 +34,64 @@ describe("placeFor", () => {
     "SUBMITTED",
     "IN_REVIEW",
     "NEEDS_INFO",
-    "REJECTED",
-  ] as const)(
-    "keeps a person whose business is %s on its application",
-    (status) => {
-      expect(placeFor([member("b1", status)])).toEqual({
-        businessId: "b1",
-        place: "APPLY",
-      });
-    },
-  );
+    "APPROVED",
+    "SUSPENDED",
+  ] as const)("opens the counter for a business that is %s", (status) => {
+    expect(place(member("b1", status))).toEqual({
+      businessId: "b1",
+      place: "HOME",
+    });
+  });
 
-  it.each(["APPROVED", "SUSPENDED"] as const)(
-    "opens the counter once a business is %s",
-    (status) => {
-      expect(placeFor([member("b1", status)])).toEqual({
-        businessId: "b1",
-        place: "HOME",
-      });
-    },
-  );
+  it("shuts the counter on the day the verification details fall due, and opens it once they are sent", () => {
+    expect(place(member("b1", "DRAFT", PAST))).toEqual({
+      businessId: "b1",
+      place: "APPLY",
+    });
+    expect(place(member("b1", "SUBMITTED", PAST))).toEqual({
+      businessId: "b1",
+      place: "HOME",
+    });
+  });
 
-  it("opens the counter for the approved business even while a newer application waits", () => {
+  it("keeps a business Omari turned away off the counter", () => {
+    expect(place(member("b1", "REJECTED"))).toEqual({
+      businessId: "b1",
+      place: "APPLY",
+    });
+  });
+
+  it("opens the counter for the business that trades, whatever else the person owns", () => {
     expect(
-      placeFor([member("new", "DRAFT"), member("old", "APPROVED")]),
+      place(member("new", "DRAFT", PAST), member("old", "APPROVED")),
     ).toEqual({ businessId: "old", place: "HOME" });
   });
 
-  it("continues the newest application, and passes over a closed business", () => {
-    expect(
-      placeFor([member("newest", "DRAFT"), member("older", "REJECTED")]),
-    ).toEqual({ businessId: "newest", place: "APPLY" });
-    expect(placeFor([member("gone", "CLOSED")])).toEqual({
+  it("passes over a closed business", () => {
+    expect(place(member("gone", "CLOSED"))).toEqual({
       businessId: null,
       place: "APPLY",
     });
+  });
+});
+
+describe("verifyNotice", () => {
+  const notice = (m: MembershipView) => verifyNotice(m, NOW);
+
+  it("counts the days an owner has left to send their details", () => {
+    expect(notice(member("b1", "DRAFT"))).toBe(
+      "Send your verification details within 3 days to keep selling.",
+    );
+    expect(notice(member("b1", "DRAFT", "2026-12-20T09:00:00.000Z"))).toBe(
+      "Send your verification details today to keep selling.",
+    );
+  });
+
+  it("says when Omari has asked for more, and nothing once the details are in or to staff", () => {
+    expect(notice(member("b1", "NEEDS_INFO"))).toMatch(/a little more/);
+    expect(notice(member("b1", "SUBMITTED"))).toBeNull();
+    expect(notice(member("b1", "APPROVED"))).toBeNull();
+    expect(notice({ ...member("b1", "DRAFT"), role: "CASHIER" })).toBeNull();
   });
 });
 
@@ -87,14 +115,13 @@ describe("stepSummary", () => {
     wallet: null,
   };
   const line = (step: Parameters<typeof stepSummary>[0], view = empty) =>
-    stepSummary(step, view, localPhone);
+    stepSummary(step, view);
 
   it("says nothing for a step with nothing in it yet", () => {
     expect(line("BRANCH")).toBeNull();
     expect(line("GHANA_CARD")).toBeNull();
     expect(line("SELFIE")).toBeNull();
     expect(line("DOCUMENTS")).toBeNull();
-    expect(line("WALLET")).toBeNull();
   });
 
   it("puts the business in plain words", () => {
@@ -126,19 +153,5 @@ describe("stepSummary", () => {
     expect(
       line("DOCUMENTS", { ...registered, documents: ["CERTIFICATE"] }),
     ).toBe("TIN C0003168921, certificate added");
-  });
-
-  it("says when a wallet still waits for its code", () => {
-    const wallet = {
-      msisdn: "+233241234567",
-      network: "TELECEL" as const,
-      verified: false,
-    };
-    expect(line("WALLET", { ...empty, wallet })).toBe(
-      "Telecel 024 123 4567, not confirmed yet",
-    );
-    expect(
-      line("WALLET", { ...empty, wallet: { ...wallet, verified: true } }),
-    ).toBe("Telecel 024 123 4567");
   });
 });

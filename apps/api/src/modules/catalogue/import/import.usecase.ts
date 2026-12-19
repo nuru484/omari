@@ -4,7 +4,7 @@ import { writeAudit } from "../../../platform/audit";
 import {
   type Actor,
   authorize,
-  requireApproved,
+  requireTrading,
   withActor,
 } from "../../../platform/authz";
 import { type Tx } from "../../../platform/db";
@@ -134,7 +134,7 @@ async function requireImporter(
   planned: Planned,
   branchId: string | undefined,
 ): Promise<void> {
-  requireApproved(actor);
+  requireTrading(actor);
   const { businessId } = actor;
   authorize(actor, "price.manage", { businessId });
   if (planned.plan.withStock === 0) return;

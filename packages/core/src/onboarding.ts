@@ -27,12 +27,14 @@ export const BUSINESS_TRANSITIONS: Record<
 > = {
   APPROVED: ["SUSPENDED", "CLOSED"],
   CLOSED: [],
-  // Closing before a decision withdraws the application.
-  DRAFT: ["SUBMITTED", "CLOSED"],
+  // Closing before a decision withdraws the application. A business trades
+  // before it is verified, so Omari can stop one at any point before a
+  // decision: that is a rejection.
+  DRAFT: ["SUBMITTED", "REJECTED", "CLOSED"],
   IN_REVIEW: ["APPROVED", "NEEDS_INFO", "REJECTED", "CLOSED"],
-  NEEDS_INFO: ["SUBMITTED", "CLOSED"],
+  NEEDS_INFO: ["SUBMITTED", "REJECTED", "CLOSED"],
   REJECTED: [],
-  SUBMITTED: ["IN_REVIEW", "CLOSED"],
+  SUBMITTED: ["IN_REVIEW", "REJECTED", "CLOSED"],
   SUSPENDED: ["APPROVED"],
 };
 
@@ -40,6 +42,38 @@ export const canBusinessMove = (
   from: BusinessStatus,
   to: BusinessStatus,
 ): boolean => BUSINESS_TRANSITIONS[from].includes(to);
+
+/**
+ * Where a business stands for trading (design 7.2, D13 as changed on 19 Dec
+ * 2026). A business trades from the moment it signs up. `VERIFY`: its days
+ * of grace ran out with no verification details sent, so it reads its
+ * records and changes nothing until they are. Sending them opens it again
+ * while Omari reviews; a rejection closes it for good.
+ */
+export const BUSINESS_STANDINGS = [
+  "OPEN",
+  "VERIFY",
+  "REJECTED",
+  "SUSPENDED",
+  "CLOSED",
+] as const;
+export type BusinessStanding = (typeof BUSINESS_STANDINGS)[number];
+
+export function businessStanding(
+  status: BusinessStatus,
+  verificationDueAt: Date | string,
+  now: Date = new Date(),
+): BusinessStanding {
+  if (status === "DRAFT")
+    return now < new Date(verificationDueAt) ? "OPEN" : "VERIFY";
+  if (status === "REJECTED" || status === "SUSPENDED" || status === "CLOSED")
+    return status;
+  return "OPEN";
+}
+
+/** Whether a business may sell and change its records now. */
+export const mayTrade = (standing: BusinessStanding): boolean =>
+  standing === "OPEN";
 
 export const BUSINESS_CATEGORIES = [
   "RETAIL",
@@ -70,14 +104,17 @@ export const DOCUMENT_KINDS = [
 ] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 
-/** The tasks of an application, one screen each, in the order they are asked. */
+/**
+ * The tasks of an application, one screen each, in the order they are
+ * asked. The payout wallet is not one of them: it is the number the owner
+ * signed up with, in use from the first day (design 7.2, 7.12).
+ */
 export const ONBOARDING_STEPS = [
   "DETAILS",
   "BRANCH",
   "GHANA_CARD",
   "SELFIE",
   "DOCUMENTS",
-  "WALLET",
 ] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
@@ -87,6 +124,19 @@ export const zBusinessDetails = z.strictObject({
   category: z.enum(BUSINESS_CATEGORIES),
   name: zName,
   registration: z.enum(BUSINESS_REGISTRATIONS),
+});
+
+/**
+ * Starting a business: the whole of signing up after the phone's own code
+ * (design 7.2). Mobile money is paid to the number the owner signed up
+ * with, on the network named here; everything else is asked for later.
+ */
+export const zStartBusiness = z.strictObject({
+  category: z.enum(BUSINESS_CATEGORIES),
+  name: zName,
+  network: z.enum(PAYER_NETWORKS),
+  /** The version of the terms the owner read and accepted. */
+  termsVersion: z.string().min(1).max(20),
 });
 
 // The first letter of a digital address is its region. The regions made
@@ -270,7 +320,6 @@ export interface ApplicationFacts {
   ghanaCard: boolean;
   registration: BusinessRegistration;
   tin: boolean;
-  walletVerified: boolean;
 }
 
 /**
@@ -290,7 +339,6 @@ export function missingSteps(facts: ApplicationFacts): OnboardingStep[] {
     GHANA_CARD:
       facts.ghanaCard && has("GHANA_CARD_FRONT") && has("GHANA_CARD_BACK"),
     SELFIE: has("SELFIE"),
-    WALLET: facts.walletVerified,
   };
   return ONBOARDING_STEPS.filter((step) => !done[step]);
 }
@@ -330,5 +378,9 @@ export interface MembershipView {
   membershipId: string;
   name: string;
   role: MemberRole;
+  /** Whether it may trade now, and if not, why. */
+  standing: BusinessStanding;
   status: BusinessStatus;
+  /** When an unverified business must have sent its verification details. */
+  verificationDueAt: string;
 }

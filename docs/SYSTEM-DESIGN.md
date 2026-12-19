@@ -41,7 +41,7 @@ The owner settled these in discovery on 9 November 2026. They are not reopened w
 | D10 | Pilot merchants | General retail, pharmacies and chemical sellers, market traders, food vendors | The stock model covers all four. See the size warning in 15.3 |
 | D11 | Stock depth | Variants and units, batches and expiry, barcodes and branch transfers, recipes and ingredients | All in the pilot. Recipes are sequenced last in the stock work |
 | D12 | Profit | Cost prices and a simple expense log | Real profit reports. No supplier ledger or payables in the pilot |
-| D13 | Verification | Full check before any use | The app stays locked to onboarding until an operator approves the business (7.2) |
+| D13 | Verification | Trade first, verify within days (owner, 19 Dec 2026; was "full check before any use") | A business sells from sign-up; its verification details fall due after a few days, and mobile money is capped until an operator approves it (7.2) |
 | D14 | Tax | Per-business tax settings on sales, receipts and a tax report. No GRA link | Rates are data. The GRA link can follow using Docavra's adapter |
 | D15 | Revenue | Subscription, fee per digital payment, SMS credits, bank access fees | All four are modelled. Prices are data and belong to the client (OPEN-1) |
 | D16 | Provider fee | Merchant absorbs | Reports show gross, provider fee, Omari fee and net per payment |
@@ -427,7 +427,7 @@ The database or the domain layer makes these impossible to violate. Each has a n
 | INV-12 | An amount mismatch never completes a sale | Domain rule, tested per scenario |
 | INV-13 | A late success is never silently completed and never dropped | Becomes a `payment_exception` |
 | INV-14 | The SMS credit balance is never negative | Row lock and check constraint |
-| INV-15 | A business that is not `APPROVED` cannot create a sale or a payment | Use case guard and a check at the sync gate |
+| INV-15 | A business that may not trade cannot create a sale or a payment: one whose verification details are overdue, or that is `REJECTED`, `SUSPENDED` or `CLOSED` | Use case guard (`requireTrading`) and a check at the sync gate |
 | INV-16 | Bank users reach a business's data only under an active authorisation, and customer contact lists are never included by default | Authorisation check per query, audited (bank stage) |
 | INV-17 | Audit events are append-only | No `UPDATE` or `DELETE` grant to `omari_app` |
 | INV-18 | Money is integer pesewas and quantity is integer thousandths. No floating point anywhere | Types in `packages/core`, `BIGINT` columns, lint rule on `parseFloat` and `toFixed` in money paths |
@@ -452,7 +452,7 @@ Only the hardest tables are spelled out. The rest appear under Data in section 7
 
 Transitions not listed are forbidden, and enforced by the domain layer and `packages/core`.
 
-**Business:** `DRAFT -> SUBMITTED -> IN_REVIEW -> APPROVED`. `IN_REVIEW -> NEEDS_INFO -> SUBMITTED`. `IN_REVIEW -> REJECTED`. `APPROVED <-> SUSPENDED`. `APPROVED -> CLOSED`, with records kept under the retention schedule. An application is withdrawn the same way: `DRAFT`, `SUBMITTED`, `IN_REVIEW` and `NEEDS_INFO` can each become `CLOSED` at the owner's request. A suspended or rejected business cannot be closed by its owner.
+**Business:** `DRAFT -> SUBMITTED -> IN_REVIEW -> APPROVED`. `IN_REVIEW -> NEEDS_INFO -> SUBMITTED`. `DRAFT | SUBMITTED | IN_REVIEW | NEEDS_INFO -> REJECTED`. `DRAFT` is a business that trades and has not sent its verification details yet (7.2). `APPROVED <-> SUSPENDED`. `APPROVED -> CLOSED`, with records kept under the retention schedule. An application is withdrawn the same way: `DRAFT`, `SUBMITTED`, `IN_REVIEW` and `NEEDS_INFO` can each become `CLOSED` at the owner's request. A suspended or rejected business cannot be closed by its owner.
 
 **Settlement account:** `PENDING_CHECKS -> PENDING_REVIEW -> ACTIVE -> RETIRED`. `PENDING_REVIEW -> REJECTED`. One `ACTIVE` per business, by partial unique index.
 
@@ -738,21 +738,27 @@ Each module lists its data, rules, invariants and failure modes. Permissions are
 
 **Data:** `business`, `verification_case`, `verification_document`, `verification_check`, `business_settings`.
 
-**Rules:** full check before use (D13). The steps are:
+**Rules:** trade first, verify within days (D13). Signing up takes under two minutes:
 
 1. Owner's phone, OTP and password.
-2. Business name, category (retail, pharmacy, market, food, other), and whether it is registered or informal.
-3. First branch: name, location, GhanaPost digital address where the owner has one.
+2. Business name, category (retail, pharmacy, market, food, other), the network of the owner's number, and agreement to the terms in force.
+
+That starts the business as `DRAFT`, with a first branch ("Main branch") and its settlement wallet: the owner's own number, already proved by the sign-up OTP, with a provider name check where available. It sells at once, on the phone or after signing up on the web, and its free trial runs from that day (7.25).
+
+Its verification details fall due `verification.grace_days` after sign-up (3 by default, `business.verification_due_at`). They are sent from the phone app:
+
+3. Whether the business is registered or informal, and the first branch's location and GhanaPost digital address where the owner has one.
 4. Owner's Ghana Card number, both sides of the card and a selfie.
 5. Registered businesses add a certificate and TIN. Informal businesses add a photo of the trading place. Informal traders stay eligible (D10) unless the provider's rules forbid it (VERIFY).
-6. Settlement wallet: number and network, an OTP to that number, and a provider name check where available.
-7. Submit. A verification operator works a checklist and approves, requests more, or rejects with a reason.
+6. Submit. A verification operator works a checklist and approves, requests more, or rejects with a reason.
 
-Until `APPROVED`, the app offers only onboarding, status, help and account deletion. The pilot target is a decision within one working day. Every submission is kept, including replaced documents.
+A business's **standing** is worked out from its status and due day, never stored: `OPEN` (may trade), `VERIFY` (still `DRAFT` past its due day), `REJECTED`, `SUSPENDED`, `CLOSED`. In `VERIFY` it reads and exports its records and changes nothing until the details are sent (`VERIFICATION_DUE`); sending them opens it again at once, and it trades through the review. An operator can turn away an unverified business at any point before a decision, which stops it for good. Someone turned away who starts another business gets no days of grace: they send their details before they sell.
+
+Until `APPROVED`, the mobile money a business takes is capped in all at `verification.unverified_limit_ghs` (GHS 2,000 by default; `UNVERIFIED_LIMIT`), and it sends no campaigns and gets no SMS allowance. The pilot target is a decision within one working day. Every submission is kept, including replaced documents.
 
 **Invariants:** INV-15.
 
-**Failure modes:** wallet name differs from the ID, such as a relative's wallet (operator decides, and a mismatch is recorded). The provider refuses to create a payee (business is approved, digital tenders stay off, an alert fires, cash and credit work). One person owning several businesses is flagged for review, not blocked.
+**Failure modes:** wallet name differs from the ID, such as a relative's wallet (operator decides, and a mismatch is recorded). The provider refuses to create a payee (the business trades, digital tenders stay off, an alert fires, cash and credit work). One person owning several businesses is flagged for review, not blocked.
 
 ## 7.3 Staff, branches and devices
 
@@ -1055,7 +1061,7 @@ Daily and monthly, per branch or whole business, in the app and on web. Exports 
 
 **Data:** `plan`, `subscription`, `subscription_invoice`, `platform_fee_rule`.
 
-**Rules (D15):** plans are data: price, limits on branches, staff and devices, SMS allowance, platform fee rate. A monthly invoice raises a payment link by SMS. Paying uses Omari's own provider account on web only (A7). A grace period leads to `PAST_DUE`, then `SUSPENDED`, which turns off digital payments and campaigns. Cash and credit recording stays on and data stays exportable, so a missed payment never holds a merchant's records hostage. Whether there is a free tier, and what the pilot pays, is OPEN-1. Docavra's console billing is the starting point.
+**Rules (D15):** plans are data: price, limits on branches, staff and devices, SMS allowance, platform fee rate. A monthly invoice raises a payment link by SMS. Paying uses Omari's own provider account on web only (A7). A grace period leads to `PAST_DUE`, then `SUSPENDED`, which turns off digital payments and campaigns. Cash and credit recording stays on and data stays exportable, so a missed payment never holds a merchant's records hostage. A new business has `subscription.trial_days` free from sign-up (14 by default), verified or not. Whether there is a free tier, and what the pilot pays, is OPEN-1. The public site reads the plans on offer and these terms from `GET /v1/plans/offers`, so it states nothing of its own. Docavra's console billing is the starting point.
 
 **Failure modes:** the merchant paid but the webhook is delayed (same payment confirmation machinery, and an operator can apply a payment manually with a reason).
 
@@ -1311,7 +1317,7 @@ The client's lawyer provides merchant terms covering: Omari is not a bank and ho
 - **Account deletion.** Apple requires deletion to be available in the app. Omari provides it, with financial records retained under Appendix B.
 - **Google Play financial declarations** and data safety forms, by the client's account.
 - **SMS permissions.** Unlike Laafia, Omari reads no SMS and sends none from the device, so this does not arise. Android OTP autofill uses the SMS Retriever approach with no permission.
-- **Store review** needs a demo account, and full verification means that account must be pre-approved in production.
+- **Store review** needs a demo account. A new account trades at once (D13), so a reviewer can also sign up for one.
 
 ---
 
@@ -1536,7 +1542,7 @@ Operator permissions (`verification.review`, `wallet.review`, `payment.resolve`,
 
 # Appendix D: Key error codes
 
-`BUSINESS_NOT_APPROVED`, `BUSINESS_SUSPENDED`, `DEVICE_REVOKED`, `DEVICE_PENDING`, `APP_VERSION_TOO_OLD`, `OFFLINE_WINDOW_EXCEEDED`, `INSUFFICIENT_STOCK`, `SALE_EXPIRED`, `SALE_NOT_PAYABLE`, `ATTEMPT_IN_PROGRESS`, `PAYMENT_RATE_LIMITED`, `PROVIDER_UNAVAILABLE`, `NO_ACTIVE_SETTLEMENT_ACCOUNT`, `AMOUNT_MISMATCH`, `INSUFFICIENT_SMS_CREDITS`, `NO_CONSENT`, `STEP_UP_REQUIRED`, `CONFLICT`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION_FAILED`, `IDEMPOTENCY_KEY_REUSED`.
+`BUSINESS_NOT_APPROVED`, `BUSINESS_SUSPENDED`, `VERIFICATION_DUE`, `UNVERIFIED_LIMIT`, `DEVICE_REVOKED`, `DEVICE_PENDING`, `APP_VERSION_TOO_OLD`, `OFFLINE_WINDOW_EXCEEDED`, `INSUFFICIENT_STOCK`, `SALE_EXPIRED`, `SALE_NOT_PAYABLE`, `ATTEMPT_IN_PROGRESS`, `PAYMENT_RATE_LIMITED`, `PROVIDER_UNAVAILABLE`, `NO_ACTIVE_SETTLEMENT_ACCOUNT`, `AMOUNT_MISMATCH`, `INSUFFICIENT_SMS_CREDITS`, `NO_CONSENT`, `STEP_UP_REQUIRED`, `CONFLICT`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION_FAILED`, `IDEMPOTENCY_KEY_REUSED`.
 
 # Appendix E: Ghanaian institutions and terms
 

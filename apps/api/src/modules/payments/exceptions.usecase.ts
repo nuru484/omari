@@ -11,7 +11,7 @@ import {
 import type { PaymentException } from "../../../generated/prisma/client";
 
 import { writeAudit } from "../../platform/audit";
-import { authorize, requireApproved, withActor } from "../../platform/authz";
+import { authorize, requireTrading, withActor } from "../../platform/authz";
 import { type Tx, withTenant } from "../../platform/db";
 import { completeLateSale, lateSaleCanComplete } from "../sales";
 import { collectionProvider } from "./infra/providers";
@@ -238,7 +238,7 @@ export const chooseLate = (
   choice: LateChoice,
 ): Promise<PaymentIssueView> =>
   withActor(session, businessId, "sale.approve_override", async (tx, actor) => {
-    requireApproved(actor);
+    requireTrading(actor);
     // The row lock: of two managers choosing at once, the second finds it closed.
     await tx.$queryRaw`
       SELECT id FROM payment_exception

@@ -1,4 +1,4 @@
-import { BUSINESS_STATUSES, type BusinessStatus, newId } from "@omari/core";
+import { newId } from "@omari/core";
 import request from "supertest";
 import { afterAll, describe, expect, it } from "vitest";
 
@@ -14,9 +14,49 @@ const app = createApp({
 
 afterAll(() => Promise.all([opsDb.$disconnect(), appDb.$disconnect()]));
 
-const NOT_APPROVED = BUSINESS_STATUSES.filter(
-  (status) => status !== "APPROVED",
-);
+const PAST = new Date(Date.now() - 1000);
+
+type Standing = Parameters<typeof createDemoShop>[1];
+
+/**
+ * A business trades from the day it signs up (design 7.2). These may not:
+ * each with the code its phones and pages are told.
+ */
+const STOPPED: [string, NonNullable<Standing>, string][] = [
+  [
+    "unverified business past its due day",
+    { businessStatus: "DRAFT", verificationDueAt: PAST },
+    "VERIFICATION_DUE",
+  ],
+  [
+    "rejected business",
+    { businessStatus: "REJECTED" },
+    "BUSINESS_NOT_APPROVED",
+  ],
+  ["closed business", { businessStatus: "CLOSED" }, "BUSINESS_NOT_APPROVED"],
+  ["suspended business", { businessStatus: "SUSPENDED" }, "BUSINESS_SUSPENDED"],
+];
+
+/** And these may, verified or not. */
+const TRADING: [string, NonNullable<Standing>][] = [
+  ["new business in its days of grace", { businessStatus: "DRAFT" }],
+  [
+    "business whose details are sent, past the due day",
+    { businessStatus: "SUBMITTED", verificationDueAt: PAST },
+  ],
+  [
+    "business in review",
+    { businessStatus: "IN_REVIEW", verificationDueAt: PAST },
+  ],
+  [
+    "business asked for more",
+    { businessStatus: "NEEDS_INFO", verificationDueAt: PAST },
+  ],
+  [
+    "verified business",
+    { businessStatus: "APPROVED", verificationDueAt: PAST },
+  ],
+];
 
 let counter = 0;
 const lines = (shop: DemoShop) => [
@@ -63,49 +103,58 @@ const asPhone = (shop: DemoShop, path: string) =>
 const sales = (shop: DemoShop) =>
   withTenant(shop.businessId, (tx) => tx.sale.count());
 
-const codeFor = (status: BusinessStatus) =>
-  status === "SUSPENDED" ? "BUSINESS_SUSPENDED" : "BUSINESS_NOT_APPROVED";
-
-describe("INV-15: a business that is not approved makes no sale and takes no payment", () => {
-  it.each(NOT_APPROVED)(
-    "makes no sale of a %s business's cash sale through sync",
-    async (businessStatus) => {
-      const shop = await createDemoShop(opsDb, { businessStatus });
+describe("INV-15: a business that may not trade makes no sale and takes no payment", () => {
+  it.each(STOPPED)(
+    "makes no sale of a %s's cash sale through sync",
+    async (_what, standing, code) => {
+      const shop = await createDemoShop(opsDb, standing);
       const answer = await asPhone(shop, "/sync/push").send({
         ops: [cashOp(shop)],
       });
 
       // A suspended business sold before it was suspended, perhaps: what
       // its phones send is kept for a person, and no sale is made of it
-      // (design 7.10). Any other standing is refused at the door.
-      if (businessStatus === "SUSPENDED") {
+      // (design 7.10). Any other standing is refused at the door, and the
+      // phone keeps what it holds.
+      if (code === "BUSINESS_SUSPENDED") {
         expect(answer.status).toBe(200);
         expect(answer.body).toMatchObject({
-          results: [{ code: "BUSINESS_SUSPENDED", status: "HELD" }],
+          results: [{ code, status: "HELD" }],
         });
       } else {
         expect(answer.status).toBe(403);
-        expect((answer.body as { code: string }).code).toBe(
-          codeFor(businessStatus),
-        );
+        expect((answer.body as { code: string }).code).toBe(code);
       }
       expect(await sales(shop)).toBe(0);
     },
   );
 
-  it.each(NOT_APPROVED)(
-    "refuses a %s business's digital sale through the API",
-    async (businessStatus) => {
-      const shop = await createDemoShop(opsDb, { businessStatus });
+  it.each(STOPPED)(
+    "refuses a %s's digital sale through the API",
+    async (_what, standing, code) => {
+      const shop = await createDemoShop(opsDb, standing);
 
       const refused = await asPhone(shop, "/sales/digital")
         .send(digitalSale(shop))
         .expect(403);
 
-      expect((refused.body as { code: string }).code).toBe(
-        codeFor(businessStatus),
-      );
+      expect((refused.body as { code: string }).code).toBe(code);
       expect(await sales(shop)).toBe(0);
+    },
+  );
+
+  it.each(TRADING)(
+    "lets a %s sell for cash and by mobile money",
+    async (_what, standing) => {
+      const shop = await createDemoShop(opsDb, standing);
+
+      const pushed = await asPhone(shop, "/sync/push")
+        .send({ ops: [cashOp(shop)] })
+        .expect(200);
+      await asPhone(shop, "/sales/digital").send(digitalSale(shop)).expect(201);
+
+      expect(pushed.body).toMatchObject({ results: [{ status: "APPLIED" }] });
+      expect(await sales(shop)).toBe(2);
     },
   );
 
