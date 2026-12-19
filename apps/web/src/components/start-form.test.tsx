@@ -45,6 +45,15 @@ describe("signing up on the web", () => {
     expect(requestCode).not.toHaveBeenCalled();
   });
 
+  it("starts from the number typed on the home page", () => {
+    render(<StartForm appUrl={null} phone="024 123 4567" />);
+
+    expect(screen.getByLabelText("Phone number")).toHaveProperty(
+      "value",
+      "024 123 4567",
+    );
+  });
+
   it("texts the code, then creates the account with the code and a password that passes the rule", async () => {
     requestCode.mockResolvedValue({
       data: { expiresAt: "", resendAt: new Date().toISOString() },

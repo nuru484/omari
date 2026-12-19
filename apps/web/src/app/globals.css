@@ -461,16 +461,27 @@ body:has([data-slot="sidebar-wrapper"]) .app-topbar {
   .site-ink {
     --site-ink: #111742;
     --site-ink-2: #1a2260;
+    /* The page, and the deeper block laid on it. */
+    --site-bg: #f1f3fd;
+    --site-soft: #dce1fa;
+    /* The warm colour: a fill that carries ink text, and a deeper one for
+       words set on a light ground (4:1 and better on the page). */
+    --site-accent: #ff8a3d;
+    --site-accent-deep: #d4450c;
     --site-gold: #ffc531;
     --site-mint: #5fe0b0;
+    /* One corner let out: the shape every block of the site shares. */
+    --site-leaf: 0.875rem 0.875rem 2.75rem 0.875rem;
+    --site-leaf-small: 0.5rem 0.5rem 1.25rem 0.5rem;
   }
   .site {
-    background: #fbfcfe;
+    background: var(--site-bg);
+    color: var(--site-ink);
   }
   .site-wrap {
     margin-inline: auto;
     width: 100%;
-    max-width: 72rem;
+    max-width: 76rem;
     padding-inline: 1.25rem;
   }
   @media (min-width: 640px) {
@@ -480,33 +491,40 @@ body:has([data-slot="sidebar-wrapper"]) .app-topbar {
   }
   .site-display {
     font-family: var(--font-display);
-    font-size: clamp(2.25rem, 1.2rem + 4.4vw, 4rem);
-    font-weight: 700;
+    font-size: clamp(2.375rem, 1.2rem + 4.6vw, 4.25rem);
+    font-weight: 800;
     letter-spacing: -0.035em;
-    line-height: 1.02;
+    line-height: 1.06;
     text-wrap: balance;
   }
   .site-title {
     font-family: var(--font-display);
-    font-size: clamp(1.625rem, 1.1rem + 2.1vw, 2.5rem);
-    font-weight: 700;
-    letter-spacing: -0.025em;
-    line-height: 1.1;
+    font-size: clamp(1.75rem, 1.1rem + 2.4vw, 2.875rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.12;
     text-wrap: balance;
   }
   .site-lead {
     font-size: clamp(1rem, 0.95rem + 0.3vw, 1.1875rem);
-    line-height: 1.6;
+    line-height: 1.65;
     text-wrap: pretty;
+    color: color-mix(in oklch, var(--site-ink), #fff 28%);
   }
   .site-kicker {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
-    color: var(--primary);
+    color: color-mix(in oklch, var(--site-ink), #fff 42%);
   }
-  /* The dark band: ink with a woven grid, after the cloth. */
+  .site-accent {
+    color: var(--site-accent-deep);
+  }
+  .site-soft {
+    background: var(--site-soft);
+  }
+  /* The dark block: ink with a woven grid, after the cloth. */
   .site-ink {
     position: relative;
     isolation: isolate;
@@ -519,7 +537,7 @@ body:has([data-slot="sidebar-wrapper"]) .app-topbar {
       ),
       radial-gradient(
         40rem 24rem at 0% 110%,
-        rgb(27 175 122 / 0.22),
+        rgb(255 138 61 / 0.2),
         transparent 60%
       ),
       linear-gradient(160deg, var(--site-ink), var(--site-ink-2));
@@ -529,23 +547,32 @@ body:has([data-slot="sidebar-wrapper"]) .app-topbar {
     position: absolute;
     inset: 0;
     z-index: -1;
+    border-radius: inherit;
     background-image:
       linear-gradient(rgb(255 255 255 / 0.045) 1px, transparent 1px),
       linear-gradient(90deg, rgb(255 255 255 / 0.045) 1px, transparent 1px);
     background-size: 44px 44px;
     mask-image: linear-gradient(to bottom, #000 30%, transparent 95%);
   }
+  .site-ink .site-lead {
+    color: rgb(255 255 255 / 0.78);
+  }
+  .site-ink .site-accent {
+    color: var(--site-accent);
+  }
   .site-btn {
     display: inline-flex;
-    min-height: 2.875rem;
+    min-height: 3.25rem;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    border-radius: 9999px;
+    gap: 0.625rem;
+    border-radius: var(--site-leaf-small);
     border: 1px solid transparent;
-    padding: 0.625rem 1.375rem;
-    font-size: 0.9375rem;
-    font-weight: 650;
+    padding: 0.75rem 1.75rem;
+    font-size: 0.875rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
     white-space: nowrap;
     transition:
       transform var(--motion-fast) var(--motion-ease),
@@ -556,72 +583,208 @@ body:has([data-slot="sidebar-wrapper"]) .app-topbar {
   .site-btn:active {
     transform: translateY(1px);
   }
-  .site-btn:focus-visible {
-    outline: 2px solid var(--site-gold);
+  .site-btn:focus-visible,
+  .site-arrowbtn:focus-visible {
+    outline: 2px solid var(--site-ink);
     outline-offset: 3px;
   }
+  .site-ink .site-btn:focus-visible {
+    outline-color: #fff;
+  }
+  .site-btn-accent,
   .site-btn-gold {
-    background: var(--site-gold);
+    background: var(--site-accent);
     color: var(--site-ink);
-    box-shadow: 0 10px 30px -12px rgb(255 197 49 / 0.7);
+    box-shadow: 0 14px 30px -16px rgb(212 69 12 / 0.75);
   }
   .site-btn-primary {
-    background: var(--primary);
+    background: var(--site-ink);
     color: #fff;
-    box-shadow: 0 10px 30px -14px rgb(39 52 139 / 0.8);
   }
   .site-btn-ghost {
-    border-color: rgb(255 255 255 / 0.28);
+    border-color: rgb(255 255 255 / 0.3);
     color: #fff;
   }
   .site-btn-line {
-    border-color: var(--border-strong);
+    border-color: color-mix(in oklch, var(--site-ink), #fff 70%);
     background: #fff;
-    color: var(--foreground);
+    color: var(--site-ink);
   }
   @media (hover: hover) {
+    .site-btn-accent:hover,
     .site-btn-gold:hover {
-      background: #ffd35c;
-      transform: translateY(-1px);
+      background: #ff9c5a;
+      transform: translateY(-2px);
     }
     .site-btn-primary:hover {
-      background: var(--primary-hover);
-      transform: translateY(-1px);
+      background: var(--primary);
+      transform: translateY(-2px);
     }
     .site-btn-ghost:hover {
       background: rgb(255 255 255 / 0.1);
     }
     .site-btn-line:hover {
-      border-color: var(--primary);
-      color: var(--primary);
+      border-color: var(--site-ink);
+      transform: translateY(-2px);
+    }
+  }
+  /* The main ask: an arrow on its own tile, then the words. */
+  .site-arrowbtn {
+    display: inline-flex;
+    align-items: stretch;
+    border-radius: var(--site-leaf-small);
+    font-size: 0.875rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--site-ink);
+    filter: drop-shadow(0 14px 18px rgb(212 69 12 / 0.28));
+  }
+  .site-arrowbtn > :first-child {
+    display: grid;
+    width: 3.5rem;
+    place-items: center;
+    border-radius: 0.5rem 0 0 0.5rem;
+    background: #fff;
+    color: var(--site-accent-deep);
+  }
+  .site-arrowbtn > :last-child {
+    display: flex;
+    min-height: 3.5rem;
+    align-items: center;
+    border-radius: 0 0.5rem 1.25rem 0;
+    background: var(--site-accent);
+    padding: 0.75rem 1.75rem;
+    transition: background-color var(--motion-fast) var(--motion-ease);
+  }
+  .site-arrowbtn svg {
+    transition: transform var(--motion-standard) var(--motion-ease);
+  }
+  @media (hover: hover) {
+    .site-arrowbtn:hover > :last-child {
+      background: #ff9c5a;
+    }
+    .site-arrowbtn:hover svg {
+      transform: translateX(4px);
     }
   }
   /* A part of the site's page: lifts a little under the pointer. */
   .site-card {
-    border: 1px solid var(--border);
-    border-radius: 1.25rem;
+    border-radius: var(--site-leaf);
     background: #fff;
-    padding: 1.5rem;
+    padding: 1.75rem;
     transition:
       transform var(--motion-standard) var(--motion-ease),
-      border-color var(--motion-standard) var(--motion-ease),
       box-shadow var(--motion-standard) var(--motion-ease);
   }
+  .site-card-soft {
+    background: var(--site-soft);
+  }
   @media (hover: hover) {
-    .site-card:hover {
-      transform: translateY(-3px);
-      border-color: color-mix(in oklch, var(--primary), #fff 55%);
-      box-shadow: 0 24px 48px -28px rgb(17 23 66 / 0.35);
+    .site-lift:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 30px 50px -34px rgb(17 23 66 / 0.45);
     }
   }
+  /* A line icon on a disc, half off it, as a stamp is. */
   .site-icon {
     display: grid;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: 3.75rem;
+    height: 3.75rem;
+    flex-shrink: 0;
     place-items: center;
-    border-radius: 0.875rem;
-    background: var(--primary-tint);
-    color: var(--primary);
+    border-radius: 9999px;
+    background: #fff;
+    color: var(--site-accent-deep);
+  }
+  .site-icon-soft {
+    background: var(--site-bg);
+  }
+  .site-tile {
+    display: grid;
+    width: 3.5rem;
+    height: 3.5rem;
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: 0.625rem 0.625rem 1.375rem 0.625rem;
+    background: var(--site-soft);
+    color: var(--site-accent-deep);
+  }
+  .site-tile-white {
+    background: #fff;
+  }
+  /* A photograph under an arch, and one cut to the leaf. */
+  .site-arch {
+    position: relative;
+    overflow: hidden;
+    border-radius: 9999px 9999px 1.25rem 1.25rem;
+    background: var(--site-soft);
+  }
+  .site-photo {
+    position: relative;
+    overflow: hidden;
+    border-radius: 1rem 1rem 5rem 1rem;
+    background: var(--site-soft);
+  }
+  /* The heading of a block in the footer. */
+  .site-bar {
+    position: relative;
+    border-radius: var(--site-leaf-small);
+    background: var(--site-ink);
+    padding: 0.875rem 1.25rem;
+    text-align: center;
+    font-size: 0.875rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #fff;
+  }
+  .site-bar::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    width: 1.5rem;
+    height: 3px;
+    translate: -50% 0;
+    background: var(--site-accent);
+  }
+  .site-navlink {
+    border-radius: var(--site-leaf-small);
+    padding: 0.75rem 1.25rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    transition:
+      background-color var(--motion-fast) var(--motion-ease),
+      color var(--motion-fast) var(--motion-ease);
+  }
+  .site-navlink[aria-current="page"] {
+    background: var(--site-accent);
+    font-weight: 800;
+  }
+  @media (hover: hover) {
+    .site-navlink:not([aria-current="page"]):hover {
+      background: var(--site-bg);
+    }
+  }
+  .site-navcta {
+    display: flex;
+    align-items: center;
+    border-radius: 0 0.875rem 2.75rem 0;
+    background: var(--site-accent);
+    padding-inline: 2.5rem;
+    font-size: 0.875rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    transition: background-color var(--motion-fast) var(--motion-ease);
+  }
+  @media (hover: hover) {
+    .site-navcta:hover {
+      background: #ff9c5a;
+    }
   }
   .site-glass {
     border: 1px solid rgb(255 255 255 / 0.14);
@@ -631,10 +794,10 @@ body:has([data-slot="sidebar-wrapper"]) .app-topbar {
   }
   .site-shadow {
     box-shadow:
-      0 40px 80px -40px rgb(5 8 30 / 0.7),
-      0 12px 28px -18px rgb(5 8 30 / 0.5);
+      0 40px 80px -40px rgb(17 23 66 / 0.55),
+      0 12px 28px -18px rgb(17 23 66 / 0.35);
   }
-  /* What floats beside the phone drifts, slowly and out of step. */
+  /* What floats beside a picture drifts, slowly and out of step. */
   @keyframes site-float {
     from {
       transform: translateY(0);
@@ -652,7 +815,7 @@ body:has([data-slot="sidebar-wrapper"]) .app-topbar {
   @keyframes site-rise {
     from {
       opacity: 0;
-      transform: translateY(18px);
+      transform: translateY(22px);
     }
   }
   /* The first screen arrives in turn. */
@@ -677,9 +840,12 @@ body:has([data-slot="sidebar-wrapper"]) .app-topbar {
   }
   .site-faq[open] .site-faq-mark {
     transform: rotate(45deg);
+    background: var(--site-accent);
   }
   .site-faq-mark {
-    transition: transform var(--motion-standard) var(--motion-ease);
+    transition:
+      transform var(--motion-standard) var(--motion-ease),
+      background-color var(--motion-standard) var(--motion-ease);
   }
   @media (prefers-reduced-motion: reduce) {
     .site-float,
@@ -688,7 +854,8 @@ body:has([data-slot="sidebar-wrapper"]) .app-topbar {
       animation: none;
     }
     .site-btn,
-    .site-card {
+    .site-card,
+    .site-arrowbtn svg {
       transition: none;
     }
   }

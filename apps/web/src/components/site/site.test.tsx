@@ -8,6 +8,7 @@ import { questions } from "./faq";
 import { Home } from "./home";
 import { HeroScene } from "./mocks";
 import { PricingPage } from "./pages";
+import { cheapest } from "./plans";
 import { SiteNav } from "./site-nav";
 import { SiteShell } from "./site-shell";
 
@@ -58,16 +59,24 @@ describe("the pricing page", () => {
     expect(screen.getByText("Where you start")).toBeTruthy();
     expect(screen.getByText("Free")).toBeTruthy();
     expect(screen.getByText("12 members of staff besides you")).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(
-      /Free for 14 days/,
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "Free for 14 days. Then from GHS 49.50 a month.",
     );
+    // A business no listed plan fits is asked to talk, and is shown no price.
+    expect(
+      screen
+        .getAllByRole("link", { name: "Talk to us" })
+        .every((link) => link.getAttribute("href") === "/contact"),
+    ).toBe(true);
+    expect(cheapest({ ...OFFERS, plans: OFFERS.plans.slice(1) })).toBeNull();
   });
 
   it("names no price when the plans cannot be read", () => {
     render(<PricingPage offers={null} />);
 
     expect(screen.getByText("Prices are on their way")).toBeTruthy();
-    expect(document.body.textContent).not.toMatch(/GHS \d/);
+    // The phone drawn at the foot of the page shows a sale, not a price.
+    expect(document.body.textContent).not.toMatch(/a month/);
     expect(document.body.textContent).not.toMatch(/\d+ days/);
   });
 });

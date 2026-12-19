@@ -7,6 +7,9 @@ import {
   TrendingUp,
   TriangleAlert,
 } from "lucide-react";
+import Image from "next/image";
+
+import type { Photo } from "./photos";
 
 /*
  * Pictures of the product, drawn in the page rather than photographed: they
@@ -189,14 +192,50 @@ export function HeroScene() {
   );
 }
 
-/** A frame for the pictures further down the page. */
-function Frame({ children, says }: { children: ReactNode; says: string }) {
+/**
+ * A frame for the pictures further down the page. Given a photograph, the
+ * picture stands on its corner, on a block of the warm colour.
+ */
+function Frame({
+  children,
+  photo,
+  says,
+}: {
+  children: ReactNode;
+  photo?: Photo | undefined;
+  says: string;
+}) {
+  if (!photo)
+    return (
+      <div className="site-reveal site-soft rounded-[var(--site-leaf)] p-4 sm:p-9">
+        <p className="sr-only">{says}</p>
+        <div
+          aria-hidden
+          className="site-shadow rounded-[var(--site-leaf)] bg-white p-4 sm:p-6"
+        >
+          {children}
+        </div>
+      </div>
+    );
   return (
-    <div className="site-reveal rounded-[1.75rem] border bg-gradient-to-br from-primary-tint to-white p-4 sm:p-7">
+    <div className="site-reveal relative pb-14 sm:pb-20">
+      <div
+        aria-hidden
+        className="absolute top-12 right-0 bottom-6 left-[14%] rounded-[var(--site-leaf)] bg-[var(--site-accent)] sm:bottom-10"
+      />
+      <div className="site-photo relative ml-auto aspect-[4/5] w-[80%]">
+        <Image
+          src={photo.src}
+          alt={photo.alt}
+          fill
+          sizes="(min-width: 1024px) 28rem, 80vw"
+          className="object-cover"
+        />
+      </div>
       <p className="sr-only">{says}</p>
       <div
         aria-hidden
-        className="rounded-2xl border bg-white p-4 shadow-[0_30px_60px_-40px_rgb(17_23_66/0.5)] sm:p-5"
+        className="site-shadow absolute bottom-0 left-0 w-[min(100%,25rem)] rounded-[var(--site-leaf)] bg-white p-4 sm:p-5"
       >
         {children}
       </div>
@@ -205,9 +244,12 @@ function Frame({ children, says }: { children: ReactNode; says: string }) {
 }
 
 /** Being paid: the shop's code, and the payment landing. */
-export function PayMock() {
+export function PayMock({ photo }: { photo?: Photo }) {
   return (
-    <Frame says="A customer scans the shop's QR code and pays GHS 45.00 by mobile money; the sale shows as paid.">
+    <Frame
+      photo={photo}
+      says="A customer scans the shop's QR code and pays GHS 45.00 by mobile money; the sale shows as paid."
+    >
       <div className="grid items-center gap-5 sm:grid-cols-[auto_1fr]">
         <div className="mx-auto grid size-36 place-items-center rounded-2xl border-2 border-dashed border-primary/30 bg-primary-tint/50">
           <QrCode className="size-24 text-primary" strokeWidth={1.25} />
@@ -249,9 +291,12 @@ const SHELF = [
 ] as const;
 
 /** The shelf: what is left, what is running low, what is about to expire. */
-export function StockMock() {
+export function StockMock({ photo }: { photo?: Photo }) {
   return (
-    <Frame says="A stock list of four products, with one running low and one close to its expiry date.">
+    <Frame
+      photo={photo}
+      says="A stock list of four products, with one running low and one close to its expiry date."
+    >
       <div className="flex items-center justify-between">
         <p className="font-display text-base font-bold">Stock</p>
         <span className="rounded-full bg-[#fff4d1] px-2.5 py-1 text-[0.6875rem] font-semibold text-[#8a5a00]">

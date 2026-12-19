@@ -13,8 +13,12 @@ export const metadata: Metadata = {
 };
 
 /** Signing up on the web (design 7.2): the form, and what it leads to. */
-export default async function StartPage() {
-  const offers = await readOffers();
+export default async function StartPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ phone?: string | string[] }>;
+}) {
+  const [offers, { phone }] = await Promise.all([readOffers(), searchParams]);
   const promises = [
     {
       body: offers
@@ -39,7 +43,10 @@ export default async function StartPage() {
   return (
     <main className="mx-auto grid w-full max-w-5xl gap-8 px-4 py-8 lg:grid-cols-[1fr_0.9fr] lg:items-start lg:py-14">
       <div className="panel !p-6 sm:!p-8">
-        <StartForm appUrl={site.appDownloadUrl} />
+        <StartForm
+          appUrl={site.appDownloadUrl}
+          phone={typeof phone === "string" ? phone.slice(0, 20) : ""}
+        />
       </div>
       <aside className="site-ink grid gap-6 overflow-hidden rounded-[1.5rem] p-7 sm:p-9">
         <p className="font-display text-2xl leading-tight font-bold tracking-tight">

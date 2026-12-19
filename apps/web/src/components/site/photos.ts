@@ -1,0 +1,42 @@
+import clothes from "@/assets/site/seller-clothes.jpg";
+import market from "@/assets/site/seller-market.jpg";
+import shop from "@/assets/site/seller-shop.jpg";
+import street from "@/assets/site/seller-street.jpg";
+import tomatoes from "@/assets/site/seller-tomatoes.jpg";
+
+/*
+ * STOCK PHOTOGRAPHS (19 December 2026). The people pictured are not Omari
+ * customers and the site never says they are: these are free-licence
+ * pictures from Pexels (pexels.com/license), standing in until the client
+ * has photographs of shops that use Omari. Replace a file in
+ * src/assets/site and its line here; nothing else names them.
+ */
+export const PHOTOS = {
+  clothes: {
+    alt: "A trader carrying clothes to sell, smiling on a phone call",
+    from: "https://www.pexels.com/photo/smiling-man-holds-clothing-while-talking-on-phone-33715085/",
+    src: clothes,
+  },
+  market: {
+    alt: "A trader at her fruit stall, looking at her phone",
+    from: "https://www.pexels.com/photo/woman-in-orange-dress-using-smartphone-at-market-34523114/",
+    src: market,
+  },
+  shop: {
+    alt: "A shopkeeper among his goods, using his phone",
+    from: "https://www.pexels.com/photo/man-in-traditional-attire-using-smartphone-indoors-39916918/",
+    src: shop,
+  },
+  street: {
+    alt: "A trader smiling beside her goods at a street market",
+    from: "https://www.pexels.com/photo/smiling-woman-in-abuja-street-market-setting-34107694/",
+    src: street,
+  },
+  tomatoes: {
+    alt: "A trader behind bowls of tomatoes, holding up her phone",
+    from: "https://www.pexels.com/photo/a-woman-taking-a-picture-of-tomatoes-in-a-market-27926809/",
+    src: tomatoes,
+  },
+} as const;
+
+export type Photo = (typeof PHOTOS)[keyof typeof PHOTOS];

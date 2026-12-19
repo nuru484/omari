@@ -1470,7 +1470,7 @@ Docavra modules will be copied into a codebase delivered to a client. The owner 
 
 | # | Item | Who | Needed by |
 |---|---|---|---|
-| OPEN-1 | Plans, prices, platform fee rate, SMS margin, whether there is a free tier, what the pilot pays | Client | Phase 8 (rate needed for tests in Phase 4) |
+| OPEN-1 | Plans, prices, platform fee rate, SMS margin, whether there is a free tier, what the pilot pays. Answered in part on 19 December 2026: Omari is not free. A deployment starts with Starter at GHS 99, Professional at GHS 249 and Business Plus at GHS 499 a month (migration `starting_plans`), each changed in the console; the fee rate and SMS margin stay open | Client | Phase 8 (rate needed for tests in Phase 4) |
 | OPEN-2 | Whether the client's Paystack account passes 8.2 | Owner, with the client's sandbox keys | Phase 0 |
 | OPEN-3 | Pilot targets in 1.7, the pilot city, and the first merchants | Client | Phase 9 |
 | OPEN-4 | Must data be hosted in Ghana? | Client's lawyer | Phase 0 |

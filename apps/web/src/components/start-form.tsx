@@ -181,7 +181,14 @@ function useNow(running: boolean): number {
  * then the shop's name, what it sells and the number's network. The shop
  * sells at once; the phone app is where the selling is done.
  */
-export function StartForm({ appUrl }: { appUrl: null | string }) {
+export function StartForm({
+  appUrl,
+  phone: given = "",
+}: {
+  appUrl: null | string;
+  /** A number typed before arriving, on the home page. */
+  phone?: string;
+}) {
   const id = useId();
   const router = useRouter();
   const me = useMeQuery();
@@ -191,7 +198,7 @@ export function StartForm({ appUrl }: { appUrl: null | string }) {
   const [signUp, signingUp] = useSignUpMutation();
   const [startBusiness, starting] = useStartBusinessMutation();
 
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState(given);
   const [sent, setSent] = useState<null | OtpSent>(null);
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");

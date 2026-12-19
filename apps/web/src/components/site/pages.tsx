@@ -1,45 +1,46 @@
-import type { PlanOffer, SiteOffers } from "@omari/core";
+import type { SiteOffers } from "@omari/core";
 
 import { Check, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
-import Link from "next/link";
+import Image from "next/image";
 
-import { cedis, percent } from "@/lib/offers-api";
 import { site } from "@/lib/site";
 
 import { ContactComposer } from "./contact-composer";
 import { Faq } from "./faq";
 import { FEATURES } from "./features-data";
 import { FinalCta } from "./home";
-import { SectionHead, StartActions } from "./site-shell";
+import { PHOTOS } from "./photos";
+import { cheapest, Plans } from "./plans";
+import { Mark, SectionHead, StartActions } from "./site-shell";
+
+const arrive = (i: number) => ({ "--i": i }) as React.CSSProperties;
 
 /** The top of a page that is not the home page. */
 function PageHead({
+  accent,
   children,
   kicker,
   title,
 }: {
+  accent?: string;
   children: string;
   kicker: string;
   title: string;
 }) {
   return (
-    <section className="site-ink">
-      <div className="site-wrap grid gap-4 py-16 text-center lg:py-20">
-        <p className="site-arrive text-[0.8125rem] font-bold tracking-[0.08em] text-[var(--site-gold)] uppercase">
-          {kicker}
-        </p>
-        <h1
-          className="site-display site-arrive mx-auto max-w-3xl !text-[clamp(2rem,1.2rem+3.4vw,3.25rem)]"
-          style={{ "--i": 1 } as React.CSSProperties}
-        >
-          {title}
-        </h1>
-        <p
-          className="site-lead site-arrive mx-auto max-w-2xl text-white/80"
-          style={{ "--i": 2 } as React.CSSProperties}
-        >
-          {children}
-        </p>
+    <section className="pt-6 lg:pt-10">
+      <div className="site-soft rounded-br-[3rem] lg:ml-[max(2rem,calc(50%-36rem))] lg:rounded-tl-[0.875rem] lg:rounded-br-[8rem]">
+        <div className="site-wrap grid justify-items-start gap-5 py-14 lg:mx-0 lg:max-w-4xl lg:px-16 lg:py-24">
+          <Mark className="site-arrive" />
+          <p className="site-kicker site-arrive">{kicker}</p>
+          <h1 className="site-display site-arrive" style={arrive(1)}>
+            {title}
+            {accent ? <span className="site-accent"> {accent}</span> : null}
+          </h1>
+          <p className="site-lead site-arrive max-w-2xl" style={arrive(2)}>
+            {children}
+          </p>
+        </div>
       </div>
     </section>
   );
@@ -51,32 +52,35 @@ export function FeaturesPage() {
     <>
       <PageHead
         kicker="Features"
-        title="Everything a shop needs, and nothing it does not"
+        title="Everything a shop needs,"
+        accent="and nothing it does not."
       >
         Omari replaces the exercise book, the calculator and the guesswork. Here
         is all of it.
       </PageHead>
-      <section className="site-wrap grid gap-5 py-16 md:grid-cols-2 lg:py-24">
-        {FEATURES.map(({ icon: Icon, lead, points, title }) => (
-          <article key={title} className="site-card site-reveal grid gap-4">
-            <div className="flex items-center gap-3">
-              <span className="site-icon">
-                <Icon aria-hidden className="size-5" />
+      <section className="site-wrap grid gap-6 py-16 md:grid-cols-2 lg:py-28">
+        {FEATURES.map(({ icon: Icon, lead, points, title }, index) => (
+          <article
+            key={title}
+            className={`site-card site-lift site-reveal grid content-start gap-5 !p-9 ${index % 4 === 1 || index % 4 === 2 ? "site-card-soft" : ""}`}
+          >
+            <div className="flex items-center gap-4">
+              <span
+                className={`site-icon ${index % 4 === 1 || index % 4 === 2 ? "" : "site-icon-soft"}`}
+              >
+                <Icon aria-hidden className="size-8" strokeWidth={1.4} />
               </span>
-              <h2 className="font-display text-2xl font-bold tracking-tight">
+              <h2 className="font-display text-[1.75rem] leading-tight font-extrabold tracking-tight">
                 {title}
               </h2>
             </div>
-            <p className="text-base font-medium">{lead}</p>
-            <ul className="grid gap-2.5">
+            <p className="font-display text-lg font-bold">{lead}</p>
+            <ul className="grid gap-3">
               {points.map((point) => (
-                <li
-                  key={point}
-                  className="flex gap-2.5 text-[0.9375rem] leading-relaxed text-muted-foreground"
-                >
+                <li key={point} className="flex gap-3 leading-relaxed">
                   <Check
                     aria-hidden
-                    className="mt-1 size-4 shrink-0 text-success"
+                    className="site-accent mt-1 size-5 shrink-0"
                     strokeWidth={3}
                   />
                   {point}
@@ -91,66 +95,6 @@ export function FeaturesPage() {
   );
 }
 
-const limit = (count: null | number, one: string, many: string) =>
-  count === null
-    ? `Unlimited ${many}`
-    : `${String(count)} ${count === 1 ? one : many}`;
-
-function Plan({ plan, trialDays }: { plan: PlanOffer; trialDays: number }) {
-  const free = plan.price === "0";
-  const lines = [
-    limit(plan.maxBranches, "branch", "branches"),
-    plan.maxStaff === 0
-      ? "For an owner working alone"
-      : `${limit(plan.maxStaff, "member of staff", "members of staff")} besides you`,
-    limit(plan.maxDevices, "phone at the counter", "phones at the counter"),
-    plan.smsAllowance > 0
-      ? `${plan.smsAllowance.toLocaleString("en-GH")} SMS credits every month`
-      : "SMS credits bought as you need them",
-    plan.feeBasisPoints > 0
-      ? `${percent(plan.feeBasisPoints)} Omari fee on each mobile money payment`
-      : "No Omari fee on mobile money payments",
-  ];
-  return (
-    <article
-      className={`site-card site-reveal relative flex flex-col gap-5 ${plan.isDefault ? "border-primary ring-4 ring-primary/10" : ""}`}
-    >
-      {plan.isDefault ? (
-        <p className="absolute -top-3 left-6 rounded-full bg-primary px-3 py-1 text-xs font-bold text-white">
-          Where you start
-        </p>
-      ) : null}
-      <h2 className="font-display text-xl font-bold tracking-tight [overflow-wrap:anywhere]">
-        {plan.name}
-      </h2>
-      <p>
-        <span className="font-display text-5xl font-bold tracking-tight">
-          {free ? "Free" : cedis(plan.price)}
-        </span>
-        {free ? null : <span className="text-muted-foreground"> a month</span>}
-      </p>
-      <ul className="grid gap-2.5">
-        {lines.map((line) => (
-          <li key={line} className="flex gap-2.5 text-[0.9375rem]">
-            <Check
-              aria-hidden
-              className="mt-1 size-4 shrink-0 text-success"
-              strokeWidth={3}
-            />
-            {line}
-          </li>
-        ))}
-      </ul>
-      <Link
-        href={site.start}
-        className={`site-btn mt-auto ${plan.isDefault ? "site-btn-primary" : "site-btn-line"}`}
-      >
-        {free ? "Start free" : `Start free for ${String(trialDays)} days`}
-      </Link>
-    </article>
-  );
-}
-
 const INCLUDED = [
   "Selling by cash, mobile money and credit",
   "Selling with no internet",
@@ -162,63 +106,71 @@ const INCLUDED = [
 
 /** The plans as the console has them; the page states no price of its own. */
 export function PricingPage({ offers }: { offers: null | SiteOffers }) {
+  const from = offers ? cheapest(offers) : null;
   return (
     <>
       <PageHead
         kicker="Pricing"
         title={
-          offers
-            ? `Free for ${String(offers.trialDays)} days. No paperwork to start.`
-            : "Start free. No paperwork to start."
+          offers ? `Free for ${String(offers.trialDays)} days.` : "Start free."
         }
+        accent={from ? `Then from ${from} a month.` : "No paperwork to start."}
       >
         Try everything with your own products and your own customers. You pay
-        nothing until the trial ends, and you pay by mobile money.
+        nothing until the trial ends, and then you pay by mobile money.
       </PageHead>
-      <section className="site-wrap grid gap-12 py-16 lg:py-24">
+      <section className="site-wrap grid gap-20 py-16 lg:py-28">
         {offers && offers.plans.length > 0 ? (
-          <div
-            className={`mx-auto grid w-full gap-6 ${offers.plans.length === 1 ? "max-w-md" : offers.plans.length === 2 ? "max-w-3xl md:grid-cols-2" : "md:grid-cols-2 lg:grid-cols-3"}`}
-          >
-            {offers.plans.map((plan) => (
-              <Plan key={plan.id} plan={plan} trialDays={offers.trialDays} />
-            ))}
-          </div>
+          <Plans offers={offers} />
         ) : (
-          <div className="site-card mx-auto grid max-w-xl justify-items-center gap-4 text-center">
-            <h2 className="font-display text-2xl font-bold">
+          <div className="site-card mx-auto grid max-w-xl justify-items-center gap-5 !p-10 text-center">
+            <h2 className="font-display text-3xl font-extrabold">
               Prices are on their way
             </h2>
-            <p className="text-muted-foreground">
+            <p className="site-lead !text-base">
               We could not load the plans just now. Start free today, or ask us
               and we will tell you what each plan costs.
             </p>
             <StartActions more={{ href: "/contact", label: "Ask us" }} />
           </div>
         )}
-        <div className="site-reveal mx-auto grid w-full max-w-3xl gap-5 rounded-[1.75rem] bg-primary-tint p-7 sm:p-9">
-          <h2 className="font-display text-2xl font-bold tracking-tight">
-            Every plan includes
-          </h2>
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {INCLUDED.map((line) => (
-              <li
-                key={line}
-                className="flex gap-2.5 text-[0.9375rem] font-medium"
-              >
-                <Check
-                  aria-hidden
-                  className="mt-1 size-4 shrink-0 text-primary"
-                  strokeWidth={3}
-                />
-                {line}
-              </li>
-            ))}
-          </ul>
+        <div className="site-reveal grid items-center gap-10 lg:grid-cols-[1fr_1.3fr]">
+          <div className="site-photo mx-auto aspect-[4/5] w-full max-w-sm">
+            <Image
+              src={PHOTOS.shop.src}
+              alt={PHOTOS.shop.alt}
+              fill
+              sizes="(min-width: 1024px) 24rem, 90vw"
+              className="object-cover"
+            />
+          </div>
+          <div className="site-soft grid gap-7 rounded-[var(--site-leaf)] p-8 sm:p-12">
+            <h2 className="site-title">
+              Every plan <span className="site-accent">includes</span>
+            </h2>
+            <ul className="grid gap-4 sm:grid-cols-2">
+              {INCLUDED.map((line) => (
+                <li key={line} className="flex gap-3 font-medium">
+                  <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-[var(--site-accent)]">
+                    <Check aria-hidden className="size-3.5" strokeWidth={3.5} />
+                  </span>
+                  {line}
+                </li>
+              ))}
+            </ul>
+            <p className="leading-relaxed opacity-75">
+              Plans differ only in how many branches, staff and phones your
+              business may have, and you can move between them as you grow.
+            </p>
+          </div>
         </div>
       </section>
-      <section className="site-wrap grid gap-10 pb-20 lg:pb-28">
-        <SectionHead kicker="Questions" title="Before you start" />
+      <section className="site-wrap grid gap-12 pb-10">
+        <SectionHead
+          kicker="Questions"
+          title="Before you"
+          accent="start selling"
+        />
         <Faq offers={offers} />
       </section>
       <FinalCta />
@@ -229,7 +181,7 @@ export function PricingPage({ offers }: { offers: null | SiteOffers }) {
 /** Marks a detail that stands in for the real one (lib/site.ts). */
 function Standin() {
   return site.contact.placeholder ? (
-    <span className="ml-2 rounded-full bg-warning-tint px-2 py-0.5 align-middle text-[0.6875rem] font-semibold text-warning">
+    <span className="ml-2 rounded-full bg-warning-tint px-2 py-0.5 align-middle font-sans text-[0.6875rem] font-semibold tracking-normal text-warning">
       Placeholder
     </span>
   ) : null;
@@ -270,43 +222,52 @@ export function ContactPage() {
   ];
   return (
     <>
-      <PageHead kicker="Contact" title="Talk to a person, not a robot">
+      <PageHead
+        kicker="Contact"
+        title="Talk to a person,"
+        accent="not a robot."
+      >
         A question before you start, help setting up your shop, or a problem at
         the counter: we are here for it.
       </PageHead>
-      <section className="site-wrap grid gap-8 py-16 lg:grid-cols-[1fr_1.1fr] lg:gap-12 lg:py-24">
-        <ul className="grid content-start gap-4 sm:grid-cols-2 lg:grid-cols-1">
-          {ways.map(({ detail, href, icon: Icon, note, title }) => (
-            <li key={title} className="site-card site-reveal flex gap-4">
-              <span className="site-icon shrink-0">
-                <Icon aria-hidden className="size-5" />
+      <section className="site-wrap grid gap-8 py-16 lg:grid-cols-[1fr_1.15fr] lg:gap-12 lg:py-28">
+        <ul className="grid content-start gap-5 sm:grid-cols-2 lg:grid-cols-1">
+          {ways.map(({ detail, href, icon: Icon, note, title }, index) => (
+            <li
+              key={title}
+              className={`site-card site-lift site-reveal flex items-center gap-5 ${index % 2 === 1 ? "site-card-soft" : ""}`}
+            >
+              <span
+                className={`site-icon ${index % 2 === 1 ? "" : "site-icon-soft"}`}
+              >
+                <Icon aria-hidden className="size-7" strokeWidth={1.5} />
               </span>
               <div className="grid min-w-0 gap-0.5">
-                <h2 className="font-display text-lg font-bold">
+                <h2 className="font-display text-xl font-extrabold">
                   {title}
                   <Standin />
                 </h2>
                 {href ? (
                   <a
                     href={href}
-                    className="font-semibold text-primary underline-offset-4 [overflow-wrap:anywhere] hover:underline"
+                    className="site-accent font-bold underline-offset-4 [overflow-wrap:anywhere] hover:underline"
                   >
                     {detail}
                   </a>
                 ) : (
-                  <p className="font-semibold">{detail}</p>
+                  <p className="font-bold">{detail}</p>
                 )}
-                <p className="text-sm text-muted-foreground">{note}</p>
+                <p className="text-sm opacity-70">{note}</p>
               </div>
             </li>
           ))}
         </ul>
-        <div className="site-card site-reveal grid content-start gap-5 !p-7">
-          <div className="grid gap-1.5">
-            <h2 className="font-display text-2xl font-bold tracking-tight">
-              Send us a message
+        <div className="site-card site-shadow site-reveal grid content-start gap-6 !p-8 sm:!p-12">
+          <div className="grid gap-2">
+            <h2 className="font-display text-3xl font-extrabold tracking-tight">
+              Send us <span className="site-accent">a message</span>
             </h2>
-            <p className="text-[0.9375rem] text-muted-foreground">
+            <p className="leading-relaxed opacity-75">
               Write it here and send it from WhatsApp or your email, so the
               answer comes straight back to you.
             </p>

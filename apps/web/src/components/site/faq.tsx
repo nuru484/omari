@@ -57,22 +57,19 @@ export function questions(
 /** The questions, each opening in place without a script. */
 export function Faq({ offers }: { offers: null | SiteOffers }) {
   return (
-    <div className="site-reveal mx-auto grid max-w-3xl gap-3">
+    <div className="site-reveal mx-auto grid w-full max-w-3xl gap-4">
       {questions(offers).map((item) => (
         <details
           key={item.question}
-          className="site-faq group rounded-2xl border bg-white px-5 open:border-primary/40"
+          className="site-faq group rounded-[var(--site-leaf-small)] bg-white px-6 open:rounded-[var(--site-leaf)] sm:px-8"
         >
-          <summary className="flex items-center justify-between gap-4 py-4 font-display text-[1.0625rem] font-semibold">
+          <summary className="flex items-center justify-between gap-4 py-5 font-display text-lg font-extrabold tracking-tight">
             {item.question}
-            <Plus
-              aria-hidden
-              className="site-faq-mark size-5 shrink-0 text-primary"
-            />
+            <span className="site-faq-mark grid size-9 shrink-0 place-items-center rounded-full bg-[var(--site-bg)]">
+              <Plus aria-hidden className="size-5" strokeWidth={2.5} />
+            </span>
           </summary>
-          <p className="pb-5 text-[0.9375rem] leading-relaxed text-muted-foreground">
-            {item.answer}
-          </p>
+          <p className="pb-7 leading-relaxed opacity-80">{item.answer}</p>
         </details>
       ))}
     </div>
