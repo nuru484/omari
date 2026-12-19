@@ -1,5 +1,6 @@
 import express, { type Express } from "express";
 
+import { clientAddress } from "./platform/client-address";
 import { env } from "./platform/config";
 import { errorHandler, notFound } from "./platform/errors";
 import { requestContext } from "./platform/logging";
@@ -20,6 +21,7 @@ export function createApp({ mount, ready }: AppOptions): Express {
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", env.TRUST_PROXY);
+  app.use(clientAddress(env.WEB_PROXY_KEY));
   app.use(requestContext);
   // What the API answers is what its type says, never guessed at by a browser.
   app.use((_req, res, next) => {

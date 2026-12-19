@@ -28,6 +28,7 @@ x-api: &api
     FROG_USERNAME: ${FROG_USERNAME:-}
     SMS_WEBHOOK_SECRET: ${SMS_WEBHOOK_SECRET:-}
     TRUST_PROXY: "1"
+    WEB_PROXY_KEY: ${WEB_PROXY_KEY:?}
 
 services:
   omari-migrate:

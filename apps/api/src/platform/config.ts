@@ -102,6 +102,11 @@ const Env = z.object({
   USSD_DIAL_CODE: optional(z.string().regex(/^\*\d{2,4}(\*\d{1,4})*#$/)),
   /** Proxy hops in front of the API, so req.ip is the client's address. */
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  /**
+   * The key the web shows when it names the visitor a call came from. Unset,
+   * the API believes only the address it sees.
+   */
+  WEB_PROXY_KEY: optional(z.string().min(32)),
 });
 
 /** The environment's rules, production's own among them. */

@@ -7,23 +7,10 @@ import {
   type StopView,
 } from "@omari/core";
 
-const API = (process.env.API_INTERNAL_URL ?? "http://localhost:4000").replace(
-  /\/+$/,
-  "",
-);
+import { API, vouch } from "./upstream";
 
 // 128 bits in base62. Anything else never reaches the API.
 export const isPayToken = (token: string) => /^[0-9A-Za-z]{22}$/.test(token);
-
-/**
- * The customer's own address, as the proxy in front of this server gave
- * it, passed on so the API's limits count by the person and not by this
- * server (design 7.13).
- */
-const forwarded = (request: Request): Record<string, string> => {
-  const from = request.headers.get("x-forwarded-for");
-  return from ? { "X-Forwarded-For": from } : {};
-};
 
 /** What the page shows for a token, or null when the token opens nothing. */
 export async function readPay(token: string): Promise<PayView | null> {
@@ -58,7 +45,7 @@ export async function startPay(
   const response = await fetch(`${API}/v1/pay/${token}/attempts`, {
     body: JSON.stringify(payer),
     cache: "no-store",
-    headers: { "Content-Type": "application/json", ...forwarded(request) },
+    headers: { "Content-Type": "application/json", ...vouch(request.headers) },
     method: "POST",
   });
   if (response.ok) return null;
@@ -92,7 +79,7 @@ export async function payShop(
   const response = await fetch(`${API}/v1/shop/${token}/payments`, {
     body: JSON.stringify(body),
     cache: "no-store",
-    headers: { "Content-Type": "application/json", ...forwarded(request) },
+    headers: { "Content-Type": "application/json", ...vouch(request.headers) },
     method: "POST",
   });
   const answer = (await response.json().catch(() => ({}))) as {
@@ -125,7 +112,7 @@ export async function pressStop(
   const response = await fetch(`${API}/v1/stop/${token}`, {
     body: JSON.stringify({ action }),
     cache: "no-store",
-    headers: { "Content-Type": "application/json", ...forwarded(request) },
+    headers: { "Content-Type": "application/json", ...vouch(request.headers) },
     method: "POST",
   });
   return response.ok;

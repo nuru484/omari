@@ -1,9 +1,6 @@
 import type { LegalDocumentView, LegalKind } from "@omari/core";
 
-const API = (process.env.API_INTERNAL_URL ?? "http://localhost:4000").replace(
-  /\/+$/,
-  "",
-);
+import { API } from "./upstream";
 
 /** The version of a legal text in force, or null when none is published yet. */
 export async function readLegal(

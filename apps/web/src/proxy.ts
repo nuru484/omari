@@ -1,10 +1,32 @@
 import { type NextRequest, NextResponse } from "next/server";
 
+import { API, vouch } from "./lib/upstream";
+
+/**
+ * The browser calls /api on its own host and this server forwards it, so the
+ * session cookie is first-party to each host and one realm's cookie never
+ * reaches another's (design 3.5). The visitor is named on the way, and
+ * nobody but this server can name one.
+ */
+function forward(request: NextRequest) {
+  const headers = new Headers(request.headers);
+  headers.delete("x-omari-client");
+  headers.delete("x-omari-proxy-key");
+  for (const [name, value] of Object.entries(vouch(request.headers)))
+    headers.set(name, value);
+  const { pathname, search } = request.nextUrl;
+  return NextResponse.rewrite(
+    new URL(`${API}${pathname.slice("/api".length)}${search}`),
+    { request: { headers } },
+  );
+}
+
 /**
  * A fresh nonce per page, so only scripts this server stamped run. Inline
  * style attributes stay allowed: the kit positions popups with them.
  */
 export function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname.startsWith("/api/")) return forward(request);
   const nonce = btoa(crypto.randomUUID());
   const dev = process.env.NODE_ENV === "development";
   const policy = [
@@ -33,6 +55,7 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/api/:path*",
     {
       source: "/((?!api|_next/static|_next/image|favicon.ico).*)",
       missing: [

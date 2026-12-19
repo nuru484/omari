@@ -536,7 +536,7 @@ Modules talk through another module's facade or through domain events, never by 
 ## 5.3 Request lifecycle
 
 1. Request id assigned and bound to the async context.
-2. Rate limit per IP, per person and per device.
+2. Rate limit per IP, per person and per device. A browser's calls arrive through the web, so the web names the visitor's address and proves itself with a key both sides hold (`WEB_PROXY_KEY`); the API believes no one else who names one.
 3. Session resolution. App: bearer access token. Web: cookie to session record. Realm enforced by token audience.
 4. Business and branch context resolved from the path and checked against the person's membership.
 5. Zod validation of params, query and body. Unknown keys rejected.
