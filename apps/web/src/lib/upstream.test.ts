@@ -7,10 +7,10 @@ afterEach(() => {
 });
 
 describe("vouch", () => {
-  it("names the first address with the key", () => {
+  it("names the address the proxy added, not one the caller sent", () => {
     vi.stubEnv("WEB_PROXY_KEY", "a-key");
     expect(
-      vouch(new Headers({ "x-forwarded-for": "154.160.1.9, 10.0.0.1" })),
+      vouch(new Headers({ "x-forwarded-for": "10.0.0.1, 154.160.1.9" })),
     ).toEqual({
       "x-omari-client": "154.160.1.9",
       "x-omari-proxy-key": "a-key",

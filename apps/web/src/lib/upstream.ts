@@ -10,8 +10,9 @@ export const API = (
  */
 export function vouch(incoming: Headers): Record<string, string> {
   const key = process.env.WEB_PROXY_KEY;
-  // What the proxy in front of this server saw: the first is the visitor.
-  const visitor = incoming.get("x-forwarded-for")?.split(",")[0]?.trim();
+  // The last address is the one the proxy in front of this server added
+  // itself; anything before it came from the caller and could be invented.
+  const visitor = incoming.get("x-forwarded-for")?.split(",").at(-1)?.trim();
   return key && visitor
     ? { "x-omari-client": visitor, "x-omari-proxy-key": key }
     : {};
