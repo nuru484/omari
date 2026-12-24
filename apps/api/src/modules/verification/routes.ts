@@ -1,4 +1,5 @@
 import {
+  AppError,
   DOCUMENT_KINDS,
   zBusinessDetails,
   zFirstBranch,
@@ -44,6 +45,11 @@ export function verificationRoutes(): Router {
     access("session"),
     requirePerson,
     async (req, res) => {
+      // An app from before 19 Dec 2026 sends the verification details here,
+      // with no network and no terms accepted. Its version number is the same
+      // as its replacement's, so its request is what tells them apart.
+      if (zBusinessDetails.safeParse(req.body).success)
+        throw new AppError("APP_VERSION_TOO_OLD");
       const details = zStartBusiness.parse(req.body);
       res.status(201).json(await startBusiness(personOf(res), details));
     },

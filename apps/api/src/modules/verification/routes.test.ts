@@ -210,6 +210,12 @@ describe("POST /v1/businesses", () => {
     await person.as.post("/businesses", body).expect(400);
   });
 
+  it("tells an app from before the short sign-up to update", async () => {
+    const person = await signedUp(app);
+    const { body } = await person.as.post("/businesses", DETAILS).expect(426);
+    expect(body).toMatchObject({ code: "APP_VERSION_TOO_OLD" });
+  });
+
   it("refuses someone who is not signed in", async () => {
     await caller(app).post("/businesses", START).expect(401);
     await caller(app).get("/me/businesses").expect(401);
