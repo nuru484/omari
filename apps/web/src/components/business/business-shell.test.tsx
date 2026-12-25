@@ -1,7 +1,9 @@
 import type { MemberRole, MembershipView } from "@omari/core";
 import { describe, expect, it } from "vitest";
 
-import { standingNotice, tabsFor } from "./business-shell";
+import { currentPage } from "@/components/app-shell";
+
+import { menuFor, standingNotice, tabsFor } from "./business-shell";
 
 const member = (role: MemberRole): MembershipView => ({
   businessId: "b1",
@@ -15,65 +17,94 @@ const member = (role: MemberRole): MembershipView => ({
 });
 const labels = (role: MemberRole) => tabsFor(member(role)).map((t) => t.label);
 
-describe("the tabs of a business", () => {
-  it("show an Owner and a Manager staff, branches and phones, and the Owner the audit trail", () => {
-    expect(labels("OWNER")).toEqual([
-      "Home",
-      "Sales",
-      "Stock",
-      "Products",
-      "Customers",
-      "Messages",
-      "Reports",
-      "Expenses",
-      "Payouts",
-      "Payment issues",
-      "Staff",
-      "Branches",
-      "Phones",
+describe("the menu of a business", () => {
+  it("shows an Owner everything, under its headings", () => {
+    expect(
+      menuFor(member("OWNER")).map(({ label, pages }) => [
+        label,
+        ...pages.map((page) => page.label),
+      ]),
+    ).toEqual([
+      ["Home", "Home"],
+      ["Sales and reports", "Sales", "Needs attention", "Reports"],
+      ["Items", "Products", "Categories", "Recipes"],
+      [
+        "Stock",
+        "Stock levels",
+        "Receipts",
+        "Transfers",
+        "Stocktakes",
+        "Expiry",
+        "Movements",
+      ],
+      ["Customers", "Customers", "Credit book", "Messages"],
+      ["Money", "Expenses", "Payouts", "Payment issues", "Payout wallet"],
+      ["Team and branches", "Staff", "Branches", "Phones"],
+      ["Settings", "Plan and billing", "Tax", "Audit trail", "Security"],
+      ["Help", "Help"],
+    ]);
+  });
+
+  it("keeps the wallet, the plan, tax and the audit trail from a Manager", () => {
+    const shown = labels("MANAGER");
+    for (const kept of [
       "Payout wallet",
       "Plan and billing",
       "Tax",
       "Audit trail",
-      "Help",
-    ]);
-    expect(labels("MANAGER")).toEqual([
-      "Home",
-      "Sales",
-      "Stock",
-      "Products",
-      "Customers",
-      "Messages",
-      "Reports",
-      "Expenses",
-      "Payouts",
-      "Payment issues",
-      "Staff",
-      "Branches",
-      "Phones",
-      "Help",
-    ]);
+    ])
+      expect(shown).not.toContain(kept);
+    expect(shown).toEqual(
+      expect.arrayContaining(["Staff", "Phones", "Payouts", "Security"]),
+    );
   });
 
-  it("show a Cashier and a Stock keeper only what they may see", () => {
+  it("shows a Cashier and a Stock keeper only what they may see", () => {
     expect(labels("CASHIER")).toEqual([
       "Home",
       "Sales",
-      "Stock",
+      "Reports",
       "Products",
+      "Categories",
+      "Stock levels",
+      "Receipts",
+      "Transfers",
+      "Stocktakes",
+      "Expiry",
+      "Movements",
       "Customers",
-      "Reports",
+      "Credit book",
       "Branches",
+      "Security",
       "Help",
     ]);
-    expect(labels("STOCK_KEEPER")).toEqual([
-      "Home",
-      "Stock",
-      "Products",
-      "Reports",
-      "Branches",
-      "Help",
-    ]);
+    const keeper = labels("STOCK_KEEPER");
+    for (const kept of ["Sales", "Customers", "Expenses", "Payouts", "Staff"])
+      expect(keeper).not.toContain(kept);
+    expect(keeper).toContain("Stock levels");
+  });
+});
+
+describe("the page a person is on", () => {
+  const icon = () => null;
+  const groups = [
+    {
+      colour: "#000",
+      icon: icon as never,
+      items: [
+        { href: "/b/stock", label: "Stock levels" },
+        { href: "/b/stock/expiry", label: "Expiry" },
+      ],
+      label: "Stock",
+    },
+  ];
+
+  it("is the longest address it sits under, and none outside the menu", () => {
+    const at = (path: string) => currentPage(groups, path)?.item.label;
+    expect(at("/b/stock")).toBe("Stock levels");
+    expect(at("/b/stock/batches/1")).toBe("Stock levels");
+    expect(at("/b/stock/expiry")).toBe("Expiry");
+    expect(at("/b/stockroom")).toBeUndefined();
   });
 });
 

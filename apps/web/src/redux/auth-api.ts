@@ -2,6 +2,7 @@ import type {
   LegalDocumentView,
   OtpSent,
   SignInResult,
+  SignInSecurity,
   WebSession,
 } from "@omari/core";
 
@@ -47,6 +48,23 @@ export const authApi = apiSlice.injectEndpoints({
           void dispatch(authApi.util.upsertQueryData("me", undefined, data));
       },
     }),
+    /** What this person is asked for when signing in, which is theirs to choose. */
+    signInSecurity: build.query<SignInSecurity, void>({
+      query: () => "/auth/security",
+    }),
+    changeSignInSecurity: build.mutation<null, SignInSecurity>({
+      query: (body) => ({ body, method: "PUT", url: "/auth/security" }),
+      async onQueryStarted(chosen, { dispatch, queryFulfilled }) {
+        const saved = await queryFulfilled.then(
+          () => true,
+          () => false,
+        );
+        if (saved)
+          void dispatch(
+            authApi.util.upsertQueryData("signInSecurity", undefined, chosen),
+          );
+      },
+    }),
     /** The terms in force, whose version starting a business accepts. */
     terms: build.query<LegalDocumentView, void>({
       query: () => "/legal/terms",
@@ -65,6 +83,8 @@ export const authApi = apiSlice.injectEndpoints({
 /* eslint-enable @typescript-eslint/no-invalid-void-type */
 
 export const {
+  useChangeSignInSecurityMutation,
+  useSignInSecurityQuery,
   useMeQuery,
   useRequestSignUpCodeMutation,
   useSignInMutation,

@@ -64,7 +64,7 @@ export function Payouts({ me }: { me: MembershipView }) {
   return (
     <section className="grid gap-4">
       <div className="grid gap-1">
-        <h1 className="type-page-title">Payouts</h1>
+        <h1 className="sr-only">Payouts</h1>
         <p className="type-help max-w-prose">
           When a customer pays by mobile money, the sale is Paid at once. The
           money reaches your wallet later, in a payout from the payment

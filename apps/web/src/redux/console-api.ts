@@ -1,4 +1,5 @@
 import type {
+  AuthenticatorSecret,
   BusinessCategory,
   BusinessRegistration,
   BusinessStatus,
@@ -276,6 +277,27 @@ export const consoleApi = tagged.injectEndpoints({
     >({
       providesTags: ["ConsoleBusinesses"],
       query: (filter) => `/console/businesses${query(filter)}`,
+    }),
+    /** An operator's own authenticator: the secret to add, then its first code. */
+    startAuthenticator: build.mutation<
+      AuthenticatorSecret,
+      { password: string }
+    >({
+      query: (body) => post("/console/auth/authenticator", body),
+    }),
+    confirmAuthenticator: build.mutation<
+      { recoveryCodes: string[] },
+      { code: string }
+    >({
+      invalidatesTags: ["Operators"],
+      query: (body) => post("/console/auth/authenticator/confirm", body),
+    }),
+    removeAuthenticator: build.mutation<
+      null,
+      { code: string; password: string }
+    >({
+      invalidatesTags: ["Operators"],
+      query: (body) => post("/console/auth/authenticator/remove", body),
     }),
     consoleMe: build.query<ConsoleSession, void>({
       query: () => "/console/auth/me",
@@ -644,6 +666,9 @@ export const consoleApi = tagged.injectEndpoints({
 /* eslint-enable @typescript-eslint/no-invalid-void-type */
 
 export const {
+  useConfirmAuthenticatorMutation,
+  useRemoveAuthenticatorMutation,
+  useStartAuthenticatorMutation,
   useExceptionCaseQuery,
   useExceptionQueueQuery,
   useRefundExceptionMutation,

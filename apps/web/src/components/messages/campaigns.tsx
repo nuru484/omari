@@ -24,7 +24,7 @@ import {
   Pager,
   when,
 } from "@/components/business/shared";
-import { NativeSelect } from "@/components/catalogue/shared";
+import { SelectField } from "@/components/ui/select-field";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -342,11 +342,11 @@ export function NewCampaign({ me }: { me: MembershipView }) {
         <h2 className="type-section-title">Who it is for</h2>
         <Field>
           <FieldLabel htmlFor={`${id}-kind`}>Customers</FieldLabel>
-          <NativeSelect
+          <SelectField
             id={`${id}-kind`}
             value={kind}
-            onChange={(event) => {
-              setKind(event.target.value as Kind);
+            onChange={(next) => {
+              setKind(next as Kind);
             }}
           >
             {KINDS.map((option) => (
@@ -354,7 +354,7 @@ export function NewCampaign({ me }: { me: MembershipView }) {
                 {option.label}
               </option>
             ))}
-          </NativeSelect>
+          </SelectField>
           <FieldDescription>
             Only customers who agreed to messages are ever counted, whatever you
             choose.
@@ -363,11 +363,11 @@ export function NewCampaign({ me }: { me: MembershipView }) {
         {kind === "BRANCH" ? (
           <Field>
             <FieldLabel htmlFor={`${id}-branch`}>Branch</FieldLabel>
-            <NativeSelect
+            <SelectField
               id={`${id}-branch`}
               value={branchId}
-              onChange={(event) => {
-                setBranchId(event.target.value);
+              onChange={(next) => {
+                setBranchId(next);
               }}
             >
               <option value="">Choose a branch</option>
@@ -376,7 +376,7 @@ export function NewCampaign({ me }: { me: MembershipView }) {
                   {branch.name}
                 </option>
               ))}
-            </NativeSelect>
+            </SelectField>
           </Field>
         ) : null}
         {kind === "PRODUCT" ? (
@@ -400,11 +400,11 @@ export function NewCampaign({ me }: { me: MembershipView }) {
               </Field>
               <Field>
                 <FieldLabel htmlFor={`${id}-product`}>Product</FieldLabel>
-                <NativeSelect
+                <SelectField
                   id={`${id}-product`}
                   value={productId}
-                  onChange={(event) => {
-                    setProductId(event.target.value);
+                  onChange={(next) => {
+                    setProductId(next);
                   }}
                 >
                   <option value="">
@@ -415,7 +415,7 @@ export function NewCampaign({ me }: { me: MembershipView }) {
                       {product.name}
                     </option>
                   ))}
-                </NativeSelect>
+                </SelectField>
               </Field>
             </div>
           </div>
@@ -523,12 +523,12 @@ export function NewCampaign({ me }: { me: MembershipView }) {
         <h2 className="type-section-title">When it goes</h2>
         <Field>
           <FieldLabel htmlFor={`${id}-when`}>Start</FieldLabel>
-          <NativeSelect
+          <SelectField
             id={`${id}-when`}
             value={later ? "later" : "now"}
             className="sm:max-w-xs"
-            onChange={(event) => {
-              setLater(event.target.value === "later");
+            onChange={(next) => {
+              setLater(next === "later");
               setProblem(undefined);
             }}
           >
@@ -538,7 +538,7 @@ export function NewCampaign({ me }: { me: MembershipView }) {
                 : "Now"}
             </option>
             <option value="later">At a time I choose</option>
-          </NativeSelect>
+          </SelectField>
           <FieldDescription>
             Messages only go out between {SMS_DAY_FROM} in the morning and{" "}
             {SMS_DAY_TO - 12} at night.

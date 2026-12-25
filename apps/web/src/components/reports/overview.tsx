@@ -166,7 +166,7 @@ function Overview({ me }: { me: MembershipView }) {
             sales.isFetching && "opacity-60",
           )}
         >
-          <div className="grid gap-3 @md/main:grid-cols-2 @5xl/main:grid-cols-4">
+          <div className="figure-row @md/main:grid-cols-2 @5xl/main:grid-cols-4">
             <Tile
               icon={Receipt}
               label="Sold, less returns"
@@ -328,7 +328,7 @@ export function ReportsHub({ me }: { me: MembershipView }) {
   return (
     <section className="grid gap-6">
       <div className="grid gap-1">
-        <h1 className="type-page-title">Reports</h1>
+        <h1 className="sr-only">Reports</h1>
         <p className="type-help max-w-prose">
           How the business is doing, for the days you choose. Every figure comes
           from your own sales, payments, stock and expenses.

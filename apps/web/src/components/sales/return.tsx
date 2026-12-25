@@ -16,7 +16,8 @@ import {
 import { type SubmitEvent, useId, useState } from "react";
 
 import { ChangeError } from "@/components/business/shared";
-import { money, NativeSelect } from "@/components/catalogue/shared";
+import { money } from "@/components/catalogue/shared";
+import { SelectField } from "@/components/ui/select-field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -255,11 +256,11 @@ export function ReturnDialog({
           ) : null}
           <Field className="min-w-0">
             <FieldLabel htmlFor={`${id}-reason`}>Why</FieldLabel>
-            <NativeSelect
+            <SelectField
               id={`${id}-reason`}
               value={reason}
-              onChange={(event) => {
-                setReason(event.target.value as ReturnReason);
+              onChange={(next) => {
+                setReason(next as ReturnReason);
               }}
             >
               {RETURN_REASONS.map((option) => (
@@ -267,7 +268,7 @@ export function ReturnDialog({
                   {returnReasonWord(option)}
                 </option>
               ))}
-            </NativeSelect>
+            </SelectField>
           </Field>
           <Field>
             <FieldLabel htmlFor={`${id}-note`}>Note (optional)</FieldLabel>
@@ -286,11 +287,11 @@ export function ReturnDialog({
             <FieldLabel htmlFor={`${id}-method`}>
               How the money goes back
             </FieldLabel>
-            <NativeSelect
+            <SelectField
               id={`${id}-method`}
               value={method}
-              onChange={(event) => {
-                setMethod(event.target.value as MoneyBack);
+              onChange={(next) => {
+                setMethod(next as MoneyBack);
               }}
             >
               {MONEY_BACK.map((option) => (
@@ -298,7 +299,7 @@ export function ReturnDialog({
                   {refundWord(option)}
                 </option>
               ))}
-            </NativeSelect>
+            </SelectField>
             <FieldDescription>
               Omari records it. You give the money yourself. What the customer
               still owes on this sale comes off their credit first.

@@ -1,4 +1,7 @@
 import {
+  BRAND_BLACK,
+  BRAND_GOLD,
+  LOGO,
   CONSENT_WORDING,
   type ErrorCode,
   ERRORS,
@@ -56,42 +59,42 @@ export const REFRESH_SECONDS = 3;
 const CSS = `
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:#f4f6f8;color:#0f1729;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{margin:0;background:#faf7ef;color:#1a1a1a;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:420px;min-height:100vh;min-height:100dvh;margin:0 auto;padding:32px 16px;display:flex;flex-direction:column}
 .grow{flex:1}
 h1{margin:4px 0 0;font-size:24px;line-height:1.25;overflow-wrap:anywhere}
 h2{margin:0;font-size:16px;line-height:1.4}
 p{margin:0}
-.help{font-size:13px;color:#55606e}
+.help{font-size:13px;color:#5c5850}
 .amount{margin-top:24px;font-size:36px;font-weight:700;line-height:1.15}
 .id{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
 .verified{margin-top:6px;font-size:14px;font-weight:600;color:#067647}
-.box{margin-top:24px;padding:16px;border:1px solid #dce1e7;border-radius:8px;background:#fff}
-.box.wait{border-color:#b54708;background:#fef0c7}
+.box{margin-top:24px;padding:16px;border:1px solid #e7e1d2;border-radius:10px 10px 28px 10px;background:#fff}
+.box.wait{border-color:#b54708;background:#ffead9}
 .box.paid{padding:32px 20px;border:0;background:#067647;color:#fff;text-align:center}
 .box.paid h2{font-size:30px}
 .box p{margin-top:8px}
 .alert{padding:12px 16px;border:1px solid #b42318;border-radius:8px;background:#fee4e2;color:#b42318}
 ul{margin:8px 0 0;padding:0;list-style:none}
-li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;border-bottom:1px solid #dce1e7}
+li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;border-bottom:1px solid #e7e1d2}
 li span:first-child{min-width:0;overflow-wrap:anywhere}
 li span:last-child{flex:none;font-weight:600}
-li small{display:block;font-size:13px;color:#55606e}
+li small{display:block;font-size:13px;color:#5c5850}
 form{margin-top:24px;display:flex;flex-direction:column;gap:20px}
 label,legend{font-weight:600}
 fieldset{margin:0;padding:0;border:0;min-width:0}
-input[type=tel],input[type=text]{display:block;width:100%;height:48px;margin-top:6px;padding:0 14px;border:1px solid #8a94a3;border-radius:6px;background:#fff;color:inherit;font:inherit}
-input[type=tel]:focus-visible,input[type=text]:focus-visible{outline:2px solid #27348b;outline-offset:0}
+input[type=tel],input[type=text]{display:block;width:100%;height:48px;margin-top:6px;padding:0 14px;border:1px solid #918b7e;border-radius:6px;background:#fff;color:inherit;font:inherit}
+input[type=tel]:focus-visible,input[type=text]:focus-visible{outline:2px solid #1a1a1a;outline-offset:0}
 input[aria-invalid=true]{border:2px solid #b42318}
 .error{margin-top:6px;font-size:14px;color:#b42318}
 .networks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
-.networks label{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 8px;border:1px solid #8a94a3;border-radius:6px;background:#fff;cursor:pointer}
-.networks label:has(:checked){border:2px solid #27348b;background:#e8eaf7}
+.networks label{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 8px;border:1px solid #918b7e;border-radius:6px;background:#fff;cursor:pointer}
+.networks label:has(:checked){border:2px solid #f0a30a;background:#fef2d3}
 .check{display:flex;align-items:flex-start;gap:10px;font-weight:400}
 .check input{flex:none;width:20px;height:20px;margin:2px 0 0}
-button,.button{display:flex;align-items:center;justify-content:center;min-height:48px;padding:8px 16px;text-align:center;border:0;border-radius:6px;background:#27348b;color:#fff;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
-button:hover,.button:hover{background:#1f2a73}
-button:focus-visible,.button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #27348b;outline-offset:2px}
+button,.button{display:flex;align-items:center;justify-content:center;min-height:48px;padding:8px 16px;text-align:center;border:0;border-radius:6px 6px 20px 6px;background:#f0a30a;color:#1a1a1a;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
+button:hover,.button:hover{background:#1a1a1a;color:#f0a30a}
+button:focus-visible,.button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #1a1a1a;outline-offset:2px}
 .box.paid .button{margin-top:16px;background:#fff;color:#067647}
 a{color:inherit}
 .link{display:inline-flex;align-items:center;min-height:44px;margin-top:4px;font-weight:600}
@@ -100,6 +103,9 @@ summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:p
 .center{text-align:center}
 .foot{margin-top:40px}
 `.replaceAll("\n", "");
+
+// The logo under the words, for whoever knows it by sight.
+const MARK = `<svg aria-hidden="true" viewBox="${LOGO.nameBox}" fill-rule="evenodd" style="display:block;height:22px;margin:10px auto 0"><path fill="${BRAND_GOLD}" d="${LOGO.gold}"/><path fill="${BRAND_BLACK}" d="${LOGO.arc}${LOGO.word}"/></svg>`;
 
 /** A whole page: the document around a body, with what makes it refresh by itself. */
 function page(options: {
@@ -112,7 +118,7 @@ function page(options: {
     options.refresh
       ? `<meta http-equiv="refresh" content="${String(REFRESH_SECONDS)};url=${e(options.refresh)}">`
       : ""
-  }<title>${e(options.title)}</title><style>${CSS}</style></head><body><main><div class="grow">${options.body}</div><p class="help center foot">Secured by Omari</p></main></body></html>`;
+  }<title>${e(options.title)}</title><style>${CSS}</style></head><body><main><div class="grow">${options.body}</div><p class="help center foot">Secured by Omari</p>${MARK}</main></body></html>`;
 }
 
 /** What is being bought: each line, and how the amount here relates to the whole sale. */
@@ -363,7 +369,7 @@ export function stopPage(token: string, view: StopView): string {
   const form = (action: "STOP" | "UNDO", label: string, quiet = false) =>
     `<form method="post" action="/stop/${e(token)}/submit" style="margin-top:20px"><input type="hidden" name="action" value="${action}"><button type="submit"${
       quiet
-        ? ' style="background:#fff;color:#27348b;border:1px solid #27348b"'
+        ? ' style="background:#fff;color:#1a1a1a;border:1px solid #1a1a1a"'
         : ""
     }>${label}</button></form>`;
   const body =

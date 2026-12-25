@@ -3,7 +3,7 @@
 import { Cost, type MembershipView, Quantity } from "@omari/core";
 import { useId } from "react";
 
-import { NativeSelect } from "@/components/catalogue/shared";
+import { SelectField } from "@/components/ui/select-field";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { useBranchesQuery } from "@/redux/business-api";
 
@@ -13,13 +13,6 @@ export const amount = (wire: string, baseUnit: string) =>
 
 /** "GHS 4.17": a cost on the wire, to the pesewa. */
 export const cost = (wire: string) => Cost.format(Cost.fromWire(wire));
-
-const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
-/** "12 Mar 2027": a date on the wire as YYYY-MM-DD, with no time of day to shift it. */
-export function dayWord(date: string): string {
-  const [year = "", month = "1", day = "1"] = date.split("-");
-  return `${String(Number(day))} ${MONTHS[Number(month) - 1] ?? ""} ${year}`;
-}
 
 /** Today's date in Ghana, which keeps UTC, as YYYY-MM-DD. */
 export const todayInGhana = (): string => new Date().toISOString().slice(0, 10);
@@ -62,11 +55,11 @@ export function BranchSelect({
   return (
     <Field className="min-w-0">
       <FieldLabel htmlFor={id}>Branch</FieldLabel>
-      <NativeSelect
+      <SelectField
         id={id}
         value={value}
-        onChange={(event) => {
-          onChange(event.target.value);
+        onChange={(next) => {
+          onChange(next);
         }}
       >
         {all ? <option value="">All branches</option> : null}
@@ -75,7 +68,7 @@ export function BranchSelect({
             {branch.name}
           </option>
         ))}
-      </NativeSelect>
+      </SelectField>
     </Field>
   );
 }

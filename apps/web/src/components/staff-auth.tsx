@@ -30,32 +30,24 @@ export interface StaffRealm {
   authenticatorName: string;
   /** Where a finished sign-in leads. */
   home: string;
-  /** How the sentence about needing a code names the place, such as "The console". */
-  place: string;
   signInHref: string;
   signInLabel: string;
 }
 
-/** What a sign-in answers: what is needed next, or that it is done. */
-export type StaffSignInAnswer =
-  | { recoveryCodes?: string[]; step: "DONE" }
-  | { secret: string; step: "ENROL"; uri: string }
-  | { step: "TOTP" };
+/** What a sign-in answers: that a code is needed, or that it is done. */
+export interface StaffSignInAnswer {
+  step: "DONE" | "TOTP";
+}
 
 type Failure = Parameters<typeof shownError>[0];
 type Outcome<T> =
   { data: T; error?: undefined } | { data?: undefined; error: Failure };
 
-type Step =
-  | { kind: "code" }
-  | { kind: "credentials" }
-  | { kind: "enrol"; secret: string; uri: string }
-  | { codes: string[]; kind: "recovery" };
+type Step = "code" | "credentials";
 
 /**
- * UI-SPEC 4.1 item 44 and 4.11 item 266: email and password, then the
- * authenticator's code, always. The first sign-in shows the secret to add
- * to an authenticator, and then the recovery codes, once.
+ * UI-SPEC 4.1 item 44: email and password, then the authenticator's code
+ * for whoever has turned one on in settings.
  */
 export function StaffSignInForm({
   isLoading,
@@ -77,7 +69,7 @@ export function StaffSignInForm({
   const [code, setCode] = useState("");
   const [recovery, setRecovery] = useState("");
   const [usingRecovery, setUsingRecovery] = useState(false);
-  const [step, setStep] = useState<Step>({ kind: "credentials" });
+  const [step, setStep] = useState<Step>("credentials");
   const [problem, setProblem] = useState<string>();
 
   async function send(withCode?: string) {
@@ -93,17 +85,13 @@ export function StaffSignInForm({
       return;
     }
     const answer = result.data;
-    if (answer.step === "TOTP") setStep({ kind: "code" });
-    else if (answer.step === "ENROL")
-      setStep({ kind: "enrol", secret: answer.secret, uri: answer.uri });
-    else if (answer.recoveryCodes)
-      setStep({ codes: answer.recoveryCodes, kind: "recovery" });
+    if (answer.step === "TOTP") setStep("code");
     else router.replace(realm.home);
   }
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (step.kind === "credentials") {
+    if (step === "credentials") {
       if (!email.includes("@") || password === "") {
         setProblem("Enter your email and your password.");
         return;
@@ -112,34 +100,6 @@ export function StaffSignInForm({
     } else if (usingRecovery) void send(recovery);
     else if (code.length === 6) void send(code);
   }
-
-  if (step.kind === "recovery")
-    return (
-      <div className="grid gap-5">
-        <Alert variant="warning">
-          <AlertTitle>Save your recovery codes now</AlertTitle>
-          <AlertDescription>
-            Each one signs you in once if you lose your authenticator. They are
-            shown only this once. Keep them somewhere safe, away from your
-            password.
-          </AlertDescription>
-        </Alert>
-        <ul className="type-identifier grid grid-cols-2 gap-x-6 gap-y-2">
-          {step.codes.map((recoveryCode) => (
-            <li key={recoveryCode} className="select-all">
-              {recoveryCode}
-            </li>
-          ))}
-        </ul>
-        <Button
-          onClick={() => {
-            router.replace(realm.home);
-          }}
-        >
-          I have saved them
-        </Button>
-      </div>
-    );
 
   const codeField = (
     <Field>
@@ -178,7 +138,7 @@ export function StaffSignInForm({
           <AlertDescription>{problem}</AlertDescription>
         </Alert>
       ) : null}
-      {step.kind === "credentials" ? (
+      {step === "credentials" ? (
         <>
           <Field>
             <FieldLabel htmlFor={`${id}-email`}>Email</FieldLabel>
@@ -207,31 +167,6 @@ export function StaffSignInForm({
           </Field>
           <Button type="submit" disabled={isLoading}>
             {isLoading ? "Checking" : "Continue"}
-          </Button>
-        </>
-      ) : step.kind === "enrol" ? (
-        <>
-          <div className="grid gap-2">
-            <h2 className="type-section-title">Add your authenticator</h2>
-            <p className="type-body">
-              {realm.place} needs a code from an authenticator app at every
-              sign-in. In Google Authenticator, Authy or your password manager,
-              add an account by its setup key:
-            </p>
-            <p className="type-identifier select-all [overflow-wrap:anywhere]">
-              {step.secret.match(/.{1,4}/g)?.join(" ")}
-            </p>
-            <p className="type-help">
-              On this device you can also{" "}
-              <a href={step.uri} className="underline underline-offset-4">
-                open it in your authenticator app
-              </a>
-              . Then enter the code it shows.
-            </p>
-          </div>
-          {codeField}
-          <Button type="submit" disabled={isLoading || code.length < 6}>
-            {isLoading ? "Checking" : "Confirm authenticator"}
           </Button>
         </>
       ) : (
@@ -324,8 +259,8 @@ export function StaffSetupForm({
         <Alert variant="success">
           <AlertTitle>Your password is set</AlertTitle>
           <AlertDescription>
-            Sign in next. You will add an authenticator app at your first
-            sign-in.
+            Sign in next. You can add an authenticator app in Settings, for a
+            code at every sign-in as well.
           </AlertDescription>
         </Alert>
         <Link

@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
 import { useBranchesQuery } from "@/redux/business-api";
 import { useImportProductsMutation } from "@/redux/catalogue-api";
 
-import { NativeSelect } from "./shared";
+import { SelectField } from "@/components/ui/select-field";
 
 /** Two megabytes, as the API takes. */
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -371,11 +371,11 @@ export function ImportProducts({ me }: { me: MembershipView }) {
               <FieldLabel htmlFor={`${id}-branch`}>
                 Branch for opening stock
               </FieldLabel>
-              <NativeSelect
+              <SelectField
                 id={`${id}-branch`}
                 value={chosen}
-                onChange={(event) => {
-                  setBranchId(event.target.value);
+                onChange={(next) => {
+                  setBranchId(next);
                 }}
               >
                 {open.map((branch) => (
@@ -383,7 +383,7 @@ export function ImportProducts({ me }: { me: MembershipView }) {
                     {branch.name}
                   </option>
                 ))}
-              </NativeSelect>
+              </SelectField>
               <FieldDescription>
                 Where the stock in the sheet is. It is not used when the sheet
                 has no opening stock.

@@ -251,7 +251,7 @@ export function AuditTrail({ businessId }: { businessId: string }) {
   return (
     <section className="grid gap-4">
       <div className="grid gap-1">
-        <h1 className="type-page-title">Audit trail</h1>
+        <h1 className="sr-only">Audit trail</h1>
         <p className="type-help max-w-prose">
           What was changed in your business, when and by whom. It also shows
           each time someone at Omari opened your business&apos;s records.

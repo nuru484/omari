@@ -41,7 +41,8 @@ import {
   useSaveProductMutation,
 } from "@/redux/catalogue-api";
 
-import { KIND_WORDS, NativeSelect } from "./shared";
+import { KIND_WORDS } from "./shared";
+import { SelectField } from "@/components/ui/select-field";
 
 const KIND_MEANS = {
   RECIPE:
@@ -381,11 +382,11 @@ function Form({
         />
         <Field className="min-w-0">
           <FieldLabel htmlFor={`${id}-category`}>Category</FieldLabel>
-          <NativeSelect
+          <SelectField
             id={`${id}-category`}
             value={draft.categoryId}
-            onChange={(event) => {
-              set({ categoryId: event.target.value });
+            onChange={(next) => {
+              set({ categoryId: next });
             }}
           >
             <option value="">No category</option>
@@ -394,7 +395,7 @@ function Form({
                 {category.name}
               </option>
             ))}
-          </NativeSelect>
+          </SelectField>
         </Field>
       </section>
 

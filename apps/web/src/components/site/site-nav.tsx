@@ -4,23 +4,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { site } from "@/lib/site";
-import { cn } from "@/lib/utils";
 
 /** The site's pages, with the one being read marked. */
-export function SiteNav({ className }: { className?: string }) {
+export function SiteNav() {
   const pathname = usePathname();
-  return (
-    <>
-      {[{ href: "/", label: "Home" }, ...site.nav].map((item) => (
-        <Link
-          key={item.href}
-          href={item.href}
-          aria-current={pathname === item.href ? "page" : undefined}
-          className={cn("site-navlink", className)}
-        >
-          {item.label}
-        </Link>
-      ))}
-    </>
-  );
+  return site.nav.map((item) => (
+    <Link
+      key={item.href}
+      href={item.href}
+      aria-current={pathname === item.href ? "page" : undefined}
+      className="site-navlink"
+    >
+      {item.label}
+    </Link>
+  ));
 }

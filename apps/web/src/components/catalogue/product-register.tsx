@@ -33,10 +33,10 @@ import {
   useArchiveProductMutation,
   useCategoriesQuery,
   useProductsQuery,
-  useRecipesQuery,
 } from "@/redux/catalogue-api";
 
-import { KIND_WORDS, NativeSelect, priceRange, Thumb } from "./shared";
+import { KIND_WORDS, priceRange, Thumb } from "./shared";
+import { SelectField } from "@/components/ui/select-field";
 
 /**
  * UI-SPEC 4.2 item 77: the products of a business by name, found by part
@@ -56,8 +56,6 @@ export function ProductRegister({ me }: { me: MembershipView }) {
   const categories = useCategoriesQuery(businessId);
   // Recipes are offered only once something is made to order: a shop that
   // makes nothing never sees them.
-  const recipes = useRecipesQuery({ businessId });
-  const recipesBase = `/app/b/${businessId}`;
   const [archive] = useArchiveProductMutation();
   const rows = found.data?.products ?? [];
   const status: CatalogueStatus = filter.status ?? "ACTIVE";
@@ -105,16 +103,8 @@ export function ProductRegister({ me }: { me: MembershipView }) {
     <section className="grid gap-4">
       <div className="grid gap-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="type-page-title">Products</h1>
+          <h1 className="sr-only">Products</h1>
           <div className="flex flex-wrap gap-2">
-            <ButtonLink variant="outline" href={`${base}/categories`}>
-              Categories
-            </ButtonLink>
-            {(recipes.data?.recipes.length ?? 0) > 0 ? (
-              <ButtonLink variant="outline" href={`${recipesBase}/recipes`}>
-                Recipes
-              </ButtonLink>
-            ) : null}
             {manages ? (
               <>
                 <ButtonLink variant="outline" href={`${base}/import`}>
@@ -130,10 +120,7 @@ export function ProductRegister({ me }: { me: MembershipView }) {
           next time they sync.
         </p>
       </div>
-      <form
-        onSubmit={search}
-        className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,14rem)_auto] sm:items-end"
-      >
+      <form onSubmit={search} className="list-filters grid gap-3">
         <Field>
           <FieldLabel htmlFor={`${id}-search`}>Name or barcode</FieldLabel>
           <Input
@@ -149,11 +136,11 @@ export function ProductRegister({ me }: { me: MembershipView }) {
         </Field>
         <Field>
           <FieldLabel htmlFor={`${id}-category`}>Category</FieldLabel>
-          <NativeSelect
+          <SelectField
             id={`${id}-category`}
             value={filter.categoryId ?? ""}
-            onChange={(event) => {
-              const categoryId = event.target.value;
+            onChange={(next) => {
+              const categoryId = next;
               narrow(({ categoryId: _old, ...rest }) =>
                 categoryId ? { ...rest, categoryId } : rest,
               );
@@ -166,7 +153,7 @@ export function ProductRegister({ me }: { me: MembershipView }) {
                 {category.name}
               </option>
             ))}
-          </NativeSelect>
+          </SelectField>
         </Field>
         <Button type="submit" variant="outline">
           Search

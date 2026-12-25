@@ -1,8 +1,7 @@
-import type { Metadata } from "next";
-
 import { LegalPage } from "@/components/legal-page";
+import { pageMetadata } from "@/lib/page-metadata";
 
-export const metadata: Metadata = { title: "Terms" };
+export const metadata = pageMetadata("/terms");
 
 export default function Page() {
   return <LegalPage kind="TERMS" />;

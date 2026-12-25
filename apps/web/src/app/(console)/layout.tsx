@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import "../globals.css";
 
 import { AppDocument } from "@/components/app-document";
+import { BrandLogo } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 export const metadata: Metadata = {
@@ -17,8 +18,9 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
   return (
     <AppDocument>
       <header className="app-topbar flex h-14 items-center justify-between gap-3 bg-foreground px-4 text-background">
-        <span className="font-display min-w-0 text-lg font-bold">
-          Omari <span className="font-normal">operator console</span>
+        <span className="flex min-w-0 items-center gap-2 font-display text-lg font-bold">
+          <BrandLogo className="h-7 w-auto" />{" "}
+          <span className="font-normal">operator console</span>
         </span>
         <div className="[&_button]:text-background [&_button:hover]:bg-background/15">
           <ThemeToggle />

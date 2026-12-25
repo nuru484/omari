@@ -1,63 +1,215 @@
 "use client";
 
-import { LogOut, type LucideIcon } from "lucide-react";
+import {
+  ChevronDown,
+  LogOut,
+  type LucideIcon,
+  Menu,
+  UserRound,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
 
+import { BrandLogo, BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarInset,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarProvider,
-  SidebarRail,
-  SidebarTrigger,
-  useSidebar,
-} from "@/components/ui/sidebar";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 export interface ShellItem {
-  /** The heading it sits under; the pages of every day have none. */
-  group?: string;
   href: string;
-  icon: LucideIcon;
   label: string;
 }
 
-/** On a phone the sidebar is a sheet over the page: choosing a page shuts it. */
-function ShutOnNavigate({ pathname }: { pathname: string }) {
-  const { setOpenMobile } = useSidebar();
-  useEffect(() => {
-    setOpenMobile(false);
-  }, [pathname, setOpenMobile]);
-  return null;
+/** A heading of the menu: its icon in a colour of its own, and its pages. */
+export interface ShellGroup {
+  colour: string;
+  icon: LucideIcon;
+  items: readonly ShellItem[];
+  label: string;
 }
 
 /** A page under another, such as one report, keeps its place marked. */
 const isAt = (pathname: string, href: string) =>
   pathname === href || pathname.startsWith(`${href}/`);
 
+/** The page being read: the longest address in the menu that it sits under. */
+export function currentPage(
+  groups: readonly ShellGroup[],
+  pathname: string,
+): { group: ShellGroup; item: ShellItem } | undefined {
+  let best: { group: ShellGroup; item: ShellItem } | undefined;
+  for (const group of groups)
+    for (const item of group.items)
+      if (
+        isAt(pathname, item.href) &&
+        item.href.length > (best?.item.href.length ?? 0)
+      )
+        best = { group, item };
+  return best;
+}
+
+const KEY = "omari.menu";
+const listeners = new Set<() => void>();
+const subscribe = (heard: () => void) => {
+  listeners.add(heard);
+  return () => {
+    listeners.delete(heard);
+  };
+};
+/** The menu stands open until this device folds it. */
+const isOpen = () => {
+  try {
+    return window.localStorage.getItem(KEY) !== "folded";
+  } catch {
+    return true;
+  }
+};
+function keep(open: boolean) {
+  try {
+    window.localStorage.setItem(KEY, open ? "open" : "folded");
+  } catch {
+    // Kept until the page reloads.
+  }
+  for (const heard of listeners) heard();
+}
+
+const ROW =
+  "flex min-h-12 w-full items-center gap-5 px-5 text-left text-sm font-medium transition-surface outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+
+/** The headings one under another, each opening to its pages. */
+function MenuList({
+  current,
+  groups,
+  heading,
+  loading,
+  onChoose,
+  onHeading,
+}: {
+  current: ReturnType<typeof currentPage>;
+  groups: readonly ShellGroup[];
+  heading: string | undefined;
+  loading: boolean;
+  onChoose?: () => void;
+  onHeading: (label: string) => void;
+}) {
+  if (loading)
+    return (
+      <ul className="py-2">
+        {/* Fixed widths: the server and the browser must draw the same. */}
+        {["w-24", "w-16", "w-28", "w-20", "w-24", "w-14"].map((width, at) => (
+          <li key={at} className="flex h-12 items-center gap-5 px-5">
+            <Skeleton className="size-6 flex-none rounded-full" />
+            <Skeleton className={cn("h-4", width)} />
+          </li>
+        ))}
+      </ul>
+    );
+  return (
+    <ul className="py-2">
+      {groups.map((group) => {
+        const [only] = group.items;
+        const here = group === current?.group;
+        const open = heading === group.label;
+        const body = (
+          <>
+            <group.icon
+              aria-hidden
+              className="size-6 flex-none"
+              strokeWidth={1.9}
+              style={{ color: group.colour }}
+            />
+            <span className="min-w-0 flex-1">{group.label}</span>
+          </>
+        );
+        return (
+          <li key={group.label}>
+            {group.items.length === 1 && only ? (
+              <Link
+                href={only.href}
+                aria-current={here ? "page" : undefined}
+                {...(onChoose ? { onClick: onChoose } : {})}
+                className={cn(ROW, "aria-[current]:bg-primary-tint")}
+              >
+                {body}
+              </Link>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  className={ROW}
+                  onClick={() => {
+                    onHeading(open ? "" : group.label);
+                  }}
+                >
+                  {body}
+                  <ChevronDown
+                    aria-hidden
+                    className={cn(
+                      "size-5 flex-none text-muted-foreground transition-motion",
+                      open && "rotate-180",
+                    )}
+                  />
+                </button>
+                {open ? (
+                  <ul className="pb-1.5">
+                    {group.items.map((item) => (
+                      <li key={item.href}>
+                        <Link
+                          href={item.href}
+                          aria-current={
+                            item === current?.item ? "page" : undefined
+                          }
+                          {...(onChoose ? { onClick: onChoose } : {})}
+                          className="flex min-h-11 items-center pr-4 pl-16 text-sm transition-surface outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-[current]:bg-primary-tint aria-[current]:font-semibold"
+                        >
+                          {item.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const BAR_BUTTON =
+  "grid size-11 flex-none place-items-center rounded-full transition-surface outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring";
+
 /**
- * The frame every signed-in page of a side sits in: a sidebar that folds
- * to its icons at the desk and slides in as a sheet on a phone, a bar that
- * names the page being read, and the page itself. It lives in a layout, so
- * it stays put while pages change inside it. Nothing here decides what a
- * person may do; the API does.
+ * The frame every signed-in page of a side sits in, after a tablet till's
+ * back office: a light gold bar with the menu button and the name of the page,
+ * and the menu down the left. At the desk the menu folds to a rail of its
+ * coloured icons and the device remembers it; on a phone it is a drawer
+ * over the page. It lives in a layout, so it stays put while pages change
+ * inside it. Nothing here decides what a person may do; the API does.
  */
 export function AppShell({
+  account,
   children,
   context,
+  groups,
   home,
-  items,
   loading = false,
   navLabel,
   notice,
@@ -66,11 +218,13 @@ export function AppShell({
   signingOut,
   who,
 }: {
+  /** More of a person's own pages, in the menu under their picture. */
+  account?: readonly ShellItem[];
   children: ReactNode;
-  /** What the pages are about, under the name: a business and how to leave it. */
+  /** What the pages are about, over the menu: a business and how to leave it. */
   context?: ReactNode;
+  groups: readonly ShellGroup[];
   home: string;
-  items: readonly ShellItem[];
   /** The pages are not known yet: their places are held. */
   loading?: boolean;
   navLabel: string;
@@ -83,142 +237,227 @@ export function AppShell({
   who: ReactNode;
 }) {
   const pathname = usePathname();
-  const current = items.find((item) => isAt(pathname, item.href));
-  const groups: { items: ShellItem[]; label: string | undefined }[] = [];
-  for (const item of items) {
-    const last = groups.at(-1);
-    if (last && last.label === item.group) last.items.push(item);
-    else groups.push({ items: [item], label: item.group });
-  }
+  const docked = useSyncExternalStore(subscribe, isOpen, () => true);
+  const [drawer, setDrawer] = useState(false);
+  // The heading opened by hand; until then, the one the page is under. "" is all shut.
+  const [chosen, setChosen] = useState<string>();
+  const current = currentPage(groups, pathname);
+  const heading = chosen ?? current?.group.label;
+  const list = (onChoose?: () => void) => (
+    <nav aria-label={navLabel}>
+      <MenuList
+        current={current}
+        groups={groups}
+        heading={heading}
+        loading={loading}
+        onHeading={setChosen}
+        {...(onChoose ? { onChoose } : {})}
+      />
+    </nav>
+  );
+  const about = context ? (
+    <div className="grid min-w-0 gap-0.5 border-b px-5 py-3.5">{context}</div>
+  ) : null;
 
   return (
-    <SidebarProvider>
-      <ShutOnNavigate pathname={pathname} />
-      <Sidebar collapsible="icon" className="print:hidden">
-        <SidebarHeader className="gap-3 p-3">
-          <Link
-            href={home}
-            className="flex min-w-0 items-center gap-2.5 rounded-control outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <span
-              aria-hidden
-              className="font-display grid size-9 flex-none place-items-center rounded-control bg-primary text-lg font-bold text-primary-foreground"
-            >
-              O
+    <div className="app-frame min-h-dvh bg-background">
+      <a
+        href="#content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-control focus:bg-card focus:px-4 focus:py-2"
+      >
+        Skip to the page
+      </a>
+      <header className="fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-1 bg-bar pr-2 pl-1.5 text-foreground shadow-(--shadow-raised) md:pl-3.5 print:hidden">
+        <button
+          type="button"
+          aria-label="Open the menu"
+          className={cn(BAR_BUTTON, "md:hidden")}
+          onClick={() => {
+            setDrawer(true);
+          }}
+        >
+          <Menu aria-hidden className="size-6" />
+        </button>
+        <button
+          type="button"
+          aria-expanded={docked}
+          aria-label={docked ? "Fold the menu" : "Open the menu"}
+          className={cn(BAR_BUTTON, "max-md:hidden")}
+          onClick={() => {
+            keep(!docked);
+          }}
+        >
+          <Menu aria-hidden className="size-6" />
+        </button>
+        <Link
+          href={home}
+          aria-label="Omari, home"
+          className="ml-1.5 flex-none rounded-control outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:hidden"
+        >
+          <BrandLogo className="h-7 w-auto" />
+        </Link>
+        <span
+          aria-hidden
+          className="mx-3 h-6 w-px flex-none bg-foreground/20 max-md:hidden"
+        />
+        <p className="min-w-0 flex-1 truncate px-1.5 text-lg font-medium">
+          {current?.item.label ?? navLabel}
+          {side ? (
+            <span className="ml-3 align-middle text-xs font-normal text-foreground/75 max-sm:hidden">
+              {side}
             </span>
-            <span className="grid min-w-0 group-data-[collapsible=icon]:hidden">
-              <span className="font-display text-lg leading-tight font-bold">
-                Omari
-              </span>
-              {side ? (
-                <span className="type-help leading-tight">{side}</span>
-              ) : null}
-            </span>
-          </Link>
-          {context ? (
-            <div className="grid min-w-0 gap-0.5 rounded-control bg-muted px-3 py-2.5 group-data-[collapsible=icon]:hidden">
-              {context}
-            </div>
           ) : null}
-        </SidebarHeader>
-        <SidebarContent>
-          <nav aria-label={navLabel} className="grid pb-3">
-            {loading ? (
-              <SidebarGroup>
-                <SidebarMenu>
-                  {/* Fixed widths: the server and the browser must draw the same. */}
-                  {["w-24", "w-16", "w-28", "w-20", "w-24", "w-14"].map(
-                    (width, at) => (
-                      <SidebarMenuItem
-                        key={at}
-                        className="flex h-10 items-center gap-3 px-3"
-                      >
-                        <Skeleton className="size-4 flex-none" />
-                        <Skeleton
-                          className={cn(
-                            "h-4 group-data-[collapsible=icon]:hidden",
-                            width,
-                          )}
-                        />
-                      </SidebarMenuItem>
-                    ),
-                  )}
-                </SidebarMenu>
-              </SidebarGroup>
-            ) : (
-              groups.map((group) => (
-                <SidebarGroup key={group.label ?? ""}>
-                  {group.label ? (
-                    <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
-                  ) : null}
-                  <SidebarMenu>
-                    {group.items.map((item) => (
-                      <SidebarMenuItem key={item.href}>
-                        <SidebarMenuButton
-                          isActive={item === current}
-                          tooltip={item.label}
-                          render={
-                            <Link
-                              href={item.href}
-                              aria-current={
-                                item === current ? "page" : undefined
-                              }
-                            />
-                          }
-                        >
-                          <item.icon aria-hidden />
-                          <span>{item.label}</span>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    ))}
-                  </SidebarMenu>
-                </SidebarGroup>
-              ))
-            )}
-          </nav>
-        </SidebarContent>
-        <SidebarFooter className="border-t p-3">
-          <div className="type-help min-w-0 px-1 [overflow-wrap:anywhere] group-data-[collapsible=icon]:hidden">
-            {who}
-          </div>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                tooltip="Sign out"
-                disabled={signingOut}
-                onClick={onSignOut}
-              >
-                <LogOut aria-hidden />
-                <span>Sign out</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarFooter>
-        <SidebarRail />
-      </Sidebar>
-      <SidebarInset className="min-w-0">
-        <header className="sticky top-0 z-10 flex h-14 flex-none items-center gap-2 border-b bg-card px-3 md:px-5 print:hidden">
-          <SidebarTrigger />
-          {/* Which business or side this is: on a phone the sidebar is shut. */}
-          <p
-            title={navLabel}
-            className="type-body min-w-0 flex-1 truncate font-semibold"
-          >
-            {navLabel}
-          </p>
+        </p>
+        <div className="[&_button]:size-11 [&_button]:rounded-full [&_button]:text-foreground [&_button:hover]:bg-foreground/10">
           <ThemeToggle />
-        </header>
-        <main className="@container/main mx-auto grid w-full max-w-7xl min-w-0 flex-1 content-start gap-5 px-4 py-6 md:px-6">
+        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label="Your account"
+            className={cn(BAR_BUTTON, "cursor-pointer")}
+          >
+            <span className="grid size-8 place-items-center rounded-full bg-card text-foreground">
+              <UserRound aria-hidden className="size-4.5" />
+            </span>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-64">
+            <div className="type-help px-3 py-2 [overflow-wrap:anywhere]">
+              {who}
+            </div>
+            <DropdownMenuSeparator />
+            {(account ?? []).map((item) => (
+              <DropdownMenuItem
+                key={item.href}
+                render={<Link href={item.href} />}
+              >
+                {item.label}
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuItem disabled={signingOut} onClick={onSignOut}>
+              <LogOut aria-hidden />
+              Sign out
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </header>
+
+      {/* The desk's menu: whole, or a rail of the headings' icons. */}
+      <aside
+        className={cn(
+          "no-scrollbar fixed bottom-0 left-0 z-20 overflow-y-auto bg-card pt-14 text-foreground shadow-(--shadow-raised) transition-[width] duration-200 max-md:hidden print:hidden",
+          docked ? "w-64 lg:w-68" : "w-18",
+          "top-0",
+        )}
+      >
+        {docked ? (
+          <>
+            {about}
+            {list()}
+          </>
+        ) : (
+          <nav aria-label={navLabel}>
+            <ul className="py-2">
+              {groups.map((group) => {
+                const [first] = group.items;
+                const here = group === current?.group;
+                const className = cn(
+                  "relative grid h-14 w-full place-items-center transition-surface outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                  here && "bg-primary-tint",
+                );
+                const body = (
+                  <>
+                    {here ? (
+                      <span
+                        aria-hidden
+                        className="absolute inset-y-0 left-0 w-1 bg-primary"
+                      />
+                    ) : null}
+                    <group.icon
+                      aria-hidden
+                      className="size-6"
+                      strokeWidth={1.9}
+                      style={{ color: group.colour }}
+                    />
+                    <span className="sr-only">{group.label}</span>
+                  </>
+                );
+                return (
+                  <li key={group.label}>
+                    {group.items.length === 1 && first ? (
+                      <Link
+                        href={first.href}
+                        title={group.label}
+                        aria-current={here ? "page" : undefined}
+                        className={className}
+                      >
+                        {body}
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        title={group.label}
+                        className={className}
+                        onClick={() => {
+                          setChosen(group.label);
+                          keep(true);
+                        }}
+                      >
+                        {body}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        )}
+      </aside>
+
+      <Sheet open={drawer} onOpenChange={setDrawer}>
+        <SheetContent
+          side="left"
+          className={cn(
+            "w-[min(20rem,88vw)] gap-0 overflow-y-auto bg-card p-0 text-foreground md:hidden",
+          )}
+        >
+          <SheetHeader className="sr-only">
+            <SheetTitle>Menu</SheetTitle>
+            <SheetDescription>The pages you can open.</SheetDescription>
+          </SheetHeader>
+          <div className="flex items-center gap-3 bg-bar px-5 py-4">
+            <BrandMark className="h-9 w-auto flex-none" />
+            <div className="min-w-0 pr-8 text-sm leading-snug [overflow-wrap:anywhere]">
+              {who}
+            </div>
+          </div>
+          {about}
+          {list(() => {
+            setDrawer(false);
+          })}
+        </SheetContent>
+      </Sheet>
+
+      <div
+        className={cn(
+          "min-w-0 pt-14 transition-[padding] duration-200 print:p-0",
+          docked ? "md:pl-64 lg:pl-68" : "md:pl-18",
+        )}
+      >
+        <main
+          id="content"
+          tabIndex={-1}
+          className="@container/main mx-auto grid w-full max-w-7xl min-w-0 content-start gap-4 p-3 pb-12 outline-none sm:p-5 lg:p-6"
+        >
           {notice}
           {/* Keyed by the page, so each one arrives rather than appears. */}
           <div
             key={pathname}
-            className="page-enter grid min-w-0 content-start gap-5"
+            className="app-page page-enter grid min-w-0 content-start gap-4"
           >
             {children}
           </div>
         </main>
-      </SidebarInset>
-    </SidebarProvider>
+      </div>
+    </div>
   );
 }

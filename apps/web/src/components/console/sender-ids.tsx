@@ -37,7 +37,7 @@ export function SenderIdQueue() {
   return (
     <section className="grid gap-4">
       <div className="grid gap-1">
-        <h1 className="type-page-title">Sender names</h1>
+        <h1 className="sr-only">Sender names</h1>
         <p className="type-help max-w-prose">
           A business asking for its text messages to come from its own name
           instead of Omari&apos;s. Register the name with Frog and Arkesel

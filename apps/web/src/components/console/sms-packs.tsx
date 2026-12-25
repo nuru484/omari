@@ -216,7 +216,7 @@ export function SmsPacks() {
   return (
     <section className="grid gap-4">
       <div className="grid gap-1">
-        <h1 className="type-page-title">SMS packs</h1>
+        <h1 className="sr-only">SMS packs</h1>
         <p className="type-help max-w-prose">
           What a business can buy to send text messages. One credit sends one
           part of one message. A business pays by mobile money, to Omari.

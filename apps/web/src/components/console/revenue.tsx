@@ -93,7 +93,7 @@ export function Revenue() {
   return (
     <section className="grid gap-4">
       <div className="grid gap-1">
-        <h1 className="type-page-title">Revenue</h1>
+        <h1 className="sr-only">Revenue</h1>
         <p className="type-help max-w-prose">
           Each month from Omari&apos;s own records, newest first. A payout to
           Omari that differs from its payments is also kept under

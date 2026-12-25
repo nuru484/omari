@@ -417,7 +417,7 @@ function Receipts({ me }: { me: MembershipView }) {
 export function Messages({ me }: { me: MembershipView }) {
   return (
     <div className="grid gap-8">
-      <h1 className="type-page-title">Messages</h1>
+      <h1 className="sr-only">Messages</h1>
       <CampaignList me={me} />
       <Credits me={me} />
       {me.status === "APPROVED" && can(me.role, "settings.business") ? (

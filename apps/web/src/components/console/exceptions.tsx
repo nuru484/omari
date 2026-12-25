@@ -14,7 +14,7 @@ import { useParams } from "next/navigation";
 import { useId, useState } from "react";
 
 import { ListState } from "@/components/business/shared";
-import { NativeSelect } from "@/components/catalogue/shared";
+import { SelectField } from "@/components/ui/select-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -84,11 +84,11 @@ export function ExceptionQueue() {
   ) => (
     <Field>
       <FieldLabel htmlFor={`${id}-${key}`}>{label}</FieldLabel>
-      <NativeSelect
+      <SelectField
         id={`${id}-${key}`}
         value={value}
-        onChange={(event) => {
-          pick(set)(event.target.value);
+        onChange={(next) => {
+          pick(set)(next);
         }}
       >
         {options.map(([option, words]) => (
@@ -96,14 +96,14 @@ export function ExceptionQueue() {
             {words}
           </option>
         ))}
-      </NativeSelect>
+      </SelectField>
     </Field>
   );
   const open = status === "OPEN";
   return (
     <section className="grid gap-4">
       <div className="grid gap-1">
-        <h1 className="type-page-title">Exceptions</h1>
+        <h1 className="sr-only">Exceptions</h1>
         <p className="type-help max-w-prose">
           Payments that did not end the way a payment should. Money that moved
           is never completed by itself and never dropped: a person decides.
@@ -112,7 +112,7 @@ export function ExceptionQueue() {
             : ""}
         </p>
       </div>
-      <div className="grid gap-3 sm:max-w-3xl sm:grid-cols-3">
+      <div className="list-filters grid gap-3">
         {filter("status", "Show", status, setStatus, [
           ["OPEN", "Open"],
           ["RESOLVED", "Closed"],

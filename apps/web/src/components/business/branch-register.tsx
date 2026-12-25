@@ -387,7 +387,7 @@ export function BranchRegister({ me }: { me: MembershipView }) {
     <section className="grid gap-4">
       <div className="grid gap-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="type-page-title">Branches</h1>
+          <h1 className="sr-only">Branches</h1>
           {manages ? (
             <Button
               onClick={() => {

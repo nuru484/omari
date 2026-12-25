@@ -84,7 +84,7 @@ export function ReconciliationRuns() {
     <section className="grid gap-4">
       <div className="grid gap-3 sm:flex sm:items-start sm:justify-between">
         <div className="grid gap-1">
-          <h1 className="type-page-title">Reconciliation</h1>
+          <h1 className="sr-only">Reconciliation</h1>
           <p className="type-help max-w-prose">
             Each run compares Omari&apos;s payments with the provider&apos;s own
             records and with what it has paid out, over the last days again.

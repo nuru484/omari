@@ -99,7 +99,7 @@ export function PlatformSettings() {
   return (
     <section className="grid gap-4">
       <div className="grid gap-1">
-        <h1 className="type-page-title">Settings</h1>
+        <h2 className="type-section-title">Platform</h2>
         <p className="type-help max-w-[60ch]">
           Each change takes effect within half a minute and is recorded in the
           audit trail. A value outside its safe range is refused.
@@ -255,7 +255,7 @@ export function AuditBrowser() {
 
   return (
     <section className="grid gap-4">
-      <h1 className="type-page-title">Audit</h1>
+      <h1 className="sr-only">Audit</h1>
       <form
         onSubmit={apply}
         noValidate

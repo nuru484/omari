@@ -8,10 +8,15 @@ import {
   Money,
   newId,
 } from "@omari/core";
+import { presets } from "@/components/reports/reports";
+import { PeriodChip } from "@/components/ui/period-chip";
+import { dayWord } from "@/lib/day";
+import { DateField } from "@/components/ui/date-field";
 import { type SubmitEvent, useId, useRef, useState } from "react";
 
 import { ChangeError, ListState, Pager } from "@/components/business/shared";
-import { money, NativeSelect } from "@/components/catalogue/shared";
+import { money } from "@/components/catalogue/shared";
+import { SelectField } from "@/components/ui/select-field";
 import {
   BranchSelect,
   todayInGhana,
@@ -58,10 +63,6 @@ import {
   useSetExpensePhotoMutation,
 } from "@/redux/expenses-api";
 
-const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
-/** "10 Nov 2026", from a day as YYYY-MM-DD. */
-const dayWord = (day: string) =>
-  `${String(Number(day.slice(8, 10)))} ${MONTHS[Number(day.slice(5, 7)) - 1] ?? ""} ${day.slice(0, 4)}`;
 /** A wire amount as it is typed: "250.00". */
 const plain = (wire: string) =>
   money(wire).replace("GHS ", "").replaceAll(",", "");
@@ -181,14 +182,13 @@ function ExpenseForm({
             </Field>
             <Field {...(problems.spentOn ? { "data-invalid": true } : {})}>
               <FieldLabel htmlFor={`${id}-day`}>Day it was spent</FieldLabel>
-              <Input
+              <DateField
                 id={`${id}-day`}
-                type="date"
                 value={spentOn}
                 max={todayInGhana()}
                 aria-invalid={problems.spentOn ? true : undefined}
-                onChange={(event) => {
-                  setSpentOn(event.target.value);
+                onChange={(next) => {
+                  setSpentOn(next);
                 }}
               />
               {problems.spentOn ? (
@@ -198,12 +198,12 @@ function ExpenseForm({
           </div>
           <Field {...(problems.category ? { "data-invalid": true } : {})}>
             <FieldLabel htmlFor={`${id}-category`}>What it was for</FieldLabel>
-            <NativeSelect
+            <SelectField
               id={`${id}-category`}
               value={categoryId}
               aria-invalid={problems.category ? true : undefined}
-              onChange={(event) => {
-                setCategoryId(event.target.value);
+              onChange={(next) => {
+                setCategoryId(next);
               }}
             >
               <option value="">Choose a category</option>
@@ -212,7 +212,7 @@ function ExpenseForm({
                   {category.name}
                 </option>
               ))}
-            </NativeSelect>
+            </SelectField>
             {problems.category ? (
               <FieldError>{problems.category}</FieldError>
             ) : null}
@@ -712,68 +712,53 @@ export function Expenses({ me }: { me: MembershipView }) {
   };
 
   return (
-    <section className="grid gap-4">
-      <div className="grid gap-1">
-        <h1 className="type-page-title">Expenses</h1>
-        <p className="type-help max-w-prose">
-          What the business spends: rent, wages, transport and the like. It is
-          your own record, and it is taken off what you sold to show your
-          profit.
-        </p>
-      </div>
-      {manages ? (
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Button
-            onClick={() => {
-              setDoing({ expense: null, kind: "form" });
-            }}
-          >
-            Record an expense
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => {
-              setDoing({ kind: "categories" });
-            }}
-          >
-            Categories
-          </Button>
+    <>
+      <PeriodChip
+        max={today}
+        value={{ from, to }}
+        presets={presets(today)}
+        onChange={(next) => {
+          choose(setFrom)(next.from);
+          setTo(next.to);
+        }}
+      />
+      <section className="grid gap-4">
+        <div className="grid gap-1">
+          <h1 className="sr-only">Expenses</h1>
+          {manages ? (
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button
+                onClick={() => {
+                  setDoing({ expense: null, kind: "form" });
+                }}
+              >
+                Record an expense
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setDoing({ kind: "categories" });
+                }}
+              >
+                Categories
+              </Button>
+            </div>
+          ) : null}
+          <p className="type-help max-w-prose">
+            What the business spends: rent, wages, transport and the like. It is
+            your own record, and it is taken off what you sold to show your
+            profit.
+          </p>
         </div>
-      ) : null}
 
-      <div className="@container">
-        <div className="grid gap-3 @md:grid-cols-2 @3xl:grid-cols-4">
-          <Field className="min-w-0">
-            <FieldLabel htmlFor={`${id}-from`}>From</FieldLabel>
-            <Input
-              id={`${id}-from`}
-              type="date"
-              value={from}
-              max={today}
-              onChange={(event) => {
-                choose(setFrom)(event.target.value);
-              }}
-            />
-          </Field>
-          <Field className="min-w-0">
-            <FieldLabel htmlFor={`${id}-to`}>To</FieldLabel>
-            <Input
-              id={`${id}-to`}
-              type="date"
-              value={to}
-              max={today}
-              onChange={(event) => {
-                choose(setTo)(event.target.value);
-              }}
-            />
-          </Field>
+        <div className="list-filters grid gap-3">
           <Field className="min-w-0">
             <FieldLabel htmlFor={`${id}-category`}>Category</FieldLabel>
-            <NativeSelect
+            <SelectField
               id={`${id}-category`}
               value={categoryId}
-              onChange={(event) => {
-                choose(setCategoryId)(event.target.value);
+              onChange={(next) => {
+                choose(setCategoryId)(next);
               }}
             >
               <option value="">All categories</option>
@@ -782,7 +767,7 @@ export function Expenses({ me }: { me: MembershipView }) {
                   {category.name}
                 </option>
               ))}
-            </NativeSelect>
+            </SelectField>
           </Field>
           {open.length > 1 ? (
             <BranchSelect
@@ -793,184 +778,184 @@ export function Expenses({ me }: { me: MembershipView }) {
             />
           ) : null}
         </div>
-      </div>
-      <div
-        className="flex flex-wrap items-center gap-2"
-        role="group"
-        aria-label="Show"
-      >
-        {([false, true] as const).map((option) => (
-          <Button
-            key={String(option)}
-            size="sm"
-            variant={deleted === option ? "default" : "outline"}
-            aria-pressed={deleted === option}
-            onClick={() => {
-              choose(setDeleted)(option);
-            }}
-          >
-            {option ? "Deleted" : "Expenses"}
-          </Button>
-        ))}
-      </div>
+        <div
+          className="flex flex-wrap items-center gap-2"
+          role="group"
+          aria-label="Show"
+        >
+          {([false, true] as const).map((option) => (
+            <Button
+              key={String(option)}
+              size="sm"
+              variant={deleted === option ? "default" : "outline"}
+              aria-pressed={deleted === option}
+              onClick={() => {
+                choose(setDeleted)(option);
+              }}
+            >
+              {option ? "Deleted" : "Expenses"}
+            </Button>
+          ))}
+        </div>
 
-      <ListState
-        error={found.error}
-        loading={found.isLoading}
-        onRetry={() => void found.refetch()}
-        empty={
-          found.data && rows.length === 0
-            ? deleted
-              ? "No deleted expense in these days."
-              : "No expense recorded in these days."
-            : undefined
-        }
-      />
-      {found.data && rows.length > 0 ? (
-        <>
-          <p className="type-amount">
-            {money(found.data.total)}{" "}
-            <span className="type-help">
-              {deleted ? "deleted, in " : "spent, in "}
-              {found.data.count === 1
-                ? "1 expense"
-                : `${found.data.count.toLocaleString("en-GH")} expenses`}
-            </span>
-          </p>
-          <ul className="grid gap-3 @[50rem]/main:hidden">
-            {rows.map((row) => (
-              <li key={row.id} className="grid gap-0.5 border-b pb-3">
-                <div className="flex items-baseline justify-between gap-3">
-                  <button
-                    type="button"
-                    className="type-body min-w-0 text-left font-semibold underline underline-offset-4 [overflow-wrap:anywhere]"
-                    onClick={() => {
-                      setDoing({ id: row.id, kind: "record" });
-                    }}
-                  >
-                    {row.category.name}
-                  </button>
-                  <span className="type-body flex-none font-semibold">
-                    {money(row.amount)}
-                  </span>
-                </div>
-                <p className="type-help [overflow-wrap:anywhere]">
-                  {dayWord(row.spentOn)}
-                  {open.length > 1 ? `, ${row.branch.name}` : ""}
-                  {row.hasPhoto ? ", with a photo" : ""}
-                </p>
-                {row.note ? (
-                  <p className="type-help line-clamp-2 [overflow-wrap:anywhere]">
-                    {row.note}
-                  </p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-          <Table className="hidden @[50rem]/main:table">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Day</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead className="w-2/5">Note</TableHead>
-                {open.length > 1 ? <TableHead>Branch</TableHead> : null}
-                <TableHead className="text-right">Amount</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+        <ListState
+          error={found.error}
+          loading={found.isLoading}
+          onRetry={() => void found.refetch()}
+          empty={
+            found.data && rows.length === 0
+              ? deleted
+                ? "No deleted expense in these days."
+                : "No expense recorded in these days."
+              : undefined
+          }
+        />
+        {found.data && rows.length > 0 ? (
+          <>
+            <p className="type-amount">
+              {money(found.data.total)}{" "}
+              <span className="type-help">
+                {deleted ? "deleted, in " : "spent, in "}
+                {found.data.count === 1
+                  ? "1 expense"
+                  : `${found.data.count.toLocaleString("en-GH")} expenses`}
+              </span>
+            </p>
+            <ul className="grid gap-3 @[50rem]/main:hidden">
               {rows.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell className="whitespace-nowrap">
-                    {dayWord(row.spentOn)}
-                  </TableCell>
-                  <TableCell>
+                <li key={row.id} className="grid gap-0.5 border-b pb-3">
+                  <div className="flex items-baseline justify-between gap-3">
                     <button
                       type="button"
-                      className="text-left font-semibold underline underline-offset-4 [overflow-wrap:anywhere]"
+                      className="type-body min-w-0 text-left font-semibold underline underline-offset-4 [overflow-wrap:anywhere]"
                       onClick={() => {
                         setDoing({ id: row.id, kind: "record" });
                       }}
                     >
                       {row.category.name}
                     </button>
-                    {row.hasPhoto ? (
-                      <Badge variant="outline" className="ml-2">
-                        Photo
-                      </Badge>
-                    ) : null}
-                  </TableCell>
-                  <TableCell className="w-2/5 max-w-0">
-                    <span
-                      className="line-clamp-1 max-w-[90%] min-w-0 whitespace-normal [overflow-wrap:anywhere]"
-                      title={row.note ?? undefined}
-                    >
-                      {row.note ?? ""}
+                    <span className="type-body flex-none font-semibold">
+                      {money(row.amount)}
                     </span>
-                  </TableCell>
-                  {open.length > 1 ? (
+                  </div>
+                  <p className="type-help [overflow-wrap:anywhere]">
+                    {dayWord(row.spentOn)}
+                    {open.length > 1 ? `, ${row.branch.name}` : ""}
+                    {row.hasPhoto ? ", with a photo" : ""}
+                  </p>
+                  {row.note ? (
+                    <p className="type-help line-clamp-2 [overflow-wrap:anywhere]">
+                      {row.note}
+                    </p>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+            <Table className="hidden @[50rem]/main:table">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Day</TableHead>
+                  <TableHead>Category</TableHead>
+                  <TableHead className="w-2/5">Note</TableHead>
+                  {open.length > 1 ? <TableHead>Branch</TableHead> : null}
+                  <TableHead className="text-right">Amount</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((row) => (
+                  <TableRow key={row.id}>
+                    <TableCell className="whitespace-nowrap">
+                      {dayWord(row.spentOn)}
+                    </TableCell>
                     <TableCell>
-                      <span
-                        className="line-clamp-1 max-w-40 min-w-0 whitespace-normal [overflow-wrap:anywhere]"
-                        title={row.branch.name}
+                      <button
+                        type="button"
+                        className="text-left font-semibold underline underline-offset-4 [overflow-wrap:anywhere]"
+                        onClick={() => {
+                          setDoing({ id: row.id, kind: "record" });
+                        }}
                       >
-                        {row.branch.name}
+                        {row.category.name}
+                      </button>
+                      {row.hasPhoto ? (
+                        <Badge variant="outline" className="ml-2">
+                          Photo
+                        </Badge>
+                      ) : null}
+                    </TableCell>
+                    <TableCell className="w-2/5 max-w-0">
+                      <span
+                        className="line-clamp-1 max-w-[90%] min-w-0 whitespace-normal [overflow-wrap:anywhere]"
+                        title={row.note ?? undefined}
+                      >
+                        {row.note ?? ""}
                       </span>
                     </TableCell>
-                  ) : null}
-                  <TableCell className="text-right font-semibold whitespace-nowrap">
-                    {money(row.amount)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </>
-      ) : null}
-      <Pager
-        after={after}
-        busy={found.isFetching}
-        next={found.data?.next}
-        onPage={setAfter}
-        words={{ first: "Newest first", more: "Older" }}
-      />
+                    {open.length > 1 ? (
+                      <TableCell>
+                        <span
+                          className="line-clamp-1 max-w-40 min-w-0 whitespace-normal [overflow-wrap:anywhere]"
+                          title={row.branch.name}
+                        >
+                          {row.branch.name}
+                        </span>
+                      </TableCell>
+                    ) : null}
+                    <TableCell className="text-right font-semibold whitespace-nowrap">
+                      {money(row.amount)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </>
+        ) : null}
+        <Pager
+          after={after}
+          busy={found.isFetching}
+          next={found.data?.next}
+          onPage={setAfter}
+          words={{ first: "Newest first", more: "Older" }}
+        />
 
-      {doing?.kind === "form" ? (
-        <ExpenseForm
-          businessId={businessId}
-          categories={categories.data ?? []}
-          expense={doing.expense}
-          me={me}
-          onClose={close}
-        />
-      ) : null}
-      {doing?.kind === "record" ? (
-        <ExpenseRecord
-          businessId={businessId}
-          expenseId={doing.id}
-          manages={manages}
-          onClose={close}
-          onChange={(expense) => {
-            setDoing({ expense, kind: "form" });
-          }}
-          onDelete={(expense) => {
-            setDoing({ expense, kind: "delete" });
-          }}
-        />
-      ) : null}
-      {doing?.kind === "delete" ? (
-        <DeleteExpense
-          businessId={businessId}
-          expense={doing.expense}
-          onClose={close}
-        />
-      ) : null}
-      {doing?.kind === "categories" ? (
-        <Categories
-          businessId={businessId}
-          categories={categories.data ?? []}
-          onClose={close}
-        />
-      ) : null}
-    </section>
+        {doing?.kind === "form" ? (
+          <ExpenseForm
+            businessId={businessId}
+            categories={categories.data ?? []}
+            expense={doing.expense}
+            me={me}
+            onClose={close}
+          />
+        ) : null}
+        {doing?.kind === "record" ? (
+          <ExpenseRecord
+            businessId={businessId}
+            expenseId={doing.id}
+            manages={manages}
+            onClose={close}
+            onChange={(expense) => {
+              setDoing({ expense, kind: "form" });
+            }}
+            onDelete={(expense) => {
+              setDoing({ expense, kind: "delete" });
+            }}
+          />
+        ) : null}
+        {doing?.kind === "delete" ? (
+          <DeleteExpense
+            businessId={businessId}
+            expense={doing.expense}
+            onClose={close}
+          />
+        ) : null}
+        {doing?.kind === "categories" ? (
+          <Categories
+            businessId={businessId}
+            categories={categories.data ?? []}
+            onClose={close}
+          />
+        ) : null}
+      </section>
+    </>
   );
 }

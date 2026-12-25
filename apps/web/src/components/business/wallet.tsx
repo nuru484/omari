@@ -9,7 +9,7 @@ import {
 } from "@omari/core";
 import { type SubmitEvent, useId, useState } from "react";
 
-import { NativeSelect } from "@/components/catalogue/shared";
+import { SelectField } from "@/components/ui/select-field";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -100,11 +100,11 @@ function AskForChange({
       )}
       <Field className="min-w-0">
         <FieldLabel htmlFor={`${id}-network`}>Network</FieldLabel>
-        <NativeSelect
+        <SelectField
           id={`${id}-network`}
           value={network}
-          onChange={(event) => {
-            setNetwork(event.target.value as PayerNetwork);
+          onChange={(next) => {
+            setNetwork(next as PayerNetwork);
           }}
         >
           {PAYER_NETWORKS.map((option) => (
@@ -112,7 +112,7 @@ function AskForChange({
               {NETWORK_WORDS[option]}
             </option>
           ))}
-        </NativeSelect>
+        </SelectField>
       </Field>
       <Field {...(problem ? { "data-invalid": true } : {})}>
         <FieldLabel htmlFor={`${id}-number`}>
@@ -217,7 +217,7 @@ export function WalletSettings({ me }: { me: MembershipView }) {
   return (
     <section className="grid gap-5">
       <div className="grid gap-1">
-        <h1 className="type-page-title">Payout wallet</h1>
+        <h1 className="sr-only">Payout wallet</h1>
         <p className="type-help max-w-prose">
           Mobile money your customers pay through Omari is paid out to this
           wallet. Only the owner can see or change it.

@@ -196,7 +196,7 @@ export function DeviceRegister({ me }: { me: MembershipView }) {
 
   return (
     <section className="grid gap-4">
-      <h1 className="type-page-title">Phones</h1>
+      <h1 className="sr-only">Phones</h1>
       <p className="type-help max-w-[60ch]">
         A phone is set up from the phone itself, in the Omari app. Remove one
         here if it is lost or stolen: it stops working the next time it reaches

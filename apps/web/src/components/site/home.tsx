@@ -1,15 +1,15 @@
 import type { SiteOffers } from "@omari/core";
 
+import { faLink, faQrcode, faWallet } from "@fortawesome/free-solid-svg-icons";
 import {
   BadgeCheck,
-  Check,
-  ChevronRight,
-  CookingPot,
+  ChartNoAxesCombined,
+  HandCoins,
   MessageSquareText,
   Pill,
   ShoppingBasket,
-  Signal,
   Store,
+  Users,
   WifiOff,
 } from "lucide-react";
 import Image from "next/image";
@@ -17,45 +17,59 @@ import Link from "next/link";
 
 import { site } from "@/lib/site";
 
-import { Faq } from "./faq";
 import { FEATURES } from "./features-data";
-import { Glimpse, HeroScene, PayMock, ReportMock, StockMock } from "./mocks";
-import { PHOTOS } from "./photos";
-import { cheapest, Plans } from "./plans";
-import {
-  ArrowLink,
-  InfoTile,
-  Mark,
-  SectionHead,
-  StartActions,
-} from "./site-shell";
+import { Fa, Mark } from "./icons";
+import { type Cutout, CUTOUTS, PHOTOS } from "./photos";
+import { cheapest } from "./plans";
+import { ArrowLink, NextLink, SectionHead } from "./site-shell";
+import { Slides } from "./slides";
 
-const arrive = (i: number) => ({ "--i": i }) as React.CSSProperties;
-
-/** What the trial costs and what follows it, in a line. */
-function terms(offers: SiteOffers): string {
-  const from = cheapest(offers);
-  return `Free for ${String(offers.trialDays)} days${from ? `, then from ${from} a month` : ""}.`;
+/** A person cut out of their photograph, standing on a block of colour. */
+function Figure({
+  className,
+  cut,
+  priority = false,
+  sizes,
+}: {
+  className: string;
+  cut: Cutout;
+  priority?: boolean;
+  sizes: string;
+}) {
+  return (
+    <Image
+      src={cut.src}
+      alt={cut.alt}
+      priority={priority}
+      sizes={sizes}
+      className={`absolute object-contain object-bottom ${className}`}
+    />
+  );
 }
 
 /** Starting from the home page: the number goes with the visitor. */
 function QuickStart() {
   return (
-    <div className="relative z-10 -mt-5 grid gap-5 rounded-[0.875rem_0.875rem_3.5rem_0.875rem] bg-white p-7 sm:p-10">
-      <h2 className="font-display text-3xl leading-tight font-extrabold tracking-tight sm:text-4xl">
-        Open your shop
+    <div className="relative bg-white px-5 py-15 max-lg:text-center lg:rounded-br-[40px] lg:min-h-162 lg:py-25 lg:pr-40 lg:pl-0">
+      {/* The box runs to the left edge of the screen, whatever its width. */}
+      <div
+        aria-hidden
+        className="absolute inset-y-0 right-full hidden w-screen bg-white lg:block"
+      />
+      <h2 className="font-display text-[2rem] leading-[1.4] font-bold lg:text-[2.9375rem]">
+        Open
         <span className="block">
-          in <span className="site-accent">two minutes</span>
+          your <span className="site-accent">shop</span> today
         </span>
       </h2>
-      <p className="site-lead !text-base">
-        Give the number you use for mobile money. We text it a code, you name
-        your shop, and you sell.
+      <p className="mt-5 text-[1.1875rem] leading-[1.7] text-[#5f5b53]">
+        Give the number you use for mobile money, and we text it a code to
+        start.
       </p>
       <form
         action={site.start}
         method="get"
-        className="grid gap-3 sm:grid-cols-[1fr_auto]"
+        className="mx-auto mt-8 grid max-w-130 gap-6.5 max-lg:justify-items-center lg:mx-0"
       >
         <input
           name="phone"
@@ -63,10 +77,12 @@ function QuickStart() {
           inputMode="tel"
           autoComplete="tel"
           aria-label="Your phone number"
-          placeholder="024 123 4567"
-          className="min-h-13 rounded-[var(--site-leaf-small)] bg-[var(--site-bg)] px-4 text-base font-medium outline-none placeholder:text-[var(--site-ink)]/45 focus-visible:ring-2 focus-visible:ring-[var(--site-ink)]"
+          placeholder="Your phone number, like 024 123 4567"
         />
-        <button type="submit" className="site-btn site-btn-accent">
+        <button
+          type="submit"
+          className="site-btn site-btn-sm justify-self-center lg:justify-self-start"
+        >
           Open my shop
         </button>
       </form>
@@ -75,88 +91,71 @@ function QuickStart() {
 }
 
 function Hero({ offers }: { offers: null | SiteOffers }) {
+  const from = offers ? cheapest(offers) : null;
   return (
-    <section className="relative overflow-x-clip pt-4 lg:pt-10">
+    <section className="relative lg:pb-3">
       <div
         aria-hidden
-        className="site-soft absolute inset-x-0 top-0 bottom-32 lg:top-44 lg:left-[max(2rem,calc(50%-36rem))] lg:rounded-tl-[12rem]"
+        className="absolute inset-x-0 top-50 bottom-60 rounded-tl-[60px] bg-[var(--site-ink)] lg:top-61 lg:bottom-44 lg:left-[max(2.5rem,calc(50%-42.5rem))] lg:rounded-tl-[100px]"
       />
-      <div className="site-wrap relative grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        <div className="order-2 lg:order-1">
-          <div className="relative mx-auto max-w-[27rem] lg:mx-0 lg:ml-8">
-            <div
-              aria-hidden
-              className="absolute -inset-x-8 top-20 bottom-0 rounded-t-full bg-white/50"
-            />
-            <div className="site-arch site-arrive aspect-[4/5]">
-              <Image
-                src={PHOTOS.market.src}
-                alt={PHOTOS.market.alt}
-                fill
-                priority
-                sizes="(min-width: 1024px) 27rem, 90vw"
-                className="object-cover"
-              />
-            </div>
-            {offers ? (
-              <p
-                className="site-arrive absolute top-[30%] -right-1 grid justify-items-end sm:-right-16"
-                style={arrive(4)}
-              >
-                <span className="rounded-t-2xl bg-[var(--site-accent)] px-4 pt-2.5 pb-1 font-display text-5xl leading-none font-extrabold">
-                  {offers.trialDays}
-                </span>
-                <span className="site-shadow rounded-[1.25rem_0_1.25rem_1.25rem] bg-white px-5 py-3 font-display font-extrabold tracking-wide uppercase">
-                  Days free to try
-                </span>
-              </p>
-            ) : null}
-            <div
-              aria-hidden
-              className="site-arrive absolute bottom-10 -left-3 sm:-left-12"
-              style={arrive(5)}
-            >
-              <Glimpse
-                className="site-float"
-                tone="mint"
-                icon={<Check className="size-4" strokeWidth={3} />}
-                label="Paid by mobile money"
-                value="GHS 146.00"
-                detail="MTN, 024 ••• 4567"
-              />
-            </div>
-          </div>
-          <QuickStart />
-        </div>
-        <div className="order-1 grid content-start gap-7 pt-8 lg:order-2 lg:pt-60 lg:pb-24">
-          <h1 className="site-display site-arrive" style={arrive(1)}>
-            Sell, count stock and take{" "}
-            <span className="site-accent">mobile money</span> on your phone.
-          </h1>
-          <p className="site-lead site-arrive max-w-xl" style={arrive(2)}>
-            Omari is the counter, the stock book and the credit book of your
-            shop in one app. It works with or without internet, in every shop
-            and market stall in Ghana.
-          </p>
-          <div className="site-arrive" style={arrive(3)}>
-            <InfoTile
-              white
-              icon={Signal}
-              label="Customers pay you by"
-              value="MTN, Telecel and AT money"
-            />
-          </div>
+      <div className="site-wrap relative grid max-lg:!w-full lg:grid-cols-2">
+        <div className="relative h-88 lg:h-180">
           <div
-            className="site-arrive grid justify-items-start gap-4"
-            style={arrive(4)}
+            aria-hidden
+            className="absolute inset-0 -left-40 overflow-hidden lg:-right-10"
           >
-            <ArrowLink>Start free today</ArrowLink>
-            <p className="text-[0.9375rem] font-medium opacity-75">
-              {offers ? `${terms(offers)} ` : ""}Sign up in two minutes and sell
-              today.
+            <span className="absolute top-36 left-[calc(50%+1rem)] block size-60 rounded-full bg-[var(--site-accent)] lg:top-73 lg:left-50 lg:size-152" />
+          </div>
+          <Figure
+            cut={CUTOUTS.owner}
+            priority
+            sizes="(min-width: 1024px) 40rem, 20rem"
+            className="bottom-0 left-1/2 h-[19rem] w-auto max-w-none -translate-x-1/2 lg:left-[42%] lg:h-[42.5rem]"
+          />
+          {offers ? (
+            <p className="absolute top-52 right-4 grid justify-items-end font-display font-bold lg:top-77 lg:-right-5.5">
+              <span className="rounded-[10px_30px_0_0] bg-[var(--site-accent)] px-4 pt-2 pb-1.5 text-3xl leading-[1.4] lg:text-5xl lg:leading-[1.4]">
+                {offers.trialDays}
+              </span>
+              <span className="rounded-[10px_0_10px_30px] bg-white px-4 py-2 text-sm leading-[1.4] uppercase lg:px-6 lg:py-3 lg:text-xl lg:leading-[1.4]">
+                Days free to try
+              </span>
+            </p>
+          ) : null}
+        </div>
+        <div className="site-dark site-accents row-span-2 grid content-start px-5 text-white pt-14 pb-12 max-lg:justify-items-center max-lg:text-center lg:pt-123.5 lg:pr-0 lg:pl-17.5">
+          <h1 className="site-hero-title">
+            Sell, count stock and take{" "}
+            <span className="site-accent">mobile money</span>
+          </h1>
+          <p className="site-lead mt-8 max-w-118">
+            Omari runs your shop from your phone, with or without internet, in
+            every shop and market stall in Ghana.
+          </p>
+          <div className="mt-9 flex items-center gap-6">
+            <span className="grid size-14.5 shrink-0 place-items-center rounded-[6px] bg-white text-xl">
+              <Fa icon={faWallet} className="text-[var(--site-ink)]" />
+            </span>
+            <p className="grid gap-1.5 text-left leading-none uppercase">
+              <span className="site-accent text-[1.0625rem] font-semibold">
+                Get paid by
+              </span>
+              <span className="text-lg leading-tight font-bold opacity-80 sm:text-[1.3125rem]">
+                MTN / Telecel / AT money
+              </span>
             </p>
           </div>
+          <div className="mt-7.5">
+            <ArrowLink>Start free today</ArrowLink>
+          </div>
+          {offers ? (
+            <p className="mt-5 text-white/70">
+              Free for {offers.trialDays} days
+              {from ? `, then from ${from} a month` : ""}.
+            </p>
+          ) : null}
         </div>
+        <QuickStart />
       </div>
     </section>
   );
@@ -164,148 +163,329 @@ function Hero({ offers }: { offers: null | SiteOffers }) {
 
 const PROMISES = [
   { icon: WifiOff, text: "Sells with no internet" },
-  { icon: MessageSquareText, text: "Receipts by SMS, with no printer" },
+  { icon: MessageSquareText, text: "Receipts by SMS" },
   { icon: BadgeCheck, text: "Start now, verify later" },
 ];
 
-function About() {
+function BulletList({
+  items,
+}: {
+  items: { icon: typeof Store; text: string }[];
+}) {
   return (
-    <section className="site-wrap grid gap-14 py-20 lg:grid-cols-[1fr_1.25fr] lg:gap-10 lg:py-32">
-      <div className="site-reveal grid content-center justify-items-start gap-6">
+    <ul className="grid gap-4.5">
+      {items.map(({ icon: Icon, text }) => (
+        <li
+          key={text}
+          className="flex items-center gap-2.5 text-lg leading-7 font-semibold"
+        >
+          <Icon
+            aria-hidden
+            className="site-accent size-8 opacity-80"
+            strokeWidth={1.2}
+          />
+          {text}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function About() {
+  const [selling, money, stock] = FEATURES;
+  const cards = [
+    { at: "lg:col-start-3 lg:row-start-1", feature: selling },
+    { at: "lg:col-start-2 lg:row-start-2", feature: money },
+    { at: "lg:col-start-3 lg:row-start-2", feature: stock },
+  ];
+  return (
+    <section className="site-wrap grid gap-5 max-lg:pt-3 lg:grid-cols-3 lg:grid-rows-[auto_auto]">
+      <div className="max-lg:mb-10 max-lg:grid max-lg:justify-items-center max-lg:text-center lg:col-span-2 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:pt-26.5 lg:pl-2.5">
         <Mark />
-        <p className="site-kicker">What Omari does</p>
-        <h2 className="site-title">
-          Everything your shop does in a day,{" "}
-          <span className="site-accent">in one app.</span>
+        <p className="site-kicker mt-4">What Omari does</p>
+        <h2 className="site-title mt-5 max-w-215">
+          Everything Your Shop Does In A Day, In One App.
         </h2>
-        <p className="site-lead max-w-md">
-          No exercise books, no calculator, no guessing what is left on the
-          shelf.
-        </p>
-        <ul className="grid gap-4 py-2">
-          {PROMISES.map(({ icon: Icon, text }) => (
-            <li
-              key={text}
-              className="flex items-center gap-3.5 font-display text-lg font-bold"
-            >
-              <Icon
-                aria-hidden
-                className="site-accent size-7"
-                strokeWidth={1.6}
-              />
-              {text}
-            </li>
-          ))}
-        </ul>
-        <Link href="/features" className="site-btn site-btn-accent">
-          See all features
-          <ChevronRight aria-hidden className="size-4" strokeWidth={3} />
-        </Link>
+        <div className="mt-5 grid justify-items-center gap-12 lg:max-w-105 lg:justify-items-start">
+          <p className="site-lead">
+            No exercise books, no calculator, and no guessing what is left on
+            the shelf.
+          </p>
+          <BulletList items={PROMISES} />
+          <NextLink href="/features">See all features</NextLink>
+        </div>
       </div>
-      <ul className="grid gap-5 sm:grid-cols-2 sm:pb-14">
-        {FEATURES.slice(0, 4).map(({ icon: Icon, lead, title }, index) => (
-          <li
-            key={title}
-            className={`site-card site-card-soft site-lift site-reveal grid content-start gap-4 !p-9 ${index % 2 === 0 ? "sm:translate-y-14" : ""}`}
+      {cards.map(({ at, feature }) =>
+        feature ? (
+          <Link
+            key={feature.title}
+            href="/features"
+            className={`site-service lg:min-h-98 max-lg:justify-items-center max-lg:text-center max-sm:!px-8 ${at}`}
           >
-            <span className="site-icon">
-              <Icon aria-hidden className="size-8" strokeWidth={1.4} />
+            <span className="site-spot">
+              <feature.icon aria-hidden strokeWidth={1.2} />
             </span>
-            <h3 className="font-display text-2xl font-extrabold tracking-tight">
-              {title}
+            <h3 className="mt-5 font-display text-[1.625rem] leading-[1.4] font-bold">
+              {feature.title}
             </h3>
-            <p className="leading-relaxed opacity-75">{lead}</p>
-            <Link
-              href="/features"
-              className="mt-2 text-[0.8125rem] font-extrabold tracking-wide uppercase underline-offset-4 hover:underline"
-            >
-              See more<span className="sr-only"> about {title}</span> →
-            </Link>
-          </li>
-        ))}
-      </ul>
+            <p className="mt-2 text-lg leading-[1.6] text-[#55514a]">
+              {feature.lead}
+            </p>
+            <span className="site-more mt-7.5">See more →</span>
+          </Link>
+        ) : null,
+      )}
     </section>
   );
 }
 
-const TOUR = [
+const DAY = [
   {
-    body: "Show your shop's QR code or let the customer dial your short code. They approve on their own phone, and the sale closes on yours the moment the money lands. No POS machine, and no checking your phone for an SMS that may be fake.",
-    kicker: "Get paid",
-    mock: <PayMock photo={PHOTOS.shop} />,
-    points: [
-      "A QR code for your shop, and one for each sale",
-      "A short code customers can dial on any phone",
-      "Paid to your own wallet, with every payout listed",
-    ],
-    title: "Mobile money you can trust at the counter",
+    body: "Show your shop's QR code, or let the customer dial your short code. They approve on their own phone, and the sale closes on yours the moment the money lands.",
+    icon: HandCoins,
+    name: "Get paid",
+    note: "Every network",
+    title: ["Mobile Money", "You Can", "Trust"],
   },
   {
-    body: "Every sale takes stock off the shelf for you. Omari tells you what is running low and what is about to expire, so you reorder in time and stop throwing money away.",
-    kicker: "Stay stocked",
-    mock: <StockMock photo={PHOTOS.tomatoes} />,
-    points: [
-      "Receive deliveries, with cost prices and expiry dates",
-      "Warnings for what is running low or about to expire",
-      "Stocktakes that show what is missing",
-    ],
-    title: "Know what is on your shelves without counting",
+    body: "Every sale takes stock off the shelf for you. Omari tells you what is running low and what is about to expire, so you reorder in time.",
+    icon: ShoppingBasket,
+    name: "Stay stocked",
+    note: "Every shelf",
+    title: ["Know What Is", "Left Without", "Counting"],
   },
   {
-    body: "Open Omari in any browser to see what was sold and by whom, what was paid in cash, mobile money and credit, and what you spent. Even when you are not at the shop.",
-    kicker: "Stay in charge",
-    mock: <ReportMock />,
-    points: [
-      "Sales by day, product and member of staff",
-      "Expenses beside sales, so you see what is left",
-      "Export your records whenever you want them",
-    ],
-    title: "See your day from anywhere",
+    body: "Open Omari in any browser to see what was sold and by whom, what was paid how, and what you spent. Even when you are not at the shop.",
+    icon: ChartNoAxesCombined,
+    name: "Stay in charge",
+    note: "From anywhere",
+    title: ["See Your", "Day From", "Anywhere"],
   },
 ];
 
-function Tour() {
+function Day() {
   return (
-    <section className="bg-white">
-      <div className="site-wrap grid gap-20 py-20 lg:gap-28 lg:py-32">
-        <SectionHead
-          kicker="A day with Omari"
-          title="From the first sale"
-          accent="to closing time"
-        />
-        {TOUR.map((step, index) => (
-          <div
-            key={step.title}
-            className="grid items-center gap-10 lg:grid-cols-2 lg:gap-20"
+    <section className="pt-22 lg:pt-45">
+      <SectionHead
+        stacked
+        kicker="A day with Omari"
+        title="From The First Sale"
+        accent="To Closing Time"
+      />
+      <div className="site-wrap relative mt-12 grid grid-cols-[minmax(0,1fr)] lg:mt-20 lg:grid-cols-2">
+        <div className="relative rounded-[10px_10px_10px_50px] bg-white px-7 pt-14 pb-8 sm:px-15 lg:mt-45 lg:min-h-140 lg:rounded-[10px_0_10px_50px] lg:px-27.5 lg:pt-27.5 lg:pb-12">
+          <Slides
+            label="A day with Omari"
+            itemClassName="w-full"
+            dotsClassName="mt-8 justify-end"
           >
-            <div
-              className={`site-reveal grid justify-items-start gap-5 ${index % 2 === 0 ? "lg:order-2" : ""}`}
-            >
-              <p className="site-accent text-sm font-extrabold tracking-[0.08em] uppercase">
-                {step.kicker}
-              </p>
-              <h3 className="site-title !text-[clamp(1.625rem,1.1rem+1.8vw,2.375rem)]">
-                {step.title}
-              </h3>
-              <p className="site-lead">{step.body}</p>
-              <ul className="grid gap-3">
-                {step.points.map((point) => (
-                  <li key={point} className="flex gap-3 font-medium">
-                    <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-[var(--site-accent)]">
-                      <Check
-                        aria-hidden
-                        className="size-3.5"
-                        strokeWidth={3.5}
-                      />
+            {DAY.map(({ body, icon: Icon, name, note, title }) => (
+              <article key={name}>
+                <h3 className="font-display text-[1.75rem] leading-[1.4] font-bold lg:text-4xl lg:leading-[1.4]">
+                  {title[0]}{" "}
+                  <span className="lg:block">
+                    {title[1]} <span className="site-accent">{title[2]}</span>
+                  </span>
+                </h3>
+                <p className="site-text mt-3">{body}</p>
+                <div className="mt-10 flex items-center gap-5">
+                  <span className="grid size-20 shrink-0 place-items-center rounded-full bg-[var(--site-bg)]">
+                    <Icon
+                      aria-hidden
+                      className="site-accent size-9"
+                      strokeWidth={1.4}
+                    />
+                  </span>
+                  <p className="text-lg leading-snug font-bold">
+                    {name}
+                    <span className="site-accent-small block text-base font-normal">
+                      {note}
                     </span>
-                    {point}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            {step.mock}
+                  </p>
+                </div>
+              </article>
+            ))}
+          </Slides>
+        </div>
+        <div className="relative mt-24 h-90 rounded-[10px_50px_10px_10px] bg-[var(--site-accent)] lg:mt-19 lg:mb-25 lg:h-141.5 lg:rounded-[10px_50px_0_10px]">
+          <Figure
+            cut={CUTOUTS.street}
+            sizes="(min-width: 1024px) 40rem, 20rem"
+            className="bottom-0 left-1/2 h-[118%] w-auto max-w-[108%] -translate-x-1/2"
+          />
+        </div>
+        {/* On the seam between the two. */}
+        <span
+          aria-hidden
+          className="absolute top-80 left-1/2 hidden size-47 -translate-x-1/2 place-items-center rounded-full bg-[rgb(240_163_10/0.35)] lg:grid"
+        >
+          <span className="grid size-27.5 place-items-center rounded-full bg-[var(--site-ink)] text-[var(--site-accent)] text-[2.75rem]">
+            <Fa icon={faQrcode} />
+          </span>
+        </span>
+      </div>
+    </section>
+  );
+}
+
+const STEPS = [
+  {
+    body: "Your phone number, the code we text you, and a password.",
+    icon: MessageSquareText,
+    title: "Create your account",
+  },
+  {
+    body: "Its name, what you sell, and the network your number is on.",
+    icon: Store,
+    title: "Name your shop",
+  },
+  {
+    body: "Add your products and make your first sale. Nothing waits on us.",
+    icon: ShoppingBasket,
+    title: "Start selling",
+  },
+];
+
+function Start({ offers }: { offers: null | SiteOffers }) {
+  return (
+    <section className="site-wrap grid pt-24 lg:grid-cols-[minmax(0,1.38fr)_minmax(0,1fr)] lg:pt-47 lg:pr-0">
+      <h2 className="site-title max-lg:text-center lg:col-start-1 lg:row-start-1 lg:pl-10 lg:!leading-[1.75]">
+        Open Your Shop In{" "}
+        <span className="site-accent text-[1.8em] leading-none">2</span> Minutes
+        And Sell Today
+      </h2>
+      <div className="relative mt-28 h-90 rounded-[50px_10px_0_10px] bg-[var(--site-soft)] max-lg:ml-6 lg:col-start-1 lg:row-start-1 lg:mt-76.5 lg:ml-13.5 lg:h-223 lg:rounded-[50px_0_10px_10px]">
+        <Figure
+          cut={CUTOUTS.clothes}
+          sizes="(min-width: 1024px) 48rem, 24rem"
+          className="bottom-0 left-1/2 h-[112%] w-auto max-w-[108%] -translate-x-1/2"
+        />
+      </div>
+      <div className="lg:col-start-2 lg:row-start-1">
+        <div className="grid justify-items-center rounded-[0_0_50px_10px] bg-white px-7 py-12 max-lg:text-center lg:justify-items-start lg:rounded-[10px_10px_50px_0] lg:p-20">
+          <h3 className="font-display text-[2rem] leading-[1.4] font-bold">
+            <span className="site-accent block">No Waiting</span>
+            For Approval
+          </h3>
+          <p className="mt-5 text-lg leading-[1.7] text-[rgb(26_26_26/0.8)]">
+            {offers
+              ? `Sell first. Within ${String(offers.verificationDays)} days, send your Ghana Card from the app so Omari can verify your business.`
+              : "Sell first, and send your Ghana Card from the app afterwards, so Omari can verify your business."}
+          </p>
+          <div className="mt-8">
+            <NextLink>Start free</NextLink>
           </div>
-        ))}
+        </div>
+        <div className="grid justify-items-center px-2 pt-18 max-lg:text-center lg:justify-items-start lg:pl-20">
+          <h3 className="font-display text-[1.4375rem] leading-[1.4] font-bold">
+            Three steps
+            <span className="block">to your first sale.</span>
+          </h3>
+          <p className="mt-4 text-[1.0625rem] leading-[1.7] text-[rgb(26_26_26/0.65)]">
+            Sign up on this site or in the app. Selling is done in the app on
+            your Android phone.
+          </p>
+          <ol className="mt-10 grid gap-11">
+            {STEPS.map(({ body, icon: Icon, title }) => (
+              <li
+                key={title}
+                className="flex gap-6.5 max-lg:flex-col max-lg:items-center"
+              >
+                <Icon
+                  aria-hidden
+                  className="site-accent size-20 shrink-0"
+                  strokeWidth={0.9}
+                />
+                <div>
+                  <h4 className="site-heading">{title}</h4>
+                  <p className="site-text">{body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Facts({ offers }: { offers: null | SiteOffers }) {
+  const facts = [
+    {
+      body: "Your customers pay by MTN, Telecel or AT money, from any phone.",
+      figure: "3",
+      title: "Mobile money networks",
+    },
+    {
+      body: "Cash and credit sales are kept on your phone and sent later.",
+      figure: "0",
+      title: "Internet needed to sell",
+    },
+    offers
+      ? {
+          body: "Try everything with your own products and your own customers.",
+          figure: String(offers.trialDays),
+          title: "Days free",
+        }
+      : {
+          body: "Your number, a password and your shop's name.",
+          figure: "2",
+          title: "Minutes to sign up",
+        },
+  ];
+  return (
+    <section className="pt-24 lg:pt-39">
+      <SectionHead
+        stacked
+        kicker="Made for Ghana"
+        title="Built For The Way"
+        accent="Ghana Sells"
+      />
+      <div className="site-wrap mt-12 grid gap-x-9 gap-y-14 lg:mt-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] xl:grid-cols-[34rem_1fr]">
+        <div className="lg:pl-2.5">
+          <h3 className="font-display text-[2rem] leading-[1.4] font-bold max-lg:text-center">
+            What Your Shop
+            <span className="block">Gets From Omari</span>
+          </h3>
+          <dl className="mt-12 grid gap-8 lg:gap-7.5">
+            {facts.map(({ body, figure, title }) => (
+              <div key={title} className="flex items-center gap-7">
+                <dd className="site-accent relative isolate w-37 shrink-0 text-center font-display text-[4.25rem] leading-[2] font-bold">
+                  <span
+                    aria-hidden
+                    className="absolute top-1/2 right-0 -z-10 size-22.5 -translate-y-1/2 rounded-full bg-white"
+                  />
+                  {figure}
+                </dd>
+                <dt className="site-heading">
+                  {title}
+                  <span className="block font-sans text-sm leading-[1.7] font-normal text-[#5f5b53]">
+                    {body}
+                  </span>
+                </dt>
+              </div>
+            ))}
+          </dl>
+        </div>
+        <div className="relative h-100 rounded-[6px_6px_60px_6px] bg-[var(--site-accent)] lg:h-175 xl:w-143.5">
+          <Figure
+            cut={CUTOUTS.shop}
+            sizes="(min-width: 1024px) 40rem, 20rem"
+            className="bottom-0 left-1/2 h-[97%] w-auto max-w-[108%] -translate-x-1/2"
+          />
+          <p className="absolute right-3 bottom-10 grid justify-items-end text-base font-semibold uppercase lg:top-49 lg:bottom-auto xl:-right-20.5 lg:text-[1.375rem]">
+            <span className="grid h-16 w-18 place-items-center rounded-[6px_14px_0_0] bg-[var(--site-ink)] text-[var(--site-accent)] lg:h-18 lg:w-20.5">
+              <Users
+                aria-hidden
+                className="size-10 lg:size-12"
+                strokeWidth={1.3}
+              />
+            </span>
+            <span className="rounded-[6px_0_6px_20px] bg-white px-7 py-4 whitespace-nowrap shadow-[0_15px_30px_rgb(26_26_26/0.15)]">
+              We are for <span className="site-accent">shops</span>
+            </span>
+          </p>
+        </div>
       </div>
     </section>
   );
@@ -314,225 +494,125 @@ function Tour() {
 const SHOPS = [
   {
     body: "Scan a barcode or tap a name to sell, and know what is left on every shelf.",
-    icon: Store,
+    focus: "50% 12%",
+    kind: "Retail",
+    photo: PHOTOS.shop,
     title: "Provisions and retail shops",
   },
   {
-    body: "An expiry date on every delivery, and a warning before it passes.",
-    icon: Pill,
-    title: "Pharmacies and chemical shops",
-  },
-  {
     body: "Sell with no internet, and take mobile money with your own shop code.",
-    icon: ShoppingBasket,
+    focus: "50% 38%",
+    kind: "Market",
+    photo: PHOTOS.market,
     title: "Market traders",
   },
   {
     body: "Quick sales when the queue is long, and the day's total when you close.",
-    icon: CookingPot,
+    focus: "50% 40%",
+    kind: "Food",
+    photo: PHOTOS.tomatoes,
     title: "Food sellers",
+  },
+  {
+    body: "Sizes and colours of one item, each with its own price and its own stock.",
+    focus: "50% 14%",
+    kind: "Fashion",
+    photo: PHOTOS.clothes,
+    title: "Clothes and shoes",
   },
 ];
 
 function Shops() {
   return (
-    <section className="site-wrap grid gap-14 py-20 lg:py-32">
-      <SectionHead
-        kicker="Who it is for"
-        title="Built for the way"
-        accent="Ghana sells"
-      >
-        Whatever you sell, and wherever you sell it.
-      </SectionHead>
-      <div className="relative grid lg:grid-cols-[1.1fr_1fr] lg:items-end">
-        <ul className="site-reveal relative z-10 order-2 -mt-16 grid gap-7 rounded-[0.875rem_0.875rem_0.875rem_3.5rem] bg-white p-7 sm:p-12 lg:order-1 lg:mt-0 lg:-mr-16 lg:mb-[-3rem]">
-          {SHOPS.map(({ body, icon: Icon, title }) => (
-            <li key={title} className="flex gap-5">
-              <span className="site-icon site-icon-soft">
-                <Icon aria-hidden className="size-7" strokeWidth={1.5} />
-              </span>
-              <div className="grid content-center gap-1">
-                <h3 className="font-display text-xl font-extrabold tracking-tight">
-                  {title}
-                </h3>
-                <p className="leading-relaxed opacity-75">{body}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-        <div className="site-reveal order-1 rounded-[0.875rem_3.5rem_0.875rem_0.875rem] bg-[var(--site-accent)] px-6 pt-6 sm:px-12 sm:pt-12 lg:order-2">
-          <div className="site-arch aspect-[5/6] !rounded-b-none">
-            <Image
-              src={PHOTOS.street.src}
-              alt={PHOTOS.street.alt}
-              fill
-              sizes="(min-width: 1024px) 30rem, 90vw"
-              className="object-cover"
-            />
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Steps({ offers }: { offers: null | SiteOffers }) {
-  const steps = [
-    {
-      body: "Your phone number, the code we text you, and a password.",
-      title: "Create your account",
-    },
-    {
-      body: "Its name, what you sell, and the network of your number. Mobile money from your customers is paid to that number.",
-      title: "Name your shop",
-    },
-    {
-      body: "Add your products and make your first sale. Nothing waits on us.",
-      title: "Start selling",
-    },
-  ];
-  return (
-    <section className="site-wrap grid gap-x-16 gap-y-12 pt-10 pb-20 lg:grid-cols-[1.15fr_1fr] lg:pt-24 lg:pb-32">
-      <div className="site-reveal grid content-start gap-10">
-        <h2 className="site-title !leading-[1.25]">
-          Open your shop in{" "}
-          <span className="site-accent font-display text-[2.2em] leading-[0.8]">
-            2
-          </span>{" "}
-          minutes, and sell today
-        </h2>
-        <div className="relative pt-16">
-          <div
-            aria-hidden
-            className="site-soft absolute inset-x-0 top-36 bottom-0 rounded-[6rem_0.875rem_0.875rem_0.875rem]"
-          />
-          <div className="relative mx-auto aspect-[5/4] w-[86%] overflow-hidden rounded-t-[12rem]">
-            <Image
-              src={PHOTOS.clothes.src}
-              alt={PHOTOS.clothes.alt}
-              fill
-              sizes="(min-width: 1024px) 34rem, 90vw"
-              className="object-cover object-top"
-            />
-          </div>
-        </div>
-      </div>
-      <div className="grid content-start gap-10">
-        <div className="site-reveal grid justify-items-start gap-5 rounded-[var(--site-leaf)] bg-white p-8 sm:p-12">
-          <h3 className="font-display text-3xl leading-tight font-extrabold tracking-tight">
-            <span className="site-accent block">No waiting</span>
-            for anyone to approve you
-          </h3>
-          <p className="site-lead !text-base">
-            {offers
-              ? `Sell first. Within ${String(offers.verificationDays)} days, send your Ghana Card and a few details from the app so Omari can verify your business. Until then you can take up to GHS ${offers.unverifiedLimitGhs.toLocaleString("en-GH")} by mobile money; cash and credit sales have no limit.`
-              : "Sell first, and send your Ghana Card and a few details from the app afterwards, so Omari can verify your business."}
-          </p>
-          <StartActions />
-        </div>
-        <ol className="grid gap-7 px-2 sm:px-6">
-          {steps.map((step, index) => (
-            <li key={step.title} className="site-reveal flex gap-5">
-              <span
-                aria-hidden
-                className="site-tile site-tile-white font-display text-2xl font-extrabold"
-              >
-                {index + 1}
-              </span>
-              <div className="grid content-center gap-1.5">
-                <h3 className="font-display text-xl font-extrabold tracking-tight">
-                  {step.title}
-                </h3>
-                <p className="leading-relaxed opacity-75">{step.body}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </section>
-  );
-}
-
-function Pricing({ offers }: { offers: SiteOffers }) {
-  return (
-    <section className="site-soft rounded-tr-[3rem] lg:rounded-tr-[8rem]">
-      <div className="site-wrap grid gap-16 py-20 lg:py-32">
-        <SectionHead
-          kicker="Pricing"
-          title="A plan for every size of shop."
-          accent={`${String(offers.trialDays)} days free on all of them`}
-        >
-          Nothing to pay to start. You pay by mobile money, and your records
-          stay yours to read and export whatever happens.
-        </SectionHead>
-        <Plans offers={offers} />
-        <p className="text-center">
-          <Link
-            href="/pricing"
-            className="text-[0.8125rem] font-extrabold tracking-wide uppercase underline-offset-4 hover:underline"
-          >
-            What every plan includes →
-          </Link>
-        </p>
-      </div>
-    </section>
-  );
-}
-
-/** One last ask, at the foot of a page. */
-export function FinalCta() {
-  return (
-    <section className="site-wrap py-20 lg:py-28">
-      <div className="site-ink site-reveal grid items-center gap-x-10 gap-y-14 overflow-hidden rounded-[0.875rem_0.875rem_5rem_0.875rem] px-7 py-14 sm:px-14 lg:grid-cols-[1.2fr_1fr] lg:py-20">
-        <div className="grid justify-items-start gap-6">
-          <h2 className="site-title max-w-lg">
-            Your shop, in your pocket.{" "}
-            <span className="site-accent">Start today.</span>
+    <section className="relative pt-24 lg:pt-37 lg:pb-25">
+      <div
+        aria-hidden
+        className="absolute top-34 right-0 bottom-71 left-[max(30.5rem,calc(50%-14.5rem))] hidden rounded-[10px_0_0_50px] bg-[var(--site-soft)] lg:block"
+      />
+      <div className="site-wrap relative grid gap-12 max-lg:!mr-0 max-lg:!w-auto max-lg:!ml-5 lg:grid-cols-[33.5rem_minmax(0,1fr)] lg:gap-0">
+        <div className="max-lg:mr-5 max-lg:grid max-lg:justify-items-center max-lg:text-center lg:pl-2.5">
+          <Mark />
+          <p className="site-kicker mt-4">Who it is for</p>
+          <h2 className="site-title relative z-10 mt-4 lg:w-140">
+            Whatever You Sell, And
+            <span className="site-accent block">Wherever You Sell</span>
           </h2>
-          <p className="site-lead max-w-lg">
-            Sign up in two minutes with your phone number. No paperwork before
-            your first sale.
+          <p className="site-lead mt-4 max-w-105">
+            Omari fits a table at the market as well as a shop with several
+            branches.
           </p>
-          <StartActions
-            onDark
-            more={{ href: "/contact", label: "Talk to us" }}
-          />
-          {site.appDownloadUrl ? (
-            <a
-              href={site.appDownloadUrl}
-              className="text-sm font-semibold text-white/85 underline underline-offset-4 hover:text-white"
-            >
-              Already signed up? Get the Android app
-            </a>
-          ) : null}
+          <div className="mt-12 mb-12">
+            <BulletList
+              items={[
+                { icon: Store, text: "Provisions" },
+                { icon: Pill, text: "Pharmacies" },
+                { icon: ShoppingBasket, text: "Market stalls" },
+                { icon: HandCoins, text: "Food sellers" },
+              ]}
+            />
+          </div>
+          <NextLink href="/pricing">See the plans</NextLink>
         </div>
-        <div className="hidden justify-self-center lg:block">
-          <HeroScene />
+        <div className="min-w-0 max-lg:rounded-[10px_0_0_50px] max-lg:bg-[var(--site-soft)] max-lg:pt-12 max-lg:pb-4 max-lg:pl-5 lg:-mr-[max(2.5rem,calc(50vw-42.5rem))] lg:pt-29">
+          <p className="border-l border-[var(--site-accent)] py-1 pl-7.5 max-lg:ml-5 lg:ml-6">
+            One app for the counter, the shelf
+            <span className="block">and the credit book.</span>
+          </p>
+          <Slides
+            label="Kinds of shop"
+            className="mt-12 gap-7.5 pr-5 lg:pl-0"
+            itemClassName="w-[min(21.25rem,80vw)]"
+            dotsClassName="mt-8 justify-center"
+          >
+            {SHOPS.map(({ body, focus, kind, photo, title }) => (
+              <Link
+                key={title}
+                href="/features"
+                className="site-post flex h-full flex-col rounded-[10px_10px_40px_10px] bg-white"
+              >
+                <span className="relative block aspect-[340/208] overflow-hidden rounded-t-[10px]">
+                  <Image
+                    src={photo.src}
+                    alt={photo.alt}
+                    fill
+                    sizes="22rem"
+                    className="object-cover"
+                    style={{ objectPosition: focus }}
+                  />
+                </span>
+                <span className="flex flex-1 flex-col px-8 pt-12 pb-9 sm:px-12.5">
+                  <span className="site-accent-small text-xs">{kind}</span>
+                  <span className="mt-1.5 font-display text-xl leading-[1.4] font-bold">
+                    {title}
+                  </span>
+                  <span className="mt-2 text-[0.9375rem] leading-[1.6] text-[#5f5b53]">
+                    {body}
+                  </span>
+                  <span className="mt-auto flex justify-end pt-9">
+                    <span className="site-more flex items-center gap-1.5 border-l border-[var(--site-accent)] py-0.5 pl-4 !text-xs !font-normal">
+                      <Fa icon={faLink} /> Read more
+                    </span>
+                  </span>
+                </span>
+              </Link>
+            ))}
+          </Slides>
         </div>
       </div>
     </section>
   );
 }
 
-/** The home page (UI-SPEC 2.8). */
+/** The public home page (UI-SPEC 2.8). */
 export function Home({ offers }: { offers: null | SiteOffers }) {
   return (
     <>
       <Hero offers={offers} />
       <About />
-      <Tour />
+      <Day />
+      <Start offers={offers} />
+      <Facts offers={offers} />
       <Shops />
-      <Steps offers={offers} />
-      {offers && offers.plans.length > 0 ? <Pricing offers={offers} /> : null}
-      <section className="site-wrap grid gap-12 py-20 lg:py-32">
-        <SectionHead
-          kicker="Questions"
-          title="What shop owners"
-          accent="ask us first"
-        />
-        <Faq offers={offers} />
-      </section>
-      <FinalCta />
     </>
   );
 }

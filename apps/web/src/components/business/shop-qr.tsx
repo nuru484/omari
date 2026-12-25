@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/brand-mark";
 import { qrPath } from "@/lib/qr";
 import {
   usePayCodeQuery,
@@ -108,6 +109,7 @@ export function ShopQr({
                 .
               </p>
             ) : null}
+            <BrandLogo className="h-6 w-auto" />
             <p className="type-help">
               Secured by Omari. Code{" "}
               <span className="type-identifier">{code.data.serial}</span>

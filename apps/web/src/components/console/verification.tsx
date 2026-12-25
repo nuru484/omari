@@ -80,7 +80,7 @@ export function VerificationQueue() {
   return (
     <section className="grid gap-4">
       <div className="grid gap-1">
-        <h1 className="type-page-title">Verification</h1>
+        <h1 className="sr-only">Verification</h1>
         {oldest ? (
           <p className="type-help">
             {more

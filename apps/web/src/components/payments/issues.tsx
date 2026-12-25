@@ -20,7 +20,8 @@ import {
   Pager,
   when,
 } from "@/components/business/shared";
-import { money, NativeSelect } from "@/components/catalogue/shared";
+import { money } from "@/components/catalogue/shared";
+import { SelectField } from "@/components/ui/select-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
@@ -83,26 +84,26 @@ export function PaymentIssues({ me }: { me: MembershipView }) {
   return (
     <section className="grid gap-4">
       <div className="grid gap-1">
-        <h1 className="type-page-title">Payment issues</h1>
+        <h1 className="sr-only">Payment issues</h1>
         <p className="type-help max-w-prose">
           Mobile money payments that need a person to look at them. Omari sees
           to most of them and tells you here. A payment that came after its sale
           ran out of time is yours to decide.
         </p>
       </div>
-      <Field className="sm:max-w-xs">
+      <Field className="list-filters">
         <FieldLabel htmlFor={selectId}>Show</FieldLabel>
-        <NativeSelect
+        <SelectField
           id={selectId}
           value={status}
-          onChange={(event) => {
-            setStatus(event.target.value === "RESOLVED" ? "RESOLVED" : "OPEN");
+          onChange={(next) => {
+            setStatus(next === "RESOLVED" ? "RESOLVED" : "OPEN");
             setAfter(undefined);
           }}
         >
           <option value="OPEN">Open</option>
           <option value="RESOLVED">Closed</option>
-        </NativeSelect>
+        </SelectField>
       </Field>
       <ListState
         error={issues.error}
@@ -183,16 +184,16 @@ function RefundForm({
         <FieldLabel htmlFor={`${id}-method`}>
           How did you give the {amount} back?
         </FieldLabel>
-        <NativeSelect
+        <SelectField
           id={`${id}-method`}
           value={method}
-          onChange={(event) => {
-            setMethod(event.target.value === "MOMO" ? "MOMO" : "CASH");
+          onChange={(next) => {
+            setMethod(next === "MOMO" ? "MOMO" : "CASH");
           }}
         >
           <option value="CASH">Cash</option>
           <option value="MOMO">Mobile money from my own wallet</option>
-        </NativeSelect>
+        </SelectField>
         <FieldDescription>
           Give the money back first, then record it here. Omari does not send it
           for you.

@@ -10,22 +10,13 @@ import {
   Banknote,
   Boxes,
   ChartColumn,
-  CreditCard,
-  HandCoins,
   LayoutDashboard,
   LifeBuoy,
   type LucideIcon,
-  MessageSquare,
   Package,
-  Percent,
-  Receipt,
-  ScrollText,
-  Smartphone,
+  Settings,
   Store,
-  TriangleAlert,
-  UserCog,
   Users,
-  Wallet,
 } from "lucide-react";
 import Link from "next/link";
 import { ButtonLink } from "@/components/ui/button";
@@ -143,128 +134,160 @@ export function ChooseBusiness() {
   );
 }
 
-const TABS: {
-  /** The heading it sits under in the menu; the pages of every day have none. */
-  group?: "Payments" | "Settings" | "Support";
+interface MenuPage {
   href: string;
-  icon: LucideIcon;
   label: string;
   permission: Permission;
+}
+
+/** The menu's headings, each with an icon in its own colour and its pages. */
+const MENU: {
+  colour: string;
+  icon: LucideIcon;
+  label: string;
+  pages: readonly MenuPage[];
 }[] = [
   {
-    href: "home",
+    colour: "#d08700",
     icon: LayoutDashboard,
     label: "Home",
-    permission: "report.view_operational",
+    pages: [
+      { href: "home", label: "Home", permission: "report.view_operational" },
+    ],
   },
-  { href: "sales", icon: Receipt, label: "Sales", permission: "sale.view_own" },
-  { href: "stock", icon: Boxes, label: "Stock", permission: "stock.view" },
   {
-    href: "products",
+    colour: "#2e9e4f",
+    icon: ChartColumn,
+    label: "Sales and reports",
+    pages: [
+      { href: "sales", label: "Sales", permission: "sale.view_own" },
+      {
+        href: "sales/attention",
+        label: "Needs attention",
+        permission: "sale.approve_override",
+      },
+      {
+        href: "reports",
+        label: "Reports",
+        permission: "report.view_operational",
+      },
+    ],
+  },
+  {
+    colour: "#d81b60",
     icon: Package,
-    label: "Products",
-    permission: "business.view",
+    label: "Items",
+    pages: [
+      { href: "products", label: "Products", permission: "business.view" },
+      {
+        href: "products/categories",
+        label: "Categories",
+        permission: "business.view",
+      },
+      { href: "recipes", label: "Recipes", permission: "catalogue.manage" },
+    ],
   },
   {
-    href: "customers",
+    colour: "#1e88e5",
+    icon: Boxes,
+    label: "Stock",
+    pages: [
+      { href: "stock", label: "Stock levels", permission: "stock.view" },
+      { href: "stock/receipts", label: "Receipts", permission: "stock.view" },
+      {
+        href: "stock/transfers",
+        label: "Transfers",
+        permission: "stock.view",
+      },
+      {
+        href: "stock/stocktakes",
+        label: "Stocktakes",
+        permission: "stock.view",
+      },
+      { href: "stock/expiry", label: "Expiry", permission: "stock.view" },
+      { href: "stock/movements", label: "Movements", permission: "stock.view" },
+    ],
+  },
+  {
+    colour: "#7a6ff0",
     icon: Users,
     label: "Customers",
-    permission: "customer.view",
+    pages: [
+      { href: "customers", label: "Customers", permission: "customer.view" },
+      {
+        href: "customers/credit-book",
+        label: "Credit book",
+        permission: "customer.view",
+      },
+      { href: "messages", label: "Messages", permission: "campaign.manage" },
+    ],
   },
   {
-    href: "messages",
-    icon: MessageSquare,
-    label: "Messages",
-    permission: "campaign.manage",
-  },
-  {
-    href: "reports",
-    icon: ChartColumn,
-    label: "Reports",
-    permission: "report.view_operational",
-  },
-  {
-    href: "expenses",
-    icon: HandCoins,
-    label: "Expenses",
-    permission: "expense.record",
-  },
-  {
-    group: "Payments",
-    href: "payouts",
+    colour: "#a1724e",
     icon: Banknote,
-    label: "Payouts",
-    permission: "report.view_financial",
+    label: "Money",
+    pages: [
+      { href: "expenses", label: "Expenses", permission: "expense.record" },
+      {
+        href: "payouts",
+        label: "Payouts",
+        permission: "report.view_financial",
+      },
+      {
+        href: "issues",
+        label: "Payment issues",
+        permission: "report.view_financial",
+      },
+      {
+        href: "wallet",
+        label: "Payout wallet",
+        permission: "settings.business",
+      },
+    ],
   },
   {
-    group: "Payments",
-    href: "issues",
-    icon: TriangleAlert,
-    label: "Payment issues",
-    permission: "report.view_financial",
-  },
-  {
-    group: "Settings",
-    href: "staff",
-    icon: UserCog,
-    label: "Staff",
-    permission: "staff.manage",
-  },
-  {
-    group: "Settings",
-    href: "branches",
+    colour: "#00968a",
     icon: Store,
-    label: "Branches",
-    permission: "business.view",
+    label: "Team and branches",
+    pages: [
+      { href: "staff", label: "Staff", permission: "staff.manage" },
+      { href: "branches", label: "Branches", permission: "business.view" },
+      { href: "devices", label: "Phones", permission: "device.manage" },
+    ],
   },
   {
-    group: "Settings",
-    href: "devices",
-    icon: Smartphone,
-    label: "Phones",
-    permission: "device.manage",
+    colour: "#78909c",
+    icon: Settings,
+    label: "Settings",
+    pages: [
+      {
+        href: "plan",
+        label: "Plan and billing",
+        permission: "subscription.manage",
+      },
+      { href: "tax", label: "Tax", permission: "settings.business" },
+      { href: "audit", label: "Audit trail", permission: "audit.view" },
+      { href: "security", label: "Security", permission: "business.view" },
+    ],
   },
   {
-    group: "Settings",
-    href: "wallet",
-    icon: Wallet,
-    label: "Payout wallet",
-    permission: "settings.business",
-  },
-  {
-    group: "Settings",
-    href: "plan",
-    icon: CreditCard,
-    label: "Plan and billing",
-    permission: "subscription.manage",
-  },
-  {
-    group: "Settings",
-    href: "tax",
-    icon: Percent,
-    label: "Tax",
-    permission: "settings.business",
-  },
-  {
-    group: "Settings",
-    href: "audit",
-    icon: ScrollText,
-    label: "Audit trail",
-    permission: "audit.view",
-  },
-  // For everyone who works here.
-  {
-    group: "Support",
-    href: "help",
+    colour: "#0a93d1",
     icon: LifeBuoy,
     label: "Help",
-    permission: "business.view",
+    pages: [{ href: "help", label: "Help", permission: "business.view" }],
   },
 ];
 
-/** The tabs a member may open, for the business's own pages. */
+/** The headings a member may open, each holding only the pages their role may. */
+export const menuFor = (membership: Pick<MembershipView, "role">) =>
+  MENU.map((group) => ({
+    ...group,
+    pages: group.pages.filter((page) => can(membership.role, page.permission)),
+  })).filter((group) => group.pages.length > 0);
+
+/** The pages a member may open, in the menu's order. */
 export const tabsFor = (membership: MembershipView) =>
-  TABS.filter((tab) => can(membership.role, tab.permission));
+  menuFor(membership).flatMap((group) => group.pages);
 
 /**
  * The frame of one business's pages (UI-SPEC 2.2): its name, the pages the
@@ -292,12 +315,21 @@ export function BusinessFrame({
       home={me ? base : "/app"}
       navLabel={me?.name ?? "Omari"}
       loading={memberships.isLoading}
-      items={(me ? tabsFor(me) : []).map((tab) => ({
-        ...(tab.group ? { group: tab.group } : {}),
-        href: `${base}/${tab.href}`,
-        icon: tab.icon,
-        label: tab.label,
+      groups={(me ? menuFor(me) : []).map(({ pages, ...group }) => ({
+        ...group,
+        items: pages.map((page) => ({
+          href: `${base}/${page.href}`,
+          label: page.label,
+        })),
       }))}
+      account={
+        me
+          ? [
+              { href: `${base}/security`, label: "Security" },
+              { href: "/app", label: "Your businesses" },
+            ]
+          : []
+      }
       context={
         me ? (
           <>

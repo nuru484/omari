@@ -4,6 +4,7 @@ import type { DeviceStatus, MemberRole } from "@omari/core";
 import type { SerializedError } from "@reduxjs/toolkit";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 
+import { ChevronRight, ChevronsLeft, Inbox } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -25,6 +26,7 @@ import {
 } from "@/components/ui/input-otp";
 import { Skeleton } from "@/components/ui/skeleton";
 import { shownError } from "@/lib/api-error";
+import { cn } from "@/lib/utils";
 import {
   useRequestStepUpMutation,
   useVerifyStepUpMutation,
@@ -89,7 +91,17 @@ export function ListState({
         <Skeleton className="h-12 w-full" />
       </div>
     );
-  return empty ? <p className="type-help py-6">{empty}</p> : null;
+  return empty ? (
+    <div className="grid justify-items-center gap-4 px-5 py-10 text-center">
+      <span
+        aria-hidden
+        className="grid size-24 place-items-center rounded-full bg-muted text-muted-foreground"
+      >
+        <Inbox className="size-10" strokeWidth={1.25} />
+      </span>
+      <p className="type-body max-w-md text-muted-foreground">{empty}</p>
+    </div>
+  ) : null;
 }
 
 /** The sentence for a failed change, inside the dialog that made it. */
@@ -259,6 +271,9 @@ export function when(iso: null | string): string {
   return `${String(at.getDate())} ${MONTHS[at.getMonth()] ?? ""} ${String(at.getFullYear())}, ${two(at.getHours())}:${two(at.getMinutes())}`;
 }
 
+const PAGER =
+  "grid size-11 place-items-center border bg-card transition-surface outline-none hover:bg-muted focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40";
+
 /**
  * The way through a list the API hands over a page at a time: on to the
  * next page, and back to the first once past it.
@@ -278,28 +293,39 @@ export function Pager({
 }) {
   if (!after && !next) return null;
   return (
-    <div className="flex flex-wrap gap-2">
-      {after ? (
-        <Button
-          variant="outline"
+    <nav
+      aria-label={words.more}
+      className="flex flex-wrap items-center gap-x-4 gap-y-2"
+    >
+      <div className="flex">
+        <button
+          type="button"
+          aria-label={words.first}
+          title={words.first}
+          disabled={!after}
+          className={PAGER}
           onClick={() => {
             onPage(undefined);
           }}
         >
-          {words.first}
-        </Button>
-      ) : null}
-      {next ? (
-        <Button
-          variant="outline"
-          disabled={busy}
+          <ChevronsLeft aria-hidden className="size-5" />
+        </button>
+        <button
+          type="button"
+          aria-label={words.more}
+          title={words.more}
+          disabled={busy || !next}
+          className={cn(PAGER, "-ml-px")}
           onClick={() => {
-            onPage(next);
+            if (next) onPage(next);
           }}
         >
-          {words.more}
-        </Button>
-      ) : null}
-    </div>
+          <ChevronRight aria-hidden className="size-5" />
+        </button>
+      </div>
+      <p aria-hidden className="type-help">
+        {next ? words.more : words.first}
+      </p>
+    </nav>
   );
 }

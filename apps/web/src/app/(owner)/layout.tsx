@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import "../globals.css";
 
 import { AppDocument } from "@/components/app-document";
+import { BrandLogo } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 export const metadata: Metadata = {
@@ -16,8 +17,8 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
   return (
     <AppDocument>
       <header className="app-topbar flex h-14 items-center justify-between border-b bg-card px-4">
-        <span className="font-display text-lg font-bold text-primary-strong">
-          Omari
+        <span className="flex items-center gap-2 font-display text-lg font-bold">
+          <BrandLogo className="h-7 w-auto" />
         </span>
         <ThemeToggle />
       </header>

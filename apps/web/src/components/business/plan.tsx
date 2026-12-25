@@ -129,7 +129,7 @@ export function PlanAndBilling({ me }: { me: MembershipView }) {
   return (
     <div className="grid gap-8">
       <div className="grid gap-1">
-        <h1 className="type-page-title">Plan and billing</h1>
+        <h1 className="sr-only">Plan and billing</h1>
         <p className="type-help max-w-prose">
           What your business pays Omari each month, and what it may have. You
           pay here on the web, by mobile money.

@@ -1,3 +1,8 @@
+import cutClothes from "@/assets/site/cut-clothes.webp";
+import cutMarket from "@/assets/site/cut-market.webp";
+import cutOwner from "@/assets/site/cut-owner.webp";
+import cutShop from "@/assets/site/cut-shop.webp";
+import cutStreet from "@/assets/site/cut-street.webp";
 import clothes from "@/assets/site/seller-clothes.jpg";
 import market from "@/assets/site/seller-market.jpg";
 import shop from "@/assets/site/seller-shop.jpg";
@@ -40,3 +45,21 @@ export const PHOTOS = {
 } as const;
 
 export type Photo = (typeof PHOTOS)[keyof typeof PHOTOS];
+
+/** The same photographs with the background taken away, to stand on colour. */
+export const CUTOUTS = {
+  clothes: { alt: PHOTOS.clothes.alt, src: cutClothes },
+  market: {
+    alt: "A trader in an orange dress using her phone",
+    src: cutMarket,
+  },
+  /* Drawn by an image generator for Omari: nobody real is pictured. */
+  owner: {
+    alt: "A shop owner in an apron smiling at her phone, a notebook under her arm",
+    src: cutOwner,
+  },
+  shop: { alt: "A shopkeeper using his phone", src: cutShop },
+  street: { alt: "A trader smiling", src: cutStreet },
+} as const;
+
+export type Cutout = (typeof CUTOUTS)[keyof typeof CUTOUTS];

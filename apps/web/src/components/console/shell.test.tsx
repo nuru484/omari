@@ -11,14 +11,20 @@ describe("the console's sections", () => {
   it("open only what the operator's role allows, in the rail's order", () => {
     expect(labels("audit.read", "verification.review")).toEqual([
       "Verification",
+      "Settings",
       "Audit",
     ]);
-    expect(labels("operator.manage")).toEqual(["Operators", "Roles"]);
+    expect(labels("operator.manage")).toEqual([
+      "Operators",
+      "Roles",
+      "Settings",
+    ]);
     expect(labels("wallet.review", "merchant.read")).toEqual([
       "Wallet changes",
       "Businesses",
       "Pilot",
       "Reports",
+      "Settings",
     ]);
     expect(labels("payment.reconcile", "audit.read", "merchant.read")).toEqual([
       "Businesses",
@@ -26,21 +32,22 @@ describe("the console's sections", () => {
       "Reports",
       "Reconciliation",
       "Revenue",
+      "Settings",
       "Audit",
     ]);
     // The queues come first: what waits for a person.
     expect(
       labels("payment.resolve", "wallet.review", "verification.review"),
-    ).toEqual(["Verification", "Wallet changes", "Exceptions"]);
+    ).toEqual(["Verification", "Wallet changes", "Exceptions", "Settings"]);
     expect(labels("legal.publish", "settings.manage")).toEqual([
       "Settings",
       "Legal",
     ]);
   });
 
-  it("are empty for a role that opens nothing built yet", () => {
-    expect(labels("refund.initiate")).toEqual([]);
-    expect(labels("plan.manage")).toEqual(["Plans", "SMS packs"]);
+  it("always hold Settings, where an operator's own sign-in is", () => {
+    expect(labels("refund.initiate")).toEqual(["Settings"]);
+    expect(labels("plan.manage")).toEqual(["Plans", "SMS packs", "Settings"]);
   });
 });
 

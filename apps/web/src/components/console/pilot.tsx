@@ -257,7 +257,7 @@ export function PilotMeasures() {
   return (
     <section className="grid gap-4">
       <div className="grid gap-1">
-        <h1 className="type-page-title">Pilot measures</h1>
+        <h1 className="sr-only">Pilot measures</h1>
         <p className="type-help max-w-prose">
           The last eight weeks against the pilot&apos;s targets, Monday to
           Sunday, newest first. A stock count is measured as an exact match

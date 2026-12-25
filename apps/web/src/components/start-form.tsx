@@ -82,7 +82,8 @@ function Progress({ step }: { step: StartStep }) {
             className={cn(
               "grid size-7 shrink-0 place-items-center rounded-full border text-xs font-bold transition-surface",
               index < at && "border-success bg-success text-white",
-              index === at && "border-primary bg-primary text-white",
+              index === at &&
+                "border-primary bg-primary text-primary-foreground",
               index > at && "border-border-strong text-muted-foreground",
             )}
           >
@@ -327,7 +328,7 @@ export function StartForm({
           <PartyPopper aria-hidden className="size-7" />
         </span>
         <div className="grid gap-2">
-          <h1 className="type-page-title">{name.trim()} is open on Omari</h1>
+          <h2 className="type-page-title">{name.trim()} is open on Omari</h2>
           <p className="type-body text-muted-foreground">
             You can sell from today. Selling is done in the Omari app on your
             Android phone: sign in there with {number} and your password. This
@@ -365,7 +366,7 @@ export function StartForm({
       {step === "PHONE" ? (
         <div key="phone" className="page-enter grid gap-5">
           <div className="grid gap-1.5">
-            <h1 className="type-page-title">Start selling with Omari</h1>
+            <h2 className="type-page-title">Start selling with Omari</h2>
             <p className="type-body text-muted-foreground">
               Give the number you use for mobile money. We text it a code to
               make sure it is yours.
@@ -407,7 +408,7 @@ export function StartForm({
       {step === "CODE" ? (
         <div key="code" className="page-enter grid gap-5">
           <div className="grid gap-1.5">
-            <h1 className="type-page-title">Check your messages</h1>
+            <h2 className="type-page-title">Check your messages</h2>
             <p className="type-body text-muted-foreground">
               Enter the 6-digit code we sent to{" "}
               <span className="font-semibold whitespace-nowrap text-foreground">
@@ -515,7 +516,7 @@ export function StartForm({
       {step === "SHOP" ? (
         <div key="shop" className="page-enter grid gap-5">
           <div className="grid gap-1.5">
-            <h1 className="type-page-title">Tell us about your shop</h1>
+            <h2 className="type-page-title">Tell us about your shop</h2>
             <p className="type-body text-muted-foreground">
               One last step, then you can sell.
             </p>

@@ -1,10 +1,12 @@
 import type { PlanOffer, SiteOffers } from "@omari/core";
 
-import { Check } from "lucide-react";
 import Link from "next/link";
 
 import { cedis, percent } from "@/lib/offers-api";
 import { site } from "@/lib/site";
+
+const days = (count: number) =>
+  `${String(count)} ${count === 1 ? "day" : "days"}`;
 
 const limit = (count: null | number, one: string, many: string) =>
   count === null
@@ -39,42 +41,69 @@ function Plan({ plan, trialDays }: { plan: PlanOffer; trialDays: number }) {
       : "No Omari fee on mobile money payments",
   ];
   return (
+    <PlanCard
+      action={free ? "Start free" : `Free for ${days(trialDays)}`}
+      figure={free ? "Free" : cedis(plan.price)}
+      first={plan.isDefault}
+      href={site.start}
+      lines={lines}
+      name={plan.name}
+      note={
+        plan.isDefault ? "Where you start" : free ? "No charge" : "Every month"
+      }
+      {...(free ? {} : { per: "a month" })}
+    />
+  );
+}
+
+/** A plan's card: the one to start on is orange, the rest are white. */
+function PlanCard({
+  action,
+  figure,
+  first = false,
+  href,
+  lines,
+  name,
+  note,
+  per,
+}: {
+  action: string;
+  figure: string;
+  first?: boolean;
+  href: string;
+  lines: string[];
+  name: string;
+  note: string;
+  per?: string;
+}) {
+  return (
     <article
-      className={`site-card site-lift site-reveal relative flex flex-col gap-6 !p-9 ${plan.isDefault ? "site-shadow" : ""}`}
+      className={`site-plan flex flex-col items-center px-7 py-12 text-center ${first ? "site-plan-first lg:-my-3" : ""}`}
     >
-      {plan.isDefault ? (
-        <p className="absolute -top-4 left-9 rounded-[var(--site-leaf-small)] bg-[var(--site-accent)] px-4 py-1.5 text-xs font-extrabold tracking-wide uppercase">
-          Where you start
-        </p>
-      ) : null}
-      <h3 className="font-display text-2xl font-extrabold tracking-tight [overflow-wrap:anywhere]">
-        {plan.name}
-      </h3>
-      <p className="border-b border-[var(--site-ink)]/10 pb-6">
-        <span className="font-display text-[2.75rem] leading-none font-extrabold tracking-tight">
-          {free ? "Free" : cedis(plan.price)}
+      <p className="grid gap-1 leading-none">
+        <span
+          className={`text-[2.5rem] leading-none font-bold ${first ? "" : "text-[rgb(26_26_26/0.75)]"}`}
+        >
+          {figure}
         </span>
-        {free ? null : (
-          <span className="mt-1 block text-sm opacity-70">a month</span>
-        )}
+        {per ? <span className="text-sm">{per}</span> : null}
       </p>
-      <ul className="grid gap-3">
+      <h3 className="mt-5 font-display text-[1.375rem] leading-[1.4] font-bold [overflow-wrap:anywhere]">
+        {name}
+      </h3>
+      <p className={`text-sm ${first ? "" : "site-accent-small"}`}>{note}</p>
+      <ul
+        className={`mt-5 mb-9 grid gap-2.5 leading-[1.6] ${first ? "" : "text-[#5f5b53]"}`}
+      >
         {lines.map((line) => (
-          <li key={line} className="flex gap-3 text-[0.9375rem]">
-            <Check
-              aria-hidden
-              className="site-accent mt-0.5 size-5 shrink-0"
-              strokeWidth={3}
-            />
-            {line}
-          </li>
+          <li key={line}>{line}</li>
         ))}
       </ul>
       <Link
-        href={site.start}
-        className={`site-btn mt-auto ${plan.isDefault ? "site-btn-accent" : "site-btn-primary"}`}
+        href={href}
+        className={`site-btn mt-auto ${first ? "site-btn-ink" : ""}`}
       >
-        {free ? "Start free" : `Start free for ${String(trialDays)} days`}
+        {action}
       </Link>
     </article>
   );
@@ -83,36 +112,19 @@ function Plan({ plan, trialDays }: { plan: PlanOffer; trialDays: number }) {
 /** For a business no listed plan fits: its terms are agreed with it. */
 function Enterprise() {
   return (
-    <article className="site-ink site-reveal flex flex-col gap-6 rounded-[var(--site-leaf)] p-9">
-      <h3 className="font-display text-2xl font-extrabold tracking-tight">
-        Enterprise
-      </h3>
-      <p className="border-b border-white/15 pb-6">
-        <span className="font-display text-5xl font-extrabold tracking-tight">
-          Let&apos;s talk
-        </span>
-      </p>
-      <ul className="grid gap-3">
-        {[
-          "For chains, distributors and franchises",
-          "Branches, staff and phones set to your size",
-          "A plan and a price agreed with you",
-          "Everything Omari does, as on every plan",
-        ].map((line) => (
-          <li key={line} className="flex gap-3 text-[0.9375rem] text-white/85">
-            <Check
-              aria-hidden
-              className="site-accent mt-0.5 size-5 shrink-0"
-              strokeWidth={3}
-            />
-            {line}
-          </li>
-        ))}
-      </ul>
-      <Link href="/contact" className="site-btn site-btn-ghost mt-auto">
-        Talk to us
-      </Link>
-    </article>
+    <PlanCard
+      action="Talk to us"
+      figure="Let's talk"
+      href="/contact"
+      lines={[
+        "For chains, distributors and franchises",
+        "Branches, staff and phones set to your size",
+        "A plan and a price agreed with you",
+        "Everything Omari does, as on every plan",
+      ]}
+      name="Enterprise"
+      note="Made to measure"
+    />
   );
 }
 
@@ -122,14 +134,27 @@ function Enterprise() {
  */
 export function Plans({ offers }: { offers: SiteOffers }) {
   const count = offers.plans.length + 1;
+  // Four fit across; past that they go three to a row, the last row centred.
+  const width =
+    count === 4
+      ? "xl:w-[calc(25%-1.5rem)]"
+      : "lg:w-[calc(33.333%-1.334rem)] lg:max-w-105";
+  const cards = [
+    ...offers.plans.map((plan) => (
+      <Plan key={plan.id} plan={plan} trialDays={offers.trialDays} />
+    )),
+    <Enterprise key="enterprise" />,
+  ];
   return (
-    <div
-      className={`mx-auto grid w-full gap-x-6 gap-y-10 ${count === 2 ? "max-w-3xl md:grid-cols-2" : count === 3 ? "md:grid-cols-3" : "md:grid-cols-2 xl:grid-cols-4"}`}
-    >
-      {offers.plans.map((plan) => (
-        <Plan key={plan.id} plan={plan} trialDays={offers.trialDays} />
+    <ul className="flex flex-wrap justify-center gap-8">
+      {cards.map((card) => (
+        <li
+          key={card.key}
+          className={`grid w-full max-w-105 md:w-[calc(50%-1rem)] ${width}`}
+        >
+          {card}
+        </li>
       ))}
-      <Enterprise />
-    </div>
+    </ul>
   );
 }

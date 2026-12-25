@@ -451,7 +451,7 @@ export function StaffRegister({ me }: { me: MembershipView }) {
     <section className="grid gap-4">
       <div className="grid gap-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="type-page-title">Staff</h1>
+          <h1 className="sr-only">Staff</h1>
           <Button
             onClick={() => {
               setAction({ kind: "invite" });

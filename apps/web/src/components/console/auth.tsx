@@ -13,7 +13,6 @@ import {
 const REALM: StaffRealm = {
   authenticatorName: "Omari Console",
   home: "/console",
-  place: "The console",
   signInHref: "/console/sign-in",
   signInLabel: "Sign in to the console",
 };

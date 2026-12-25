@@ -15,8 +15,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { ListState } from "@/components/business/shared";
+import { Panel, Trend } from "@/components/reports/charts";
 import { Figures, State } from "@/components/reports/reports";
 import { shownError } from "@/lib/api-error";
+import { columns } from "@/lib/chart";
 import { useDevicesQuery } from "@/redux/business-api";
 import { useIssuesQuery, usePayoutsQuery } from "@/redux/payments-api";
 import { useReportQuery } from "@/redux/reports-api";
@@ -93,6 +95,37 @@ function Card({
   );
 }
 
+const SERIES = [
+  { label: "Confirmed by the provider", tone: "s1" },
+  { label: "Recorded by you", tone: "s2" },
+  { label: "On credit", tone: "s3" },
+] as const;
+
+/** The day across the top of the page, each figure large in a cell of its own. */
+function FigureRow({
+  label,
+  rows,
+}: {
+  label: string;
+  rows: [string, string][];
+}) {
+  return (
+    <dl
+      aria-label={label}
+      className="figure-row grid-cols-2 @3xl:grid-cols-3 @6xl:grid-cols-6"
+    >
+      {rows.map(([name, figure]) => (
+        <div key={name} className="flex flex-col gap-1">
+          <dt className="type-help">{name}</dt>
+          <dd className="mt-auto text-xl font-medium tabular-nums [overflow-wrap:anywhere] sm:text-2xl">
+            {figure}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /** Names with a figure each: the name wraps, the figure is never cut. */
 function Named({ rows }: { rows: [string, string][] }) {
   return (
@@ -149,47 +182,81 @@ export function Home({ me }: { me: MembershipView }) {
   const late = day.data?.state.unsynced.length ?? 0;
 
   return (
-    <section className="@container grid gap-6">
+    <section className="@container grid gap-4">
       <div className="grid gap-2">
-        <h1 className="type-page-title">Home</h1>
+        <h1 className="sr-only">Home</h1>
         {day.data ? <State live={false} state={day.data.state} /> : null}
       </div>
+      {day.allowed ? (
+        day.data && money ? (
+          <div className="grid gap-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h2 className="type-section-title">
+                {own ? "Your day" : "Today"}
+              </h2>
+              <Link
+                href={`${base}/reports/daily`}
+                className="type-body font-semibold text-link underline-offset-4 hover:underline"
+              >
+                Open the daily summary
+              </Link>
+            </div>
+            <FigureRow
+              label={own ? "Your day" : "Today"}
+              rows={[
+                [
+                  `Sold, ${count(day.data.sales, "sale")}`,
+                  cedis(day.data.total),
+                ],
+                [
+                  `Returned, ${count(day.data.returns, "return")}`,
+                  cedis(day.data.returned),
+                ],
+                ...(own
+                  ? []
+                  : ([
+                      ["Confirmed by the provider", cedis(money.verified)],
+                      ["Recorded by you", cedis(money.reported)],
+                      ["On credit", cedis(money.credit)],
+                    ] as [string, string][])),
+                [
+                  `Mobile money waiting, ${count(day.data.pending.count, "payment")}`,
+                  cedis(day.data.pending.amount),
+                ],
+              ]}
+            />
+          </div>
+        ) : (
+          <ListState
+            error={day.error}
+            loading={day.loading}
+            onRetry={day.retry}
+          />
+        )
+      ) : null}
+      {month.allowed && month.data && month.data.days.length > 0 ? (
+        <Panel title="Sales this month">
+          <Trend
+            label="What was sold each day this month, by what stands behind the money"
+            empty="Nothing was sold this month."
+            format={(pesewas) => cedis(String(Math.round(pesewas)))}
+            series={SERIES}
+            columns={columns(
+              month.data.days.map((one) => ({
+                day: one.day,
+                values: [
+                  Number(one.verified),
+                  Number(one.reported),
+                  Number(one.credit),
+                ],
+              })),
+              first,
+              today,
+            )}
+          />
+        </Panel>
+      ) : null}
       <div className="grid gap-4 @3xl:grid-cols-2">
-        {day.allowed ? (
-          <Card
-            title={own ? "Your day" : "Today"}
-            href={`${base}/reports/daily`}
-            more="Open the daily summary"
-            read={day}
-          >
-            {day.data && money ? (
-              <Figures
-                rows={[
-                  [
-                    `Sold, ${count(day.data.sales, "sale")}`,
-                    cedis(day.data.total),
-                  ],
-                  [
-                    `Returned, ${count(day.data.returns, "return")}`,
-                    cedis(day.data.returned),
-                  ],
-                  ...(own
-                    ? []
-                    : ([
-                        ["Confirmed by the provider", cedis(money.verified)],
-                        ["Recorded by you", cedis(money.reported)],
-                        ["On credit", cedis(money.credit)],
-                      ] as [string, string][])),
-                  [
-                    `Mobile money waiting, ${count(day.data.pending.count, "payment")}`,
-                    cedis(day.data.pending.amount),
-                  ],
-                ]}
-              />
-            ) : null}
-          </Card>
-        ) : null}
-
         {month.allowed ? (
           <Card
             title="This month so far"

@@ -4,22 +4,12 @@ import type { ConsoleSession, OperatorPermission } from "@omari/core";
 
 import {
   ChartColumn,
-  ChartNoAxesCombined,
   CreditCard,
-  FileText,
-  Gauge,
-  KeyRound,
   type LucideIcon,
-  MessageSquare,
-  Package,
-  Scale,
-  ScrollText,
   Settings,
   ShieldCheck,
   Store,
-  TriangleAlert,
   Users,
-  Wallet,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
@@ -37,113 +27,133 @@ import {
 
 const SIGN_IN = "/console/sign-in";
 
-const SECTIONS: {
+interface Section {
   href: string;
+  label: string;
+  /** None: every operator has it, for their own sign-in. */
+  permission: null | OperatorPermission;
+}
+
+/** The menu's headings. The queues come first: what waits for a person. */
+const MENU: {
+  colour: string;
   icon: LucideIcon;
   label: string;
-  permission: OperatorPermission;
+  pages: readonly Section[];
 }[] = [
   {
-    href: "/console/verification",
+    colour: "#f0a30a",
     icon: ShieldCheck,
-    label: "Verification",
-    permission: "verification.review",
+    label: "Waiting on us",
+    pages: [
+      {
+        href: "/console/verification",
+        label: "Verification",
+        permission: "verification.review",
+      },
+      {
+        href: "/console/wallets",
+        label: "Wallet changes",
+        permission: "wallet.review",
+      },
+      {
+        href: "/console/exceptions",
+        label: "Exceptions",
+        permission: "payment.resolve",
+      },
+      {
+        href: "/console/sender-ids",
+        label: "Sender names",
+        permission: "sender.review",
+      },
+    ],
   },
   {
-    href: "/console/wallets",
-    icon: Wallet,
-    label: "Wallet changes",
-    permission: "wallet.review",
-  },
-  {
-    href: "/console/exceptions",
-    icon: TriangleAlert,
-    label: "Exceptions",
-    permission: "payment.resolve",
-  },
-  {
-    href: "/console/sender-ids",
-    icon: MessageSquare,
-    label: "Sender names",
-    permission: "sender.review",
-  },
-  {
-    href: "/console/businesses",
+    colour: "#f06292",
     icon: Store,
     label: "Businesses",
-    permission: "merchant.read",
+    pages: [
+      {
+        href: "/console/businesses",
+        label: "Businesses",
+        permission: "merchant.read",
+      },
+      { href: "/console/pilot", label: "Pilot", permission: "merchant.read" },
+    ],
   },
   {
-    href: "/console/pilot",
-    icon: Gauge,
-    label: "Pilot",
-    permission: "merchant.read",
-  },
-  {
-    href: "/console/reports",
-    icon: ChartNoAxesCombined,
-    label: "Reports",
-    permission: "merchant.read",
-  },
-  {
-    href: "/console/reconciliation",
-    icon: Scale,
-    label: "Reconciliation",
-    permission: "payment.reconcile",
-  },
-  {
-    href: "/console/revenue",
+    colour: "#66bb6a",
     icon: ChartColumn,
-    label: "Revenue",
-    permission: "payment.reconcile",
+    label: "Reports",
+    pages: [
+      {
+        href: "/console/reports",
+        label: "Reports",
+        permission: "merchant.read",
+      },
+      {
+        href: "/console/reconciliation",
+        label: "Reconciliation",
+        permission: "payment.reconcile",
+      },
+      {
+        href: "/console/revenue",
+        label: "Revenue",
+        permission: "payment.reconcile",
+      },
+    ],
   },
   {
-    href: "/console/audit",
-    icon: ScrollText,
-    label: "Audit",
-    permission: "audit.read",
-  },
-  {
-    href: "/console/settings",
-    icon: Settings,
-    label: "Settings",
-    permission: "settings.manage",
-  },
-  {
-    href: "/console/plans",
+    colour: "#42a5f5",
     icon: CreditCard,
-    label: "Plans",
-    permission: "plan.manage",
+    label: "Plans and packs",
+    pages: [
+      { href: "/console/plans", label: "Plans", permission: "plan.manage" },
+      {
+        href: "/console/sms-packs",
+        label: "SMS packs",
+        permission: "plan.manage",
+      },
+    ],
   },
   {
-    href: "/console/sms-packs",
-    icon: Package,
-    label: "SMS packs",
-    permission: "plan.manage",
-  },
-  {
-    href: "/console/legal",
-    icon: FileText,
-    label: "Legal",
-    permission: "legal.publish",
-  },
-  {
-    href: "/console/operators",
+    colour: "#4db6ac",
     icon: Users,
     label: "Operators",
-    permission: "operator.manage",
+    pages: [
+      {
+        href: "/console/operators",
+        label: "Operators",
+        permission: "operator.manage",
+      },
+      { href: "/console/roles", label: "Roles", permission: "operator.manage" },
+    ],
   },
   {
-    href: "/console/roles",
-    icon: KeyRound,
-    label: "Roles",
-    permission: "operator.manage",
+    colour: "#b0bec5",
+    icon: Settings,
+    label: "Settings",
+    pages: [
+      { href: "/console/settings", label: "Settings", permission: null },
+      { href: "/console/legal", label: "Legal", permission: "legal.publish" },
+      { href: "/console/audit", label: "Audit", permission: "audit.read" },
+    ],
   },
 ];
 
-/** The sections an operator's role opens, in the order of the console's rail. */
+/** The headings an operator's role opens, each holding only its pages they may read. */
+export const consoleMenuFor = (permissions: readonly OperatorPermission[]) =>
+  MENU.map((group) => ({
+    ...group,
+    pages: group.pages.filter(
+      ({ permission }) =>
+        permission === null || permissions.includes(permission),
+    ),
+  })).filter((group) => group.pages.length > 0);
+
+/** The sections an operator's role opens, in the order of the console's menu. */
 export const sectionsFor = (permissions: readonly OperatorPermission[]) =>
-  SECTIONS.filter((section) => permissions.includes(section.permission));
+  consoleMenuFor(permissions).flatMap((group) => group.pages);
 
 /**
  * The console's frame (UI-SPEC 2.3): the sections an operator's role
@@ -160,7 +170,9 @@ export function ConsoleFrame({ children }: { children: ReactNode }) {
       side="Operator console"
       navLabel="Console"
       loading={isLoading}
-      items={data ? sectionsFor(data.operator.permissions) : []}
+      groups={(data ? consoleMenuFor(data.operator.permissions) : []).map(
+        ({ pages, ...group }) => ({ ...group, items: pages }),
+      )}
       who={data ? `${data.operator.name}, ${data.operator.role}` : null}
       signingOut={signingOut.isLoading}
       onSignOut={() => {

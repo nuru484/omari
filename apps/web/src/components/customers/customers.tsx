@@ -305,11 +305,8 @@ export function Customers({ me }: { me: MembershipView }) {
     <section className="grid gap-4">
       <div className="grid gap-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="type-page-title">Customers</h1>
+          <h1 className="sr-only">Customers</h1>
           <div className="flex flex-wrap gap-2">
-            <ButtonLink variant="outline" href={`${base}/credit-book`}>
-              Credit book
-            </ButtonLink>
             {owner ? (
               <>
                 <ButtonLink variant="outline" href={`${base}/import`}>
@@ -342,7 +339,7 @@ export function Customers({ me }: { me: MembershipView }) {
         </p>
       </div>
       <form
-        className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"
+        className="list-filters grid gap-3"
         onSubmit={(event: SubmitEvent<HTMLFormElement>) => {
           event.preventDefault();
           setAfter(undefined);

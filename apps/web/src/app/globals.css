@@ -77,6 +77,7 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-hover: var(--primary-hover);
+  --color-primary-hover-foreground: var(--primary-hover-foreground);
   --color-primary-tint: var(--primary-tint);
   --color-primary-strong: var(--primary-strong);
   --color-secondary: var(--muted);
@@ -115,85 +116,100 @@
   --color-sidebar-accent-foreground: var(--foreground);
   --color-sidebar-border: var(--border);
   --color-sidebar-ring: var(--ring);
-  /* One soft system: controls at 10px, the surfaces that hold them at 14px. */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 10px;
-  --radius-xl: 14px;
-  --radius-control: 10px;
-  --radius-control-sm: 6px;
-  --radius-surface: 14px;
+  /* The back office is a tablet till's: nearly square, set apart by shadow. */
+  --radius-sm: 3px;
+  --radius-md: 3px;
+  --radius-lg: 3px;
+  --radius-xl: 4px;
+  --radius-control: 3px;
+  --radius-control-sm: 3px;
+  --radius-surface: 4px;
   --radius-pill: 9999px;
-  /* Depth comes from borders and background contrast, never shadows. */
-  --shadow-floating: none;
-  --shadow-popup: none;
+  --color-bar: var(--bar);
+  --shadow-floating: 0 12px 32px rgb(0 0 0 / 0.24);
+  --shadow-popup: 0 4px 16px rgb(0 0 0 / 0.2);
   --shadow-bar: none;
 }
 
-/* UI-SPEC 3.1. Status colours carry the money story: paid is success,
+/* UI-SPEC 3.1: the brand's gold and black. The gold fills what is pressed,
+   with black words on it, and deepens under the pointer; words in gold on a light ground use the deeper `primary-strong`. Status colours carry the money story: paid is success,
    waiting is warning, failed is destructive. Every text pair here passes AA. */
 :root {
-  --background: #f4f6f8;
-  --foreground: #0f1729;
+  --background: #f3f2ef;
+  --foreground: #1a1a1a;
   --card: #ffffff;
-  --surface-raised: #fafbfc;
-  --surface-sunken: #edf0f3;
-  --primary: #27348b;
-  --primary-foreground: #ffffff;
-  --primary-hover: #1f2a73;
-  --primary-tint: #e8eaf7;
-  --primary-strong: #27348b;
-  --link: #27348b;
-  --muted: #eef1f4;
-  --muted-foreground: #55606e;
+  --surface-raised: #fdfcf8;
+  --surface-sunken: #f1ecdf;
+  --primary: #f0a30a;
+  --primary-foreground: #1a1a1a;
+  --primary-hover: #c98300;
+  /* What is written on a button while it is pointed at. */
+  --primary-hover-foreground: #1a1a1a;
+  --primary-tint: #fef2d3;
+  --primary-strong: #875400;
+  --link: #875400;
+  --muted: #f5f1e6;
+  --muted-foreground: #5c5850;
   /* Disabled text and placeholders only, never body text. */
-  --faint-foreground: #767f8c;
+  --faint-foreground: #7a756a;
   --destructive: #b42318;
   --destructive-foreground: #ffffff;
   --destructive-tint: #fee4e2;
   --success: #067647;
   --success-tint: #dcfae6;
   --warning: #b54708;
-  --warning-tint: #fef0c7;
-  --border: #dce1e7;
+  --warning-tint: #ffead9;
+  --border: #e7e1d2;
   /* Field and outline-button edges: 3:1 against the card, so they read as controls. */
-  --border-strong: #8c96a3;
-  --ring: #27348b;
+  --border-strong: #918b7e;
+  --ring: #1a1a1a;
+  /* The bar across the top, and the soft shadow a card casts on the page. */
+  --bar: #fbd57e;
+  --shadow-raised: 0 1px 3px rgb(0 0 0 / 0.18), 0 1px 1px rgb(0 0 0 / 0.06);
   /* What a chart tells apart by colour, in this order and never another:
      checked together for colour-blind readers against the card. */
-  --series-1: #2f46c4;
-  --series-2: #1baf7a;
-  --series-3: #eda100;
+  --series-1: #d08700;
+  --series-2: #2f2f2f;
+  --series-3: #4f7ac7;
 }
 
 .dark {
-  --background: #0f1420;
-  --foreground: #e9edf3;
-  --card: #171d2b;
-  --surface-raised: #1c2333;
-  --surface-sunken: #0a0e17;
-  --primary: #4a58c4;
-  --primary-foreground: #ffffff;
-  --primary-hover: #5866d0;
-  --primary-tint: #252d52;
-  --primary-strong: #b3bcf7;
-  --link: #9aa6f2;
-  --muted: #222a3a;
-  --muted-foreground: #a3acb9;
-  --faint-foreground: #6f7988;
+  --background: #121212;
+  --foreground: #f5f2ea;
+  --card: #1c1c1c;
+  --surface-raised: #242424;
+  --surface-sunken: #0b0b0b;
+  --primary: #f0a30a;
+  --primary-foreground: #1a1a1a;
+  --primary-hover: #ffbc38;
+  --primary-hover-foreground: #1a1a1a;
+  --primary-tint: #3a2c0c;
+  --primary-strong: #ffc552;
+  --link: #ffc552;
+  --muted: #292929;
+  --muted-foreground: #b5b0a5;
+  --faint-foreground: #8a8479;
   --destructive: #f97066;
   --destructive-foreground: #1a0b0a;
   --destructive-tint: #3b1614;
   --success: #5cd69a;
   --success-tint: #10301f;
-  --warning: #f5b04a;
-  --warning-tint: #33240c;
-  --border: #283042;
-  --border-strong: #5d6880;
-  --ring: #8c98ee;
-  --series-1: #6377e8;
-  --series-2: #199e70;
-  --series-3: #c98500;
+  --warning: #ff9d5c;
+  --warning-tint: #3d2010;
+  --border: #343434;
+  --border-strong: #6b675e;
+  --ring: #f0a30a;
+  --bar: #35290f;
+  --shadow-raised: 0 1px 3px rgb(0 0 0 / 0.6);
+  --series-1: #f0a30a;
+  --series-2: #e4dfd3;
+  --series-3: #8cabe6;
+}
+
+/* The back office speaks in one voice: the site's rounder face stays there. */
+body:not(:has(.site)) {
+  --font-display: var(--font-ui, system-ui), system-ui, sans-serif;
+  --font-title: var(--font-ui, system-ui);
 }
 
 /* Geometry and type. Phone values first; 768px and up is the desk. */
@@ -227,9 +243,9 @@
   }
 }
 
-/* The plain top bar belongs to pages with no sidebar; a sidebar carries
-   the name itself. */
-body:has([data-slot="sidebar-wrapper"]) .app-topbar {
+/* The plain top bar belongs to pages with nothing else to carry the name. */
+body:has(.app-frame) .app-topbar,
+body:has(.site) .app-topbar {
   display: none;
 }
 
@@ -257,16 +273,16 @@ body:has([data-slot="sidebar-wrapper"]) .app-topbar {
 @layer components {
   .type-page-title {
     font-family: var(--font-display);
-    font-size: 1.625rem;
-    font-weight: 700;
-    letter-spacing: -0.015em;
+    font-size: 1.375rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
     line-height: 1.2;
   }
   .type-section-title,
   .type-card-title {
     font-family: var(--font-display);
     font-size: 1.0625rem;
-    font-weight: 650;
+    font-weight: 600;
     letter-spacing: -0.005em;
     line-height: 1.35;
   }
@@ -317,7 +333,7 @@ body:has([data-slot="sidebar-wrapper"]) .app-topbar {
   .type-figure {
     font-family: var(--font-display);
     font-size: 1.125rem;
-    font-weight: 650;
+    font-weight: 700;
     letter-spacing: -0.01em;
     line-height: 1.3;
   }
@@ -340,17 +356,64 @@ body:has([data-slot="sidebar-wrapper"]) .app-topbar {
     }
   }
   /* A part of a page: a surface of its own, which answers the pointer. */
-  .panel {
-    border: 1px solid var(--border);
-    border-radius: var(--radius-surface);
+  .panel,
+  /* A page with no cards of its own is one card: tools on top, then its rows. */
+  .app-page > section:not(:has(.panel, .figure-row)) {
+    border-radius: 4px;
     background: var(--card);
-    padding: 1.125rem;
-    transition: border-color var(--motion-fast) var(--motion-ease);
+    padding: 1rem;
+    box-shadow: var(--shadow-raised);
+  }
+  @media (min-width: 640px) {
+    .panel,
+    .app-page > section:not(:has(.panel, .figure-row)) {
+      padding: 1.25rem;
+    }
+  }
+  .panel .panel {
+    border: 1px solid var(--border);
+    box-shadow: none;
+  }
+  a.panel {
+    transition: box-shadow var(--motion-fast) var(--motion-ease);
   }
   @media (hover: hover) {
-    .panel:hover {
-      border-color: var(--border-strong);
+    a.panel:hover {
+      box-shadow: 0 4px 14px rgb(0 0 0 / 0.16);
     }
+  }
+  /* Figures side by side in one card, a line between each. */
+  .figure-row {
+    display: grid;
+    overflow: hidden;
+    gap: 1px;
+    border-radius: 4px;
+    background: var(--border);
+    box-shadow: var(--shadow-raised);
+  }
+  .figure-row > * {
+    border: 0;
+    border-radius: 0;
+    background: var(--card);
+    padding: 1rem 1.25rem;
+    box-shadow: none;
+  }
+  /* Rows run to the edges of the card that holds them. */
+  .app-page
+    > section:not(:has(.panel, .figure-row))
+    > [data-slot="table-container"] {
+    margin-inline: -1.25rem;
+    width: calc(100% + 2.5rem) !important;
+  }
+  /* On the table, not its container, which is still there on a phone. */
+  .app-page
+    > section:not(:has(.panel, .figure-row))
+    > [data-slot="table-container"]
+    > table {
+    border-block: 1px solid var(--border);
+  }
+  [data-slot="table-container"] tr > :first-child {
+    padding-left: 1.25rem;
   }
   .type-identifier {
     font-family: var(--font-mono);
@@ -403,8 +466,11 @@ body:has([data-slot="sidebar-wrapper"]) .app-topbar {
   [role="checkbox"],
   [role="radio"],
   [role="combobox"],
+  a[href],
   summary,
-  label[for] {
+  select:not(:disabled),
+  input:is([type="checkbox"], [type="radio"], [type="submit"], [type="file"]),
+  label:is([for], :has(input:is([type="checkbox"], [type="radio"]), [role])) {
     cursor: pointer;
   }
   a[data-inline-link] {
@@ -452,290 +518,340 @@ body:has([data-slot="sidebar-wrapper"]) .app-topbar {
 }
 
 /*
- * The public site (UI-SPEC 2.8): light only, and louder than the product.
- * Its ink is the primary taken darker, and gold is its one accent, kept off
- * the product's screens where colour means a status.
+ * The public site and the pages where people sign in (UI-SPEC 2.8). Light
+ * only. Every size here was measured from the owner's reference design at
+ * 1440px; a phone gets the reference's own phone layout.
  */
 @layer components {
-  .site,
-  .site-ink {
-    --site-ink: #111742;
-    --site-ink-2: #1a2260;
-    /* The page, and the deeper block laid on it. */
-    --site-bg: #f1f3fd;
-    --site-soft: #dce1fa;
-    /* The warm colour: a fill that carries ink text, and a deeper one for
-       words set on a light ground (4:1 and better on the page). */
-    --site-accent: #ff8a3d;
-    --site-accent-deep: #d4450c;
-    --site-gold: #ffc531;
-    --site-mint: #5fe0b0;
-    /* One corner let out: the shape every block of the site shares. */
-    --site-leaf: 0.875rem 0.875rem 2.75rem 0.875rem;
-    --site-leaf-small: 0.5rem 0.5rem 1.25rem 0.5rem;
-  }
   .site {
+    --site-ink: #1a1a1a;
+    /* Here the gold and the black change places under the pointer. */
+    --primary-hover: #1a1a1a;
+    --primary-hover-foreground: #f0a30a;
+    --site-accent: #f0a30a;
+    /* Gold as words on a light ground: large, and small. */
+    --site-gold-text: #b87400;
+    --site-gold-small: #875400;
+    --site-soft: #fbe3ac;
+    --site-bg: #fdf9f0;
+    --site-field: #f7f5f0;
     background: var(--site-bg);
     color: var(--site-ink);
+    font-size: 1rem;
+    line-height: 1.7;
   }
   .site-wrap {
     margin-inline: auto;
-    width: 100%;
-    max-width: 76rem;
-    padding-inline: 1.25rem;
+    width: min(100% - 2.5rem, 85rem);
   }
-  @media (min-width: 640px) {
+  @media (min-width: 1024px) {
     .site-wrap {
-      padding-inline: 2rem;
+      width: min(100% - 5rem, 85rem);
     }
   }
-  .site-display {
+  .site-hero-title,
+  .site-title,
+  .site-heading {
     font-family: var(--font-display);
-    font-size: clamp(2.375rem, 1.2rem + 4.6vw, 4.25rem);
-    font-weight: 800;
-    letter-spacing: -0.035em;
-    line-height: 1.06;
+    font-weight: 700;
+    line-height: 1.4;
     text-wrap: balance;
+  }
+  .site-hero-title {
+    font-size: clamp(2rem, 1.1rem + 2.95vw, 3.625rem);
   }
   .site-title {
-    font-family: var(--font-display);
-    font-size: clamp(1.75rem, 1.1rem + 2.4vw, 2.875rem);
-    font-weight: 800;
-    letter-spacing: -0.03em;
-    line-height: 1.12;
-    text-wrap: balance;
+    font-size: clamp(1.875rem, 1.45rem + 1.45vw, 2.75rem);
+  }
+  .site-heading {
+    font-size: 1.5rem;
   }
   .site-lead {
-    font-size: clamp(1rem, 0.95rem + 0.3vw, 1.1875rem);
-    line-height: 1.65;
-    text-wrap: pretty;
-    color: color-mix(in oklch, var(--site-ink), #fff 28%);
+    font-size: 1.125rem;
+    line-height: 1.7;
+    color: rgb(26 26 26 / 0.7);
+  }
+  .site-text {
+    line-height: 1.7;
+    color: #5f5b53;
   }
   .site-kicker {
-    font-size: 0.9375rem;
-    font-weight: 600;
-    letter-spacing: 0.12em;
+    font-size: 1.375rem;
+    line-height: 1.7;
     text-transform: uppercase;
-    color: color-mix(in oklch, var(--site-ink), #fff 42%);
+    color: rgb(26 26 26 / 0.55);
   }
   .site-accent {
-    color: var(--site-accent-deep);
+    color: var(--site-gold-text);
   }
-  .site-soft {
+  .site-accent-small {
+    color: var(--site-gold-small);
+  }
+  /* On black the gold itself is read. */
+  .site-accents :is(.site-accent, .site-accent-small) {
+    color: var(--site-accent);
+  }
+  .site-accents .site-lead {
+    color: rgb(255 255 255 / 0.75);
+  }
+
+  /* The one button: orange, one corner let out, ink under the pointer. */
+  .site-btn {
+    display: inline-flex;
+    min-height: 2.8125rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    border-radius: 6px 6px 20px 6px;
+    background: var(--site-accent);
+    padding: 0.6rem 1.875rem;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.5;
+    text-align: center;
+    text-transform: uppercase;
+    color: var(--site-ink);
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+  }
+  .site-btn-lg {
+    min-height: 3.25rem;
+  }
+  .site-btn-sm {
+    font-size: 0.875rem;
+  }
+  .site-btn-ink {
+    background: var(--site-ink);
+    color: #fff;
+  }
+  .site-btn[aria-disabled="true"],
+  .site-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  .site :is(a, button, summary):focus-visible {
+    outline: 2px solid var(--site-ink);
+    outline-offset: 3px;
+  }
+  .site-dark :is(a, button, summary):focus-visible {
+    outline-color: #fff;
+  }
+  /* The hero's ask: an arrow on a white tile, then the words. */
+  .site-arrowbtn {
+    display: inline-flex;
+    align-items: stretch;
+    overflow: hidden;
+    border-radius: 6px 6px 20px 6px;
+    background: var(--site-accent);
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--site-ink);
+  }
+  .site-arrowbtn > :first-child {
+    display: grid;
+    width: 3.625rem;
+    min-height: 3.625rem;
+    place-items: center;
+    border: 1px solid #fff;
+    border-radius: 6px 0 0 6px;
+    background: #fff;
+    font-size: 1.125rem;
+    color: var(--site-ink);
+    transition: all 0.2s ease-in-out;
+  }
+  .site-arrowbtn > :last-child {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 2.75rem 2.5rem;
+  }
+
+  /* An icon on a tile: a fact at the top of the page, a way to reach us. */
+  .site-tile {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    border: 2px solid transparent;
+    border-radius: 6px 6px 20px 6px;
+    transition: all 0.2s ease-in-out;
+  }
+  .site-tile-soft {
+    width: 4.25rem;
+    height: 4.25rem;
     background: var(--site-soft);
+    font-size: 2rem;
+    color: var(--site-ink);
   }
-  /* The dark block: ink with a woven grid, after the cloth. */
-  .site-ink {
+  .site-tile-solid {
+    background: var(--site-accent);
+    color: var(--site-ink);
+  }
+  .site-tile-ink {
+    width: 2.875rem;
+    height: 2.875rem;
+    background: var(--site-ink);
+    font-size: 1.25rem;
+    color: var(--site-accent);
+  }
+  /* A line icon, half off the gold disc behind it. */
+  .site-spot {
+    position: relative;
+    display: block;
+    width: 5rem;
+    height: 5.25rem;
+    color: var(--site-ink);
+  }
+  .site-spot::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 4.25rem;
+    height: 4.25rem;
+    border-radius: 9999px;
+    background: var(--site-accent);
+  }
+  .site-spot > svg {
+    position: absolute;
+    right: 0;
+    bottom: 0.25rem;
+    width: 3.75rem;
+    height: 3.75rem;
+  }
+  @keyframes site-zoom {
+    50% {
+      transform: scale(1.12);
+    }
+  }
+
+  /* The green card, which turns white under the pointer. */
+  .site-service {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    border-radius: 10px 10px 40px 10px;
+    background: var(--site-soft);
+    padding: 3.4375rem;
+    transition: all 0.22s ease-in-out;
+  }
+  .site-more {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.6;
+    text-transform: uppercase;
+    transition: color 0.2s ease-in-out;
+  }
+  .site-card {
+    border: 1px solid #f4f4f4;
+    border-radius: 10px 10px 40px 10px;
+    background: #fff;
+    box-shadow: 0 8px 40px rgb(0 0 0 / 0.15);
+    transition: all 0.4s ease-in-out;
+  }
+  .site-plan {
+    border: 1px solid rgb(10 0 0 / 0.1);
+    border-radius: 10px 10px 40px 10px;
+    background: #fcfcfc;
+    transition: all 0.3s ease-in-out;
+  }
+  .site-plan-first {
+    border-color: var(--site-accent);
+    background: var(--site-accent);
+    color: var(--site-ink);
+  }
+  /* The translucent box that holds a form. */
+  .site-box {
+    border-radius: 10px 10px 40px 10px;
+    background: rgb(240 163 10 / 0.14);
+  }
+
+  /* The menu: an orange pill that grows from the left. */
+  .site-navlink {
     position: relative;
     isolation: isolate;
-    color: #fff;
-    background:
-      radial-gradient(
-        60rem 30rem at 85% -10%,
-        rgb(74 88 196 / 0.55),
-        transparent 60%
-      ),
-      radial-gradient(
-        40rem 24rem at 0% 110%,
-        rgb(255 138 61 / 0.2),
-        transparent 60%
-      ),
-      linear-gradient(160deg, var(--site-ink), var(--site-ink-2));
+    display: block;
+    border-radius: 6px 6px 20px 6px;
+    padding: 7px 1.5625rem;
+    font-size: 0.9375rem;
+    line-height: 1.875rem;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transition: color 0.2s ease-in-out;
   }
-  .site-ink::before {
+  .site-navlink::before {
     content: "";
     position: absolute;
     inset: 0;
     z-index: -1;
     border-radius: inherit;
-    background-image:
-      linear-gradient(rgb(255 255 255 / 0.045) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(255 255 255 / 0.045) 1px, transparent 1px);
-    background-size: 44px 44px;
-    mask-image: linear-gradient(to bottom, #000 30%, transparent 95%);
-  }
-  .site-ink .site-lead {
-    color: rgb(255 255 255 / 0.78);
-  }
-  .site-ink .site-accent {
-    color: var(--site-accent);
-  }
-  .site-btn {
-    display: inline-flex;
-    min-height: 3.25rem;
-    align-items: center;
-    justify-content: center;
-    gap: 0.625rem;
-    border-radius: var(--site-leaf-small);
-    border: 1px solid transparent;
-    padding: 0.75rem 1.75rem;
-    font-size: 0.875rem;
-    font-weight: 800;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-    white-space: nowrap;
-    transition:
-      transform var(--motion-fast) var(--motion-ease),
-      background-color var(--motion-fast) var(--motion-ease),
-      border-color var(--motion-fast) var(--motion-ease),
-      box-shadow var(--motion-standard) var(--motion-ease);
-  }
-  .site-btn:active {
-    transform: translateY(1px);
-  }
-  .site-btn:focus-visible,
-  .site-arrowbtn:focus-visible {
-    outline: 2px solid var(--site-ink);
-    outline-offset: 3px;
-  }
-  .site-ink .site-btn:focus-visible {
-    outline-color: #fff;
-  }
-  .site-btn-accent,
-  .site-btn-gold {
     background: var(--site-accent);
-    color: var(--site-ink);
-    box-shadow: 0 14px 30px -16px rgb(212 69 12 / 0.75);
+    transform: scaleX(0);
+    transform-origin: right center;
+    transition: transform 0.3s ease-in-out;
   }
-  .site-btn-primary {
-    background: var(--site-ink);
-    color: #fff;
-  }
-  .site-btn-ghost {
-    border-color: rgb(255 255 255 / 0.3);
-    color: #fff;
-  }
-  .site-btn-line {
-    border-color: color-mix(in oklch, var(--site-ink), #fff 70%);
-    background: #fff;
+  .site-navlink[aria-current="page"] {
+    font-weight: 600;
     color: var(--site-ink);
   }
-  @media (hover: hover) {
-    .site-btn-accent:hover,
-    .site-btn-gold:hover {
-      background: #ff9c5a;
-      transform: translateY(-2px);
-    }
-    .site-btn-primary:hover {
-      background: var(--primary);
-      transform: translateY(-2px);
-    }
-    .site-btn-ghost:hover {
-      background: rgb(255 255 255 / 0.1);
-    }
-    .site-btn-line:hover {
-      border-color: var(--site-ink);
-      transform: translateY(-2px);
-    }
+  .site-navlink[aria-current="page"]::before {
+    transform: none;
   }
-  /* The main ask: an arrow on its own tile, then the words. */
-  .site-arrowbtn {
-    display: inline-flex;
-    align-items: stretch;
-    border-radius: var(--site-leaf-small);
-    font-size: 0.875rem;
-    font-weight: 800;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-    color: var(--site-ink);
-    filter: drop-shadow(0 14px 18px rgb(212 69 12 / 0.28));
-  }
-  .site-arrowbtn > :first-child {
-    display: grid;
-    width: 3.5rem;
-    place-items: center;
-    border-radius: 0.5rem 0 0 0.5rem;
-    background: #fff;
-    color: var(--site-accent-deep);
-  }
-  .site-arrowbtn > :last-child {
+  .site-navcta {
     display: flex;
-    min-height: 3.5rem;
     align-items: center;
-    border-radius: 0 0.5rem 1.25rem 0;
+    border-radius: 0 6px 20px 0;
     background: var(--site-accent);
-    padding: 0.75rem 1.75rem;
-    transition: background-color var(--motion-fast) var(--motion-ease);
+    padding-inline: 2.5rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--site-ink);
+    transition: all 0.2s ease-in-out;
   }
-  .site-arrowbtn svg {
-    transition: transform var(--motion-standard) var(--motion-ease);
-  }
-  @media (hover: hover) {
-    .site-arrowbtn:hover > :last-child {
-      background: #ff9c5a;
-    }
-    .site-arrowbtn:hover svg {
-      transform: translateX(4px);
-    }
-  }
-  /* A part of the site's page: lifts a little under the pointer. */
-  .site-card {
-    border-radius: var(--site-leaf);
-    background: #fff;
-    padding: 1.75rem;
-    transition:
-      transform var(--motion-standard) var(--motion-ease),
-      box-shadow var(--motion-standard) var(--motion-ease);
-  }
-  .site-card-soft {
-    background: var(--site-soft);
-  }
-  @media (hover: hover) {
-    .site-lift:hover {
-      transform: translateY(-4px);
-      box-shadow: 0 30px 50px -34px rgb(17 23 66 / 0.45);
-    }
-  }
-  /* A line icon on a disc, half off it, as a stamp is. */
-  .site-icon {
+  .site-social {
     display: grid;
-    width: 3.75rem;
-    height: 3.75rem;
-    flex-shrink: 0;
+    width: 2.625rem;
+    height: 2.625rem;
     place-items: center;
-    border-radius: 9999px;
+    border-radius: 6px 6px 20px 6px;
     background: #fff;
-    color: var(--site-accent-deep);
+    color: var(--site-ink);
+    transition: all 0.2s ease-in-out;
   }
-  .site-icon-soft {
-    background: var(--site-bg);
+  .site-social-solid {
+    width: 3.25rem;
+    height: 3.25rem;
+    background: var(--site-accent);
+    font-size: 1.125rem;
+    color: var(--site-ink);
   }
-  .site-tile {
-    display: grid;
-    width: 3.5rem;
-    height: 3.5rem;
-    flex-shrink: 0;
-    place-items: center;
-    border-radius: 0.625rem 0.625rem 1.375rem 0.625rem;
-    background: var(--site-soft);
-    color: var(--site-accent-deep);
+  @keyframes site-social {
+    0% {
+      transform: translateY(0);
+    }
+    49% {
+      transform: translateY(-120%);
+    }
+    50% {
+      transform: translateY(120%);
+    }
   }
-  .site-tile-white {
-    background: #fff;
+
+  /* The green blocks of the footer. */
+  .site-foot {
+    border-radius: 10px 10px 40px 10px;
+    background: rgb(26 26 26 / 0.04);
+    padding: 1.25rem 1.25rem 3.125rem;
   }
-  /* A photograph under an arch, and one cut to the leaf. */
-  .site-arch {
-    position: relative;
-    overflow: hidden;
-    border-radius: 9999px 9999px 1.25rem 1.25rem;
-    background: var(--site-soft);
-  }
-  .site-photo {
-    position: relative;
-    overflow: hidden;
-    border-radius: 1rem 1rem 5rem 1rem;
-    background: var(--site-soft);
-  }
-  /* The heading of a block in the footer. */
   .site-bar {
     position: relative;
-    border-radius: var(--site-leaf-small);
+    border-radius: 6px 6px 20px 6px;
     background: var(--site-ink);
-    padding: 0.875rem 1.25rem;
+    padding: 0.9375rem 1.875rem 0.625rem;
     text-align: center;
-    font-size: 0.875rem;
-    font-weight: 800;
-    letter-spacing: 0.04em;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1.3125rem;
     text-transform: uppercase;
     color: #fff;
   }
@@ -744,119 +860,395 @@ body:has([data-slot="sidebar-wrapper"]) .app-topbar {
     position: absolute;
     bottom: 0;
     left: 50%;
-    width: 1.5rem;
+    width: 1.5625rem;
     height: 3px;
     translate: -50% 0;
     background: var(--site-accent);
   }
-  .site-navlink {
-    border-radius: var(--site-leaf-small);
-    padding: 0.75rem 1.25rem;
-    font-size: 0.875rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    transition:
-      background-color var(--motion-fast) var(--motion-ease),
-      color var(--motion-fast) var(--motion-ease);
-  }
-  .site-navlink[aria-current="page"] {
-    background: var(--site-accent);
-    font-weight: 800;
-  }
-  @media (hover: hover) {
-    .site-navlink:not([aria-current="page"]):hover {
-      background: var(--site-bg);
-    }
-  }
-  .site-navcta {
+  .site-footlink {
     display: flex;
     align-items: center;
-    border-radius: 0 0.875rem 2.75rem 0;
+    transition: color 0.2s ease-in-out;
+  }
+  .site-footlink > :first-child {
+    display: grid;
+    width: 1.875rem;
+    height: 1.875rem;
+    flex-shrink: 0;
+    margin-right: 0.5rem;
+    place-items: center;
+    border-radius: 6px 6px 14px 6px;
     background: var(--site-accent);
-    padding-inline: 2.5rem;
     font-size: 0.875rem;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    transition: background-color var(--motion-fast) var(--motion-ease);
+    color: var(--site-ink);
+    transition: all 0.2s ease-in-out;
   }
-  @media (hover: hover) {
-    .site-navcta:hover {
-      background: #ff9c5a;
-    }
+
+  /* The band at the top of every page but the first. */
+  .site-cover {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: 10px 10px 50px 10px;
+    background: var(--site-ink);
+    color: #fff;
   }
-  .site-glass {
-    border: 1px solid rgb(255 255 255 / 0.14);
-    border-radius: 1rem;
-    background: rgb(255 255 255 / 0.08);
-    backdrop-filter: blur(10px);
+  .site-shade {
+    position: relative;
+    isolation: isolate;
+    background: var(--site-ink);
+    color: #fff;
   }
-  .site-shadow {
-    box-shadow:
-      0 40px 80px -40px rgb(17 23 66 / 0.55),
-      0 12px 28px -18px rgb(17 23 66 / 0.35);
+  :is(.site-cover, .site-shade) > img {
+    z-index: -1;
+    object-fit: cover;
+    opacity: 0.34;
   }
-  /* What floats beside a picture drifts, slowly and out of step. */
-  @keyframes site-float {
-    from {
-      transform: translateY(0);
-    }
-    to {
-      transform: translateY(-10px);
-    }
+  .site-shade > img {
+    opacity: 0.2;
   }
-  .site-float {
-    animation: site-float 5s var(--motion-ease) infinite alternate;
+
+  .site-post img {
+    transition: transform 0.5s ease-in-out;
   }
-  .site-float-late {
-    animation-delay: -2.5s;
+  .site-dots button {
+    display: grid;
+    width: 1.75rem;
+    height: 2.75rem;
+    place-items: center;
   }
-  @keyframes site-rise {
-    from {
-      opacity: 0;
-      transform: translateY(22px);
-    }
+  .site-dots button::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: var(--site-accent);
+    opacity: 0.35;
+    transition: all 0.2s ease-in-out;
   }
-  /* The first screen arrives in turn. */
-  .site-arrive {
-    animation: site-rise 700ms var(--motion-ease) both;
-    animation-delay: calc(var(--i, 0) * 90ms);
+  .site-dots button[aria-current="true"]::before {
+    width: 13px;
+    height: 13px;
+    opacity: 1;
   }
-  /* The rest arrives as it is scrolled to, where the browser can tell. */
-  @supports (animation-timeline: view()) {
-    .site-reveal {
-      animation: site-rise linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 32%;
-    }
+
+  /* The questions: a green row that opens into an orange block. */
+  .site-faq {
+    border-radius: 10px 10px 30px 10px;
+    background: rgb(240 163 10 / 0.2);
+    transition: background-color 0.2s ease-in-out;
   }
   .site-faq summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.3125rem 1.25rem 1.3125rem 1.875rem;
+    font-weight: 500;
+    line-height: 1.4;
+    color: #4f4b44;
     cursor: pointer;
     list-style: none;
   }
   .site-faq summary::-webkit-details-marker {
     display: none;
   }
-  .site-faq[open] .site-faq-mark {
-    transform: rotate(45deg);
-    background: var(--site-accent);
+  .site-faq summary svg {
+    transition: transform 0.2s ease-in-out;
   }
-  .site-faq-mark {
-    transition:
-      transform var(--motion-standard) var(--motion-ease),
-      background-color var(--motion-standard) var(--motion-ease);
+  .site-faq[open] {
+    border-radius: 10px 10px 40px 10px;
+    background: var(--site-accent);
+    color: var(--site-ink);
+  }
+  .site-faq[open] summary {
+    border-bottom: 1px solid rgb(26 26 26 / 0.2);
+    font-size: 1.25rem;
+    font-weight: 500;
+    color: var(--site-ink);
+  }
+  .site-faq[open] summary svg {
+    transform: rotate(90deg);
+  }
+
+  .site-label {
+    display: grid;
+    align-content: start;
+    color: #5f5b53;
+  }
+
+  @media (hover: hover) {
+    .site-btn:not([aria-disabled="true"], :disabled):hover,
+    .site-navcta:hover {
+      background: var(--site-ink);
+      color: var(--site-accent);
+    }
+    .site-btn-ink:not([aria-disabled="true"], :disabled):hover {
+      background: #fff;
+      color: var(--site-ink);
+    }
+    .site-arrowbtn:hover > :first-child {
+      background: var(--site-accent);
+      color: var(--site-ink);
+    }
+    .site-info:hover .site-tile {
+      border-color: var(--site-ink);
+    }
+    .site-reach:hover .site-tile {
+      background: var(--site-ink);
+      color: var(--site-accent);
+    }
+    .site-service:hover {
+      background: #fff;
+      box-shadow: 0 10px 33px rgb(240 163 10 / 0.31);
+    }
+    .site-service:hover .site-spot > svg,
+    .site-card:hover .site-zoom {
+      animation: site-zoom 0.4s ease;
+    }
+    :is(.site-service:hover, .site-post:hover) .site-more {
+      color: var(--site-gold-small);
+    }
+    .site-card:hover {
+      border-color: rgb(240 163 10 / 0.45);
+      box-shadow: 0 8px 50px rgb(240 163 10 / 0.34);
+    }
+    .site-plan:hover {
+      transform: translateY(-10px);
+    }
+    .site-navlink:hover {
+      color: var(--site-ink);
+    }
+    .site-navlink:hover::before {
+      transform: none;
+      transform-origin: left center;
+    }
+    .site-social:hover {
+      background: var(--site-social, var(--site-accent));
+      color: #fff;
+    }
+    .site-social:hover svg {
+      animation: site-social 0.3s cubic-bezier(0.9, 0.05, 0.1, 1);
+    }
+    .site-footlink:hover {
+      color: var(--site-gold-small);
+    }
+    .site-footlink:hover > :first-child {
+      margin-inline: 0.375rem;
+      background: var(--site-ink);
+      color: var(--site-accent);
+    }
+    .site-post:hover img {
+      transform: scale(1.15);
+    }
+    .site-faq:not([open]):hover {
+      background: rgb(240 163 10 / 0.45);
+    }
   }
   @media (prefers-reduced-motion: reduce) {
-    .site-float,
-    .site-arrive,
-    .site-reveal {
-      animation: none;
+    .site *,
+    .site *::before {
+      animation: none !important;
+      transition: none !important;
     }
-    .site-btn,
-    .site-card,
-    .site-arrowbtn svg {
-      transition: none;
-    }
+  }
+}
+
+/* Outside every layer: these dress the kit's own fields and buttons too. */
+/* Fields on the site and the sign-in pages: flat grey, no edge until used. */
+.site
+  :is(input:not([type="radio"], [type="checkbox"]), select, textarea):not(
+    [data-input-otp]
+  ) {
+  width: 100%;
+  min-height: 3.25rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background-color: var(--site-field);
+  padding: 0.75rem 0.9375rem;
+  font-size: 1rem;
+  color: var(--site-ink);
+  outline: none;
+  transition: border-color 0.2s ease-in-out;
+}
+.site :is(input, select, textarea):focus-visible {
+  border-color: var(--site-accent);
+  box-shadow: 0 0 0 1px var(--site-accent);
+}
+.site :is(input, textarea)::placeholder {
+  color: #77736a;
+}
+.site [aria-invalid="true"] {
+  border-color: var(--destructive);
+}
+.site [data-slot="field-label"] {
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: #4f4b44;
+}
+.site form button[type="submit"]:not(.site-btn) {
+  justify-self: start;
+  padding-inline: 1.875rem;
+  min-height: 2.8125rem;
+  border-radius: 6px 6px 20px 6px;
+  font-size: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/*
+ * A list's card, after a tablet till's: its buttons on the left and its
+ * filters on the right of one row, what the page is for under them, then
+ * the rows. A phone keeps them one under another. Outside the layers, so it
+ * rules over the grid the section is written as.
+ */
+.list-filters [data-slot="field-label"] {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.list-filters [data-slot="field"] {
+  gap: 0;
+}
+@media (min-width: 640px) {
+  .app-page > section:has(> .list-filters) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 1rem;
+  }
+  .app-page > section:has(> .list-filters) > * {
+    order: 4;
+    flex: 0 0 auto;
+    width: 100%;
+  }
+  .app-page > section:has(> .list-filters) > :is(:has(> h1), :has(> div > h1)) {
+    display: contents;
+  }
+  .app-page > section:has(> .list-filters) > :has(h1) > * {
+    order: 1;
+    max-width: 100%;
+  }
+  .app-page > section:has(> .list-filters) > :has(h1) > p {
+    order: 3;
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  /* With no buttons to its left, the row is the words' own. */
+  .app-page
+    > section:has(> .list-filters)
+    > :has(h1):not(:has(button, a, h1:not(.sr-only)))
+    > p {
+    order: 1;
+    flex: 1 1 18rem;
+    max-width: 44rem;
+  }
+  .app-page > section > .list-filters {
+    display: flex;
+    order: 2;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem 1rem;
+    width: auto;
+    margin-left: auto;
+  }
+  .app-page > section > .list-filters:is([data-slot="field"]),
+  .list-filters > [data-slot="field"] {
+    width: 11rem;
+  }
+  .list-filters > [data-slot="field"]:has(input) {
+    width: 15rem;
+  }
+}
+
+/*
+ * Moving between pages of the site: the old one fades up and away, the new
+ * one rises in, and the menu holds still over both. The second rule does the
+ * same where a link leaves for the sign-in pages, a document of their own.
+ */
+@view-transition {
+  navigation: auto;
+}
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(root) {
+  animation-duration: 260ms;
+}
+.site-anchor {
+  view-transition-name: site-menu;
+}
+.site-anchor-top {
+  view-transition-name: site-top;
+}
+::view-transition-group(site-menu),
+::view-transition-group(site-top) {
+  z-index: 10;
+}
+@keyframes page-out {
+  to {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+}
+::view-transition-old(.page-out) {
+  animation: page-out 170ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+::view-transition-new(.page-in) {
+  animation: page-in 460ms cubic-bezier(0.16, 1, 0.3, 1) 110ms both;
+}
+
+[data-reveal="wait"] {
+  opacity: 0;
+  transform: translateY(28px) scale(0.985);
+}
+[data-reveal="in"] {
+  animation: reveal 640ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-wait, 0ms)
+    backwards;
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.985);
+  }
+}
+
+/* A question opens and shuts by growing, where the browser can. */
+.site-faq::details-content {
+  block-size: 0;
+  overflow: clip;
+  transition:
+    block-size 320ms cubic-bezier(0.2, 0, 0, 1),
+    content-visibility 320ms allow-discrete;
+}
+.site-faq[open]::details-content {
+  block-size: auto;
+}
+.site {
+  interpolate-size: allow-keywords;
+}
+
+/* The site's own dropdown sits in the same flat grey field as the rest. */
+.site [data-slot="select-trigger"] {
+  min-height: 3.25rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background-color: var(--site-field);
+  padding: 0.75rem 0.9375rem;
+  font-size: 1rem;
+  color: var(--site-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }

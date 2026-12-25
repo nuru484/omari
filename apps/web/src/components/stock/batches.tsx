@@ -11,6 +11,8 @@ import {
   Quantity,
 } from "@omari/core";
 import Link from "next/link";
+import { dayWord } from "@/lib/day";
+import { DateField } from "@/components/ui/date-field";
 import { useParams, useSearchParams } from "next/navigation";
 import { type SubmitEvent, useId, useState } from "react";
 
@@ -20,7 +22,7 @@ import {
   Pager,
   when,
 } from "@/components/business/shared";
-import { NativeSelect } from "@/components/catalogue/shared";
+import { SelectField } from "@/components/ui/select-field";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import {
@@ -57,7 +59,6 @@ import {
 import {
   amount,
   BranchSelect,
-  dayWord,
   itemName,
   todayInGhana,
   useBranch,
@@ -258,12 +259,12 @@ function CorrectDate({
             <FieldLabel htmlFor={`${id}-date`}>
               Last day it may be sold
             </FieldLabel>
-            <Input
+            <DateField
+              clearable
               id={`${id}-date`}
-              type="date"
               value={date}
-              onChange={(event) => {
-                setDate(event.target.value);
+              onChange={(next) => {
+                setDate(next);
               }}
             />
             <FieldDescription>
@@ -361,27 +362,22 @@ export function Expiry({ me }: { me: MembershipView }) {
   return (
     <section className="grid gap-4">
       <div className="grid gap-1">
-        <p className="type-help">
-          <ButtonLink variant="link" size="sm" href={base}>
-            Stock
-          </ButtonLink>
-        </p>
-        <h1 className="type-page-title">Expiry</h1>
+        <h1 className="sr-only">Expiry</h1>
         <p className="type-help max-w-prose">
           Stock that is kept in batches, by its last day. Omari sells the batch
           that expires first. Stock past its date stays on your book until a
           manager writes it off.
         </p>
       </div>
-      <div className="grid gap-3 sm:max-w-2xl sm:grid-cols-2">
+      <div className="list-filters grid gap-3">
         <BranchSelect open={open} value={branchId} onChange={setPicked} />
         <Field className="min-w-0">
           <FieldLabel htmlFor={`${id}-show`}>Show</FieldLabel>
-          <NativeSelect
+          <SelectField
             id={`${id}-show`}
             value={show}
-            onChange={(event) => {
-              setShow(event.target.value);
+            onChange={(next) => {
+              setShow(next);
             }}
           >
             <option value="expired">Past its date</option>
@@ -389,7 +385,7 @@ export function Expiry({ me }: { me: MembershipView }) {
             <option value="60">Expiring within 60 days</option>
             <option value="90">Expiring within 90 days</option>
             <option value="all">Every batch</option>
-          </NativeSelect>
+          </SelectField>
         </Field>
       </div>
       <ListState

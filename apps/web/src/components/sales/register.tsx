@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  can,
   flagWord,
   type MembershipView,
   methodWord,
@@ -11,17 +10,18 @@ import {
   type TenderMethod,
 } from "@omari/core";
 import Link from "next/link";
+import { PeriodChip } from "@/components/ui/period-chip";
+import { shiftPeriod } from "@/lib/day";
 import { useSearchParams } from "next/navigation";
 import { useId, useState } from "react";
 
 import { ListState, Pager, when } from "@/components/business/shared";
-import { money, NativeSelect } from "@/components/catalogue/shared";
+import { money } from "@/components/catalogue/shared";
+import { SelectField } from "@/components/ui/select-field";
 import { BranchSelect, useBranch } from "@/components/stock/shared";
 import { Badge } from "@/components/ui/badge";
-import { Button, ButtonLink } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
@@ -143,238 +143,219 @@ export function SalesRegister({ me }: { me: MembershipView }) {
   const flags = (row: SaleRow) =>
     row.flags.length > 0 ? row.flags.map(flagWord).join(". ") : null;
 
+  const yesterday = shiftPeriod(
+    { from: today(), to: today() },
+    -1,
+    today(),
+  ).from;
+
   return (
-    <section className="grid gap-4">
-      <div className="grid gap-1">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="type-page-title">Sales</h1>
-          {can(me.role, "sale.approve_override") ? (
-            <ButtonLink variant="outline" href={`${base}/attention`}>
-              Needs attention
-            </ButtonLink>
-          ) : null}
-        </div>
-        <p className="type-help max-w-prose">
-          Every sale your phones have sent, newest first. A sale still on a
-          phone with no internet appears once that phone syncs.
-        </p>
-      </div>
-      <div className="grid gap-3 sm:max-w-2xl sm:grid-cols-3">
-        <Field className="min-w-0">
-          <FieldLabel htmlFor={`${id}-date`}>Day</FieldLabel>
-          <Input
-            id={`${id}-date`}
-            type="date"
-            value={date}
-            max={today()}
-            onChange={(event) => {
-              first(setDate)(event.target.value);
-            }}
-          />
-        </Field>
-        <BranchSelect
-          all
-          open={open}
-          value={picked}
-          onChange={first(setPicked)}
-        />
-        <Field className="min-w-0">
-          <FieldLabel htmlFor={`${id}-method`}>Paid by</FieldLabel>
-          <NativeSelect
-            id={`${id}-method`}
-            value={method}
-            onChange={(event) => {
-              first(setMethod)(event.target.value as "" | TenderMethod);
-            }}
-          >
-            <option value="">Any way</option>
-            {TENDER_METHODS.map((option) => (
-              <option key={option} value={option}>
-                {methodWord(option)}
-              </option>
-            ))}
-          </NativeSelect>
-        </Field>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        <label className="type-body flex min-h-11 items-center gap-2">
-          <Checkbox
-            checked={flagged}
-            onCheckedChange={(checked) => {
-              first(setFlagged)(checked);
-            }}
-          />
-          Only sales to look at
-        </label>
-        <label className="type-body flex min-h-11 items-center gap-2">
-          <Checkbox
-            checked={needsDetails}
-            onCheckedChange={(checked) => {
-              first(setNeedsDetails)(checked);
-            }}
-          />
-          Only quick sales with no products yet
-        </label>
-        {date ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              first(setDate)("");
-            }}
-          >
-            Show every day
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              first(setDate)(today());
-            }}
-          >
-            Back to today
-          </Button>
-        )}
-      </div>
-      {date ? (
-        <Summary branchId={picked} businessId={businessId} date={date} />
-      ) : null}
-      <ListState
-        error={found.error}
-        loading={found.isLoading}
-        onRetry={() => void found.refetch()}
-        empty={
-          found.data && rows.length === 0
-            ? date === today() && !method && !flagged && !needsDetails
-              ? "No sales yet today."
-              : "No sales match."
-            : undefined
-        }
+    <>
+      <PeriodChip
+        single
+        max={today()}
+        value={{ from: date, to: date }}
+        presets={[
+          { from: today(), label: "Today", to: today() },
+          { from: yesterday, label: "Yesterday", to: yesterday },
+          { from: "", label: "Every day", to: "" },
+        ]}
+        onChange={(next) => {
+          first(setDate)(next.from);
+        }}
       />
-      {rows.length > 0 ? (
-        <>
-          <ul className="grid gap-3 @[50rem]/main:hidden">
-            {rows.map((row) => (
-              <li key={row.id} className="grid gap-1 border-b pb-3">
-                <div className="flex items-baseline justify-between gap-3">
-                  <Link
-                    href={`${base}/${row.id}`}
-                    className="type-identifier min-w-0 underline underline-offset-4 [overflow-wrap:anywhere]"
-                  >
-                    {row.number}
-                  </Link>
-                  <span className="type-body flex-none font-semibold">
-                    {money(row.total)}
-                  </span>
-                </div>
-                <p className="type-help [overflow-wrap:anywhere]">
-                  {when(row.occurredAt)}, {methodsLine(row.methods)}
-                  {row.byCustomer
-                    ? ", by Shop QR"
-                    : row.seller
-                      ? `, by ${row.seller}`
-                      : ""}{" "}
-                  at {name(row.branchId)}
-                  {row.customer ? `, for ${row.customer}` : ""}
-                </p>
-                {row.status !== "COMPLETED" ||
-                row.flags.length > 0 ||
-                row.needsDetails ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    {row.needsDetails ? (
-                      <Badge variant="info">Needs details</Badge>
-                    ) : null}
-                    {row.status !== "COMPLETED" ? (
-                      <Badge variant="secondary">
-                        {STATUS_WORDS[row.status]}
-                      </Badge>
-                    ) : null}
-                    {row.flags.length > 0 ? (
-                      <Badge variant="warning">Needs a look</Badge>
-                    ) : null}
-                  </div>
-                ) : null}
-                {flags(row) ? (
-                  <p className="type-help [overflow-wrap:anywhere]">
-                    {flags(row)}
-                  </p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-          <Table className="hidden @[50rem]/main:table">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Sale</TableHead>
-                <TableHead>When</TableHead>
-                <TableHead>Sold by</TableHead>
-                <TableHead>Customer</TableHead>
-                <TableHead>Paid by</TableHead>
-                <TableHead className="text-right">Total</TableHead>
-                <TableHead>State</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+      <section className="grid gap-4">
+        <div className="grid gap-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h1 className="sr-only">Sales</h1>
+          </div>
+          <p className="type-help max-w-prose">
+            Every sale your phones have sent, newest first. A sale still on a
+            phone with no internet appears once that phone syncs.
+          </p>
+        </div>
+        <div className="list-filters grid gap-3">
+          <BranchSelect
+            all
+            open={open}
+            value={picked}
+            onChange={first(setPicked)}
+          />
+          <Field className="min-w-0">
+            <FieldLabel htmlFor={`${id}-method`}>Paid by</FieldLabel>
+            <SelectField
+              id={`${id}-method`}
+              value={method}
+              onChange={(next) => {
+                first(setMethod)(next as "" | TenderMethod);
+              }}
+            >
+              <option value="">Any way</option>
+              {TENDER_METHODS.map((option) => (
+                <option key={option} value={option}>
+                  {methodWord(option)}
+                </option>
+              ))}
+            </SelectField>
+          </Field>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <label className="type-body flex min-h-11 items-center gap-2">
+            <Checkbox
+              checked={flagged}
+              onCheckedChange={(checked) => {
+                first(setFlagged)(checked);
+              }}
+            />
+            Only sales to look at
+          </label>
+          <label className="type-body flex min-h-11 items-center gap-2">
+            <Checkbox
+              checked={needsDetails}
+              onCheckedChange={(checked) => {
+                first(setNeedsDetails)(checked);
+              }}
+            />
+            Only quick sales with no products yet
+          </label>
+        </div>
+        {date ? (
+          <Summary branchId={picked} businessId={businessId} date={date} />
+        ) : null}
+        <ListState
+          error={found.error}
+          loading={found.isLoading}
+          onRetry={() => void found.refetch()}
+          empty={
+            found.data && rows.length === 0
+              ? date === today() && !method && !flagged && !needsDetails
+                ? "No sales yet today."
+                : "No sales match."
+              : undefined
+          }
+        />
+        {rows.length > 0 ? (
+          <>
+            <ul className="grid gap-3 @[50rem]/main:hidden">
               {rows.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell className="whitespace-nowrap">
+                <li key={row.id} className="grid gap-1 border-b pb-3">
+                  <div className="flex items-baseline justify-between gap-3">
                     <Link
                       href={`${base}/${row.id}`}
-                      className="type-identifier underline underline-offset-4"
+                      className="type-identifier min-w-0 underline underline-offset-4 [overflow-wrap:anywhere]"
                     >
                       {row.number}
                     </Link>
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    {when(row.occurredAt)}
-                  </TableCell>
-                  <TableCell className="max-w-40 whitespace-normal [overflow-wrap:anywhere]">
-                    {row.byCustomer
-                      ? "Customer, by Shop QR"
-                      : (row.seller ?? "")}
-                    <span className="type-help block">
-                      {name(row.branchId)}
+                    <span className="type-body flex-none font-semibold">
+                      {money(row.total)}
                     </span>
-                  </TableCell>
-                  <TableCell className="max-w-64 whitespace-normal [overflow-wrap:anywhere]">
-                    {row.customer ?? ""}
-                  </TableCell>
-                  <TableCell className="whitespace-normal">
-                    {methodsLine(row.methods)}
-                  </TableCell>
-                  <TableCell className="text-right font-semibold whitespace-nowrap">
-                    {money(row.total)}
-                  </TableCell>
-                  <TableCell className="max-w-56 whitespace-normal">
-                    {row.flags.length > 0 ? (
-                      <>
+                  </div>
+                  <p className="type-help [overflow-wrap:anywhere]">
+                    {when(row.occurredAt)}, {methodsLine(row.methods)}
+                    {row.byCustomer
+                      ? ", by Shop QR"
+                      : row.seller
+                        ? `, by ${row.seller}`
+                        : ""}{" "}
+                    at {name(row.branchId)}
+                    {row.customer ? `, for ${row.customer}` : ""}
+                  </p>
+                  {row.status !== "COMPLETED" ||
+                  row.flags.length > 0 ||
+                  row.needsDetails ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {row.needsDetails ? (
+                        <Badge variant="info">Needs details</Badge>
+                      ) : null}
+                      {row.status !== "COMPLETED" ? (
+                        <Badge variant="secondary">
+                          {STATUS_WORDS[row.status]}
+                        </Badge>
+                      ) : null}
+                      {row.flags.length > 0 ? (
                         <Badge variant="warning">Needs a look</Badge>
-                        <span className="type-help mt-1 block [overflow-wrap:anywhere]">
-                          {flags(row)}
-                        </span>
-                      </>
-                    ) : row.needsDetails ? (
-                      <Badge variant="info">Needs details</Badge>
-                    ) : (
-                      STATUS_WORDS[row.status]
-                    )}
-                  </TableCell>
-                </TableRow>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {flags(row) ? (
+                    <p className="type-help [overflow-wrap:anywhere]">
+                      {flags(row)}
+                    </p>
+                  ) : null}
+                </li>
               ))}
-            </TableBody>
-          </Table>
-        </>
-      ) : null}
-      <Pager
-        after={after}
-        busy={found.isFetching}
-        next={found.data?.next}
-        words={{ first: "Back to the newest", more: "Older sales" }}
-        onPage={setAfter}
-      />
-    </section>
+            </ul>
+            <Table className="hidden @[50rem]/main:table">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Sale</TableHead>
+                  <TableHead>When</TableHead>
+                  <TableHead>Sold by</TableHead>
+                  <TableHead>Customer</TableHead>
+                  <TableHead>Paid by</TableHead>
+                  <TableHead className="text-right">Total</TableHead>
+                  <TableHead>State</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((row) => (
+                  <TableRow key={row.id}>
+                    <TableCell className="whitespace-nowrap">
+                      <Link
+                        href={`${base}/${row.id}`}
+                        className="type-identifier underline underline-offset-4"
+                      >
+                        {row.number}
+                      </Link>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {when(row.occurredAt)}
+                    </TableCell>
+                    <TableCell className="max-w-40 whitespace-normal [overflow-wrap:anywhere]">
+                      {row.byCustomer
+                        ? "Customer, by Shop QR"
+                        : (row.seller ?? "")}
+                      <span className="type-help block">
+                        {name(row.branchId)}
+                      </span>
+                    </TableCell>
+                    <TableCell className="max-w-64 whitespace-normal [overflow-wrap:anywhere]">
+                      {row.customer ?? ""}
+                    </TableCell>
+                    <TableCell className="whitespace-normal">
+                      {methodsLine(row.methods)}
+                    </TableCell>
+                    <TableCell className="text-right font-semibold whitespace-nowrap">
+                      {money(row.total)}
+                    </TableCell>
+                    <TableCell className="max-w-56 whitespace-normal">
+                      {row.flags.length > 0 ? (
+                        <>
+                          <Badge variant="warning">Needs a look</Badge>
+                          <span className="type-help mt-1 block [overflow-wrap:anywhere]">
+                            {flags(row)}
+                          </span>
+                        </>
+                      ) : row.needsDetails ? (
+                        <Badge variant="info">Needs details</Badge>
+                      ) : (
+                        STATUS_WORDS[row.status]
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </>
+        ) : null}
+        <Pager
+          after={after}
+          busy={found.isFetching}
+          next={found.data?.next}
+          words={{ first: "Back to the newest", more: "Older sales" }}
+          onPage={setAfter}
+        />
+      </section>
+    </>
   );
 }

@@ -261,7 +261,7 @@ export function LegalVersions() {
     <section className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="grid gap-1">
-          <h1 className="type-page-title">Legal</h1>
+          <h1 className="sr-only">Legal</h1>
           <p className="type-help max-w-prose">
             The terms a business accepts when it applies, and the privacy
             notice. The public pages show the version in force.

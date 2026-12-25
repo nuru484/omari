@@ -22,8 +22,10 @@ import {
   type StaffRow,
 } from "@omari/core";
 import Link from "next/link";
+import { PeriodChip } from "@/components/ui/period-chip";
+import { dayWord } from "@/lib/day";
 import { useParams } from "next/navigation";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Confirm, ListState, when } from "@/components/business/shared";
 import { BarList, Share, Trend } from "@/components/reports/charts";
@@ -35,8 +37,6 @@ import {
 import { movementWord } from "@/components/stock/movements";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { columns } from "@/lib/chart";
 import { cn } from "@/lib/utils";
@@ -52,9 +52,6 @@ const plain = (wire: string) =>
 export const count = (n: number) => n.toLocaleString("en-GH");
 export const amountOf = (wire: string, unit: string) =>
   `${Quantity.format(Quantity.fromWire(wire))} ${unit}`;
-const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
-export const dayWord = (day: string) =>
-  `${String(Number(day.slice(8, 10)))} ${MONTHS[Number(day.slice(5, 7)) - 1] ?? ""} ${day.slice(0, 4)}`;
 const staffName = (row: StaffRow) =>
   row.name ?? "Customers, at the shop's code";
 
@@ -1051,7 +1048,6 @@ export const toCsv = (rows: string[][]) =>
  * sheet or to print, which is said first so it is on record.
  */
 export function ReportPage({ me }: { me: MembershipView }) {
-  const id = useId();
   const { name: asked } = useParams<{ name: string }>();
   const name = REPORTS.find((one) => one === asked);
   const today = todayInGhana();
@@ -1078,7 +1074,7 @@ export function ReportPage({ me }: { me: MembershipView }) {
   if (!name || !allowed)
     return (
       <section className="grid gap-4">
-        <h1 className="type-page-title">Reports</h1>
+        <h1 className="sr-only">Reports</h1>
         <Alert variant="destructive">
           <AlertTitle>That report is not one you can open</AlertTitle>
           <AlertDescription>
@@ -1144,61 +1140,28 @@ export function ReportPage({ me }: { me: MembershipView }) {
       </div>
 
       <div className="grid gap-3 print:hidden">
-        {single ? null : (
-          <div
-            className="flex flex-wrap gap-2"
-            role="group"
-            aria-label="Period"
-          >
-            {presets(today).map((preset) => (
-              <Button
-                key={preset.label}
-                size="sm"
-                variant={
-                  from === preset.from && to === preset.to
-                    ? "default"
-                    : "outline"
-                }
-                aria-pressed={from === preset.from && to === preset.to}
-                onClick={() => {
-                  setFrom(preset.from);
-                  setTo(preset.to);
-                }}
-              >
-                {preset.label}
-              </Button>
-            ))}
-          </div>
-        )}
-        <div className="grid gap-3 @md:grid-cols-2 @3xl:grid-cols-4">
-          <Field className="min-w-0">
-            <FieldLabel htmlFor={`${id}-from`}>
-              {single ? "Day" : "From"}
-            </FieldLabel>
-            <Input
-              id={`${id}-from`}
-              type="date"
-              value={from}
-              max={today}
-              onChange={(event) => {
-                setFrom(event.target.value);
-              }}
-            />
-          </Field>
-          {single ? null : (
-            <Field className="min-w-0">
-              <FieldLabel htmlFor={`${id}-to`}>To</FieldLabel>
-              <Input
-                id={`${id}-to`}
-                type="date"
-                value={to}
-                max={today}
-                onChange={(event) => {
-                  setTo(event.target.value);
-                }}
-              />
-            </Field>
-          )}
+        <div className="list-filters flex flex-wrap items-end gap-3">
+          <PeriodChip
+            max={today}
+            single={single}
+            value={single ? { from, to: from } : { from, to }}
+            presets={
+              single
+                ? [
+                    { from: today, label: "Today", to: today },
+                    {
+                      from: daysBefore(today, 1),
+                      label: "Yesterday",
+                      to: daysBefore(today, 1),
+                    },
+                  ]
+                : presets(today)
+            }
+            onChange={(next) => {
+              setFrom(next.from);
+              if (!single) setTo(next.to);
+            }}
+          />
           {open.length > 1 && me.role !== "CASHIER" && name !== "credit" ? (
             <BranchSelect all open={open} value={picked} onChange={setPicked} />
           ) : null}

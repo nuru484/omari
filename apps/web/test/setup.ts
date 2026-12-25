@@ -24,3 +24,15 @@ if (typeof window !== "undefined") {
 }
 
 afterEach(cleanup);
+
+// Nor is anything ever scrolled into view.
+globalThis.IntersectionObserver = class {
+  root = null;
+  rootMargin = "";
+  scrollMargin = "";
+  thresholds = [];
+  disconnect = noop;
+  observe = noop;
+  takeRecords = () => [];
+  unobserve = noop;
+};

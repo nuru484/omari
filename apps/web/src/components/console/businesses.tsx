@@ -72,11 +72,8 @@ export function BusinessList() {
 
   return (
     <section className="grid gap-4">
-      <h1 className="type-page-title">Businesses</h1>
-      <form
-        onSubmit={search}
-        className="flex flex-col gap-3 sm:flex-row sm:items-end"
-      >
+      <h1 className="sr-only">Businesses</h1>
+      <form onSubmit={search} className="list-filters grid gap-3">
         <Field className="sm:max-w-sm">
           <FieldLabel htmlFor={`${id}-search`}>
             Name or merchant code

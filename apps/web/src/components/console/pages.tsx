@@ -1,5 +1,6 @@
 "use client";
 
+import { Authenticator } from "./authenticator";
 import { AuditBrowser, PlatformSettings } from "./platform";
 import { BusinessList, BusinessRecordPage } from "./businesses";
 import { ExceptionCase, ExceptionQueue } from "./exceptions";
@@ -68,7 +69,17 @@ export const BusinessPage = () => (
   <ConsoleGate>{() => <BusinessRecordPage />}</ConsoleGate>
 );
 export const SettingsPage = () => (
-  <ConsoleGate>{() => <PlatformSettings />}</ConsoleGate>
+  <ConsoleGate>
+    {({ operator }) => (
+      <div className="grid gap-6">
+        <h1 className="sr-only">Settings</h1>
+        <Authenticator on={operator.twoFactor} />
+        {operator.permissions.includes("settings.manage") ? (
+          <PlatformSettings />
+        ) : null}
+      </div>
+    )}
+  </ConsoleGate>
 );
 export const LegalVersionsPage = () => (
   <ConsoleGate>{() => <LegalVersions />}</ConsoleGate>

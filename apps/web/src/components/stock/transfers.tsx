@@ -13,6 +13,7 @@ import {
   transferWord,
 } from "@omari/core";
 import Link from "next/link";
+import { dayWord } from "@/lib/day";
 import { useParams } from "next/navigation";
 import { type SubmitEvent, useId, useState } from "react";
 
@@ -22,9 +23,9 @@ import {
   Pager,
   when,
 } from "@/components/business/shared";
-import { NativeSelect } from "@/components/catalogue/shared";
+import { SelectField } from "@/components/ui/select-field";
 import { Badge } from "@/components/ui/badge";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogClose,
@@ -53,7 +54,7 @@ import {
   useTransfersQuery,
 } from "@/redux/stock-api";
 
-import { amount, BranchSelect, dayWord, itemName } from "./shared";
+import { amount, BranchSelect, itemName } from "./shared";
 
 const standing = (status: TransferRow["status"]) =>
   status === "SENT" ? (
@@ -95,12 +96,7 @@ export function Transfers({ me }: { me: MembershipView }) {
   return (
     <section className="grid gap-4">
       <div className="grid gap-1">
-        <p className="type-help">
-          <ButtonLink variant="link" size="sm" href={base}>
-            Stock
-          </ButtonLink>
-        </p>
-        <h1 className="type-page-title">Transfers</h1>
+        <h1 className="sr-only">Transfers</h1>
         <p className="type-help max-w-prose">
           Stock sent from one branch to another. While it is on its way it is in
           neither branch&apos;s count; it joins the branch it was sent to when
@@ -108,7 +104,7 @@ export function Transfers({ me }: { me: MembershipView }) {
           phone at the branch it leaves.
         </p>
       </div>
-      <div className="grid gap-3 sm:max-w-2xl sm:grid-cols-2">
+      <div className="list-filters grid gap-3">
         <BranchSelect
           all
           open={open}
@@ -117,18 +113,18 @@ export function Transfers({ me }: { me: MembershipView }) {
         />
         <Field className="min-w-0">
           <FieldLabel htmlFor={`${id}-status`}>Show</FieldLabel>
-          <NativeSelect
+          <SelectField
             id={`${id}-status`}
             value={status}
-            onChange={(event) => {
-              pick(setStatus)(event.target.value);
+            onChange={(next) => {
+              pick(setStatus)(next);
             }}
           >
             <option value="">Every transfer</option>
             <option value="SENT">On its way</option>
             <option value="RECEIVED">Received</option>
             <option value="CANCELLED">Called back</option>
-          </NativeSelect>
+          </SelectField>
         </Field>
       </div>
       <ListState
@@ -359,12 +355,12 @@ function Arrival({
                     <FieldLabel htmlFor={`${id}-${line.id}-reason`}>
                       Why it differs
                     </FieldLabel>
-                    <NativeSelect
+                    <SelectField
                       id={`${id}-${line.id}-reason`}
                       value={reasons[line.id] ?? "CORRECTION"}
-                      onChange={(event) => {
+                      onChange={(next) => {
                         const reason = ADJUSTMENT_REASONS.find(
-                          (one) => one === event.target.value,
+                          (one) => one === next,
                         );
                         if (reason)
                           setReasons((now) => ({ ...now, [line.id]: reason }));
@@ -375,7 +371,7 @@ function Arrival({
                           {reasonWord(reason)}
                         </option>
                       ))}
-                    </NativeSelect>
+                    </SelectField>
                   </Field>
                 ) : null}
               </div>

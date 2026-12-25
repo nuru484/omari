@@ -6,12 +6,15 @@ import { describe, expect, it, vi } from "vitest";
 import { composed } from "./contact-composer";
 import { questions } from "./faq";
 import { Home } from "./home";
-import { HeroScene } from "./mocks";
-import { PricingPage } from "./pages";
+import { AboutPage, PricingPage } from "./pages";
 import { cheapest } from "./plans";
 import { SiteNav } from "./site-nav";
 import { SiteShell } from "./site-shell";
 
+// The test runner imports a picture as its address, with no size to it.
+vi.mock("next/image", () => ({
+  default: ({ alt }: { alt: string }) => <span role="img" aria-label={alt} />,
+}));
 vi.mock("next/navigation", () => ({ usePathname: () => "/pricing" }));
 
 const OFFERS: SiteOffers = {
@@ -59,9 +62,9 @@ describe("the pricing page", () => {
     expect(screen.getByText("Where you start")).toBeTruthy();
     expect(screen.getByText("Free")).toBeTruthy();
     expect(screen.getByText("12 members of staff besides you")).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-      "Free for 14 days. Then from GHS 49.50 a month.",
-    );
+    expect(
+      screen.getByRole("heading", { name: "Free For 14 Days, Then Choose" }),
+    ).toBeTruthy();
     // A business no listed plan fits is asked to talk, and is shown no price.
     expect(
       screen
@@ -75,7 +78,6 @@ describe("the pricing page", () => {
     render(<PricingPage offers={null} />);
 
     expect(screen.getByText("Prices are on their way")).toBeTruthy();
-    // The phone drawn at the foot of the page shows a sale, not a price.
     expect(document.body.textContent).not.toMatch(/a month/);
     expect(document.body.textContent).not.toMatch(/\d+ days/);
   });
@@ -97,10 +99,24 @@ describe("the home page", () => {
     expect(document.body.textContent).not.toMatch(/(for|within) \d+ days/i);
   });
 
-  it("describes its pictures in words and hides the drawing from screen readers", () => {
-    const { container } = render(<HeroScene />);
-    expect(container.querySelector("p.sr-only")?.textContent).toBeTruthy();
-    expect(container.querySelector("[aria-hidden]")).toBeTruthy();
+  it("says what every picture of a person shows", () => {
+    render(<Home offers={OFFERS} />);
+    const pictures = screen.getAllByRole("img");
+    expect(pictures.length).toBeGreaterThan(4);
+    expect(pictures.every((img) => img.getAttribute("aria-label"))).toBe(true);
+  });
+});
+
+describe("the about page", () => {
+  it("gives the mission and the vision, and no trial length it was not told", () => {
+    const { unmount } = render(<AboutPage offers={OFFERS} />);
+    expect(screen.getByRole("heading", { name: "Our mission" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Our vision" })).toBeTruthy();
+    expect(screen.getByText("Days free to try")).toBeTruthy();
+    unmount();
+
+    render(<AboutPage offers={null} />);
+    expect(screen.queryByText("Days free to try")).toBeNull();
   });
 });
 
@@ -156,5 +172,8 @@ describe("a message started on the contact page", () => {
       "From Adwoa, Adwoa's Provisions.\n\nHow do I start?",
     );
     expect(composed("", "", "Hello")).toBe("Hello");
+    expect(composed("Adwoa", "", "Hi", "024 123 4567", "Plans")).toBe(
+      "From Adwoa, 024 123 4567.\n\nAbout: Plans.\n\nHi",
+    );
   });
 });

@@ -54,6 +54,18 @@ Give the developer the same list alongside the designs, so both refer to identic
 
 # 2. Application shells
 
+## 2.0 The shared pattern (25 December 2026)
+
+This section wins over older wording about shells below. The phone app, the owner's web and the console share one pattern:
+
+- A bar on top holds the logo and the name of the page: light gold on the web, black in the phone app. The page does not repeat it as a visible heading; the heading stays for screen readers.
+- On the web, a grouped menu with coloured icons sits on the left. It folds to icons, and is a drawer on a phone. White on both sides; the console says "Operator console" beside the page's name.
+- No browser-drawn dropdown or date picker: `SelectField`, `DateField` and `PeriodChip` in `components/ui`. The days a page is about are a chip above its card, with an arrow each side. In a card, the main button is on the left and the filters on the right of one row (`.list-filters`); what the menu already links to is not repeated there.
+- Light unless the person switches it; the computer's own setting is not followed.
+- In the phone app, tabs along the bottom: Home, Sales, Sell (raised, gold), Stock, More. Tabs follow the role of whoever holds the phone.
+- Flat white cards on a pale grey page, corners of 3 to 4 px, one soft shadow. Fields are underlined. Buttons are upper case: gold when they are the main action, plain gold words otherwise.
+- The counter is a grid of coloured product tiles with category tabs, and Basket and Charge at the bottom.
+
 ## 2.1 Merchant app
 
 **Structure:** a bottom tab bar, stacked screens within each tab, and bottom sheets for actions and short forms. No hamburger menu.
@@ -96,7 +108,7 @@ Text script in 4.5. Every screen fits one message. Numbered choices. Plain words
 
 ## 2.6 Authentication and onboarding
 
-App onboarding is a stepper with one task per screen, a progress indicator, and "Save and finish later" on all of it. Web and console sign-in use one centred column. The console also requires a TOTP step.
+App onboarding is a stepper with one task per screen, a progress indicator, and "Save and finish later" on all of it. Web and console sign-in use one centred column. The console adds a TOTP step for an operator who has turned one on.
 
 ## 2.7 Bank portal (phase 10)
 
@@ -104,7 +116,7 @@ Uses the console's density with its own header and the bank's name. Reports read
 
 ## 2.8 Public and legal pages
 
-A minimal landing page plus Terms and Privacy. Claims only what the product does. No invented customers or figures.
+Home, About, Features, Pricing, FAQ, Contact, Terms and Privacy, and the sign-in and sign-up pages, in one frame. The layout, type, shapes and hover states follow the owner's reference (xtratheme.com/elementor/pet-shop), measured on 25 December 2026; the colours, words, pictures and logo are Omari's own. Claims only what the product does. No invented customers or figures: where the reference has testimonials and statistics, the site gives product facts.
 
 ---
 
@@ -118,22 +130,24 @@ A starting direction, chosen for sunlight, low-end screens and trust.
 
 | Token | Value | Use |
 |---|---|---|
-| `primary` | `#27348B` deep indigo | Primary actions, active tab, links. Reads serious, and avoids MTN yellow, Telecel red, and the green reserved for Paid |
-| `primary-soft` | `#E8EAF7` | Selected rows, quiet emphasis |
-| `text` | `#0F1729` | Body |
-| `muted` | `#55606E` | Secondary text. Must still pass 4.5:1 on `surface` |
-| `line` | `#DCE1E7` | Borders and dividers |
-| `bg` | `#F4F6F8` | Screen background |
+| `primary` | `#F0A30A` brand gold | Primary actions and the active tab, with `text` black on it (8:1). The two change places under a pointer; a thumb gets a deeper gold |
+| `link` | `#875400` | Words in gold: the primary is too light to read as text |
+| `leaf` | `#FBE3AC` | Pale gold: blocks of the public site; the tile behind an icon |
+| `primary-soft` | `#FEF2D3` | Selected rows, quiet emphasis |
+| `text` | `#1A1A1A` | Body |
+| `muted` | `#5C5850` | Secondary text. Must still pass 4.5:1 on `surface` |
+| `line` | `#E7E1D2` | Borders and dividers |
+| `bg` | `#FAF7EF` | Screen background |
 | `surface` | `#FFFFFF` | Cards, sheets, fields |
 | `paid` / `paid-soft` | `#067647` / `#DCFAE6` | Paid, Confirmed, Paid out |
-| `waiting` / `waiting-soft` | `#B54708` / `#FEF0C7` | Waiting, Checking, low stock, expiring |
+| `waiting` / `waiting-soft` | `#B54708` / `#FFEAD9` | Waiting, Checking, low stock, expiring |
 | `danger` / `danger-soft` | `#B42318` / `#FEE4E2` | Failed, expired, negative stock, destructive actions |
 
-**Constraints that stay if the palette is refined:** no primary that reads as green, red or yellow. Contrast to WCAG AA on all text, and higher on money. Status is never shown by colour alone: always a word, usually with an icon. No gradients. No shadows: depth comes from borders and background contrast. No illustrations in working screens. Avoid beige, brass, or purple gradient clichés.
+**Constraints that stay if the palette is refined:** the brand is gold and black (the client's logo, 25 December 2026), so waiting is orange, never gold, and green and red stay with money. Contrast to WCAG AA on all text, and higher on money. The palette lives in `globals.css` and `ui/theme.ts`. Status is never shown by colour alone: always a word, usually with an icon. No gradients. No shadows: depth comes from borders and background contrast. No illustrations in working screens. Avoid beige, brass, or purple gradient clichés.
 
 **Theme:** the app and payment page are light only. Web and console follow Docavra's kit, with light and dark.
 
-**Type.** Figtree for everything that is read, Bricolage Grotesque for what is announced (names, titles and the large amounts), and Atkinson Hyperlegible Mono for sale numbers, codes and references, where a zero must not pass for an O. Changed 12 November 2026 at the owner's request: the first choice, Atkinson Hyperlegible Next throughout, read as plain. Money uses tabular figures, which Figtree and Bricolage Grotesque both carry.
+**Type.** Poppins for everything that is read, Balsamiq Sans for what is announced (names, titles and the large amounts), and Atkinson Hyperlegible Mono for sale numbers, codes and references, where a zero must not pass for an O. Changed 25 December 2026 to the owner's reference; Figtree and Bricolage Grotesque before it.
 
 | Role | App | Web |
 |---|---|---|
@@ -143,7 +157,9 @@ A starting direction, chosen for sunlight, low-end screens and trust.
 | Body | 16 | 14 |
 | Small | 14 | 13 |
 
-**Shape:** one soft system: radius 10 on controls, 14 on cards and panels, 16 on the top of sheets (6 and 12 until 12 November 2026). Full pills only for status badges. **Icons:** one outline set, Lucide, at 20 and 24, with labels wherever meaning matters.
+**Logo:** drawn from `packages/core/src/brand.ts` on the web, the phone and the payment page. The whole name where there is room (site header and footer, sidebar, sign-in, welcome, QR sticker, payment page); the O alone where there is not or where the name is beside it (collapsed sidebar, loading and PIN screens, section headings, app icon, favicon). Its gold never changes; its black turns white on a dark ground.
+
+**Shape:** radius 6 on controls and 10 on cards, with the bottom right corner let out (14 to 18 on controls, 28 on cards). Full pills only for status badges. **Icons:** one outline set, Lucide, at 20 and 24, with labels wherever meaning matters.
 
 ## 3.2 Spacing and layout
 
@@ -303,7 +319,7 @@ Tags: **(App)** merchant app, **(Web)** owner web, **(Console)**, **(Pay)** paym
 
 **Web, owner (6)**
 
-38. **Sign in** (Web). Phone, password, code on a new browser.
+38. **Sign in** (Web). Phone and password, and a code on a new browser for someone who has asked for that in Security.
 39. **Choose business** (Web).
 40. **Staff** (Web). Register and record.
 41. **Branches** (Web). Register and record.
@@ -312,7 +328,7 @@ Tags: **(App)** merchant app, **(Web)** owner web, **(Console)**, **(Pay)** paym
 
 **Console (15)**
 
-44. **Sign in and TOTP** (Console). Including first-time enrolment and recovery codes.
+44. **Sign in and TOTP** (Console). The code only for an operator with an authenticator. Adding one, its recovery codes and removing it are in Settings, open to every operator.
 45. **Verification queue** (Console). Oldest first, with age, category and registered or informal.
 46. **Verification case** (Console). Details beside documents, checklist, name comparison, history of submissions. Document views are audited.
 47. **Request more information** (Console). Dialog per item, with the message the merchant will see.

@@ -13,6 +13,7 @@ import {
   termsWord,
 } from "@omari/core";
 import Link from "next/link";
+import { DateField } from "@/components/ui/date-field";
 import { type SubmitEvent, useId, useState } from "react";
 
 import { ChangeError, ListState, when } from "@/components/business/shared";
@@ -392,12 +393,11 @@ function Terms({
             <FieldLabel htmlFor={`${id}-due`}>
               What they owe is due on
             </FieldLabel>
-            <Input
+            <DateField
               id={`${id}-due`}
-              type="date"
               value={dueOn}
-              onChange={(event) => {
-                setDueOn(event.target.value);
+              onChange={(next) => {
+                setDueOn(next);
               }}
             />
           </Field>
@@ -839,7 +839,7 @@ export function CreditBookPage({ me }: { me: MembershipView }) {
             Customers
           </ButtonLink>
         </p>
-        <h1 className="type-page-title">Credit book</h1>
+        <h1 className="sr-only">Credit book</h1>
         <p className="type-help max-w-prose">
           What your customers owe, the largest first, and how long each has been
           owing. A payment settles the oldest credit first.

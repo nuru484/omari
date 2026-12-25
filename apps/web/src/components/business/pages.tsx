@@ -47,6 +47,7 @@ import { AuditTrail } from "./audit-trail";
 import { BranchRegister } from "./branch-register";
 import { BusinessShell, tabsFor } from "./business-shell";
 import { ShopQr } from "./shop-qr";
+import { SignInSecurity } from "./security";
 import { WalletSettings } from "./wallet";
 import { DeviceRegister } from "./device-register";
 import { Help } from "./help";
@@ -175,6 +176,14 @@ export function PaymentIssuePage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <PaymentIssueRecord me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function SecurityPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {() => <SignInSecurity />}
     </BusinessShell>
   );
 }

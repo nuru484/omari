@@ -12,6 +12,7 @@ import {
   stocktakeWorth,
 } from "@omari/core";
 import Link from "next/link";
+import { dayWord } from "@/lib/day";
 import { useParams } from "next/navigation";
 import { useId, useState } from "react";
 
@@ -21,10 +22,10 @@ import {
   Pager,
   when,
 } from "@/components/business/shared";
-import { NativeSelect } from "@/components/catalogue/shared";
+import { SelectField } from "@/components/ui/select-field";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogClose,
@@ -53,7 +54,7 @@ import {
   useSubmitStocktakeMutation,
 } from "@/redux/stock-api";
 
-import { amount, BranchSelect, dayWord, itemName } from "./shared";
+import { amount, BranchSelect, itemName } from "./shared";
 
 const standing = (status: StocktakeRow["status"]) =>
   status === "POSTED" ? (
@@ -97,12 +98,7 @@ export function Stocktakes({ me }: { me: MembershipView }) {
   return (
     <section className="grid gap-4">
       <div className="grid gap-1">
-        <p className="type-help">
-          <ButtonLink variant="link" size="sm" href={base}>
-            Stock
-          </ButtonLink>
-        </p>
-        <h1 className="type-page-title">Stocktakes</h1>
+        <h1 className="sr-only">Stocktakes</h1>
         <p className="type-help max-w-prose">
           A count of what a branch really holds, set against what the book says.
           Start one and count in the Omari app on a phone at the branch; selling
@@ -110,7 +106,7 @@ export function Stocktakes({ me }: { me: MembershipView }) {
           differences into stock.
         </p>
       </div>
-      <div className="grid gap-3 sm:max-w-2xl sm:grid-cols-2">
+      <div className="list-filters grid gap-3">
         <BranchSelect
           all
           open={open}
@@ -119,11 +115,11 @@ export function Stocktakes({ me }: { me: MembershipView }) {
         />
         <Field className="min-w-0">
           <FieldLabel htmlFor={`${id}-status`}>Show</FieldLabel>
-          <NativeSelect
+          <SelectField
             id={`${id}-status`}
             value={status}
-            onChange={(event) => {
-              pick(setStatus)(event.target.value);
+            onChange={(next) => {
+              pick(setStatus)(next);
             }}
           >
             <option value="">Every stocktake</option>
@@ -131,7 +127,7 @@ export function Stocktakes({ me }: { me: MembershipView }) {
             <option value="IN_REVIEW">Waiting for review</option>
             <option value="POSTED">Posted</option>
             <option value="CANCELLED">Cancelled</option>
-          </NativeSelect>
+          </SelectField>
         </Field>
       </div>
       <ListState

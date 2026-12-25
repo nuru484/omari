@@ -17,7 +17,7 @@ export function Help() {
   return (
     <div className="grid gap-8">
       <div className="grid gap-1">
-        <h1 className="type-page-title">Help</h1>
+        <h1 className="sr-only">Help</h1>
         <p className="type-help max-w-prose">
           How to do the main things in the Omari app on a phone, in short steps.
         </p>

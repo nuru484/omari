@@ -1,9 +1,10 @@
 "use client";
 
 import type { BusinessStatus } from "@omari/core";
+import { PeriodChip } from "@/components/ui/period-chip";
 import { Banknote, Receipt, Smartphone, Store } from "lucide-react";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import { ListState } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
@@ -17,9 +18,6 @@ import {
 import { presets } from "@/components/reports/reports";
 import { todayInGhana } from "@/components/stock/shared";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { columns } from "@/lib/chart";
 import { cn } from "@/lib/utils";
@@ -58,7 +56,6 @@ const ORDER: BusinessStatus[] = [
  * business's own reports show, so the two cannot differ.
  */
 export function PlatformReports() {
-  const id = useId();
   const today = todayInGhana();
   const [from, setFrom] = useState(`${today.slice(0, 8)}01`);
   const [to, setTo] = useState(today);
@@ -75,7 +72,7 @@ export function PlatformReports() {
   return (
     <section className="grid gap-6">
       <div className="grid gap-1">
-        <h1 className="type-page-title">Reports</h1>
+        <h1 className="sr-only">Reports</h1>
         <p className="type-help max-w-prose">
           Every business on Omari together, for the days you choose. What Omari
           itself earned is under{" "}
@@ -89,52 +86,15 @@ export function PlatformReports() {
         </p>
       </div>
 
-      <div className="grid gap-3">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Period">
-          {presets(today).map((preset) => (
-            <Button
-              key={preset.label}
-              size="sm"
-              variant={
-                from === preset.from && to === preset.to ? "default" : "outline"
-              }
-              aria-pressed={from === preset.from && to === preset.to}
-              onClick={() => {
-                setFrom(preset.from);
-                setTo(preset.to);
-              }}
-            >
-              {preset.label}
-            </Button>
-          ))}
-        </div>
-        <div className="grid gap-3 @md/main:grid-cols-2 @3xl/main:max-w-xl">
-          <Field className="min-w-0">
-            <FieldLabel htmlFor={`${id}-from`}>From</FieldLabel>
-            <Input
-              id={`${id}-from`}
-              type="date"
-              value={from}
-              max={today}
-              onChange={(event) => {
-                setFrom(event.target.value);
-              }}
-            />
-          </Field>
-          <Field className="min-w-0">
-            <FieldLabel htmlFor={`${id}-to`}>To</FieldLabel>
-            <Input
-              id={`${id}-to`}
-              type="date"
-              value={to}
-              max={today}
-              onChange={(event) => {
-                setTo(event.target.value);
-              }}
-            />
-          </Field>
-        </div>
-      </div>
+      <PeriodChip
+        max={today}
+        value={{ from, to }}
+        presets={presets(today)}
+        onChange={(next) => {
+          setFrom(next.from);
+          setTo(next.to);
+        }}
+      />
 
       {ordered ? (
         <ListState
@@ -166,7 +126,7 @@ export function PlatformReports() {
             found.isFetching && "opacity-60",
           )}
         >
-          <div className="grid gap-3 @md/main:grid-cols-2 @5xl/main:grid-cols-4">
+          <div className="figure-row @md/main:grid-cols-2 @5xl/main:grid-cols-4">
             <Tile icon={Receipt} label="Sold" value={money(r.totals.total)}>
               <span className="type-help">
                 {plural(r.totals.sales, "sale", "sales")};{" "}

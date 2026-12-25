@@ -10,10 +10,12 @@ import {
   type TaxSettingsView,
   zTin,
 } from "@omari/core";
+import { dayWord } from "@/lib/day";
+import { DateField } from "@/components/ui/date-field";
 import { type SubmitEvent, useId, useState } from "react";
 
 import { ChangeError, Confirm, ListState } from "@/components/business/shared";
-import { NativeSelect } from "@/components/catalogue/shared";
+import { SelectField } from "@/components/ui/select-field";
 import { todayInGhana } from "@/components/stock/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -45,11 +47,6 @@ import {
   useSetProductTaxMutation,
   useTaxSettingsQuery,
 } from "@/redux/tax-api";
-
-const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
-/** "1 Jan 2026", from a day as YYYY-MM-DD. */
-const dayWord = (day: string) =>
-  `${String(Number(day.slice(8, 10)))} ${MONTHS[Number(day.slice(5, 7)) - 1] ?? ""} ${day.slice(0, 4)}`;
 
 const STATE_WORDS = {
   ENDED: "Ended",
@@ -152,17 +149,17 @@ function SettingsForm({
       </div>
       <Field>
         <FieldLabel htmlFor={`${id}-how`}>How your prices are set</FieldLabel>
-        <NativeSelect
+        <SelectField
           id={`${id}-how`}
           value={inclusive ? "in" : "out"}
-          onChange={(event) => {
-            setInclusive(event.target.value === "in");
+          onChange={(next) => {
+            setInclusive(next === "in");
             setDone(false);
           }}
         >
           <option value="in">My prices already include the tax</option>
           <option value="out">Tax is added on top at the counter</option>
-        </NativeSelect>
+        </SelectField>
         <FieldDescription>
           {inclusive
             ? "A price of GHS 120.00 stays GHS 120.00: the receipt shows the tax inside it."
@@ -288,13 +285,12 @@ function AddRule({
             </Field>
             <Field {...(problems.from ? { "data-invalid": true } : {})}>
               <FieldLabel htmlFor={`${id}-from`}>Starts on</FieldLabel>
-              <Input
+              <DateField
                 id={`${id}-from`}
-                type="date"
                 value={from}
                 aria-invalid={problems.from ? true : undefined}
-                onChange={(event) => {
-                  setFrom(event.target.value);
+                onChange={(next) => {
+                  setFrom(next);
                 }}
               />
               {problems.from ? <FieldError>{problems.from}</FieldError> : null}
@@ -367,15 +363,14 @@ function EndRule({
           <ChangeError error={state.error} />
           <Field {...(problem ? { "data-invalid": true } : {})}>
             <FieldLabel htmlFor={`${id}-to`}>Its last day</FieldLabel>
-            <Input
+            <DateField
               id={`${id}-to`}
-              type="date"
               value={to}
               min={rule.effectiveFrom}
               className="sm:max-w-xs"
               aria-invalid={problem ? true : undefined}
-              onChange={(event) => {
-                setTo(event.target.value);
+              onChange={(next) => {
+                setTo(next);
               }}
             />
             {problem ? <FieldError>{problem}</FieldError> : null}
@@ -605,7 +600,7 @@ export function TaxSettings({ me }: { me: MembershipView }) {
   return (
     <div className="grid gap-8">
       <div className="grid gap-1">
-        <h1 className="type-page-title">Tax</h1>
+        <h1 className="sr-only">Tax</h1>
         <p className="type-help max-w-prose">
           For a business registered for VAT. Until you turn it on, Omari charges
           and shows no tax on your sales.
@@ -761,14 +756,14 @@ export function ProductTax({
     <div className="grid gap-1 sm:max-w-xs">
       <Field>
         <FieldLabel htmlFor={`${id}-tax`}>Taxed as</FieldLabel>
-        <NativeSelect
+        <SelectField
           id={`${id}-tax`}
           value={held.data.categoryId ?? ""}
           disabled={state.isLoading}
-          onChange={(event) => {
+          onChange={(next) => {
             void set({
               businessId,
-              categoryId: event.target.value || null,
+              categoryId: next || null,
               productId,
             });
           }}
@@ -781,7 +776,7 @@ export function ProductTax({
               {category.name}
             </option>
           ))}
-        </NativeSelect>
+        </SelectField>
       </Field>
       <ChangeError error={state.error} />
     </div>

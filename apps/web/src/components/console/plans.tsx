@@ -4,7 +4,8 @@ import { Money, type PlanRow } from "@omari/core";
 import { type SubmitEvent, useId, useState } from "react";
 
 import { ChangeError, ListState } from "@/components/business/shared";
-import { money, NativeSelect } from "@/components/catalogue/shared";
+import { money } from "@/components/catalogue/shared";
+import { SelectField } from "@/components/ui/select-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -335,7 +336,7 @@ export function Plans() {
   return (
     <section className="grid gap-4">
       <div className="grid gap-1">
-        <h1 className="type-page-title">Plans</h1>
+        <h1 className="sr-only">Plans</h1>
         <p className="type-help max-w-prose">
           What a business pays Omari each month, what it may have, and
           Omari&apos;s fee on its mobile money payments. A business above a
@@ -485,12 +486,12 @@ export function MoveToPlan({
                 No other plan is offered. Add one under Plans first.
               </p>
             ) : (
-              <NativeSelect
+              <SelectField
                 id={`${id}-plan`}
                 value={chosen}
                 disabled={!plans.data}
-                onChange={(event) => {
-                  setPlanId(event.target.value);
+                onChange={(next) => {
+                  setPlanId(next);
                 }}
               >
                 {offered.map((plan) => (
@@ -498,7 +499,7 @@ export function MoveToPlan({
                     {plan.name}
                   </option>
                 ))}
-              </NativeSelect>
+              </SelectField>
             )}
             {problems.plan ? <FieldError>{problems.plan}</FieldError> : null}
           </Field>

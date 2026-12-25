@@ -1,16 +1,12 @@
-import type { Metadata } from "next";
-
 import { BadgeCheck, Smartphone, Wallet } from "lucide-react";
 
+import { Cover, SiteShell } from "@/components/site/site-shell";
 import { StartForm } from "@/components/start-form";
 import { readOffers } from "@/lib/offers-api";
 import { site } from "@/lib/site";
+import { pageMetadata } from "@/lib/page-metadata";
 
-export const metadata: Metadata = {
-  description: "Sign up for Omari in two minutes and sell today.",
-  robots: { follow: true, index: true },
-  title: "Start free",
-};
+export const metadata = pageMetadata("/app/start");
 
 /** Signing up on the web (design 7.2): the form, and what it leads to. */
 export default async function StartPage({
@@ -41,36 +37,40 @@ export default async function StartPage({
     },
   ];
   return (
-    <main className="mx-auto grid w-full max-w-5xl gap-8 px-4 py-8 lg:grid-cols-[1fr_0.9fr] lg:items-start lg:py-14">
-      <div className="panel !p-6 sm:!p-8">
-        <StartForm
-          appUrl={site.appDownloadUrl}
-          phone={typeof phone === "string" ? phone.slice(0, 20) : ""}
-        />
-      </div>
-      <aside className="site-ink grid gap-6 overflow-hidden rounded-[1.5rem] p-7 sm:p-9">
-        <p className="font-display text-2xl leading-tight font-bold tracking-tight">
-          Two minutes from here to your first sale.
-        </p>
-        <ul className="grid gap-5">
-          {promises.map(({ body, icon: Icon, title }) => (
-            <li key={title} className="flex gap-3.5">
-              <span className="site-glass grid size-10 shrink-0 place-items-center !rounded-xl">
-                <Icon aria-hidden className="size-5 text-[var(--site-gold)]" />
-              </span>
-              <span className="grid gap-0.5">
-                <span className="font-semibold">{title}</span>
-                <span className="text-sm leading-relaxed text-white/75">
-                  {body}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
-        <p className="border-t border-white/15 pt-5 text-sm text-white/65">
-          Omari will never ask for your mobile money PIN.
-        </p>
-      </aside>
-    </main>
+    <SiteShell>
+      <Cover title="Start free" />
+      <section className="site-wrap pt-12 lg:pt-20">
+        <div className="site-box grid gap-x-16 gap-y-14 px-5 py-10 sm:px-10 lg:grid-cols-[1.15fr_1fr] lg:px-15 lg:py-16">
+          <StartForm
+            appUrl={site.appDownloadUrl}
+            phone={typeof phone === "string" ? phone.slice(0, 20) : ""}
+          />
+          <aside className="grid content-start gap-9">
+            <h2 className="font-display text-[2rem] leading-[1.4] font-bold">
+              Two Minutes To
+              <span className="site-accent block">Your First Sale</span>
+            </h2>
+            <ul className="grid gap-8">
+              {promises.map(({ body, icon: Icon, title }) => (
+                <li key={title} className="site-reach flex gap-5">
+                  <span className="site-tile site-tile-solid size-15">
+                    <Icon aria-hidden className="size-7" strokeWidth={1.8} />
+                  </span>
+                  <div>
+                    <h3 className="font-display text-xl leading-[1.4] font-bold">
+                      {title}
+                    </h3>
+                    <p className="site-text">{body}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <p className="site-text">
+              Omari will never ask for your mobile money PIN.
+            </p>
+          </aside>
+        </div>
+      </section>
+    </SiteShell>
   );
 }

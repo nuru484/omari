@@ -12,8 +12,7 @@ import { useSearchParams } from "next/navigation";
 import { useId, useState } from "react";
 
 import { ListState, Pager, when } from "@/components/business/shared";
-import { NativeSelect } from "@/components/catalogue/shared";
-import { ButtonLink } from "@/components/ui/button";
+import { SelectField } from "@/components/ui/select-field";
 import { Field, FieldLabel } from "@/components/ui/field";
 import {
   Table,
@@ -84,11 +83,6 @@ export function Movements({ me }: { me: MembershipView }) {
 
   return (
     <section className="grid gap-4">
-      <p className="type-help">
-        <ButtonLink variant="link" size="sm" href={base}>
-          Stock
-        </ButtonLink>
-      </p>
       <div className="grid gap-1">
         <h1 className="type-page-title [overflow-wrap:anywhere]">
           {one ? `Movements of ${itemName(one)}` : "Stock movements"}
@@ -98,7 +92,7 @@ export function Movements({ me }: { me: MembershipView }) {
           these; nothing here can be changed.
         </p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 sm:max-w-xl">
+      <div className="list-filters grid gap-3">
         <BranchSelect
           all
           open={open}
@@ -110,11 +104,11 @@ export function Movements({ me }: { me: MembershipView }) {
         />
         <Field className="min-w-0">
           <FieldLabel htmlFor={`${id}-type`}>What happened</FieldLabel>
-          <NativeSelect
+          <SelectField
             id={`${id}-type`}
             value={type}
-            onChange={(event) => {
-              setType(event.target.value as "" | MovementType);
+            onChange={(next) => {
+              setType(next as "" | MovementType);
               setAfter(undefined);
             }}
           >
@@ -124,7 +118,7 @@ export function Movements({ me }: { me: MembershipView }) {
                 {TYPE_WORDS[option]}
               </option>
             ))}
-          </NativeSelect>
+          </SelectField>
         </Field>
       </div>
       <ListState

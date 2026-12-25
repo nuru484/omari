@@ -182,7 +182,7 @@ export function NeedsAttention({ me }: { me: MembershipView }) {
         </ButtonLink>
       </p>
       <div className="grid gap-1">
-        <h1 className="type-page-title">Needs attention</h1>
+        <h1 className="sr-only">Needs attention</h1>
         <p className="type-help max-w-prose">
           What your phones sent that Omari did not simply record. Held items
           wait for you to accept or reject them. Rejected items stay here until

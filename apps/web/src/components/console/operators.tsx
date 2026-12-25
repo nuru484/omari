@@ -154,8 +154,8 @@ function CreateOperator({
             <DialogHeader>
               <DialogTitle>Add an operator</DialogTitle>
               <DialogDescription>
-                You get a link to pass on. They add an authenticator app at
-                their first sign-in.
+                You get a link to pass on. They choose their own password with
+                it.
               </DialogDescription>
             </DialogHeader>
             <ChangeError error={state.error} />
@@ -274,7 +274,7 @@ export function Operators({ me }: { me: string }) {
   return (
     <section className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="type-page-title">Operators</h1>
+        <h1 className="sr-only">Operators</h1>
         <Button
           onClick={() => {
             setAction({ kind: "create" });
@@ -315,8 +315,8 @@ export function Operators({ me }: { me: string }) {
                 >
                   {STATUS_WORDS[operator.status]}
                 </Badge>
-                {operator.status === "ACTIVE" && !operator.twoFactor ? (
-                  <Badge variant="warning">No authenticator yet</Badge>
+                {operator.twoFactor ? (
+                  <Badge variant="outline">Authenticator on</Badge>
                 ) : null}
               </div>
             </div>
@@ -509,7 +509,7 @@ export function Roles() {
   return (
     <section className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="type-page-title">Roles</h1>
+        <h1 className="sr-only">Roles</h1>
         <Button
           onClick={() => {
             setAction({ kind: "edit", role: null });

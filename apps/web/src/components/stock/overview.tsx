@@ -15,7 +15,7 @@ import Link from "next/link";
 import { type SubmitEvent, useId, useState } from "react";
 
 import { ChangeError, ListState, Pager } from "@/components/business/shared";
-import { NativeSelect } from "@/components/catalogue/shared";
+import { SelectField } from "@/components/ui/select-field";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import {
@@ -130,16 +130,16 @@ function Adjust({
           <div className="grid gap-4 sm:grid-cols-2">
             <Field>
               <FieldLabel htmlFor={`${id}-direction`}>Change</FieldLabel>
-              <NativeSelect
+              <SelectField
                 id={`${id}-direction`}
                 value={direction}
-                onChange={(event) => {
-                  setDirection(event.target.value as "add" | "remove");
+                onChange={(next) => {
+                  setDirection(next as "add" | "remove");
                 }}
               >
                 <option value="remove">Take out</option>
                 <option value="add">Put in</option>
-              </NativeSelect>
+              </SelectField>
             </Field>
             <Field {...(problems.quantity ? { "data-invalid": true } : {})}>
               <FieldLabel htmlFor={`${id}-quantity`}>
@@ -164,11 +164,11 @@ function Adjust({
           </div>
           <Field>
             <FieldLabel htmlFor={`${id}-reason`}>Reason</FieldLabel>
-            <NativeSelect
+            <SelectField
               id={`${id}-reason`}
               value={reason}
-              onChange={(event) => {
-                setReason(event.target.value as AdjustmentReason);
+              onChange={(next) => {
+                setReason(next as AdjustmentReason);
               }}
             >
               {ADJUSTMENT_REASONS.map((option) => (
@@ -176,7 +176,7 @@ function Adjust({
                   {reasonWord(option)}
                 </option>
               ))}
-            </NativeSelect>
+            </SelectField>
           </Field>
           <Field {...(problems.note ? { "data-invalid": true } : {})}>
             <FieldLabel htmlFor={`${id}-note`}>
@@ -391,23 +391,8 @@ export function StockOverview({ me }: { me: MembershipView }) {
     <section className="grid gap-4">
       <div className="grid gap-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="type-page-title">Stock</h1>
+          <h1 className="sr-only">Stock</h1>
           <div className="flex flex-wrap gap-2">
-            <ButtonLink variant="outline" href={`${base}/movements`}>
-              Movements
-            </ButtonLink>
-            <ButtonLink variant="outline" href={`${base}/transfers`}>
-              Transfers
-            </ButtonLink>
-            <ButtonLink variant="outline" href={`${base}/stocktakes`}>
-              Stocktakes
-            </ButtonLink>
-            <ButtonLink variant="outline" href={`${base}/expiry`}>
-              Expiry
-            </ButtonLink>
-            <ButtonLink variant="outline" href={`${base}/receipts`}>
-              Receipts
-            </ButtonLink>
             {receives ? (
               <ButtonLink href={`${base}/receipts/new`}>
                 Receive stock
@@ -420,10 +405,7 @@ export function StockOverview({ me }: { me: MembershipView }) {
           is kept as a movement.
         </p>
       </div>
-      <form
-        onSubmit={search}
-        className="grid gap-3 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto] sm:items-end"
-      >
+      <form onSubmit={search} className="list-filters grid gap-3">
         <BranchSelect
           open={open}
           value={branchId}

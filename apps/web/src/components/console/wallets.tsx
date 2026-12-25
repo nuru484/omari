@@ -45,7 +45,7 @@ export function WalletQueue() {
   return (
     <section className="grid gap-4">
       <div className="grid gap-1">
-        <h1 className="type-page-title">Wallet changes</h1>
+        <h1 className="sr-only">Wallet changes</h1>
         <p className="type-help max-w-prose">
           A business asking to be paid out to a different wallet. Taking over a
           wallet is the most valuable theft here: check each one as if it were

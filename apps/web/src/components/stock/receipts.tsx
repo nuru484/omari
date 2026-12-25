@@ -11,6 +11,8 @@ import {
   unitExample,
 } from "@omari/core";
 import Link from "next/link";
+import { dayWord } from "@/lib/day";
+import { DateField } from "@/components/ui/date-field";
 import { type SubmitEvent, useId, useState } from "react";
 
 import {
@@ -54,14 +56,7 @@ import {
   useReceiveStockMutation,
 } from "@/redux/stock-api";
 
-import {
-  amount,
-  BranchSelect,
-  cost,
-  dayWord,
-  itemName,
-  useBranch,
-} from "./shared";
+import { amount, BranchSelect, cost, itemName, useBranch } from "./shared";
 
 /** UI-SPEC 4.2 item 86: what came in, newest first. */
 export function Receipts({ me }: { me: MembershipView }) {
@@ -79,18 +74,13 @@ export function Receipts({ me }: { me: MembershipView }) {
   const receives = can(me.role, "stock.receive") && me.status === "APPROVED";
   return (
     <section className="grid gap-4">
-      <p className="type-help">
-        <ButtonLink variant="link" size="sm" href={base}>
-          Stock
-        </ButtonLink>
-      </p>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="type-page-title">Stock receipts</h1>
+        <h1 className="sr-only">Stock receipts</h1>
         {receives ? (
           <ButtonLink href={`${base}/receipts/new`}>Receive stock</ButtonLink>
         ) : null}
       </div>
-      <div className="sm:max-w-xs">
+      <div className="list-filters grid gap-3">
         <BranchSelect
           all
           open={open}
@@ -707,12 +697,12 @@ export function ReceiveStock({ me }: { me: MembershipView }) {
                       <FieldLabel htmlFor={`${id}-${line.id}-expires`}>
                         Last day it may be sold
                       </FieldLabel>
-                      <Input
+                      <DateField
+                        clearable
                         id={`${id}-${line.id}-expires`}
-                        type="date"
                         value={line.expiresOn}
-                        onChange={(event) => {
-                          change(line.id, { expiresOn: event.target.value });
+                        onChange={(next) => {
+                          change(line.id, { expiresOn: next });
                         }}
                       />
                       <FieldDescription>

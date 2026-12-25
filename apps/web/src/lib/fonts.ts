@@ -1,21 +1,23 @@
 import {
   Atkinson_Hyperlegible_Mono,
-  Bricolage_Grotesque,
-  Figtree,
+  Balsamiq_Sans,
+  Poppins,
 } from "next/font/google";
 
-// What is read: a warm, open face with even figures for money.
-const ui = Figtree({
+// What is read.
+const ui = Poppins({
   display: "swap",
   subsets: ["latin"],
   variable: "--font-ui",
+  weight: ["300", "400", "500", "600", "700"],
 });
 
 // What is announced: names, titles and the big amounts.
-const display = Bricolage_Grotesque({
+const display = Balsamiq_Sans({
   display: "swap",
   subsets: ["latin"],
   variable: "--font-title",
+  weight: ["400", "700"],
 });
 
 // Codes and references, where a zero must not pass for an O.

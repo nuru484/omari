@@ -153,7 +153,7 @@ export function Categories({ me }: { me: MembershipView }) {
       </p>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="grid gap-1">
-          <h1 className="type-page-title">Categories</h1>
+          <h1 className="sr-only">Categories</h1>
           <p className="type-help max-w-prose">
             Shelves for your products, in the order your staff see them.
           </p>

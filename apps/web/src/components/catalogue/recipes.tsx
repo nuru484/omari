@@ -54,7 +54,7 @@ export function Recipes({ me }: { me: MembershipView }) {
             Products
           </ButtonLink>
         </p>
-        <h1 className="type-page-title">Recipes</h1>
+        <h1 className="sr-only">Recipes</h1>
         <p className="type-help max-w-prose">
           What each thing you make to order uses up. When one is sold, its
           ingredients leave your stock, and the sale is costed at what they

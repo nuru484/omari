@@ -47,7 +47,8 @@ import {
   useSetProductImageMutation,
 } from "@/redux/catalogue-api";
 
-import { KIND_WORDS, money, NativeSelect, Thumb } from "./shared";
+import { KIND_WORDS, money, Thumb } from "./shared";
+import { SelectField } from "@/components/ui/select-field";
 import { ProductTax } from "@/components/tax/tax";
 
 /** A branch's own price for one selling unit: set it, change it, or take it back. */
@@ -117,11 +118,11 @@ function BranchPrice({
           <ChangeError error={state.error} />
           <Field>
             <FieldLabel htmlFor={`${id}-branch`}>Branch</FieldLabel>
-            <NativeSelect
+            <SelectField
               id={`${id}-branch`}
               value={chosen}
-              onChange={(event) => {
-                setBranchId(event.target.value);
+              onChange={(next) => {
+                setBranchId(next);
               }}
             >
               {open.map((branch) => (
@@ -129,7 +130,7 @@ function BranchPrice({
                   {branch.name}
                 </option>
               ))}
-            </NativeSelect>
+            </SelectField>
             <FieldDescription>
               {own
                 ? `Its own price now: ${money(own.price)}.`

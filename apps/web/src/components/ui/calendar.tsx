@@ -10,6 +10,7 @@ import {
 
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { SelectField } from "@/components/ui/select-field";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -64,7 +65,8 @@ function Calendar({
         ),
         month: cn("flex w-full flex-col gap-4", defaultClassNames.month),
         nav: cn(
-          "absolute inset-x-0 top-0 flex w-full items-center justify-between gap-1",
+          // Over the month and year, so only its arrows take the pointer.
+          "pointer-events-none absolute inset-x-0 top-0 flex w-full items-center justify-between gap-1 [&>button]:pointer-events-auto",
           defaultClassNames.nav,
         ),
         button_previous: cn(
@@ -177,6 +179,27 @@ function Calendar({
             <ChevronDownIcon className={cn("size-4", className)} {...props} />
           );
         },
+        Dropdown: ({ onChange, options, value, ...rest }) => (
+          <SelectField
+            aria-label={rest["aria-label"]}
+            className="h-8 w-auto gap-1 font-medium"
+            value={String(value)}
+            onChange={(next) => {
+              // The calendar reads nothing of the event but its value.
+              onChange?.({
+                target: { value: next },
+              } as React.ChangeEvent<HTMLSelectElement>);
+            }}
+          >
+            {(options ?? [])
+              .filter((option) => !option.disabled)
+              .map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+          </SelectField>
+        ),
         DayButton: ({ ...props }) => (
           <CalendarDayButton {...(locale ? { locale } : {})} {...props} />
         ),

@@ -1,152 +1,169 @@
 import type { ReactNode } from "react";
 
+import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 import {
-  ArrowRight,
-  ChevronRight,
-  Clock,
-  Link2,
-  type LucideIcon,
-  Mail,
-  MapPin,
-  Menu,
-  Phone,
-  Store,
-  Wallet,
-  WifiOff,
-} from "lucide-react";
+  faArrowRight,
+  faBars,
+  faChevronRight,
+  faClock,
+  faEnvelope,
+  faHouse,
+  faLink,
+  faLocationDot,
+  faStore,
+  faWifi,
+  faPhone,
+  type IconDefinition,
+} from "@fortawesome/free-solid-svg-icons";
+import Image from "next/image";
 import Link from "next/link";
 
-import { site } from "@/lib/site";
+import { BrandLogo } from "@/components/brand-mark";
+import { site, type SitePath } from "@/lib/site";
 
+import { Fa, Mark } from "./icons";
+import { TrailJsonLd } from "./json-ld";
+import { CUTOUTS, PHOTOS } from "./photos";
+import { SiteMotion } from "./site-motion";
 import { SiteNav } from "./site-nav";
 
-/** The name, set as a mark: the dot is the coin that changes hands. */
+/** The logo, as the way home. */
 export function Wordmark({ onDark = false }: { onDark?: boolean }) {
   return (
     <Link
       href="/"
       aria-label="Omari, home"
-      className={`inline-flex items-center gap-2.5 font-display text-[1.75rem] font-extrabold tracking-[-0.04em] ${onDark ? "text-white" : "text-[var(--site-ink)]"}`}
+      className={`inline-block ${onDark ? "text-white" : ""}`}
     >
-      <span
-        aria-hidden
-        className={`relative grid size-10 place-items-center rounded-[0.5rem_0.5rem_1.1rem_0.5rem] text-[1.1rem] ${onDark ? "bg-white text-[var(--site-ink)]" : "bg-[var(--site-ink)] text-white"}`}
-      >
-        O
-        <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-[var(--site-accent)]" />
-      </span>
-      Omari
+      <BrandLogo className="h-9.5 w-auto lg:h-12" />
     </Link>
   );
 }
 
 /** A fact with its picture, as the top of the page gives them. */
-export function InfoTile({
-  icon: Icon,
+function InfoTile({
+  icon,
   label,
   value,
-  white = false,
 }: {
-  icon: LucideIcon;
+  icon: IconDefinition;
   label: string;
-  value: ReactNode;
-  white?: boolean;
+  value: string;
 }) {
   return (
-    <div className="flex items-center gap-4">
-      <span className={`site-tile ${white ? "site-tile-white" : ""}`}>
-        <Icon aria-hidden className="size-6" strokeWidth={1.75} />
+    <div className="site-info flex items-center gap-5">
+      <span className="site-tile site-tile-soft">
+        <Fa icon={icon} />
       </span>
-      <p className="grid gap-0.5">
-        <span className="site-accent text-[0.8125rem] font-extrabold tracking-[0.04em] uppercase">
+      <p className="grid gap-1.5 leading-none">
+        <span className="site-accent-small text-[0.9375rem] font-semibold uppercase">
           {label}
         </span>
-        <span className="font-display text-[1.0625rem] leading-tight font-bold">
-          {value}
-        </span>
+        <span className="text-lg leading-none font-bold">{value}</span>
       </p>
     </div>
   );
 }
 
-/** The mark above a section's heading. */
-export function Mark({ className = "" }: { className?: string }) {
+const { email, hours, phone, whatsapp } = site.contact;
+
+const CHANNELS = [
+  {
+    color: "#128c4b",
+    href: `https://wa.me/${whatsapp}`,
+    icon: faWhatsapp,
+    label: "WhatsApp",
+  },
+  {
+    color: "#1a1a1a",
+    href: `tel:${phone.replaceAll(" ", "")}`,
+    icon: faPhone,
+    label: "Call us",
+  },
+  {
+    color: "#1a1a1a",
+    href: `mailto:${email}`,
+    icon: faEnvelope,
+    label: "Email",
+  },
+];
+
+/** The ways to reach Omari, each a small tile that takes its own colour. */
+function Channels({ solid = false }: { solid?: boolean }) {
   return (
-    <Store
-      aria-hidden
-      className={`site-accent size-12 ${className}`}
-      strokeWidth={1.4}
-    />
+    <ul className={`flex ${solid ? "gap-2.5" : "gap-1.5"}`}>
+      {CHANNELS.map(({ color, href, icon, label }) => (
+        <li key={label}>
+          <a
+            href={href}
+            aria-label={label}
+            className={`site-social ${solid ? "site-social-solid" : ""}`}
+            style={
+              {
+                "--site-social":
+                  solid && label !== "WhatsApp" ? "#fff3" : color,
+              } as React.CSSProperties
+            }
+          >
+            <Fa icon={icon} />
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }
 
 function Header() {
   return (
     <>
-      <header className="sticky top-0 z-40 bg-[var(--site-bg)]/90 backdrop-blur-md lg:static lg:bg-transparent lg:backdrop-blur-none">
-        <div className="site-wrap flex items-center justify-between gap-4 py-3 lg:pt-9 lg:pb-7">
+      <header className="site-anchor-top sticky top-0 z-40 bg-white shadow-[0_10px_30px_rgb(26_26_26/0.08)] lg:static lg:bg-transparent lg:shadow-none">
+        <div className="site-wrap flex items-center justify-between gap-4 py-6 lg:pt-10 lg:pb-10">
           <Wordmark />
-          <div className="hidden items-center gap-10 lg:flex">
+          <div className="hidden items-center gap-12 lg:flex">
             <InfoTile
-              icon={WifiOff}
-              label="Works offline"
-              value="Sell with no internet"
+              icon={faStore}
+              label="Made for"
+              value="Shops across Ghana"
             />
             <InfoTile
-              icon={Wallet}
-              label="Mobile money"
-              value="MTN, Telecel and AT"
+              icon={faWifi}
+              label="No internet?"
+              value="Keep on selling"
             />
           </div>
-          <div className="flex items-center gap-2 lg:hidden">
-            <Link
-              href={site.start}
-              className="site-btn site-btn-accent !min-h-11 !px-4"
+          {/* No script: the menu opens and closes as a disclosure does. */}
+          <details className="relative lg:hidden">
+            <summary
+              aria-label="Menu"
+              className="site-tile site-tile-solid size-13 cursor-pointer list-none text-xl [&::-webkit-details-marker]:hidden"
             >
-              Start free
-            </Link>
-            {/* No script: the menu opens and closes as a disclosure does. */}
-            <details className="group relative">
-              <summary
-                aria-label="Menu"
-                className="grid size-11 cursor-pointer list-none place-items-center rounded-[var(--site-leaf-small)] bg-white [&::-webkit-details-marker]:hidden"
-              >
-                <Menu aria-hidden className="size-5" />
-              </summary>
-              <nav
-                aria-label="Site"
-                className="page-enter site-shadow absolute top-13 right-0 grid w-60 gap-1 rounded-[var(--site-leaf)] bg-white p-3"
-              >
-                <SiteNav />
-                <Link href={site.signIn} className="site-navlink">
-                  Sign in
-                </Link>
-              </nav>
-            </details>
-          </div>
-        </div>
-      </header>
-      {/* The way around, in a box of its own that follows the reader down. */}
-      <div className="sticky top-3 z-40 hidden lg:block">
-        <div className="site-wrap">
-          <div className="flex items-stretch justify-between rounded-[0.875rem_0.875rem_2.75rem_0.875rem] bg-white shadow-[0_18px_40px_-28px_rgb(17_23_66/0.45)]">
+              <Fa icon={faBars} />
+            </summary>
             <nav
               aria-label="Site"
-              className="flex items-center gap-1.5 py-5 pl-6"
+              className="page-enter absolute top-16 right-0 grid w-64 gap-1 rounded-[10px_10px_40px_10px] bg-white p-5 shadow-[0_20px_50px_rgb(26_26_26/0.25)]"
             >
               <SiteNav />
-            </nav>
-            <div className="flex items-stretch">
-              <Link
-                href={site.signIn}
-                className="site-navlink mr-3 flex items-center self-center"
-              >
-                Sign in
-              </Link>
-              <Link href={site.start} className="site-navcta">
+              <Link href={site.start} className="site-btn site-btn-sm mt-3">
                 Start free
               </Link>
+            </nav>
+          </details>
+        </div>
+      </header>
+      {/* The way around, half over whatever begins the page. */}
+      <div className="site-anchor sticky top-3 z-40 -mb-11 hidden lg:block">
+        <div className="site-wrap relative">
+          <div className="flex h-22.5 items-stretch rounded-[6px_6px_20px_6px] bg-white shadow-[0_10px_30px_rgb(26_26_26/0.1)] xl:-mr-3">
+            <nav aria-label="Site" className="flex items-center gap-0.5 pl-6">
+              <SiteNav />
+            </nav>
+            <div className="mr-8 ml-auto hidden items-center xl:flex">
+              <Channels />
             </div>
+            <Link href={site.start} className="site-navcta max-xl:ml-auto">
+              Start free
+            </Link>
           </div>
         </div>
       </div>
@@ -155,92 +172,101 @@ function Header() {
 }
 
 const USEFUL = [
-  { href: "/features", label: "Everything Omari does" },
+  { href: "/about", label: "About Omari" },
+  { href: "/faq", label: "Questions" },
   { href: "/pricing", label: "Plans and prices" },
-  { href: site.signIn, label: "Sign in to your shop" },
   { href: "/terms", label: "Terms" },
   { href: "/privacy", label: "Privacy notice" },
+  { href: "/site-map", label: "Site map" },
+];
+
+const REACH = [
+  { icon: faPhone, label: "Phone", value: phone },
+  { icon: faEnvelope, label: "Email", value: email },
+  { icon: faClock, label: "Hours", value: hours },
+  { icon: faLocationDot, label: "Where", value: "All over Ghana" },
 ];
 
 function Footer() {
-  const { address, email, hours, phone, placeholder } = site.contact;
-  const reach = [
-    { icon: Phone, label: "Phone", value: phone },
-    { icon: Mail, label: "Email", value: email },
-    { icon: Clock, label: "Hours", value: hours },
-    { icon: MapPin, label: "Office", value: address },
-  ];
   return (
-    <footer className="mt-auto pt-20">
-      <div className="site-soft rounded-tl-[3rem] lg:rounded-tl-[6rem]">
-        <div className="site-wrap grid gap-8 pb-12 lg:grid-cols-[1fr_1fr_1.1fr] lg:gap-12 lg:pb-14">
-          <div className="site-ink -mt-12 grid content-start gap-6 rounded-[var(--site-leaf)] p-8 lg:p-10">
+    <footer className="mt-28 lg:mt-32">
+      <div className="rounded-[20px_20px_50px_20px] bg-[var(--site-soft)]">
+        <div className="site-wrap grid gap-8 pb-12 md:grid-cols-2 lg:grid-cols-3 lg:gap-13 lg:pb-0">
+          <div className="site-dark site-accents -mt-12.5 grid content-start gap-7 rounded-[10px_10px_40px_10px] bg-[var(--site-ink)] p-8 sm:p-12.5 lg:-mb-1.5">
             <Wordmark onDark />
-            <p className="leading-[1.9] text-white/75">
-              Sales, stock and mobile money for shops in Ghana. On your phone,
-              with or without internet. Omari will never ask for your mobile
-              money PIN.
+            <p className="leading-8 text-[#b3afa6]">
+              Sales, stock and mobile money for shops in Ghana, on the phone you
+              already have, with or without internet. Omari will never ask for
+              your mobile money PIN.
             </p>
-            <div className="flex flex-wrap gap-3">
-              <Link href={site.start} className="site-btn site-btn-accent">
-                Start free
-              </Link>
-              <Link href="/contact" className="site-btn site-btn-ghost">
-                Talk to us
-              </Link>
-            </div>
+            <Channels solid />
           </div>
-          <nav aria-label="Useful links" className="pt-8 lg:pt-12">
+          <nav
+            aria-label="Useful links"
+            className="site-foot md:mt-12.5 lg:mb-12.5"
+          >
             <h2 className="site-bar">Useful links</h2>
-            <ul className="mt-6 grid gap-3 px-2">
+            <ul className="mt-8 grid gap-2.5 px-3 sm:px-7.5">
               {USEFUL.map((link) => (
                 <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    className="group flex items-center gap-3 font-medium"
-                  >
-                    <span className="grid size-8 place-items-center rounded-[0.4rem_0.4rem_0.8rem_0.4rem] bg-[var(--site-accent)]">
-                      <Link2 aria-hidden className="size-4" />
+                  <Link href={link.href} className="site-footlink">
+                    <span>
+                      <Fa icon={faLink} />
                     </span>
-                    <span className="underline-offset-4 group-hover:underline">
-                      {link.label}
-                    </span>
+                    {link.label}
                   </Link>
                 </li>
               ))}
             </ul>
           </nav>
-          <div className="pt-2 lg:pt-12">
-            <h2 className="site-bar">
-              Talk to us
-              {placeholder ? (
-                <span className="ml-2 rounded-full bg-white/15 px-2 py-0.5 text-[0.625rem] tracking-normal normal-case">
-                  placeholders
-                </span>
-              ) : null}
-            </h2>
-            <dl className="mt-4 grid px-2">
-              {reach.map(({ icon: Icon, label, value }) => (
+          <div className="site-foot md:max-lg:col-span-2 lg:mt-12.5 lg:mb-12.5">
+            <h2 className="site-bar">Talk to us</h2>
+            <dl className="mt-7 px-3 sm:px-7.5">
+              {REACH.map(({ icon, label, value }) => (
                 <div
                   key={label}
-                  className="flex items-center justify-between gap-4 border-b border-[var(--site-ink)]/10 py-3.5"
+                  className="flex items-center justify-between gap-4 border-b border-[#1a1a1a1a] py-2.5"
                 >
-                  <dt className="flex items-center gap-2.5 font-medium">
-                    <Icon aria-hidden className="site-accent size-4.5" />
+                  <dt className="flex items-center gap-2">
+                    <Fa icon={icon} className="site-accent" />
                     {label}
                   </dt>
-                  <dd className="text-right font-semibold [overflow-wrap:anywhere]">
+                  <dd className="text-right [overflow-wrap:anywhere]">
                     {value}
                   </dd>
                 </div>
               ))}
             </dl>
+            {site.contact.placeholder ? (
+              <p className="mt-4 px-3 text-sm opacity-70 sm:px-7.5">
+                Placeholder details until launch.
+              </p>
+            ) : null}
           </div>
         </div>
       </div>
-      <p className="site-wrap py-7 text-sm text-[var(--site-ink)]/70">
-        © {new Date().getFullYear()} Omari. Made for shops in Ghana.
-      </p>
+      <div className="site-wrap flex items-end justify-between gap-6 lg:px-8">
+        <p className="py-10 text-sm text-[rgb(26_26_26/0.7)] lg:pb-12">
+          Copyright © {new Date().getFullYear()} Omari. Made for shops in Ghana.
+        </p>
+        <div aria-hidden className="hidden items-end gap-6 pt-7 md:flex">
+          {[CUTOUTS.clothes, CUTOUTS.street, CUTOUTS.shop, CUTOUTS.market].map(
+            (cut) => (
+              <span
+                key={cut.alt}
+                className="relative block h-31 w-26 overflow-hidden"
+              >
+                <Image
+                  src={cut.src}
+                  alt=""
+                  sizes="8rem"
+                  className="absolute top-0 left-1/2 h-auto w-26 max-w-none -translate-x-1/2"
+                />
+              </span>
+            ),
+          )}
+        </div>
+      </div>
     </footer>
   );
 }
@@ -248,7 +274,7 @@ function Footer() {
 /** The frame of every public page: the way around above, the rest below. */
 export function SiteShell({ children }: { children: ReactNode }) {
   return (
-    <div className="site flex min-h-dvh flex-col">
+    <div className="site flex min-h-dvh flex-col overflow-x-clip">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-[var(--site-ink)] focus:px-4 focus:py-2 focus:text-white"
@@ -260,12 +286,52 @@ export function SiteShell({ children }: { children: ReactNode }) {
         {children}
       </main>
       <Footer />
+      <SiteMotion />
     </div>
   );
 }
 
-/** The main ask: an arrow on its own tile, then the words. */
-export function ArrowLink({
+/** The band that opens every page but the home page, and where it sits. */
+export function Cover({ path, title }: { path?: SitePath; title: string }) {
+  return (
+    <div className="site-cover site-dark grid min-h-47 content-center justify-items-center gap-4 px-5 py-10 text-center lg:min-h-86 lg:pt-19">
+      <Image src={PHOTOS.tomatoes.src} alt="" fill priority sizes="100vw" />
+      <h1 className="font-display text-[1.75rem] leading-normal font-bold lg:text-5xl lg:leading-normal">
+        {title}
+      </h1>
+      <nav
+        aria-label="Breadcrumb"
+        className="flex items-center gap-3 text-sm font-bold text-[var(--site-soft)]"
+      >
+        <Link
+          href="/"
+          aria-label="Home"
+          className="transition hover:text-white"
+        >
+          <Fa icon={faHouse} />
+        </Link>
+        <Fa icon={faChevronRight} className="text-xs opacity-70" />
+        <span aria-current="page">{title}</span>
+      </nav>
+      {path ? <TrailJsonLd path={path} /> : null}
+    </div>
+  );
+}
+
+/** The hero's ask: an arrow on its own tile, then the words. */
+export function ArrowLink({ children }: { children: ReactNode }) {
+  return (
+    <Link href={site.start} className="site-arrowbtn">
+      <span>
+        <Fa icon={faArrowRight} />
+      </span>
+      <span>{children}</span>
+    </Link>
+  );
+}
+
+/** The ask everywhere else: the words, then a chevron. */
+export function NextLink({
   children,
   href = site.start,
 }: {
@@ -273,70 +339,63 @@ export function ArrowLink({
   href?: string;
 }) {
   return (
-    <Link href={href} className="site-arrowbtn">
-      <span>
-        <ArrowRight aria-hidden className="size-5" />
-      </span>
-      <span>{children}</span>
+    <Link href={href} className="site-btn site-btn-lg">
+      {children}
+      <Fa icon={faChevronRight} className="text-[0.8125rem]" />
     </Link>
-  );
-}
-
-/** The two ways on from any section: start, or read more. */
-export function StartActions({
-  more,
-  onDark = false,
-}: {
-  more?: { href: string; label: string };
-  onDark?: boolean;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-3">
-      <Link href={site.start} className="site-btn site-btn-accent">
-        Start free
-        <ChevronRight aria-hidden className="size-4" strokeWidth={3} />
-      </Link>
-      {more ? (
-        <Link
-          href={more.href}
-          className={`site-btn ${onDark ? "site-btn-ghost" : "site-btn-line"}`}
-        >
-          {more.label}
-        </Link>
-      ) : null}
-    </div>
   );
 }
 
 /**
  * A section's heading, centred: the mark, what the section is about, then
- * the claim, its last words in the warm colour.
+ * the claim, its last words in orange.
  */
 export function SectionHead({
   accent,
   children,
   kicker,
+  stacked = false,
   title,
 }: {
-  accent?: string;
+  accent: string;
   children?: ReactNode;
   kicker: string;
+  /** The orange words on a line of their own. */
+  stacked?: boolean;
   title: string;
 }) {
   return (
-    <div className="site-reveal mx-auto grid max-w-2xl justify-items-center gap-4 text-center">
+    <div className="mx-auto grid max-w-3xl justify-items-center text-center">
       <Mark />
-      <p className="site-kicker">{kicker}</p>
-      <h2 className="site-title">
-        {title}
-        {accent ? (
-          <>
-            {" "}
-            <span className="site-accent block">{accent}</span>
-          </>
-        ) : null}
+      <p className="site-kicker mt-4">{kicker}</p>
+      <h2 className="site-title mt-4">
+        {title}{" "}
+        <span className={`site-accent ${stacked ? "block" : ""}`}>
+          {accent}
+        </span>
       </h2>
-      {children ? <p className="site-lead">{children}</p> : null}
+      {children ? <p className="site-lead mt-4 max-w-2xl">{children}</p> : null}
     </div>
+  );
+}
+
+/** One last ask, across the page in orange. */
+export function FinalCta() {
+  return (
+    <section className="site-wrap">
+      <div className="grid justify-items-center gap-5 rounded-[10px_10px_60px_10px] bg-[var(--site-accent)] px-6 py-16 text-center lg:py-20">
+        <p className="tracking-[0.25em] uppercase sm:tracking-[0.375em]">
+          Sign up and sell today
+        </p>
+        <h2 className="site-title lg:!text-5xl lg:!leading-[1.4]">
+          Open your shop on{" "}
+          <span className="border-b-2 border-[var(--site-ink)]/45">Omari</span>{" "}
+          today
+        </h2>
+        <Link href={site.start} className="site-btn site-btn-ink">
+          Start free
+        </Link>
+      </div>
+    </section>
   );
 }

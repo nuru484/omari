@@ -1,6 +1,8 @@
 import type { SiteOffers } from "@omari/core";
 
-import { Plus } from "lucide-react";
+import { faAnglesRight } from "@fortawesome/free-solid-svg-icons";
+
+import { Fa } from "./icons";
 
 const days = (count: number) =>
   `${String(count)} ${count === 1 ? "day" : "days"}`;
@@ -54,22 +56,22 @@ export function questions(
   ];
 }
 
-/** The questions, each opening in place without a script. */
+/** The questions, each opening in place without a script, one at a time. */
 export function Faq({ offers }: { offers: null | SiteOffers }) {
   return (
-    <div className="site-reveal mx-auto grid w-full max-w-3xl gap-4">
-      {questions(offers).map((item) => (
+    <div className="grid gap-2.5">
+      {questions(offers).map((item, index) => (
         <details
           key={item.question}
-          className="site-faq group rounded-[var(--site-leaf-small)] bg-white px-6 open:rounded-[var(--site-leaf)] sm:px-8"
+          name="questions"
+          open={index === 0}
+          className="site-faq"
         >
-          <summary className="flex items-center justify-between gap-4 py-5 font-display text-lg font-extrabold tracking-tight">
+          <summary>
             {item.question}
-            <span className="site-faq-mark grid size-9 shrink-0 place-items-center rounded-full bg-[var(--site-bg)]">
-              <Plus aria-hidden className="size-5" strokeWidth={2.5} />
-            </span>
+            <Fa icon={faAnglesRight} className="shrink-0 text-xl" />
           </summary>
-          <p className="pb-7 leading-relaxed opacity-80">{item.answer}</p>
+          <p className="p-7.5">{item.answer}</p>
         </details>
       ))}
     </div>

@@ -1,7 +1,11 @@
 "use client";
 
-import { Money, PRODUCT_KIND_WORDS, type ProductRow } from "@omari/core";
-import type { ComponentProps } from "react";
+import {
+  dotColour,
+  Money,
+  PRODUCT_KIND_WORDS,
+  type ProductRow,
+} from "@omari/core";
 
 import { cn } from "@/lib/utils";
 
@@ -18,23 +22,7 @@ export function priceRange(row: Pick<ProductRow, "priceFrom" | "priceTo">) {
 
 export const KIND_WORDS = PRODUCT_KIND_WORDS;
 
-/** The platform's own select, dressed as the kit's fields: it opens the phone's picker. */
-export function NativeSelect({
-  className,
-  ...props
-}: ComponentProps<"select">) {
-  return (
-    <select
-      className={cn(
-        "h-(--control-height) w-full min-w-0 rounded-control border border-border-strong bg-card px-3 text-base text-foreground outline-none hover:border-faint-foreground focus-visible:border-primary disabled:cursor-not-allowed disabled:bg-muted aria-invalid:border-destructive",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-/** A product's picture, or a quiet square with its first letter where it has none. */
+/** A product's picture, or a coloured circle with its first letter where it has none. */
 export function Thumb({
   className,
   imageUrl,
@@ -44,10 +32,7 @@ export function Thumb({
   imageUrl: null | string;
   name: string;
 }) {
-  const box = cn(
-    "size-10 shrink-0 overflow-hidden rounded-control border bg-muted",
-    className,
-  );
+  const box = cn("size-10 shrink-0 overflow-hidden rounded-full", className);
   return imageUrl ? (
     // A picture kept by the API under its own address; nothing for next/image to resize.
     // eslint-disable-next-line @next/next/no-img-element
@@ -62,8 +47,9 @@ export function Thumb({
       aria-hidden="true"
       className={cn(
         box,
-        "type-body flex items-center justify-center font-semibold text-muted-foreground",
+        "type-body flex items-center justify-center font-semibold text-white",
       )}
+      style={{ background: dotColour(name) }}
     >
       {name.charAt(0).toUpperCase()}
     </span>
