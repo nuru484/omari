@@ -176,11 +176,6 @@ export function NeedsAttention({ me }: { me: MembershipView }) {
 
   return (
     <section className="grid gap-4">
-      <p className="type-help">
-        <ButtonLink variant="link" size="sm" href={base}>
-          Sales
-        </ButtonLink>
-      </p>
       <div className="grid gap-1">
         <h1 className="sr-only">Needs attention</h1>
         <p className="type-help max-w-prose">

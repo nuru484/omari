@@ -39,13 +39,13 @@ describe("where a customer stands against what was agreed", () => {
         { balance: "5000", dueOn: "2026-11-30", limit: "10000" },
         today,
       ),
-    ).toBe("Limit GHS 100.00. Due 2026-11-30");
+    ).toBe("Limit GHS 100.00. Due 30 Nov");
     expect(
       termsWord(
         { balance: "15000", dueOn: "2026-11-01", limit: "10000" },
         today,
       ),
-    ).toBe("Over their limit of GHS 100.00. Was due 2026-11-01");
+    ).toBe("Over their limit of GHS 100.00. Was due 1 Nov");
     // Nothing owed: there is nothing to be due.
     expect(
       termsWord({ balance: "0", dueOn: "2026-11-01", limit: null }, today),

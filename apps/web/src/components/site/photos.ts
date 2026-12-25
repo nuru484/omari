@@ -55,7 +55,7 @@ export const CUTOUTS = {
   },
   /* Drawn by an image generator for Omari: nobody real is pictured. */
   owner: {
-    alt: "A shop owner in an apron smiling at her phone, a notebook under her arm",
+    alt: "A business owner in glasses smiling at her tablet",
     src: cutOwner,
   },
   shop: { alt: "A shopkeeper using his phone", src: cutShop },

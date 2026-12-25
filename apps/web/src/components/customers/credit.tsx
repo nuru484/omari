@@ -20,7 +20,7 @@ import { ChangeError, ListState, when } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
 import { todayInGhana } from "@/components/stock/shared";
 import { Badge } from "@/components/ui/badge";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogClose,
@@ -834,11 +834,6 @@ export function CreditBookPage({ me }: { me: MembershipView }) {
   return (
     <section className="grid gap-4">
       <div className="grid gap-1">
-        <p className="type-help">
-          <ButtonLink variant="link" size="sm" href={base}>
-            Customers
-          </ButtonLink>
-        </p>
         <h1 className="sr-only">Credit book</h1>
         <p className="type-help max-w-prose">
           What your customers owe, the largest first, and how long each has been

@@ -172,8 +172,8 @@ export function termsWord(
   if (standing.dueOn !== null && owes > 0n)
     parts.push(
       standing.dueOn < today
-        ? `Was due ${standing.dueOn}`
-        : `Due ${standing.dueOn}`,
+        ? `Was due ${dayMonth(standing.dueOn)}`
+        : `Due ${dayMonth(standing.dueOn)}`,
     );
   return parts.join(". ");
 }

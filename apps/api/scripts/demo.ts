@@ -2747,8 +2747,9 @@ async function full() {
 
   /* The console's own records. */
   for (let i = 0; i < 10; i++) {
-    const id = newId();
     const startedAt = at(i, 2, 10);
+    // Lists read newest first by id, which carries the time.
+    const id = newId(startedAt.getTime());
     const bad = i === 4;
     await opsDb.reconciliationRun.create({
       data: {

@@ -25,6 +25,7 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
+import { type Period, PeriodChip } from "@/components/ui/period-chip";
 import { useState } from "react";
 
 import { ListState } from "@/components/business/shared";
@@ -49,7 +50,6 @@ import {
   todayInGhana,
   useBranch,
 } from "@/components/stock/shared";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { columns } from "@/lib/chart";
 import { cn } from "@/lib/utils";
@@ -91,11 +91,12 @@ const link = "type-help underline underline-offset-4 hover:text-foreground";
 /** How the business did over the days chosen, at a glance: each part leads to its report. */
 function Overview({ me }: { me: MembershipView }) {
   const today = todayInGhana();
-  const options = presets(today);
-  const [chosen, setChosen] = useState(2);
+  const [{ from, to }, setPeriod] = useState<Period>({
+    from: `${today.slice(0, 8)}01`,
+    to: today,
+  });
   const [picked, setPicked] = useState("");
   const { open } = useBranch(me, "");
-  const { from, to } = options[chosen] ?? { from: today, to: today };
   const days = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
   const query = {
     businessId: me.businessId,
@@ -118,26 +119,15 @@ function Overview({ me }: { me: MembershipView }) {
 
   return (
     <div className="grid gap-5">
-      <div className="flex flex-col gap-3 @2xl/main:flex-row @2xl/main:items-end @2xl/main:justify-between">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Period">
-          {options.map((option, at) => (
-            <Button
-              key={option.label}
-              size="sm"
-              variant={at === chosen ? "default" : "outline"}
-              aria-pressed={at === chosen}
-              onClick={() => {
-                setChosen(at);
-              }}
-            >
-              {option.label}
-            </Button>
-          ))}
-        </div>
+      <div className="list-filters flex flex-wrap items-end gap-3">
+        <PeriodChip
+          max={today}
+          presets={presets(today)}
+          value={{ from, to }}
+          onChange={setPeriod}
+        />
         {open.length > 1 ? (
-          <div className="@2xl/main:w-64">
-            <BranchSelect all open={open} value={picked} onChange={setPicked} />
-          </div>
+          <BranchSelect all open={open} value={picked} onChange={setPicked} />
         ) : null}
       </div>
 
