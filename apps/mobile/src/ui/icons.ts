@@ -44,3 +44,7 @@ export { default as Landmark } from "lucide-react-native/icons/landmark";
 export { default as TriangleAlert } from "lucide-react-native/icons/triangle-alert";
 export { default as Store } from "lucide-react-native/icons/store";
 export { default as KeyRound } from "lucide-react-native/icons/key-round";
+export { default as Ellipsis } from "lucide-react-native/icons/ellipsis";
+export { default as House } from "lucide-react-native/icons/house";
+export { default as ScanBarcode } from "lucide-react-native/icons/scan-barcode";
+export { default as ShoppingBasket } from "lucide-react-native/icons/shopping-basket";

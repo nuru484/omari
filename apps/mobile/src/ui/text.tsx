@@ -8,7 +8,7 @@ import {
 } from "react-native";
 
 /*
- * Figtree is what is read, Bricolage Grotesque what is announced (names,
+ * Poppins is what is read, Balsamiq Sans what is announced (names,
  * titles and the large amounts), and Atkinson Hyperlegible Mono carries
  * codes, where a zero must not pass for an O. Android has no app-wide
  * default font and does not derive bold from a custom one, so these
@@ -17,11 +17,10 @@ import {
  */
 /* eslint-disable @typescript-eslint/no-require-imports, @typescript-eslint/no-unsafe-assignment */
 export const FONTS = {
-  "Figtree-400": require("@expo-google-fonts/figtree/400Regular/Figtree_400Regular.ttf"),
-  "Figtree-600": require("@expo-google-fonts/figtree/600SemiBold/Figtree_600SemiBold.ttf"),
-  "Figtree-700": require("@expo-google-fonts/figtree/700Bold/Figtree_700Bold.ttf"),
-  "Bricolage-600": require("@expo-google-fonts/bricolage-grotesque/600SemiBold/BricolageGrotesque_600SemiBold.ttf"),
-  "Bricolage-700": require("@expo-google-fonts/bricolage-grotesque/700Bold/BricolageGrotesque_700Bold.ttf"),
+  "Poppins-400": require("@expo-google-fonts/poppins/400Regular/Poppins_400Regular.ttf"),
+  "Poppins-600": require("@expo-google-fonts/poppins/600SemiBold/Poppins_600SemiBold.ttf"),
+  "Poppins-700": require("@expo-google-fonts/poppins/700Bold/Poppins_700Bold.ttf"),
+  "Balsamiq-700": require("@expo-google-fonts/balsamiq-sans/700Bold/BalsamiqSans_700Bold.ttf"),
   "AtkinsonMono-500": require("@expo-google-fonts/atkinson-hyperlegible-mono/500Medium/AtkinsonHyperlegibleMono_500Medium.ttf"),
 } as Record<string, number>;
 /* eslint-enable @typescript-eslint/no-require-imports, @typescript-eslint/no-unsafe-assignment */
@@ -43,7 +42,7 @@ function typeface(style: TextProps["style"]) {
     return [
       style,
       {
-        fontFamily: weight >= 700 ? "Bricolage-700" : "Bricolage-600",
+        fontFamily: "Balsamiq-700",
         fontWeight: "normal",
       },
     ] as const;
@@ -51,7 +50,7 @@ function typeface(style: TextProps["style"]) {
   return [
     style,
     {
-      fontFamily: `Figtree-${weight >= 700 ? "700" : weight >= 500 ? "600" : "400"}`,
+      fontFamily: `Poppins-${weight >= 700 ? "700" : weight >= 500 ? "600" : "400"}`,
       fontWeight: "normal",
     },
   ] as const;

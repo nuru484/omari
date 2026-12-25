@@ -17,7 +17,7 @@ import { setApplication } from "../lib/runtime";
 import { Camera, Circle, CircleCheck, FileText, Image } from "./icons";
 import { Body, Button } from "./kit";
 import { Text } from "./text";
-import { color, font, radius, space, touch } from "./theme";
+import { color, font, radius, space, touch, raised } from "./theme";
 
 /**
  * Runs one change to the application: the server's answer becomes the
@@ -94,6 +94,45 @@ export function Choice<T extends string>({
   options: readonly { label: string; value: T }[];
   value: null | T;
 }) {
+  // Two or three short answers stand side by side, as tabs do.
+  if (
+    options.length <= 3 &&
+    options.every(({ label: word }) => word.length <= 14)
+  )
+    return (
+      <View
+        style={s.tabs}
+        accessibilityRole="radiogroup"
+        accessibilityLabel={label}
+      >
+        {options.map((option) => {
+          const chosen = option.value === value;
+          return (
+            <Pressable
+              key={option.value}
+              accessibilityRole="radio"
+              accessibilityLabel={`${label}: ${option.label}`}
+              accessibilityState={{ checked: chosen }}
+              onPress={() => {
+                onChange(option.value);
+              }}
+              style={({ pressed }) => [
+                s.tab,
+                chosen && s.tabChosen,
+                pressed && s.pressed,
+              ]}
+            >
+              <Text
+                style={[s.tabText, chosen && s.tabTextChosen]}
+                numberOfLines={1}
+              >
+                {option.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    );
   return (
     <View style={s.group} accessibilityRole="radiogroup">
       <Text style={s.label}>{label}</Text>
@@ -225,6 +264,24 @@ export function PhotoField({
 }
 
 const s = StyleSheet.create({
+  tabs: {
+    flexDirection: "row",
+    backgroundColor: color.surface,
+    borderRadius: radius.control,
+    ...raised,
+  },
+  tab: {
+    flex: 1,
+    minHeight: touch,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: space.sm,
+    borderBottomWidth: 3,
+    borderColor: "transparent",
+  },
+  tabChosen: { borderColor: color.primary },
+  tabText: { fontSize: 15, fontWeight: "600", color: color.muted },
+  tabTextChosen: { color: color.text },
   group: { gap: space.sm },
   label: { fontSize: font.small, fontWeight: "600", color: color.text },
   option: {

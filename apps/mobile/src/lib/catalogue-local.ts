@@ -4,6 +4,8 @@ import type { Db } from "./db/db";
 export interface LocalItem {
   /** What it is counted in. */
   baseUnit: string;
+  /** What its colour at the counter is fixed by; null where it is in no category. */
+  category: null | string;
   /** The unit's own barcode, when the find was by barcode. */
   barcode: null | string;
   /** 1 when it is counted in stock; 0 for a service or something made to order. */
@@ -28,6 +30,7 @@ const ITEM = `
          v.id AS variantId, v.name, v.base_unit AS baseUnit, p.id AS productId,
          p.tax_category_id AS taxCategoryId,
          (p.kind = 'STOCKED') AS counted,
+         (SELECT c.name FROM categories c WHERE c.id = p.category_id) AS category,
          CAST(CAST(v.on_hand AS INTEGER) - COALESCE((
            SELECT SUM(CAST(l.quantity AS INTEGER)) FROM sale_lines l
            JOIN sales s ON s.id = l.sale_id
@@ -95,8 +98,15 @@ export const recentItems = (db: Db, limit = 12): Promise<LocalItem[]> =>
     [limit],
   );
 
-/** What the phone holds by name, each as the smallest unit it is sold in: the shelf before anything is typed. */
-export const browseLocal = (db: Db, limit = 60): Promise<LocalItem[]> =>
+/**
+ * What the phone holds by name, each as the smallest unit it is sold in: the
+ * shelf before anything is typed, or one category of it.
+ */
+export const browseLocal = (
+  db: Db,
+  categoryId?: string,
+  limit = 120,
+): Promise<LocalItem[]> =>
   db.all<LocalItem>(
     `${ITEM}
       AND u.id = (
@@ -104,6 +114,21 @@ export const browseLocal = (db: Db, limit = 60): Promise<LocalItem[]> =>
         WHERE s.variant_id = v.id AND s.status = 'ACTIVE'
         ORDER BY CAST(s.factor AS INTEGER), s.id LIMIT 1
       )
+      ${categoryId ? "AND p.category_id = ?" : ""}
     ORDER BY v.name COLLATE NOCASE LIMIT ?`,
-    [limit],
+    categoryId ? [categoryId, limit] : [limit],
+  );
+
+/** The categories with something to sell in them, in the shop's own order. */
+export const localCategories = (
+  db: Db,
+): Promise<{ id: string; name: string }[]> =>
+  db.all<{ id: string; name: string }>(
+    `SELECT c.id, c.name FROM categories c
+     WHERE EXISTS (
+       SELECT 1 FROM products p JOIN variants v ON v.product_id = p.id
+       WHERE p.category_id = c.id AND p.status = 'ACTIVE' AND v.status = 'ACTIVE'
+     )
+     ORDER BY c.position, c.name COLLATE NOCASE`,
+    [],
   );

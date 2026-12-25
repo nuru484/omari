@@ -1,0 +1,43 @@
+name: Phone app update
+
+# Every push to main that touches the phone app reaches the installed preview
+# builds by itself. A native change (a new package, app.config.js, an icon)
+# changes the fingerprint: the update is published but only a new build
+# takes it.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/mobile/**"
+      - "packages/core/**"
+  workflow_dispatch:
+
+concurrency:
+  group: phone-update
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.19.0
+          cache: npm
+      - run: npm ci --workspace @omari/mobile --include-workspace-root --include=dev --ignore-scripts
+      - run: npx tsc --noEmit
+        working-directory: apps/mobile
+      - name: Publish to the preview builds
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::notice::No EXPO_TOKEN secret yet, so nothing was published."
+            exit 0
+          fi
+          bash scripts/ota.sh preview "$(git log -1 --pretty=%s)"

@@ -2,10 +2,10 @@ import { Money, type PayState } from "@omari/core";
 import { router } from "expo-router";
 import { useState } from "react";
 
-import { formatDate, formatTime } from "../lib/format";
-import { sync, useLocal } from "../lib/runtime";
-import { listSales } from "../lib/sales";
-import { Choice } from "../ui/apply";
+import { formatDate, formatTime } from "../../lib/format";
+import { sync, useLocal } from "../../lib/runtime";
+import { listSales } from "../../lib/sales";
+import { Choice } from "../../ui/apply";
 import {
   Empty,
   Loading,
@@ -14,7 +14,7 @@ import {
   Screen,
   type Status,
   StatusBadge,
-} from "../ui/kit";
+} from "../../ui/kit";
 
 /** Confirmed is the provider's word; a cash sale is only ever Recorded (UI-SPEC 3.4). */
 const PAY_BADGE: Record<PayState, Status> = {

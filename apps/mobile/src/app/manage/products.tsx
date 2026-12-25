@@ -145,6 +145,7 @@ export default function Products() {
         rows.map((row) => (
           <Row
             key={row.id}
+            dot
             title={row.name}
             detail={[
               priceLine(row),

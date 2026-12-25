@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { testDb } from "../../test/node-db";
-import { findBarcode, searchLocal } from "./catalogue-local";
+import {
+  browseLocal,
+  findBarcode,
+  localCategories,
+  searchLocal,
+} from "./catalogue-local";
 import type { Db } from "./db/db";
 
 const id = (n: number) =>
@@ -43,6 +48,7 @@ describe("finding what the phone holds", () => {
     expect(await findBarcode(db, " 6000000000007 ")).toEqual({
       barcode: "6000000000007",
       baseUnit: "piece",
+      category: null,
       counted: 1,
       factor: "24000",
       name: "Milo Tin 400g",
@@ -89,6 +95,29 @@ describe("finding what the phone holds", () => {
     expect(await searchLocal(db, "  ")).toEqual([]);
     expect(await searchLocal(db, "100%")).toEqual([]);
     expect(await searchLocal(db, "item", 5)).toHaveLength(5);
+  });
+
+  it("lays the shelf out by category, offering only those with something to sell", async () => {
+    const db = await phoneWith(4);
+    await db.run(
+      "INSERT INTO categories (id, name, position) VALUES ('c2', 'Drinks', 2), ('c1', 'Tins', 1), ('c3', 'Empty', 0)",
+    );
+    await db.run("UPDATE products SET category_id = 'c1' WHERE id = ?", [
+      id(1),
+    ]);
+    await db.run("UPDATE products SET category_id = 'c2' WHERE id = ?", [
+      id(2),
+    ]);
+
+    expect(await localCategories(db)).toEqual([
+      { id: "c1", name: "Tins" },
+      { id: "c2", name: "Drinks" },
+    ]);
+    expect(await browseLocal(db)).toHaveLength(4);
+    const tins = await browseLocal(db, "c1");
+    expect(tins.map((item) => [item.productId, item.category])).toEqual([
+      [id(1), "Tins"],
+    ]);
   });
 
   it("looks a barcode up among two thousand products in well under a second", async () => {

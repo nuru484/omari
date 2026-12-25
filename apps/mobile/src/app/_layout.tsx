@@ -23,6 +23,7 @@ import {
 import { ConfirmHost } from "../ui/confirm";
 import { Banner, Body, Button, Loading, Screen } from "../ui/kit";
 import { useActsAsSelf } from "../ui/manage";
+import { useUpdateCheck } from "../ui/ota";
 import { Unlock } from "../ui/pin";
 import { FONTS } from "../ui/text";
 import { color } from "../ui/theme";
@@ -58,8 +59,8 @@ const HELP = ["help"];
 const DEVELOPER = ["kit", "checks"];
 const SETTING_UP = ["setup/index"];
 const COUNTER = [
-  "index",
-  "sell/index",
+  // Home, Sales, Sell, Stock and More: the tabs along the bottom.
+  "(tabs)",
   "sell/scan",
   "sell/basket",
   "sell/line",
@@ -67,7 +68,6 @@ const COUNTER = [
   "sell/customer",
   "sell/pay",
   "sell/done",
-  "sales",
   "sale/[id]",
   "sale/return",
   "sale/attach",
@@ -126,6 +126,7 @@ const MANAGING = [
 ];
 
 export default function RootLayout() {
+  useUpdateCheck();
   const [gate, setGate] = useState<Gate>("booting");
   // Local files. If they cannot load, the app carries on in the system font.
   const [fontsLoaded, fontError] = useFonts(FONTS);
@@ -177,7 +178,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
         {!(fontsLoaded || fontError) || gate === "booting" ? (
           <Loading label="Opening Omari" />
         ) : gate !== "ready" ? (
@@ -188,7 +189,7 @@ export default function RootLayout() {
           // Signed in, and neither the server nor this phone's memory has
           // said yet which business the person works for.
           unknown ? (
-            <Screen title="Omari">
+            <Screen title="Omari" logo>
               <Banner
                 tone="offline"
                 text="No internet. Connect once so Omari can open your business."

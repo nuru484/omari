@@ -101,7 +101,7 @@ export default function Pay() {
           accessibilityLiveRegion="assertive"
           accessibilityLabel={`Paid. ${amount}. Sale ${sale.number}`}
         >
-          <CircleCheck size={96} color={color.onPrimary} />
+          <CircleCheck size={96} color={color.onDark} />
           <Text style={s.paidWord}>Paid</Text>
           <Text style={s.paidAmount}>{amount}</Text>
           <Text style={s.paidNumber}>{sale.number}</Text>
@@ -249,16 +249,16 @@ const s = StyleSheet.create({
     gap: space.md,
     padding: space.xl,
   },
-  paidWord: { fontSize: 48, fontWeight: "700", color: color.onPrimary },
+  paidWord: { fontSize: 48, fontWeight: "700", color: color.onDark },
   paidAmount: {
     fontSize: font.hero,
     fontWeight: "700",
-    color: color.onPrimary,
+    color: color.onDark,
   },
   paidNumber: {
     fontFamily: "monospace",
     fontSize: font.body,
-    color: color.onPrimary,
+    color: color.onDark,
   },
   paidFooter: { padding: space.lg },
 });

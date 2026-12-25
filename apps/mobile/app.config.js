@@ -3,6 +3,7 @@
  * .env.example), eas.json per build profile. Left empty, a development build
  * uses the API on the machine that serves its JavaScript.
  */
+const EAS_PROJECT_ID = "2d1ea1fe-ab15-4ad1-b3d9-940b5430523f";
 const VARIANTS = {
   development: { name: "Omari Dev", suffix: ".dev" },
   preview: { name: "Omari Preview", suffix: ".preview" },
@@ -20,14 +21,27 @@ export default () => ({
   // (build plan 9.0); the project moves with a transfer, not a rebuild.
   owner: "manuru",
   version: "0.1.0",
-  // A JavaScript update reaches only builds of the same version.
-  runtimeVersion: { policy: "appVersion" },
+  // An update reaches only builds whose native parts it was made for: the
+  // fingerprint covers the native packages, this file and the icons.
+  runtimeVersion: { policy: "fingerprint" },
+  updates: {
+    url: `https://u.expo.dev/${EAS_PROJECT_ID}`,
+    // The app opens at once on what it has; an update waits for the next
+    // opening, or for the person to press Update (src/ui/ota.tsx).
+    fallbackToCacheTimeout: 0,
+  },
   orientation: "portrait",
   scheme: "omari",
   userInterfaceStyle: "light",
+  icon: "./assets/icon.png",
   ios: { bundleIdentifier: id, supportsTablet: false },
   android: {
     package: id,
+    adaptiveIcon: {
+      backgroundColor: "#FFFFFF",
+      foregroundImage: "./assets/adaptive-icon.png",
+      monochromeImage: "./assets/monochrome-icon.png",
+    },
     // Sales and customer records stay off device backups. A restored
     // database would also arrive without its SecureStore key.
     allowBackup: false,
@@ -39,7 +53,14 @@ export default () => ({
   },
   plugins: [
     "expo-router",
-    ["expo-splash-screen", { backgroundColor: "#FFFFFF" }],
+    [
+      "expo-splash-screen",
+      {
+        backgroundColor: "#FFFFFF",
+        image: "./assets/splash-icon.png",
+        imageWidth: 160,
+      },
+    ],
     ["expo-sqlite", { useSQLCipher: true }],
     "expo-secure-store",
     [
@@ -95,5 +116,5 @@ export default () => ({
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
   // Names the Expo project the cloud builds belong to. Not a secret.
-  extra: { eas: { projectId: "2d1ea1fe-ab15-4ad1-b3d9-940b5430523f" } },
+  extra: { eas: { projectId: EAS_PROJECT_ID } },
 });

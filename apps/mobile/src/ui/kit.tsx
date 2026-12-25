@@ -1,3 +1,4 @@
+import { dotColour } from "@omari/core";
 import {
   ChevronLeft,
   ChevronRight,
@@ -8,6 +9,7 @@ import {
   CloudOff,
   type LucideIcon,
   Minus,
+  Package,
   Pencil,
   ShieldCheck,
 } from "./icons";
@@ -40,8 +42,9 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 
+import { BrandLogo, BrandMark } from "./brand";
 import { Text, TextInput } from "./text";
-import { color, font, radius, space, touch } from "./theme";
+import { color, font, radius, raised, space, touch } from "./theme";
 
 // Asked once: a person who turned motion down gets none of ours.
 let calm = false;
@@ -112,6 +115,11 @@ export function Enter({
   );
 }
 
+/** Inside the tabs a screen has nothing to go back to: its bar shows the mark. */
+export const InTabs = createContext(false);
+/** Inside the black bar, words and icons are gold or white. */
+const InBar = createContext(false);
+
 /** Scrolls the field being typed in above the keyboard; fields call it on focus. */
 const RevealContext = createContext<() => void>(() => undefined);
 
@@ -123,6 +131,7 @@ const RevealContext = createContext<() => void>(() => undefined);
 export function Screen({
   children,
   footer,
+  logo = false,
   onBack,
   onRefresh,
   right,
@@ -131,6 +140,8 @@ export function Screen({
 }: {
   children: ReactNode;
   footer?: ReactNode;
+  /** The logo in place of the title, for a screen named after Omari itself. */
+  logo?: boolean;
   onBack?: () => void;
   onRefresh?: () => Promise<void>;
   right?: ReactNode;
@@ -139,6 +150,7 @@ export function Screen({
 }) {
   const [refreshing, setRefreshing] = useState(false);
   const insets = useSafeAreaInsets();
+  const tabbed = useContext(InTabs);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const offset = useRef(0);
 
@@ -165,27 +177,33 @@ export function Screen({
   return (
     <SafeAreaView style={s.screen} edges={["top"]}>
       <View style={s.bar}>
-        {onBack ? (
+        {tabbed ? (
+          <BrandMark size={30} onDark />
+        ) : onBack ? (
           <Pressable
             onPress={onBack}
             accessibilityRole="button"
             accessibilityLabel="Back"
             style={({ pressed }) => [s.back, pressed && s.pressed]}
           >
-            <ChevronLeft size={24} color={color.text} />
+            <ChevronLeft size={24} color={color.onDark} />
           </Pressable>
         ) : null}
         <View style={s.barText}>
-          <Text style={s.title} accessibilityRole="header" numberOfLines={2}>
-            {title}
-          </Text>
+          {logo ? (
+            <BrandLogo height={30} onDark />
+          ) : (
+            <Text style={s.title} accessibilityRole="header" numberOfLines={2}>
+              {title}
+            </Text>
+          )}
           {subtitle ? (
             <Text style={s.subtitle} numberOfLines={1}>
               {subtitle}
             </Text>
           ) : null}
         </View>
-        {right}
+        <InBar.Provider value={true}>{right}</InBar.Provider>
       </View>
       <KeyboardAvoidingView behavior="padding" style={s.fill}>
         <RevealContext.Provider
@@ -199,7 +217,10 @@ export function Screen({
             ref={scroll}
             contentContainerStyle={[
               s.body,
-              { paddingBottom: space.xxl + (footer ? 0 : insets.bottom) },
+              {
+                paddingBottom:
+                  space.xxl + (footer || tabbed ? 0 : insets.bottom),
+              },
             ]}
             keyboardShouldPersistTaps="handled"
             scrollEventThrottle={32}
@@ -226,7 +247,10 @@ export function Screen({
           </ScrollView>
           {footer ? (
             <View
-              style={[s.footer, { paddingBottom: space.md + insets.bottom }]}
+              style={[
+                s.footer,
+                { paddingBottom: space.md + (tabbed ? 0 : insets.bottom) },
+              ]}
             >
               {footer}
             </View>
@@ -261,10 +285,19 @@ export function Button({
   style?: ViewStyle;
   tone?: ButtonTone;
 }) {
+  const inBar = useContext(InBar);
   const disabled = disabledReason !== undefined;
   const filled = tone === "primary" || tone === "danger";
   const ink = tone === "danger" ? color.danger : color.primary;
-  const fg = filled ? color.onPrimary : ink;
+  const fg = filled
+    ? tone === "danger"
+      ? color.onDark
+      : color.onPrimary
+    : inBar
+      ? color.primary
+      : tone === "secondary"
+        ? color.text
+        : color.link;
   const press = usePress();
   return (
     <Animated.View style={[style, { transform: [{ scale: press.scale }] }]}>
@@ -281,7 +314,8 @@ export function Button({
           filled && { backgroundColor: ink, borderColor: ink },
           tone === "secondary" && s.buttonSecondary,
           disabled && s.disabled,
-          pressed && s.pressed,
+          // Deeper gold under a thumb.
+          pressed && (tone === "primary" ? s.buttonPressed : s.pressed),
         ]}
       >
         <View style={[s.buttonRow, busy && s.hidden]}>
@@ -346,7 +380,7 @@ export function Field({
 }
 
 const BANNER = {
-  info: { bg: color.primarySoft, fg: color.primary, icon: CircleAlert },
+  info: { bg: color.primarySoft, fg: color.link, icon: CircleAlert },
   offline: { bg: color.waitingSoft, fg: color.waiting, icon: CloudOff },
   warning: { bg: color.waitingSoft, fg: color.waiting, icon: CircleAlert },
   danger: { bg: color.dangerSoft, fg: color.danger, icon: CircleAlert },
@@ -538,10 +572,12 @@ export function Tile({
   icon: Icon,
   label,
   onPress,
+  tint,
 }: {
   icon: LucideIcon;
   label: string;
   onPress: () => void;
+  tint?: string;
 }) {
   const press = usePress();
   return (
@@ -556,8 +592,8 @@ export function Tile({
         onPressOut={press.onPressOut}
         style={({ pressed }) => [s.tile, pressed && s.rowPressed]}
       >
-        <View style={s.rowIcon}>
-          <Icon size={22} color={color.primary} />
+        <View style={tint ? s.tileTint : s.rowIcon}>
+          <Icon size={26} color={tint ?? color.link} />
         </View>
         <Text style={s.tileLabel} numberOfLines={2}>
           {label}
@@ -570,13 +606,19 @@ export function Tile({
 /** A settings-style row that goes somewhere. */
 export function Row({
   detail,
+  dot = false,
   icon: Icon,
   onPress,
+  tint,
   title,
 }: {
   detail?: string;
+  /** A circle in the thing's own colour with its first letter, as a list of items has. */
+  dot?: boolean;
   icon?: LucideIcon;
   onPress: () => void;
+  /** The icon's colour, where each row's stands for something of its own. */
+  tint?: string;
   title: string;
 }) {
   const press = usePress();
@@ -597,8 +639,12 @@ export function Row({
         ]}
       >
         {Icon ? (
-          <View style={s.rowIcon}>
-            <Icon size={22} color={color.primary} />
+          <View style={tint ? s.rowTint : s.rowIcon}>
+            <Icon size={tint ? 24 : 22} color={tint ?? color.link} />
+          </View>
+        ) : dot ? (
+          <View style={[s.dot, { backgroundColor: dotColour(title) }]}>
+            <Text style={s.dotLetter}>{title.charAt(0).toUpperCase()}</Text>
           </View>
         ) : null}
         <View style={s.rowText}>
@@ -658,7 +704,7 @@ export function ProductRow({
             onPress={onRemove}
             style={({ pressed }) => [s.countButton, pressed && s.pressed]}
           >
-            <Minus size={20} color={color.primary} />
+            <Minus size={20} color={color.link} />
           </Pressable>
           <Text
             style={s.countText}
@@ -669,6 +715,73 @@ export function ProductRow({
         </View>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * What the counter taps to sell one: a square in the thing's own colour,
+ * two letters large, its name and price on a dark foot. In the basket it
+ * carries its count, and a way back.
+ */
+export function ProductTile({
+  count,
+  hue,
+  name,
+  onAdd,
+  onRemove,
+  price,
+  width,
+  warn = false,
+}: {
+  count: number;
+  /** What the colour is fixed by: a category, or the name where it has none. */
+  hue: string;
+  name: string;
+  onAdd: () => void;
+  onRemove: () => void;
+  price: string;
+  width: number;
+  /** The book says less than nothing is left: said in words, not colour alone. */
+  warn?: boolean;
+}) {
+  const press = usePress();
+  return (
+    <Animated.View style={{ width, transform: [{ scale: press.scale }] }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Add ${name}, ${price}${count > 0 ? `, ${String(count)} in basket` : ""}`}
+        onPress={onAdd}
+        onPressIn={press.onPressIn}
+        onPressOut={press.onPressOut}
+        style={[s.sellTile, { height: width, backgroundColor: dotColour(hue) }]}
+      >
+        <Text style={s.sellLetters}>{name.slice(0, 2)}</Text>
+        <View style={s.sellFoot}>
+          <Text style={s.sellName} numberOfLines={2}>
+            {name}
+          </Text>
+          <Text style={s.sellPrice} numberOfLines={1}>
+            {warn ? "Check stock" : price}
+          </Text>
+        </View>
+      </Pressable>
+      {count > 0 ? (
+        <>
+          <View style={s.sellCount} pointerEvents="none">
+            <Text style={s.sellCountText}>{count}</Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Remove one ${name}`}
+            hitSlop={8}
+            onPress={onRemove}
+            style={({ pressed }) => [s.sellLess, pressed && s.pressed]}
+          >
+            <Minus size={18} color={color.text} />
+          </Pressable>
+        </>
+      ) : null}
+    </Animated.View>
   );
 }
 
@@ -735,6 +848,9 @@ export function Body({
 export function Empty({ action, text }: { action?: ReactNode; text: string }) {
   return (
     <View style={s.empty}>
+      <View style={s.emptyMark}>
+        <Package size={44} strokeWidth={1.3} color={color.muted} />
+      </View>
       <Text style={[s.text, s.mutedText, s.centred]}>{text}</Text>
       {action}
     </View>
@@ -743,17 +859,23 @@ export function Empty({ action, text }: { action?: ReactNode; text: string }) {
 
 export function Loading({ label }: { label: string }) {
   return (
-    <View
-      style={[s.fill, s.loading]}
+    <SafeAreaView
+      edges={["top"]}
+      style={s.screen}
       accessibilityRole="progressbar"
       accessibilityLabel={label}
     >
-      <Skeleton height={28} width="55%" />
-      <Skeleton height={64} />
-      <Skeleton height={64} />
-      <Skeleton height={64} />
-      <Text style={[s.text, s.mutedText]}>{label}</Text>
-    </View>
+      <View style={[s.fill, s.loading]}>
+        <View style={s.loadingMark}>
+          <BrandMark size={56} />
+        </View>
+        <Skeleton height={28} width="55%" />
+        <Skeleton height={64} />
+        <Skeleton height={64} />
+        <Skeleton height={64} />
+        <Text style={[s.text, s.mutedText]}>{label}</Text>
+      </View>
+    </SafeAreaView>
   );
 }
 
@@ -796,10 +918,11 @@ export function Skeleton({
 }
 
 const s = StyleSheet.create({
-  fill: { flex: 1 },
-  screen: { flex: 1, backgroundColor: color.bg },
+  fill: { flex: 1, backgroundColor: color.bg },
+  screen: { flex: 1, backgroundColor: color.primaryDeep },
   bar: {
-    minHeight: 56,
+    minHeight: 60,
+    backgroundColor: color.primaryDeep,
     flexDirection: "row",
     alignItems: "center",
     gap: space.sm,
@@ -814,18 +937,18 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   title: {
-    fontFamily: "display",
-    fontSize: font.title,
-    fontWeight: "700",
-    lineHeight: 30,
-    color: color.text,
+    fontSize: 19,
+    fontWeight: "600",
+    lineHeight: 25,
+    color: color.onDark,
   },
   arrives: { gap: space.lg },
-  subtitle: { fontSize: font.small, color: color.muted },
+  subtitle: { fontSize: 13, color: "rgba(255,255,255,0.72)" },
   body: { padding: space.lg },
   // The bar that holds the main action floats over the page: the one
   // place with depth. Everything resting on the page stays flat.
   footer: {
+    gap: space.sm,
     paddingHorizontal: space.lg,
     paddingTop: space.md,
     backgroundColor: color.surface,
@@ -849,12 +972,22 @@ const s = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: space.lg,
   },
+  buttonPressed: {
+    backgroundColor: color.primaryPressed,
+    borderColor: color.primaryPressed,
+  },
   buttonSecondary: {
     backgroundColor: color.surface,
-    borderColor: color.primary,
+    borderColor: color.muted,
   },
   buttonRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
-  buttonText: { fontSize: font.body, fontWeight: "700" },
+  buttonText: {
+    fontSize: 15,
+    fontWeight: "700",
+    letterSpacing: 0.3,
+    textAlign: "center",
+    textTransform: "uppercase",
+  },
   spinner: { position: "absolute" },
   reason: {
     marginTop: space.xs,
@@ -866,16 +999,17 @@ const s = StyleSheet.create({
   fieldLabel: { fontSize: font.small, fontWeight: "600", color: color.text },
   input: {
     minHeight: 52,
-    borderWidth: 1,
+    borderBottomWidth: 1.5,
     borderColor: color.muted,
-    borderRadius: radius.control,
+    borderTopLeftRadius: radius.control,
+    borderTopRightRadius: radius.control,
     paddingHorizontal: 14,
     fontSize: font.body,
     color: color.text,
     backgroundColor: color.surface,
   },
-  inputFocused: { borderColor: color.primary, borderWidth: 2 },
-  inputError: { borderColor: color.danger, borderWidth: 2 },
+  inputFocused: { borderColor: color.primary, borderBottomWidth: 2.5 },
+  inputError: { borderColor: color.danger, borderBottomWidth: 2.5 },
   inputOff: { backgroundColor: color.bg, color: color.muted },
   fieldError: { flexDirection: "row", alignItems: "center", gap: 6 },
   fieldErrorText: { flex: 1, fontSize: font.small, color: color.danger },
@@ -937,8 +1071,7 @@ const s = StyleSheet.create({
   card: {
     backgroundColor: color.surface,
     borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: color.line,
+    ...raised,
     padding: space.lg,
     gap: space.md,
   },
@@ -951,9 +1084,23 @@ const s = StyleSheet.create({
     paddingHorizontal: space.lg,
     backgroundColor: color.surface,
     borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: color.line,
+    ...raised,
   },
+  tileTint: { height: 36, justifyContent: "center" },
+  rowTint: {
+    width: 32,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dot: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dotLetter: { fontSize: font.body, fontWeight: "700", color: color.onDark },
   rowIcon: {
     width: 40,
     height: 40,
@@ -964,15 +1111,15 @@ const s = StyleSheet.create({
   },
   skeleton: { borderRadius: radius.control, backgroundColor: color.line },
   group: {
-    overflow: "hidden",
     backgroundColor: color.surface,
     borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: color.line,
+    ...raised,
   },
   rowGrouped: {
     borderWidth: 0,
     borderRadius: 0,
+    elevation: 0,
+    shadowOpacity: 0,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: color.line,
   },
@@ -991,16 +1138,16 @@ const s = StyleSheet.create({
     height: 256,
     borderRadius: 128,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.14)",
+    borderColor: "rgba(255,255,255,0.18)",
   },
   heroRingSmall: {
     position: "absolute",
-    top: -40,
-    right: -32,
+    top: -104,
+    right: -92,
     width: 160,
     height: 160,
     borderRadius: 80,
-    backgroundColor: "rgba(255,255,255,0.06)",
+    backgroundColor: "rgba(240,163,10,0.95)",
   },
   tileWrap: { flex: 1 },
   tile: {
@@ -1009,8 +1156,7 @@ const s = StyleSheet.create({
     padding: space.md,
     backgroundColor: color.surface,
     borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: color.line,
+    ...raised,
   },
   tileLabel: { fontSize: font.small, fontWeight: "700", color: color.text },
   rowPressed: { backgroundColor: color.primarySoft },
@@ -1022,10 +1168,9 @@ const s = StyleSheet.create({
     minHeight: 56,
     backgroundColor: color.surface,
     borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: color.line,
+    ...raised,
   },
-  productIn: { borderColor: color.primary, backgroundColor: color.primarySoft },
+  productIn: { backgroundColor: color.primarySoft },
   productMain: {
     flex: 1,
     flexDirection: "row",
@@ -1058,7 +1203,63 @@ const s = StyleSheet.create({
     textAlign: "center",
     fontSize: font.section,
     fontWeight: "700",
-    color: color.primary,
+    color: color.link,
+  },
+  sellTile: {
+    overflow: "hidden",
+    borderRadius: radius.control,
+    ...raised,
+  },
+  sellLetters: {
+    flex: 1,
+    paddingTop: space.md,
+    textAlign: "center",
+    fontSize: 32,
+    lineHeight: 42,
+    color: "rgba(255,255,255,0.9)",
+  },
+  sellFoot: {
+    paddingHorizontal: 6,
+    paddingVertical: 5,
+    backgroundColor: "rgba(0,0,0,0.58)",
+  },
+  sellName: {
+    textAlign: "center",
+    fontSize: 12.5,
+    lineHeight: 16,
+    fontWeight: "600",
+    color: color.onDark,
+  },
+  sellPrice: {
+    textAlign: "center",
+    fontSize: 12,
+    lineHeight: 17,
+    color: color.onDark,
+    fontVariant: ["tabular-nums"],
+  },
+  sellCount: {
+    position: "absolute",
+    top: 6,
+    right: 6,
+    minWidth: 28,
+    height: 28,
+    paddingHorizontal: 6,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: color.primary,
+  },
+  sellCountText: { fontSize: 14, fontWeight: "700", color: color.onPrimary },
+  sellLess: {
+    position: "absolute",
+    top: 6,
+    left: 6,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: color.surface,
   },
   negative: { color: color.danger, fontWeight: "600" },
   sale: {
@@ -1067,8 +1268,7 @@ const s = StyleSheet.create({
     paddingHorizontal: space.lg,
     backgroundColor: color.surface,
     borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: color.line,
+    ...raised,
   },
   saleTop: {
     flexDirection: "row",
@@ -1089,7 +1289,6 @@ const s = StyleSheet.create({
     color: color.text,
   },
   section: {
-    fontFamily: "display",
     fontSize: font.section,
     fontWeight: "600",
     marginTop: space.sm,
@@ -1098,7 +1297,16 @@ const s = StyleSheet.create({
   text: { fontSize: font.body, lineHeight: 23, color: color.text },
   mutedText: { color: color.muted },
   centred: { textAlign: "center" },
+  emptyMark: {
+    width: 104,
+    height: 104,
+    borderRadius: 52,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#E8E5DD",
+  },
   empty: { alignItems: "center", gap: space.lg, padding: space.xl },
+  loadingMark: { alignItems: "center", marginBottom: space.lg },
   loading: {
     justifyContent: "center",
     gap: space.md,

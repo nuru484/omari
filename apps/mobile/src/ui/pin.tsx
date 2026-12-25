@@ -17,6 +17,7 @@ import {
 import { activeStaff, listLocalStaff, type LocalStaff } from "../lib/staff";
 import { confirm } from "./confirm";
 import { useBusiness, useStepUp } from "./manage";
+import { BrandMark } from "./brand";
 import { Banner, Body, Button, Field, Loading, Row, Screen } from "./kit";
 import { space } from "./theme";
 
@@ -254,6 +255,7 @@ export function Unlock() {
     <Screen
       title={who.name}
       subtitle={roleWord(who.role)}
+      right={<BrandMark size={32} onDark />}
       {...(staff.length > 1
         ? {
             onBack: () => {

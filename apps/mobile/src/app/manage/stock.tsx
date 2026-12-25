@@ -154,6 +154,7 @@ export default function Stock() {
         rows.map((row) => (
           <Row
             key={row.variantId}
+            dot
             title={row.low ? `${title(row)} (low)` : title(row)}
             detail={stockLine(row)}
             onPress={() => {

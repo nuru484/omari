@@ -25,7 +25,7 @@ export function toast(text: string, tone: Tone = "ok") {
 
 const ICON = { ok: CircleCheck, error: CircleAlert, info: Info } as const;
 // Tints that read on the dark toast.
-const TINT = { ok: "#5CD69A", error: "#F97066", info: "#B3BCF7" } as const;
+const TINT = { ok: "#5CD69A", error: "#F97066", info: "#F0A30A" } as const;
 
 export function ToastHost() {
   const [items, setItems] = useState<Item[]>([]);

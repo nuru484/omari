@@ -29,6 +29,7 @@ export default function Welcome() {
   return (
     <Screen
       title="Omari"
+      logo
       footer={
         <View style={{ gap: space.sm }}>
           <Button
@@ -49,7 +50,9 @@ export default function Welcome() {
     >
       <Enter index={0}>
         <Hero>
-          <Text style={s.headline}>Sell, get paid, and keep the record.</Text>
+          <Text style={s.headline}>
+            Sell, <Text style={s.accent}>get paid</Text>, and keep the record.
+          </Text>
           <Text style={s.lead}>
             For shops, stalls and pharmacies in Ghana. Your sales become a
             history a bank can trust.
@@ -59,7 +62,7 @@ export default function Welcome() {
       {PROMISES.map((promise, at) => (
         <Enter key={promise.title} index={at + 1} style={s.promise}>
           <View style={s.chip}>
-            <promise.icon size={22} color={color.primary} />
+            <promise.icon size={22} color={color.link} />
           </View>
           <View style={s.words}>
             <Text style={s.title}>{promise.title}</Text>
@@ -77,8 +80,9 @@ const s = StyleSheet.create({
     fontSize: 28,
     fontWeight: "700",
     lineHeight: 34,
-    color: color.onPrimary,
+    color: color.onDark,
   },
+  accent: { fontFamily: "display", fontWeight: "700", color: color.primary },
   lead: {
     fontSize: font.body,
     lineHeight: 23,
@@ -91,7 +95,7 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: radius.control,
-    backgroundColor: color.primarySoft,
+    backgroundColor: color.leaf,
   },
   words: { flex: 1, minWidth: 0, gap: 2 },
   title: { fontSize: font.body, fontWeight: "700", color: color.text },
