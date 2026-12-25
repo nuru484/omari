@@ -43,6 +43,7 @@ export const requireOperator: RequestHandler = async (req, res, next) => {
           name: true,
           role: true,
           status: true,
+          totpConfirmedAt: true,
         },
       },
       revokedAt: true,
@@ -70,6 +71,7 @@ export const requireOperator: RequestHandler = async (req, res, next) => {
     permissions: new Set(permissionsOf(session.operator.role)),
     role: session.operator.role.name,
     sessionId: session.id,
+    twoFactor: session.operator.totpConfirmedAt !== null,
   };
   res.locals.operator = context;
   next();

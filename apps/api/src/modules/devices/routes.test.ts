@@ -191,13 +191,8 @@ describe("registering a phone", () => {
     const shop = await shopWithOwner(app);
     const anyone = caller(app);
     const credentials = { password: "kofi1234", phone: shop.owner.phone };
-    await ownerDb.$executeRaw`UPDATE otp_challenge SET created_at = created_at - interval '61 seconds' WHERE phone = ${shop.owner.phone}`;
-    await anyone.post("/auth/web/sign-in", credentials).expect(200);
     const signedIn = await anyone
-      .post("/auth/web/sign-in", {
-        ...credentials,
-        code: lastCode(shop.owner.phone),
-      })
+      .post("/auth/web/sign-in", credentials)
       .expect(200);
     const cookie = (signedIn.get("Set-Cookie") ?? [])
       .map((line) => line.split(";")[0])

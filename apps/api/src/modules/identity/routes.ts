@@ -5,6 +5,7 @@ import {
   zPasswordReset,
   zRefresh,
   zSignIn,
+  zSignInSecurity,
   zSignUp,
   zStepUpVerify,
   zWebSignIn,
@@ -23,9 +24,11 @@ import {
   cookieOf,
   personOf,
   requirePerson,
+  requireStepUp,
   SESSION_COOKIE,
 } from "./require-person";
 import { resetPassword } from "./reset-password.usecase";
+import { changeSignInSecurity, signInSecurity } from "./security.usecase";
 import { signInApp, signInWeb, type WebSignedIn } from "./sign-in.usecase";
 import { signOut } from "./sign-out.usecase";
 import { signUp, signUpWeb } from "./sign-up.usecase";
@@ -125,6 +128,33 @@ export function identityRoutes(): Router {
     };
     res.json(body);
   });
+
+  router.get(
+    "/auth/security",
+    access("session"),
+    requirePerson,
+    async (_req, res) => {
+      res.json(await signInSecurity(personOf(res).personId));
+    },
+  );
+
+  router.put(
+    "/auth/security",
+    access("session"),
+    requirePerson,
+    // Asking for less is the sensitive way: it takes a fresh code.
+    (req, res, next) => {
+      if (zSignInSecurity.parse(req.body).codeOnNewBrowser) next();
+      else void requireStepUp(req, res, next);
+    },
+    async (req, res) => {
+      await changeSignInSecurity(
+        personOf(res),
+        zSignInSecurity.parse(req.body),
+      );
+      res.status(204).end();
+    },
+  );
 
   router.post(
     "/auth/step-up",

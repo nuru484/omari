@@ -328,6 +328,8 @@ model Person {
   lockedReason String?   @map("locked_reason") @db.VarChar(500)
   /// The operator who locked it.
   lockedBy     String?   @map("locked_by") @db.Uuid
+  /// They asked for a texted code whenever a new browser signs in.
+  codeOnNewBrowser Boolean @default(false) @map("code_on_new_browser")
 
   credential     PersonCredential?
   deviceSessions DeviceSession[]

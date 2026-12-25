@@ -97,12 +97,30 @@ export const zVerificationCheck = z.strictObject({
 });
 export type VerificationCheckKind = z.output<typeof zVerificationCheck>["kind"];
 
-/** What an operator's sign-in answers before there is a session. */
-export type ConsoleSignInStep =
-  /** The password is right; the authenticator's code is needed. */
-  | { step: "TOTP" }
-  /** First time: add this secret to an authenticator, then send its code. */
-  | { secret: string; step: "ENROL"; uri: string };
+/** Turning an operator's own authenticator on: their password again. */
+export const zAuthenticatorStart = zConsoleSignIn.pick({ password: true });
+
+/** The first code from the authenticator being added. */
+export const zAuthenticatorConfirm = z.strictObject({ code: zOtpCode });
+
+/** Turning it off: the password, and a code or a recovery code. */
+export const zAuthenticatorRemove = zConsoleSignIn
+  .pick({ code: true, password: true })
+  .required();
+
+/** What an authenticator app needs to add the account, shown once. */
+export interface AuthenticatorSecret {
+  secret: string;
+  uri: string;
+}
+
+/**
+ * What an operator's sign-in answers before there is a session: the
+ * password is right, and they have an authenticator whose code is needed.
+ */
+export interface ConsoleSignInStep {
+  step: "TOTP";
+}
 
 export interface OperatorView {
   email: string;
@@ -110,12 +128,12 @@ export interface OperatorView {
   name: string;
   permissions: OperatorPermission[];
   role: string;
+  /** They chose to be asked for an authenticator's code when signing in. */
+  twoFactor: boolean;
 }
 
 /** What the console holds once signed in: the session itself is an httpOnly cookie. */
 export interface ConsoleSession {
   csrfToken: string;
   operator: OperatorView;
-  /** Shown once, at first enrolment: each signs in once without the authenticator. */
-  recoveryCodes?: string[];
 }

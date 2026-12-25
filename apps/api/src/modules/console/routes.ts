@@ -1,6 +1,9 @@
 import {
   BUSINESS_STATUSES,
   type ConsoleSession,
+  zAuthenticatorConfirm,
+  zAuthenticatorRemove,
+  zAuthenticatorStart,
   zConsoleSignIn,
   zId,
   zLegalPublish,
@@ -31,6 +34,11 @@ import { z } from "zod";
 
 import { access } from "../../platform/access";
 import { env } from "../../platform/config";
+import {
+  confirmAuthenticator,
+  removeAuthenticator,
+  startAuthenticator,
+} from "./authenticator.usecase";
 import {
   businessProfile,
   listBusinesses,
@@ -180,6 +188,40 @@ export function consoleRoutes(): Router {
     res.status(204).end();
   });
 
+  // An operator's own authenticator, whatever their role.
+  router.post(
+    "/console/auth/authenticator",
+    access("operator"),
+    requireOperator,
+    async (req, res) => {
+      const { password } = zAuthenticatorStart.parse(req.body);
+      res.json(await startAuthenticator(operatorOf(res), password));
+    },
+  );
+
+  router.post(
+    "/console/auth/authenticator/confirm",
+    access("operator"),
+    requireOperator,
+    async (req, res) => {
+      const { code } = zAuthenticatorConfirm.parse(req.body);
+      res.json(await confirmAuthenticator(operatorOf(res), code));
+    },
+  );
+
+  router.post(
+    "/console/auth/authenticator/remove",
+    access("operator"),
+    requireOperator,
+    async (req, res) => {
+      await removeAuthenticator(
+        operatorOf(res),
+        zAuthenticatorRemove.parse(req.body),
+      );
+      res.status(204).end();
+    },
+  );
+
   router.get(
     "/console/auth/me",
     access("operator"),
@@ -194,6 +236,7 @@ export function consoleRoutes(): Router {
           name: operator.name,
           permissions: [...operator.permissions],
           role: operator.role,
+          twoFactor: operator.twoFactor,
         },
       };
       res.json(body);

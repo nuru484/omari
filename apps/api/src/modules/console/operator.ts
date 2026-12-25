@@ -20,6 +20,7 @@ export interface OperatorContext {
   permissions: ReadonlySet<OperatorPermission>;
   role: string;
   sessionId: string;
+  twoFactor: boolean;
 }
 
 const isPermission = (text: string): text is OperatorPermission =>
@@ -43,12 +44,14 @@ export const toOperatorView = (operator: {
   id: string;
   name: string;
   role: { name: string; permissions: string[]; system: boolean };
+  totpConfirmedAt: Date | null;
 }): OperatorView => ({
   email: operator.email,
   id: operator.id,
   name: operator.name,
   permissions: permissionsOf(operator.role),
   role: operator.role.name,
+  twoFactor: operator.totpConfirmedAt !== null,
 });
 
 /** Fails closed: the operator's role must hold the permission. */

@@ -171,7 +171,7 @@ export const changeOperator = (
 
 /**
  * A new operator chooses their password with the one-time link. It makes
- * them active; the authenticator is enrolled at their first sign-in.
+ * them active. An authenticator is theirs to turn on in settings.
  */
 export async function setUpOperator(input: {
   password: string;

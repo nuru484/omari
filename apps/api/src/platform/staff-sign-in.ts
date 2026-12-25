@@ -4,13 +4,13 @@ import { randomBytes } from "node:crypto";
 import type { Prisma } from "../../generated/prisma/client";
 
 import { hashToken } from "./auth";
-import { openField, sealField } from "./field-crypto";
+import { openField } from "./field-crypto";
 import { verifyAgainstNothing, verifyPassword } from "./password";
-import { newTotpSecret, totpUri, verifyTotp } from "./totp";
+import { verifyTotp } from "./totp";
 
 /*
- * Signing in with an email, a password and an authenticator, always
- * (design 6.2): how operators enter the console.
+ * Signing in with an email and a password, and an authenticator's code for
+ * whoever has turned one on (design 6.2): how operators enter the console.
  */
 
 const MINUTE = 60_000;
@@ -54,26 +54,27 @@ export interface StaffStore {
   find: (email: string) => Promise<null | StaffAccount>;
 }
 
-/** Signed in: the account, and at a first sign-in the recovery codes, shown once. */
-export interface StaffVerified {
-  account: StaffAccount;
-  recoveryCodes?: string[];
+/** Eight new recovery codes: as they are kept, and as they are shown, once. */
+export function newRecoveryCodes(): { hashes: string[]; shown: string[] } {
+  const codes = Array.from({ length: RECOVERY_CODES }, recoveryCode);
+  return {
+    hashes: codes.map(hashToken),
+    shown: codes.map((code) => `${code.slice(0, 5)}-${code.slice(5)}`),
+  };
 }
 
 /**
- * Checks an email, a password and a code. Without a code the answer says
- * what is needed: the code, or at the first sign-in the secret to add to an
- * authenticator. The first right code confirms the authenticator and makes
- * the recovery codes. A code works once; a recovery code is spent when
- * used. Five wrong passwords or codes in a row pause the account for
- * fifteen minutes, and an unknown email fails exactly as a wrong password
- * does. The caller opens the session and clears the count of wrong tries.
+ * Checks an email and a password, and a code when the account has an
+ * authenticator: without one the answer is that it is needed. A code works
+ * once; a recovery code is spent when used. Five wrong passwords or codes
+ * in a row pause the account for fifteen minutes, and an unknown email
+ * fails exactly as a wrong password does. The caller clears the count of
+ * wrong tries once it has done what the check was for.
  */
 export async function verifyStaff(
   store: StaffStore,
   input: { code?: string | undefined; email: string; password: string },
-  issuer: string,
-): Promise<ConsoleSignInStep | StaffVerified> {
+): Promise<{ account: StaffAccount } | ConsoleSignInStep> {
   const account = await store.find(input.email);
   const open = (id: string): Prisma.OperatorWhereInput => ({
     id,
@@ -112,50 +113,25 @@ export async function verifyStaff(
     : await verifyAgainstNothing(input.password);
   if (!account || !right) throw await failed("INVALID_CREDENTIALS");
 
-  const enrolled = account.totpConfirmedAt !== null;
-  let secret = account.totpSecretEnc
-    ? openField(account.totpSecretEnc, account.id)
-    : null;
+  if (account.totpConfirmedAt === null) return { account };
   if (input.code === undefined) {
     // The password was right and no code was tried: the try comes back.
     await store.change(
       { failedSignIns: { decrement: 1 } },
       { failedSignIns: { gt: 0 }, id: account.id },
     );
-    if (enrolled) return { step: "TOTP" };
-    if (!secret) {
-      secret = newTotpSecret();
-      await store.change(
-        { totpSecretEnc: sealField(secret, account.id) },
-        { id: account.id },
-      );
-    }
-    return {
-      secret,
-      step: "ENROL",
-      uri: totpUri(secret, account.email, issuer),
-    };
+    return { step: "TOTP" };
   }
-  if (!secret) throw await failed("OTP_INVALID");
 
-  let recoveryCodes: string[] | undefined;
   if (/^\d{6}$/.test(input.code)) {
-    const step = verifyTotp(secret, input.code);
+    const step = account.totpSecretEnc
+      ? verifyTotp(openField(account.totpSecretEnc, account.id), input.code)
+      : null;
     if (step === null) throw await failed("OTP_INVALID");
-    if (!enrolled)
-      recoveryCodes = Array.from({ length: RECOVERY_CODES }, recoveryCode);
     // A code works once: the step must be later than any accepted before,
     // whatever else is signing in beside this.
     const used = await store.change(
-      {
-        totpLastStep: BigInt(step),
-        ...(recoveryCodes
-          ? {
-              recoveryHashes: recoveryCodes.map(hashToken),
-              totpConfirmedAt: new Date(),
-            }
-          : {}),
-      },
+      { totpLastStep: BigInt(step) },
       {
         id: account.id,
         OR: [{ totpLastStep: null }, { totpLastStep: { lt: BigInt(step) } }],
@@ -165,7 +141,7 @@ export async function verifyStaff(
   } else {
     // A recovery code, for someone without their authenticator.
     const hash = hashToken(input.code);
-    if (!enrolled || !account.recoveryHashes.includes(hash))
+    if (!account.recoveryHashes.includes(hash))
       throw await failed("OTP_INVALID");
     const spent = await store.change(
       {
@@ -176,14 +152,5 @@ export async function verifyStaff(
     if (spent === 0) throw await failed("OTP_INVALID");
   }
 
-  return {
-    account,
-    ...(recoveryCodes
-      ? {
-          recoveryCodes: recoveryCodes.map(
-            (code) => `${code.slice(0, 5)}-${code.slice(5)}`,
-          ),
-        }
-      : {}),
-  };
+  return { account };
 }

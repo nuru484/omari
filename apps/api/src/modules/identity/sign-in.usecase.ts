@@ -18,6 +18,7 @@ import { currentContext } from "../../platform/logging";
 import { LOGIN_WINDOW_MS, overLimit } from "./domain/policy";
 import { verifyAgainstNothing, verifyPassword } from "../../platform/password";
 import { setting } from "../../platform/settings";
+import { signInSecurity } from "./security.usecase";
 import { checkOtp, issueOtp, otpError } from "./otp";
 import { appSession, openDeviceSession, openWebSession } from "./sessions";
 
@@ -188,9 +189,26 @@ export interface WebSignedIn extends WebSession {
   sessionToken: string;
 }
 
+/** Whether this person's last session, on a phone or a browser, ended in a lock. */
+async function endedInLock(personId: string): Promise<boolean> {
+  const last = {
+    orderBy: { createdAt: "desc" },
+    select: { revokedReason: true },
+    where: { personId },
+  } as const;
+  const ended = await Promise.all([
+    appDb.deviceSession.findFirst(last),
+    appDb.webSession.findFirst(last),
+  ]);
+  return ended.some((session) =>
+    PROVES_AGAIN.has(session?.revokedReason ?? ""),
+  );
+}
+
 /**
  * Signs a browser in. The browser cookie marks one this person has signed
- * in from before; any other must return a code first (design 6.2).
+ * in from before. Any other returns a code first when the person has asked
+ * for that, and always after a lock (design 6.2).
  */
 export async function signInWeb(
   input: Credentials,
@@ -206,8 +224,14 @@ export async function signInWeb(
           where: { browserHash: hashToken(browserToken), personId: person.id },
         });
   // A browser used before, unless its last session ended in a lock.
-  const known =
+  const usedHere =
     lastHere !== null && !PROVES_AGAIN.has(lastHere.revokedReason ?? "");
+  const known =
+    usedHere ||
+    !(
+      (await signInSecurity(person.id)).codeOnNewBrowser ||
+      (await endedInLock(person.id))
+    );
   const browser = browserToken ?? newToken();
   const result = await proveAndOpen(
     person,

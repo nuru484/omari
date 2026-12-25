@@ -48,7 +48,7 @@ const newPhone = () => `+2332${digits(8)}`;
 function visitor() {
   const ip = `10.${String(randomInt(256))}.${String(randomInt(256))}.${String(randomInt(1, 255))}`;
   const send = (
-    method: "get" | "post",
+    method: "get" | "post" | "put",
     path: string,
     headers: Record<string, string> = {},
   ) =>
@@ -59,6 +59,8 @@ function visitor() {
     ip,
     post: (path: string, body?: object, headers?: Record<string, string>) =>
       send("post", path, headers).send(body),
+    put: (path: string, body?: object, headers?: Record<string, string>) =>
+      send("put", path, headers).send(body),
   };
 }
 
@@ -120,10 +122,7 @@ async function account(): Promise<Account> {
 async function browser(owner: Account) {
   const who = visitor();
   const credentials = { password: PASSWORD, phone: owner.phone };
-  await who.post("/auth/web/sign-in", credentials).expect(200);
-  const response = await who
-    .post("/auth/web/sign-in", { ...credentials, code: lastCode(owner.phone) })
-    .expect(200);
+  const response = await who.post("/auth/web/sign-in", credentials).expect(200);
   const set = response.get("Set-Cookie") ?? [];
   const cookie = set.map((line) => line.split(";")[0]).join("; ");
   const csrfToken = (response.body as { csrfToken: string }).csrfToken;
@@ -879,7 +878,7 @@ describe("POST /v1/auth/password-reset", () => {
 });
 
 describe("POST /v1/auth/web/sign-in", () => {
-  it("asks a new browser for a code, then sets an httpOnly session cookie and tells the page only its CSRF token", async () => {
+  it("signs a new browser in by password alone, sets an httpOnly session cookie and tells the page only its CSRF token", async () => {
     const owner = await account();
 
     const web = await browser(owner);
@@ -905,31 +904,53 @@ describe("POST /v1/auth/web/sign-in", () => {
     });
   });
 
-  it("signs a browser the person has used straight in, and not someone else's", async () => {
+  it("asks a new browser for a code once the person has chosen that, and not one they have used", async () => {
     const owner = await account();
     const web = await browser(owner);
-    const other = await account();
-    const browserCookie = web.cookie
+    const headers = { Cookie: web.cookie, "X-CSRF-Token": web.csrfToken };
+    const signIn = (code?: string, cookie = "") =>
+      web.visitor.post(
+        "/auth/web/sign-in",
+        { password: PASSWORD, phone: owner.phone, ...(code ? { code } : {}) },
+        { Cookie: cookie },
+      );
+    expect(
+      (await web.visitor.get("/auth/security", headers).expect(200)).body,
+    ).toEqual({ codeOnNewBrowser: false });
+
+    await web.visitor
+      .put("/auth/security", { codeOnNewBrowser: true }, headers)
+      .expect(204);
+
+    const usedHere = web.cookie
       .split("; ")
       .find((pair) => pair.startsWith("omari_browser="));
+    expect(
+      ((await signIn(undefined, usedHere).expect(200)).body as { step: string })
+        .step,
+    ).toBe("DONE");
+    await ageChallenges(owner.phone);
+    expect(((await signIn().expect(200)).body as { step: string }).step).toBe(
+      "CODE",
+    );
+    const code = lastCode(owner.phone);
+    await signIn(wrong(code)).expect(422);
+    await signIn(code).expect(200);
 
-    const mine = await web.visitor
-      .post(
-        "/auth/web/sign-in",
-        { password: PASSWORD, phone: owner.phone },
-        { Cookie: browserCookie ?? "" },
-      )
-      .expect(200);
-    const theirs = await web.visitor
-      .post(
-        "/auth/web/sign-in",
-        { password: PASSWORD, phone: other.phone },
-        { Cookie: browserCookie ?? "" },
-      )
-      .expect(200);
-
-    expect((mine.body as { step: string }).step).toBe("DONE");
-    expect((theirs.body as { step: string }).step).toBe("CODE");
+    // Turning it off takes a fresh code: an open page is not enough.
+    const off = () =>
+      web.visitor.put("/auth/security", { codeOnNewBrowser: false }, headers);
+    expect(((await off().expect(403)).body as { code: string }).code).toBe(
+      "STEP_UP_REQUIRED",
+    );
+    await web.visitor.post("/auth/step-up", undefined, headers).expect(202);
+    await web.visitor
+      .post("/auth/step-up/verify", { code: lastCode(owner.phone) }, headers)
+      .expect(204);
+    await off().expect(204);
+    expect(((await signIn().expect(200)).body as { step: string }).step).toBe(
+      "DONE",
+    );
   });
 
   it("requires the CSRF token on a cookie request that changes something", async () => {

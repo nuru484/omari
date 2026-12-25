@@ -8,11 +8,17 @@ import {
 import { writeAudit } from "../../platform/audit";
 import { csrfTokenFor, hashToken } from "../../platform/auth";
 import { opsDb } from "../../platform/db";
-import { verifyStaff } from "../../platform/staff-sign-in";
+import { type StaffStore, verifyStaff } from "../../platform/staff-sign-in";
 import { toOperatorView } from "./operator";
 
 export const SESSION_TTL_MS = 12 * 60 * 60_000;
-const ISSUER = "Omari Console";
+
+/** The operators, as signing in reads and changes them. */
+export const operatorStore: StaffStore = {
+  change: (data, where) =>
+    opsDb.operator.updateMany({ data, where }).then(({ count }) => count),
+  find: (email) => opsDb.operator.findUnique({ where: { email } }),
+};
 
 /** What a sign-in sets as its cookie, beside what the page is told. */
 export interface ConsoleSignedIn extends ConsoleSession {
@@ -21,26 +27,18 @@ export interface ConsoleSignedIn extends ConsoleSession {
 }
 
 /**
- * Signs an operator in to the console: email, password and an authenticator
- * code, always (design 6.2), as `verifyStaff` checks them. A sign-in opens
- * a session of twelve hours and is written to the audit trail.
+ * Signs an operator in to the console: email and password, and a code when
+ * they have turned an authenticator on (design 6.2), as `verifyStaff`
+ * checks them. A sign-in opens a session of twelve hours and is written to
+ * the audit trail.
  */
 export async function consoleSignIn(input: {
   code?: string | undefined;
   email: string;
   password: string;
 }): Promise<ConsoleSignedIn | ConsoleSignInStep> {
-  const checked = await verifyStaff(
-    {
-      change: (data, where) =>
-        opsDb.operator.updateMany({ data, where }).then(({ count }) => count),
-      find: (email) => opsDb.operator.findUnique({ where: { email } }),
-    },
-    input,
-    ISSUER,
-  );
+  const checked = await verifyStaff(operatorStore, input);
   if ("step" in checked) return checked;
-  const { recoveryCodes } = checked;
   const operator = await opsDb.operator.findUniqueOrThrow({
     include: { role: true },
     where: { id: checked.account.id },
@@ -61,7 +59,7 @@ export async function consoleSignIn(input: {
       },
     });
     await writeAudit(tx, {
-      action: recoveryCodes ? "operator.enrolled" : "operator.signed_in",
+      action: "operator.signed_in",
       actor: { id: operator.id, type: "OPERATOR" },
       realm: "CONSOLE",
       resource: { id: operator.id, type: "operator" },
@@ -70,7 +68,6 @@ export async function consoleSignIn(input: {
   return {
     csrfToken: csrfTokenFor(sessionToken),
     operator: toOperatorView(operator),
-    ...(recoveryCodes ? { recoveryCodes } : {}),
     sessionToken,
     step: "DONE",
   };

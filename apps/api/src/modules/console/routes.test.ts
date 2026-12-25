@@ -123,7 +123,8 @@ const statusOf = async (businessId: string) =>
     .status;
 
 describe("console sign-in", () => {
-  it("enrols an authenticator at the first sign-in, then always asks for its code", async () => {
+  /** An operator who has set a password and no authenticator, signed in. */
+  async function plainOperator() {
     const invited = await invitedOperator();
     const anyone = consoleCaller(app);
     await anyone
@@ -133,96 +134,148 @@ describe("console sign-in", () => {
       })
       .expect(204);
     const credentials = { email: invited.email, password: OPERATOR_PASSWORD };
-
-    const first = await anyone.post("/auth/sign-in", credentials).expect(200);
-
-    const enrol = first.body as { secret: string; step: string; uri: string };
-    expect(enrol.step).toBe("ENROL");
-    expect(enrol.secret).toMatch(/^[A-Z2-7]{32}$/);
-    expect(enrol.uri).toContain(`secret=${enrol.secret}`);
-    // Asking again shows the same secret until a code confirms it.
-    const again = await anyone.post("/auth/sign-in", credentials).expect(200);
-    expect((again.body as { secret: string }).secret).toBe(enrol.secret);
-    expect(
-      code(
-        await anyone
-          .post("/auth/sign-in", { ...credentials, code: "000000" })
-          .expect(422),
-      ),
-    ).toBe("OTP_INVALID");
-
-    const done = await anyone
-      .post("/auth/sign-in", {
-        ...credentials,
-        code: totpCode(enrol.secret, totpStep()),
-      })
+    const response = await anyone
+      .post("/auth/sign-in", credentials)
       .expect(200);
+    const set = (response.get("Set-Cookie") ?? []).join();
+    const { csrfToken } = response.body as { csrfToken: string };
+    const as = consoleCaller(app, {
+      Cookie: set.split(";")[0] ?? "",
+      "X-CSRF-Token": csrfToken,
+    });
+    return { anyone, as, credentials, id: invited.id, response, set };
+  }
 
-    const body = done.body as {
-      csrfToken: string;
-      operator: { permissions: string[]; role: string };
-      recoveryCodes: string[];
+  /** The same, with an authenticator turned on from settings. */
+  async function withAuthenticator() {
+    const operator = await plainOperator();
+    const { secret } = (
+      await operator.as
+        .post("/auth/authenticator", { password: OPERATOR_PASSWORD })
+        .expect(200)
+    ).body as { secret: string };
+    const now = totpCode(secret, totpStep());
+    const { recoveryCodes } = (
+      await operator.as
+        .post("/auth/authenticator/confirm", { code: now })
+        .expect(200)
+    ).body as { recoveryCodes: string[] };
+    return { ...operator, now, recoveryCodes, secret };
+  }
+
+  it("takes the password alone from an operator with no authenticator", async () => {
+    const { response, set } = await plainOperator();
+
+    const body = response.body as {
+      operator: { permissions: string[]; role: string; twoFactor: boolean };
       step: string;
     };
     expect(body.step).toBe("DONE");
     expect(body.operator.role).toBe("Administrator");
+    expect(body.operator.twoFactor).toBe(false);
     expect(body.operator.permissions).toContain("operator.manage");
-    expect(body.recoveryCodes).toHaveLength(8);
-    expect(body.recoveryCodes[0]).toMatch(/^[a-z2-9]{5}-[a-z2-9]{5}$/);
-    const cookie = (done.get("Set-Cookie") ?? []).join();
-    expect(cookie).toMatch(/omari_console=[^;]+;.*HttpOnly/);
-    expect(cookie).toMatch(/SameSite=Strict/);
-    expect(JSON.stringify(done.body)).not.toMatch(/sessionToken/);
-    // From now on a password alone gets only the request for a code.
-    const next = await anyone.post("/auth/sign-in", credentials).expect(200);
-    expect(next.body).toEqual({ step: "TOTP" });
+    expect(set).toMatch(/omari_console=[^;]+;.*HttpOnly/);
+    expect(set).toMatch(/SameSite=Strict/);
+    expect(JSON.stringify(body)).not.toMatch(/sessionToken/);
+  });
+
+  it("asks for a code from the moment an operator turns their authenticator on", async () => {
+    const { anyone, as, credentials, id } = await plainOperator();
+
+    // Their password again, and nothing is on until a code comes back.
+    await as
+      .post("/auth/authenticator", { password: "wrong-one-12" })
+      .expect(401);
+    const added = (
+      await as
+        .post("/auth/authenticator", { password: OPERATOR_PASSWORD })
+        .expect(200)
+    ).body as { secret: string; uri: string };
+    expect(added.secret).toMatch(/^[A-Z2-7]{32}$/);
+    expect(added.uri).toContain(`secret=${added.secret}`);
+    await as
+      .post("/auth/authenticator/confirm", { code: "000000" })
+      .expect(422);
+    expect(
+      (
+        (await anyone.post("/auth/sign-in", credentials)).body as {
+          step: string;
+        }
+      ).step,
+    ).toBe("DONE");
+
+    const { recoveryCodes } = (
+      await as
+        .post("/auth/authenticator/confirm", {
+          code: totpCode(added.secret, totpStep()),
+        })
+        .expect(200)
+    ).body as { recoveryCodes: string[] };
+
+    expect(recoveryCodes).toHaveLength(8);
+    expect(recoveryCodes[0]).toMatch(/^[a-z2-9]{5}-[a-z2-9]{5}$/);
+    expect(
+      (await anyone.post("/auth/sign-in", credentials).expect(200)).body,
+    ).toEqual({ step: "TOTP" });
+    // A second one cannot be put in its place.
+    await as
+      .post("/auth/authenticator", { password: OPERATOR_PASSWORD })
+      .expect(409);
     // The secret is sealed, and recovery codes are kept only as hashes.
-    const stored = await opsDb.operator.findUniqueOrThrow({
-      where: { id: invited.id },
-    });
+    const stored = await opsDb.operator.findUniqueOrThrow({ where: { id } });
     expect(stored.totpSecretEnc).toMatch(/^v1\./);
-    expect(stored.totpSecretEnc).not.toContain(enrol.secret);
+    expect(stored.totpSecretEnc).not.toContain(added.secret);
     expect(stored.recoveryHashes).toHaveLength(8);
     for (const hash of stored.recoveryHashes)
       expect(hash).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it("uses a code once, and a recovery code once", async () => {
-    const invited = await invitedOperator();
-    const anyone = consoleCaller(app);
-    await anyone
-      .post("/auth/setup", {
-        password: OPERATOR_PASSWORD,
-        token: invited.setupToken,
-      })
-      .expect(204);
-    const credentials = { email: invited.email, password: OPERATOR_PASSWORD };
-    const { secret } = (await anyone.post("/auth/sign-in", credentials))
-      .body as { secret: string };
-    const now = totpCode(secret, totpStep());
-    const enrolled = await anyone
-      .post("/auth/sign-in", { ...credentials, code: now })
-      .expect(200);
-    const [recovery] = (enrolled.body as { recoveryCodes: string[] })
-      .recoveryCodes;
+    const { anyone, credentials, now, recoveryCodes, secret } =
+      await withAuthenticator();
+    const signIn = (code: string | undefined) =>
+      anyone.post("/auth/sign-in", { ...credentials, code });
 
-    // The same code again, though still inside its 30 seconds.
-    await anyone
-      .post("/auth/sign-in", { ...credentials, code: now })
-      .expect(422);
-    await anyone
-      .post("/auth/sign-in", { ...credentials, code: recovery })
-      .expect(200);
-    await anyone
-      .post("/auth/sign-in", { ...credentials, code: recovery })
-      .expect(422);
+    // The code that turned it on, though still inside its 30 seconds.
+    await signIn(now).expect(422);
+    await signIn(recoveryCodes[0]).expect(200);
+    await signIn(recoveryCodes[0]).expect(422);
     // The next step's code works.
-    await anyone
-      .post("/auth/sign-in", {
-        ...credentials,
-        code: totpCode(secret, totpStep() + 1),
-      })
-      .expect(200);
+    await signIn(totpCode(secret, totpStep() + 1)).expect(200);
+  });
+
+  it("turns an authenticator off for the password and a code, and not for either alone", async () => {
+    const { anyone, as, credentials, recoveryCodes } =
+      await withAuthenticator();
+    const remove = (password: string, code: string | undefined) =>
+      as.post("/auth/authenticator/remove", { code, password });
+
+    await remove(OPERATOR_PASSWORD, undefined).expect(400);
+    await remove("wrong-one-12", recoveryCodes[0]).expect(401);
+    await remove(OPERATOR_PASSWORD, "000000").expect(422);
+    expect((await anyone.post("/auth/sign-in", credentials)).body).toEqual({
+      step: "TOTP",
+    });
+    await remove(OPERATOR_PASSWORD, recoveryCodes[0]).expect(204);
+
+    expect(
+      (
+        (await anyone.post("/auth/sign-in", credentials)).body as {
+          step: string;
+        }
+      ).step,
+    ).toBe("DONE");
+    await remove(OPERATOR_PASSWORD, recoveryCodes[1]).expect(409);
+  });
+
+  it("counts wrong passwords given in settings toward the same pause", async () => {
+    const { anyone, as, credentials } = await plainOperator();
+    for (let at = 0; at < 5; at += 1)
+      await as
+        .post("/auth/authenticator", { password: "wrong-one-12" })
+        .expect(401);
+
+    await anyone.post("/auth/sign-in", credentials).expect(429);
   });
 
   it("fails the same way for a wrong password and an unknown email", async () => {

@@ -44,13 +44,18 @@ export {
   newToken,
   saleCode,
 } from "./codes";
+export { BRAND_BLACK, BRAND_GOLD, dotColour, LOGO } from "./brand";
 export {
   type ConsoleSession,
+  type AuthenticatorSecret,
   type ConsoleSignInStep,
   OPERATOR_PERMISSIONS,
   type OperatorPermission,
   type OperatorView,
   type VerificationCheckKind,
+  zAuthenticatorConfirm,
+  zAuthenticatorRemove,
+  zAuthenticatorStart,
   zConsoleSignIn,
   zOperatorChange,
   zOperatorCreate,
@@ -145,6 +150,8 @@ export {
   zRefresh,
   zSignIn,
   zSignUp,
+  type SignInSecurity,
+  zSignInSecurity,
   zStepUpVerify,
   zWebSignIn,
   zWebSignUp,

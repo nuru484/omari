@@ -629,9 +629,9 @@ Anything a regulator, the client or a merchant may change is data, not code: tax
 - App: on activation the device gets a 15-minute access JWT and a rotating refresh token, stored in SecureStore, held hashed on the server per device, with reuse detection that revokes the device.
 - Shared phones: a device stays activated for its branch. Staff switch with a 6-digit PIN or biometrics. PINs have a server-side hash and an offline verifier held in the encrypted store, with lockout after 5 failures. Every operation records who was active.
 - Offline window: a device may work offline for up to a configured period, 7 days by default. Past that, selling stops until it reconnects. Queued work is kept.
-- Web: phone, password and OTP on a new browser, then an httpOnly session cookie backed by a database record.
+- Web: phone and password, then an httpOnly session cookie backed by a database record. An OTP on a new browser is each person's own choice, off until they turn it on in Security (owner, 25 December 2026); turning it off takes a step-up code, and after Omari lifts a lock a new browser always needs one. A phone new to the app still needs an OTP, and sensitive changes still need a step-up.
 
-**Operator and bank realms.** Email, password and mandatory TOTP, with hashed recovery codes, on Docavra's console pattern. Tokens and cookies are audience-bound, so one realm cannot reach another.
+**Operator and bank realms.** Email and password. TOTP, with hashed recovery codes, is each operator's own choice in Settings (mandatory until 25 December 2026, changed at the owner's request); turning it on or off asks for the password again. Tokens and cookies are audience-bound, so one realm cannot reach another.
 
 **Step-up.** A fresh OTP is required for settlement wallet changes, ownership transfer, promoting staff to Manager, exporting customers, and closing a business.
 
@@ -1294,7 +1294,7 @@ These are the acceptance reference. Each becomes an automated test against the i
 | Staff theft: cash sale not recorded, or fake return | Audit by person, return and discount limits, staff report, stocktake variances. Reduced, not eliminated |
 | Stolen phone | SQLCipher, PIN, revocation, wipe, limited role data, `HELD` operations |
 | Tenant leak | RLS, composite keys, adversarial suite, CI guard |
-| Operator abuse | Separate realm, TOTP, reasons, audit visible to the merchant, no ability to alter sales |
+| Operator abuse | Separate realm, optional TOTP, reasons, audit visible to the merchant, no ability to alter sales |
 | SMS abuse by a merchant | Consent gate, stop link, sending pause, complaint handling, per-business volume limits |
 | Merchant inflating history to mislead a bank | Evidence classes, coverage statements. Only provider-verified counts as verified |
 | Bulk scraping of receipts | Unguessable tokens, masked phone numbers, rate limits |

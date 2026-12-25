@@ -69,6 +69,12 @@ export const zPasswordReset = z.strictObject({
   phone: zPhone,
 });
 
+/** Whether signing in from a new browser needs a texted code as well. */
+export const zSignInSecurity = z.strictObject({
+  codeOnNewBrowser: z.boolean(),
+});
+export type SignInSecurity = z.output<typeof zSignInSecurity>;
+
 export const zStepUpVerify = z.strictObject({ code: zOtpCode });
 
 /** When the code sent stops working, and when another may be asked for. */
