@@ -211,7 +211,10 @@ describe("POST /v1/auth/otp", () => {
   });
 
   it("answers the same for a reset on a number with no account, and texts nothing", async () => {
-    const phone = newPhone();
+    // The test database is never emptied: a number at random may be somebody's.
+    let phone = newPhone();
+    while (await ownerDb.person.findFirst({ where: { phone } }))
+      phone = newPhone();
 
     await visitor()
       .post("/auth/otp", { phone, purpose: "PASSWORD_RESET" })

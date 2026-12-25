@@ -24,6 +24,7 @@ This also installs the git hooks: lint-staged on commit, the message rules on th
 cp apps/api/.env.example apps/api/.env   # the local passwords in it are fine as they are
 npm run db:setup -w @omari/api           # once: roles, the omari and omari_test databases, migrations
 npm run seed -w @omari/api               # once a business exists: puts a demo product with stock in each of its branches
+npm run demo -w @omari/api               # needs an operator: fills every screen (a shop with 90 days of trade, console queues) and makes an owner with an empty shop; prints both logins
 npm run api                              # API on :4000: /health, /ready
 npm run worker                           # outbox relay and scheduled jobs
 ```
