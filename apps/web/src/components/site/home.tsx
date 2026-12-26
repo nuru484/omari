@@ -349,6 +349,12 @@ const STEPS = [
   },
 ];
 
+/** What the second and third of the app's screens show. */
+const STEP_ALTS = [
+  "Naming the shop in the Omari app",
+  "Making a sale in the Omari app",
+];
+
 function Start({ offers }: { offers: null | SiteOffers }) {
   return (
     <section className="site-wrap grid pt-24 lg:grid-cols-[minmax(0,1.38fr)_minmax(0,1fr)] lg:pt-47 lg:pr-0">
@@ -373,7 +379,7 @@ function Start({ offers }: { offers: null | SiteOffers }) {
             >
               <Image
                 src={screen}
-                alt=""
+                alt={STEP_ALTS[at] ?? ""}
                 unoptimized
                 className="h-auto w-full"
               />
@@ -515,9 +521,9 @@ function Facts({ offers }: { offers: null | SiteOffers }) {
 const SHOPS = [
   {
     body: "Scan a barcode or tap a name to sell, and know what is left on every shelf.",
-    focus: "50% 12%",
+    focus: "50% 30%",
     kind: "Retail",
-    photo: PHOTOS.shop,
+    photo: PHOTOS.fruit,
     title: "Provisions and retail shops",
   },
   {
@@ -535,11 +541,11 @@ const SHOPS = [
     title: "Food sellers",
   },
   {
-    body: "Sizes and colours of one item, each with its own price and its own stock.",
-    focus: "50% 14%",
-    kind: "Fashion",
-    photo: PHOTOS.clothes,
-    title: "Clothes and shoes",
+    body: "Sell a plate or a pie, and let its recipe take what went into it out of stock.",
+    focus: "50% 45%",
+    kind: "Eateries",
+    photo: PHOTOS.pair,
+    title: "Bakeries and chop bars",
   },
 ];
 
