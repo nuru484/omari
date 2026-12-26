@@ -87,6 +87,7 @@ describe("a phone taking a mobile money payment", () => {
       amount: "9000",
       business: "Adwoa's Provisions",
       items: [{ count: "2000", lineTotal: "9000", name: "Milo 400g" }],
+      logoUrl: null,
       number: sale.number,
       paused: false,
       purpose: "SALE",
