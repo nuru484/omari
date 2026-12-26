@@ -1,6 +1,11 @@
 import { AppError } from "@omari/core";
 import sharp from "sharp";
 
+/** The most a picture may weigh as sent. The browser and the phone shrink it well under this. */
+export const MAX_PICTURE_BYTES = 5 * 1024 * 1024;
+/** Enough for a sharp face at the size a profile shows it. */
+export const FACE_SIDE = 512;
+
 const KINDS = new Set(["jpeg", "png", "webp"]);
 
 /**

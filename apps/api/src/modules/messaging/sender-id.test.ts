@@ -70,9 +70,11 @@ describe("a business's own sender name", () => {
   it("is asked for by the business, approved at Omari, and then carried by its messages", async () => {
     const shop = await shopWithOwner(app);
     expect(await view(shop)).toEqual({
+      fee: "0",
       inUse: null,
       request: null,
       shared: "Omari",
+      unpaid: null,
     });
     expect(await senderOfNext(shop)).toBeNull();
 

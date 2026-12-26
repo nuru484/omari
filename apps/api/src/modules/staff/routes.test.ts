@@ -499,12 +499,17 @@ describe("changing staff", () => {
 });
 
 describe("a member's own name", () => {
-  it("is theirs to change in their own business, whatever their role, and nobody else's", async () => {
+  it("is an owner's or a manager's to change in their own business, and a seller's is not theirs", async () => {
     const shop = await shopWithOwner(app);
+    const manager = await shop.join("MANAGER");
     const cashier = await shop.join("CASHIER");
-    await cashier.as
+    await manager.as
       .put(`${shop.path}/my-name`, { name: " Kofi Mensah " })
       .expect(204);
+    // How a seller is named is how the business knows them.
+    await cashier.as
+      .put(`${shop.path}/my-name`, { name: "Someone Else" })
+      .expect(403);
 
     const named = async (who: typeof cashier) =>
       (
@@ -512,10 +517,11 @@ describe("a member's own name", () => {
           businesses: { myName: null | string }[];
         }
       ).businesses[0]?.myName;
-    expect(await named(cashier)).toBe("Kofi Mensah");
+    expect(await named(manager)).toBe("Kofi Mensah");
+    expect(await named(cashier)).toBe("cashier");
     expect(await named(shop.owner)).toBe("Adwoa");
 
-    await cashier.as.put(`${shop.path}/my-name`, { name: "K" }).expect(400);
+    await manager.as.put(`${shop.path}/my-name`, { name: "K" }).expect(400);
     const stranger = (await shopWithOwner(app)).owner;
     await stranger.as
       .put(`${shop.path}/my-name`, { name: "Someone" })

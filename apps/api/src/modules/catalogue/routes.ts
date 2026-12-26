@@ -45,7 +45,8 @@ const zCategory = z.strictObject({ businessId: zId, categoryId: zId });
 const zProduct = z.strictObject({ businessId: zId, productId: zId });
 const zRecipe = z.strictObject({ businessId: zId, variantId: zId });
 const zImage = z.strictObject({
-  businessId: zId,
+  // A business, or an operator whose id may be of an older kind.
+  businessId: z.uuid(),
   file: z.string().regex(/^[0-9A-Za-z]{22}\.(png|webp)$/),
 });
 /** Two megabytes holds a sheet of 5,000 products with room to spare. */

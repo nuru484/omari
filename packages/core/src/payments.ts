@@ -6,27 +6,55 @@ import { zMoney, zPhone } from "./schemas";
 export const PAYER_NETWORKS = ["MTN", "TELECEL", "AT"] as const;
 export type PayerNetwork = (typeof PAYER_NETWORKS)[number];
 
+const NETWORK_PREFIXES: Record<PayerNetwork, readonly string[]> = {
+  AT: ["26", "27", "56", "57"],
+  MTN: ["24", "25", "53", "54", "55", "59"],
+  TELECEL: ["20", "50"],
+};
+
+/**
+ * The network a Ghana number (E.164) was given out on. A provider must be
+ * told the network with each charge, so it is read from the number rather
+ * than asked. A few people have moved network and kept their number: for
+ * them the payment page asks, after a try that did not go through.
+ */
+export const networkOf = (msisdn: string): PayerNetwork =>
+  PAYER_NETWORKS.find((network) =>
+    NETWORK_PREFIXES[network].includes(msisdn.replace("+233", "").slice(0, 2)),
+  ) ?? "MTN";
+
+const withNetwork = <
+  T extends { msisdn: string; network?: PayerNetwork | undefined },
+>(
+  payer: T,
+) => ({ ...payer, network: payer.network ?? networkOf(payer.msisdn) });
+
 /** What the customer gives the payment page to start a payment. */
-export const zPayStart = z.strictObject({
-  msisdn: zPhone,
-  network: z.enum(PAYER_NETWORKS),
-  /**
-   * The customer ticked the box to hear from this business by SMS. Never
-   * ticked for them (design 7.18).
-   */
-  optIn: z.boolean().optional(),
-});
+export const zPayStart = z
+  .strictObject({
+    msisdn: zPhone,
+    /** Only where the customer chose one; else it is read from the number. */
+    network: z.enum(PAYER_NETWORKS).optional(),
+    /**
+     * The customer ticked the box to hear from this business by SMS. Never
+     * ticked for them (design 7.18).
+     */
+    optIn: z.boolean().optional(),
+  })
+  .transform(withNetwork);
 
 /**
  * What a customer gives a shop's own QR page: the amount they are paying,
  * and the wallet it comes from (design 7.13).
  */
-export const zShopPay = z.strictObject({
-  amount: zMoney,
-  msisdn: zPhone,
-  network: z.enum(PAYER_NETWORKS),
-  optIn: z.boolean().optional(),
-});
+export const zShopPay = z
+  .strictObject({
+    amount: zMoney,
+    msisdn: zPhone,
+    network: z.enum(PAYER_NETWORKS).optional(),
+    optIn: z.boolean().optional(),
+  })
+  .transform(withNetwork);
 
 /** All a shop's QR page may know of the shop. Amounts in pesewas. */
 export interface ShopPayView {

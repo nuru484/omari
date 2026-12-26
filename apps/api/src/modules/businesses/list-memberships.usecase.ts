@@ -1,6 +1,6 @@
 import { businessStanding, type MembershipView } from "@omari/core";
 
-import { BRAND, toBrand } from "../../platform/brand";
+import { BRAND, pictureUrl, toBrand } from "../../platform/brand";
 import { withPerson } from "../../platform/db";
 
 /**
@@ -26,6 +26,8 @@ export async function listMemberships(
         },
         id: true,
         name: true,
+        person: { select: { email: true } },
+        photoKey: true,
         pinVerifier: true,
         role: true,
       },
@@ -35,16 +37,20 @@ export async function listMemberships(
       where: { personId, status: "ACTIVE" },
     }),
   );
-  return rows.map(({ business, id, name, pinVerifier, role }) => ({
-    brand: toBrand(business),
-    businessId: business.id,
-    hasPin: pinVerifier !== null,
-    membershipId: id,
-    myName: name,
-    name: business.name,
-    role,
-    standing: businessStanding(business.status, business.verificationDueAt),
-    status: business.status,
-    verificationDueAt: business.verificationDueAt.toISOString(),
-  }));
+  return rows.map(
+    ({ business, id, name, person, photoKey, pinVerifier, role }) => ({
+      brand: toBrand(business),
+      businessId: business.id,
+      hasPin: pinVerifier !== null,
+      membershipId: id,
+      myEmail: person.email,
+      myName: name,
+      myPhotoUrl: pictureUrl(photoKey),
+      name: business.name,
+      role,
+      standing: businessStanding(business.status, business.verificationDueAt),
+      status: business.status,
+      verificationDueAt: business.verificationDueAt.toISOString(),
+    }),
+  );
 }

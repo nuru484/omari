@@ -5,6 +5,7 @@ import {
   createArkeselSmsGateway,
   createFailoverSmsGateway,
   createFrogSmsGateway,
+  createHubtelSmsGateway,
   createLogSmsGateway,
   createNoopSmsGateway,
   frogDeliveryOutcome,
@@ -161,7 +162,7 @@ describe("createArkeselSmsGateway", () => {
     expect(init?.headers).toMatchObject({ "api-key": "ark-key" });
     expect(JSON.parse(init?.body as string)).toEqual({
       message: message.body,
-      recipients: ["+233241234567"],
+      recipients: ["233241234567"],
       sender: "Omari",
     });
   });
@@ -445,5 +446,87 @@ describe("per message sender and status reads", () => {
       outcome: "failed",
       raw: "UNDELIV",
     });
+  });
+});
+
+describe("createHubtelSmsGateway", () => {
+  const options = {
+    clientId: "client",
+    clientSecret: "secret",
+    senderId: "Omari",
+  };
+
+  it("posts with Basic auth and reads the message id in either letter case", async () => {
+    for (const reply of [
+      { messageId: "hub-1", rate: 0.03, status: 0 },
+      { MessageId: "hub-1", Rate: 1, Status: 0 },
+    ]) {
+      const fetchImpl = fetchReturning(jsonResponse(201, reply));
+      const gateway = createHubtelSmsGateway({ ...options, fetch: fetchImpl });
+      expect(await gateway.send({ ...message, senderId: "Ama Shop" })).toEqual({
+        provider: "hubtel",
+        providerMessageId: "hub-1",
+      });
+      const [url, init] = fetchImpl.mock.calls[0]!;
+      expect(url).toBe("https://smsc.hubtel.com/v1/messages/send");
+      expect(init?.headers).toMatchObject({
+        Authorization: `Basic ${Buffer.from("client:secret").toString("base64")}`,
+      });
+      expect(JSON.parse(init?.body as string)).toEqual({
+        Content: message.body,
+        From: "Ama Shop",
+        RegisteredDelivery: true,
+        To: "233241234567",
+      });
+    }
+  });
+
+  it("fails on a wrong key, and on a 200 that did not take the message", async () => {
+    for (const [status, reply] of [
+      [401, {}],
+      [200, { status: 7, statusDescription: "No credit" }],
+      [200, "not json"],
+    ] as const)
+      await expect(
+        createHubtelSmsGateway({
+          ...options,
+          fetch: fetchReturning(jsonResponse(status, reply)),
+        }).send(message),
+      ).rejects.toMatchObject({ code: "PROVIDER_FAILED", provider: "hubtel" });
+  });
+});
+
+describe("what a provider's account holds", () => {
+  it("is read as texts and money, and an Arkesel send with no id is a failure", async () => {
+    const frog = createFrogSmsGateway({
+      apiKey: "k",
+      fetch: fetchReturning(
+        jsonResponse(200, {
+          data: { bundles: { SMS: 120 }, paidcashbalance: 4.5 },
+          status: "SUCCESS",
+        }),
+      ),
+      senderId: "Omari",
+      username: "u",
+    });
+    expect(await frog.readBalance?.()).toEqual({
+      cash: "GHS 4.50",
+      texts: 120,
+    });
+    const arkesel = (reply: unknown) =>
+      createArkeselSmsGateway({
+        apiKey: "k",
+        fetch: fetchReturning(jsonResponse(200, reply)),
+        senderId: "Omari",
+      });
+    expect(
+      await arkesel({
+        data: { main_balance: "GHS 0.025", sms_balance: "36" },
+        status: "success",
+      }).readBalance?.(),
+    ).toEqual({ cash: "GHS 0.025", texts: 36 });
+    await expect(
+      arkesel({ data: [], status: "success" }).send(message),
+    ).rejects.toMatchObject({ code: "PROVIDER_FAILED" });
   });
 });

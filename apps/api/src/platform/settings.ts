@@ -63,6 +63,20 @@ export const SETTINGS = {
     max: 1000,
     min: 0,
   },
+  "sms.sender_name_fee_ghs": {
+    default: 0,
+    description:
+      "What a business pays, once, to ask for its own sender name, in cedis. A name that is refused can be asked for again without paying. 0 makes it free.",
+    max: 100_000,
+    min: 0,
+  },
+  "sms.own_account_fee_ghs": {
+    default: 0,
+    description:
+      "What a business pays, once, to send through its own account at an SMS provider, in cedis. 0 makes it free.",
+    max: 100_000,
+    min: 0,
+  },
   "sms.campaign_daily": {
     default: 10_000,
     description:
@@ -256,6 +270,10 @@ async function stored(): Promise<Map<string, unknown>> {
   }
   return cached.values;
 }
+
+/** A stored value that is not a number of `SETTINGS`, as it was written. */
+export const storedValue = async (key: string): Promise<unknown> =>
+  (await stored()).get(key);
 
 /**
  * A setting's value now: what an operator set, or its default. A stored

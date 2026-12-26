@@ -3,12 +3,14 @@ import {
   canManageRole,
   type MemberRole,
   type MembershipStatus,
+  type MyProfileInput,
   scopeIsValid,
   type StaffView,
 } from "@omari/core";
 
 import { writeAudit } from "../../platform/audit";
 import { type Actor, requireTrading, withActor } from "../../platform/authz";
+import { pictureUrl } from "../../platform/brand";
 import type { Tx } from "../../platform/db";
 
 export interface Session {
@@ -23,6 +25,7 @@ const MEMBER = {
   name: true,
   person: { select: { phone: true } },
   personId: true,
+  photoKey: true,
   pinVerifier: true,
   role: true,
   status: true,
@@ -35,6 +38,7 @@ interface MemberRow {
   name: null | string;
   person: { phone: string };
   personId: string;
+  photoKey: null | string;
   pinVerifier: null | string;
   role: MemberRole;
   status: MembershipStatus;
@@ -47,6 +51,7 @@ const toView = (row: MemberRow): StaffView => ({
   id: row.id,
   name: row.name,
   phone: row.person.phone,
+  photoUrl: pictureUrl(row.photoKey),
   role: row.role,
   status: row.status,
 });
@@ -227,13 +232,17 @@ export const updateStaff = (
     return toView(await readMember(tx, businessId, membershipId));
   });
 
-/** Changes a member's own name, as their colleagues see it in this business. */
-export const renameMyself = (
+/**
+ * Changes a member's own name, as their colleagues see it in this business,
+ * and their email. For an Owner or a Manager: everyone else is named by
+ * whoever manages them.
+ */
+export const changeMyself = (
   session: Session,
   businessId: string,
-  name: string,
+  { email, name }: MyProfileInput,
 ): Promise<void> =>
-  withActor(session, businessId, "business.view", async (tx, actor) => {
+  withActor(session, businessId, "profile.edit", async (tx, actor) => {
     const where = { businessId_id: { businessId, id: actor.membershipId } };
     const before = await tx.membership.findUniqueOrThrow({
       select: { name: true },
@@ -243,6 +252,11 @@ export const renameMyself = (
       data: { name, updatedAt: new Date(), version: { increment: 1 } },
       where,
     });
+    if (email !== undefined)
+      await tx.person.updateMany({
+        data: { email },
+        where: { id: actor.personId },
+      });
     await writeAudit(tx, {
       action: "staff.renamed_self",
       actor: { id: actor.personId, type: "PERSON" },

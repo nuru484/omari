@@ -32,6 +32,7 @@ import { appendEvent } from "../../platform/outbox";
 import { setting } from "../../platform/settings";
 import { consumeCredits, holdCredits, releaseCredits } from "./credits.usecase";
 import { approvedSender } from "./sender-id.usecase";
+import { ownSender } from "./own-sms.usecase";
 import { queueSms } from "./sms.usecase";
 
 /*
@@ -181,17 +182,21 @@ export const previewCampaign = (
       where: { businessId },
     });
     const available = (account?.balance ?? 0n) - (account?.held ?? 0n);
-    const short = BigInt(credits) - available;
+    const own = await ownSender(tx, businessId);
+    const short = own ? 0n : BigInt(credits) - available;
     const [first] = people;
     return {
       available: available.toString(),
-      credits: String(credits),
+      credits: String(own ? 0 : credits),
       example: first ? written(input.text, business, first).body : null,
       overLimit: people.length > most || people.length > room,
       parts,
       paused: await stoppedByOmari(tx, businessId),
       recipients: people.length,
-      sender: (await approvedSender(tx, businessId)) ?? env.SMS_SENDER_ID,
+      sender:
+        own?.senderName ??
+        (await approvedSender(tx, businessId)) ??
+        env.SMS_SENDER_ID,
       short: (short > 0n ? short : 0n).toString(),
       startsAt: nextSmsDaytime(now).toISOString(),
     };
@@ -272,15 +277,18 @@ export async function startCampaign(
             "VALIDATION_FAILED",
             `the message is longer than ${String(SMS_MAX_SEGMENTS)} texts`,
           );
-        const credits = BigInt(
-          rows.reduce((sum, row) => sum + row.segments, 0),
-        );
-        await holdCredits(tx, {
-          actorId: actor.membershipId,
-          businessId,
-          credits,
-          reference: id,
-        });
+        // Through its own account the provider charges the business itself.
+        const own = await ownSender(tx, businessId);
+        const credits = own
+          ? 0n
+          : BigInt(rows.reduce((sum, row) => sum + row.segments, 0));
+        if (!own)
+          await holdCredits(tx, {
+            actorId: actor.membershipId,
+            businessId,
+            credits,
+            reference: id,
+          });
         await tx.campaign.create({
           data: {
             audience: input.audience,
@@ -289,9 +297,10 @@ export async function startCampaign(
             createdBy: actor.membershipId,
             held: credits,
             id,
+            ownAccount: own !== null,
             recipients: rows.length,
             sendAt,
-            senderId: await approvedSender(tx, businessId),
+            senderId: own?.senderName ?? (await approvedSender(tx, businessId)),
             status: sendAt > now ? "SCHEDULED" : "SENDING",
           },
         });
@@ -359,6 +368,7 @@ async function finish(
 
 interface Locked {
   held: bigint;
+  own_account: boolean;
   send_at: Date;
   sender_id: null | string;
   started_at: Date | null;
@@ -373,7 +383,7 @@ const lock = async (
 ): Promise<Locked | undefined> =>
   (
     await tx.$queryRaw<Locked[]>`
-      SELECT held, send_at, sender_id, started_at, status::text AS status
+      SELECT held, own_account, send_at, sender_id, started_at, status::text AS status
       FROM campaign
       WHERE business_id = ${businessId}::uuid AND id = ${id}::uuid FOR UPDATE`
   )[0];
@@ -451,11 +461,13 @@ export async function sendBatch(
       });
       continue;
     }
-    const paid = await consumeCredits(
-      tx,
-      { businessId, credits: BigInt(person.segments), reference: person.id },
-      "HOLD",
-    );
+    const paid =
+      campaign.own_account ||
+      (await consumeCredits(
+        tx,
+        { businessId, credits: BigInt(person.segments), reference: person.id },
+        "HOLD",
+      ));
     if (!paid) {
       // What was set aside should always cover it; if it does not, stop
       // and say so rather than send what is not paid for.
@@ -470,6 +482,7 @@ export async function sendBatch(
       customerId: person.customer_id,
       id: person.id,
       kind: "CAMPAIGN",
+      ownAccount: campaign.own_account,
       senderId: campaign.sender_id,
       text: person.body,
       to: person.phone,
@@ -617,7 +630,7 @@ async function view(
     by: by ? (by.name ?? localPhone(by.person.phone)) : null,
     credits: {
       held: campaign.held.toString(),
-      used: (counts?.used ?? 0n).toString(),
+      used: campaign.ownAccount ? "0" : (counts?.used ?? 0n).toString(),
     },
     example: example?.body ?? null,
     results: {

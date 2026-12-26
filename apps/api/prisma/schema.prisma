@@ -252,6 +252,7 @@ model Operator {
   recoveryHashes  String[]       @default([]) @map("recovery_hashes")
   failedSignIns   Int            @default(0) @map("failed_sign_ins")
   lockedUntil     DateTime?      @map("locked_until") @db.Timestamptz(6)
+  photoKey        String?        @map("photo_key") @db.VarChar(80)
   createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
 
   role     OperatorRole      @relation(fields: [roleId], references: [id], onDelete: Restrict)
@@ -330,6 +331,8 @@ model Person {
   lockedBy         String?   @map("locked_by") @db.Uuid
   /// They asked for a texted code whenever a new browser signs in.
   codeOnNewBrowser Boolean   @default(false) @map("code_on_new_browser")
+  /// Where Omari may write to them; never what they sign in with.
+  email            String?   @db.VarChar(254)
 
   credential     PersonCredential?
   deviceSessions DeviceSession[]
@@ -510,6 +513,7 @@ model Business {
   settings           BusinessSettings?
   settlementAccounts SettlementAccount[]
   senderIds          SenderId[]
+  ownSmsAccount      OwnSmsAccount?
   subscription       Subscription?
 
   @@map("business")
@@ -526,6 +530,8 @@ model Membership {
   status      MembershipStatus @default(ACTIVE)
   /// What colleagues call them here. Null shows the phone number.
   name        String?          @db.VarChar(80)
+  /// Their photo in this business, among the public pictures.
+  photoKey    String?          @map("photo_key") @db.VarChar(80)
   /// False limits the member to the branches in membership_branch.
   allBranches Boolean          @default(true) @map("all_branches")
   /// The six-digit PIN that switches staff on a shared phone: a random salt
@@ -2447,6 +2453,8 @@ model SmsMessage {
   notBefore         DateTime? @map("not_before") @db.Timestamptz(6)
   sentAt            DateTime? @map("sent_at") @db.Timestamptz(6)
   deliveredAt       DateTime? @map("delivered_at") @db.Timestamptz(6)
+  /// It goes through the business's own account, and used no credits.
+  ownAccount        Boolean   @default(false) @map("own_account")
 
   customer Customer? @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
 
@@ -2454,6 +2462,7 @@ model SmsMessage {
   @@index([status, createdAt])
   @@index([businessId, createdAt])
   @@index([provider, providerMessageId])
+  @@index([createdAt])
   @@map("sms_message")
 }
 
@@ -2482,12 +2491,36 @@ model SenderId {
   decidedAt   DateTime?      @map("decided_at") @db.Timestamptz(6)
   /// Why it was refused, in words the business reads.
   reason      String?        @db.VarChar(300)
+  /// The payment it was asked for with; none when it cost nothing.
+  chargeId    String?        @map("charge_id") @db.Uuid
 
-  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  business Business        @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  charge   PlatformCharge? @relation(fields: [businessId, chargeId], references: [businessId, id], onDelete: Restrict)
 
   @@id([businessId, id])
   @@index([status, requestedAt])
   @@map("sender_id")
+}
+
+/// A business's own account at an SMS provider: while it is on, its
+/// messages to customers go through it and use none of Omari's credits.
+model OwnSmsAccount {
+  businessId     String   @id @map("business_id") @db.Uuid
+  /// arkesel, frog or hubtel.
+  provider       String   @db.VarChar(12)
+  /// The sender name registered with that provider.
+  senderName     String   @map("sender_name") @db.VarChar(11)
+  /// The provider's keys as JSON, sealed to this business.
+  credentialsEnc String   @map("credentials_enc") @db.VarChar(1200)
+  /// The key's last characters, so its owner can tell which it is.
+  keyHint        String   @map("key_hint") @db.VarChar(8)
+  enabled        Boolean  @default(true)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  @@map("own_sms_account")
 }
 
 enum SmsCreditEntryType {
@@ -2566,6 +2599,10 @@ enum PlatformChargeKind {
   SMS_CREDITS
   /// A month of the business's plan: its invoice.
   SUBSCRIPTION
+  /// Asking for a sender name of its own.
+  SENDER_NAME
+  /// Sending through its own account at an SMS provider.
+  OWN_SMS
 }
 
 enum PlatformChargeStatus {
@@ -2591,6 +2628,8 @@ model PlatformCharge {
   credits    Int?
   /// For a month of a plan: the plan, at the price it had when the invoice was raised.
   planId     String?              @map("plan_id") @db.Uuid
+  /// For a sender name: the name, asked for once this is paid.
+  senderName String?              @map("sender_name") @db.VarChar(11)
   /// The member who started it; null for an invoice Omari raised.
   createdBy  String?              @map("created_by") @db.Uuid
   createdAt  DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -2599,6 +2638,7 @@ model PlatformCharge {
 
   attempts PaymentAttempt[]
   plan     Plan?            @relation(fields: [planId], references: [id], onDelete: Restrict)
+  senders  SenderId[]
 
   @@id([businessId, id])
   @@index([businessId, createdAt])
@@ -2657,6 +2697,8 @@ model Campaign {
   recipients Int
   /// Credits set aside when it started: a part of a message each.
   held       BigInt
+  /// It goes through the business's own account: nothing is set aside.
+  ownAccount Boolean        @default(false) @map("own_account")
   createdBy  String         @map("created_by") @db.Uuid
   createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   startedAt  DateTime?      @map("started_at") @db.Timestamptz(6)

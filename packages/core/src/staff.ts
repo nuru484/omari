@@ -55,6 +55,12 @@ export const PERMISSIONS = {
   "expense.record": MANAGERS,
   "ownership.transfer": OWNER,
   "price.manage": MANAGERS,
+  /**
+   * Change one's own name, email and photo. Not for a Cashier or a Stock
+   * keeper: how they are named and pictured is how the business knows
+   * them, so whoever manages them sets it.
+   */
+  "profile.edit": MANAGERS,
   "profit.view": MANAGERS,
   "recipe.manage": MANAGERS,
   "report.view_financial": MANAGERS,
@@ -134,8 +140,18 @@ export const zBranchInput = z.strictObject({
 const zStaffRole = z.enum(["MANAGER", "CASHIER", "STOCK_KEEPER"]);
 const zPersonName = z.string().trim().min(2).max(80);
 
-/** A member's own name, as their colleagues see it. */
-export const zMyName = z.strictObject({ name: zPersonName });
+/** What a member may change of their own profile; an email left out is kept. */
+export const zMyProfile = z.strictObject({
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .pipe(z.email().max(254))
+    .nullable()
+    .optional(),
+  name: zPersonName,
+});
+export type MyProfileInput = z.output<typeof zMyProfile>;
 
 export const zInviteStaff = z.strictObject({
   allBranches: z.boolean(),
@@ -209,6 +225,8 @@ export interface StaffView {
   /** What colleagues call them; null shows the phone number. */
   name: null | string;
   phone: string;
+  /** Under the API's own address; null while they have none. */
+  photoUrl: null | string;
   role: MemberRole;
   status: MembershipStatus;
 }

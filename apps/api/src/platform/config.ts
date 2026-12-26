@@ -43,6 +43,9 @@ const Env = z.object({
   /** Frog's (Wigal's) API key and the username it belongs to. */
   FROG_API_KEY: optional(z.string().min(8)),
   FROG_USERNAME: optional(z.string().min(1)),
+  /** Hubtel's SMS client id and secret, from its Programmable SMS keys. */
+  HUBTEL_SMS_CLIENT_ID: optional(z.string().min(4)),
+  HUBTEL_SMS_CLIENT_SECRET: optional(z.string().min(4)),
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .default("info"),
@@ -74,10 +77,13 @@ const Env = z.object({
   REDIS_URL: z.url(),
   /**
    * How text messages leave: "log" writes them to the terminal and sends
-   * nothing; "frog" and "arkesel" send through that provider; "failover"
-   * sends through Frog and falls back to Arkesel when Frog fails.
+   * nothing; "frog", "arkesel" and "hubtel" send through that provider;
+   * "failover" sends through Frog and falls back to Arkesel when Frog
+   * fails. The console may choose another whose keys are set.
    */
-  SMS_PROVIDER: z.enum(["log", "frog", "arkesel", "failover"]).default("log"),
+  SMS_PROVIDER: z
+    .enum(["log", "frog", "arkesel", "hubtel", "failover"])
+    .default("log"),
   /** The sender name Omari's own messages carry, registered with the provider. */
   SMS_SENDER_ID: z
     .string()
@@ -125,7 +131,7 @@ export const zEnv = Env.refine(
   )
   .refine(
     (value) => value.NODE_ENV !== "production" || value.SMS_PROVIDER !== "log",
-    "Production sends real text messages: set SMS_PROVIDER to frog, arkesel or failover",
+    "Production sends real text messages: set SMS_PROVIDER to frog, arkesel, hubtel or failover",
   )
   .refine(
     (value) =>
@@ -143,9 +149,12 @@ export const zEnv = Env.refine(
       arkesel: Boolean(value.ARKESEL_API_KEY),
       failover: Boolean(frog && value.ARKESEL_API_KEY),
       frog: Boolean(frog),
+      hubtel: Boolean(
+        value.HUBTEL_SMS_CLIENT_ID && value.HUBTEL_SMS_CLIENT_SECRET,
+      ),
       log: true,
     };
     return needs[value.SMS_PROVIDER];
-  }, "SMS_PROVIDER names a provider whose key is not set (FROG_API_KEY and FROG_USERNAME, ARKESEL_API_KEY)");
+  }, "SMS_PROVIDER names a provider whose key is not set (FROG_API_KEY and FROG_USERNAME, ARKESEL_API_KEY, HUBTEL_SMS_CLIENT_ID and HUBTEL_SMS_CLIENT_SECRET)");
 
 export const env = zEnv.parse(process.env);

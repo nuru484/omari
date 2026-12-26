@@ -129,6 +129,22 @@ describe("zPayStart", () => {
     );
   });
 
+  it("reads the network from the number when the customer does not name one", () => {
+    for (const [msisdn, network] of [
+      ["024 123 4567", "MTN"],
+      ["0591234567", "MTN"],
+      ["0201234567", "TELECEL"],
+      ["+233501234567", "TELECEL"],
+      ["0271234567", "AT"],
+      ["0561234567", "AT"],
+    ] as const)
+      expect(zPayStart.parse({ msisdn })).toMatchObject({ network });
+    // Someone who moved network and kept their number says so.
+    expect(
+      zPayStart.parse({ msisdn: "0241234567", network: "TELECEL" }),
+    ).toMatchObject({ network: "TELECEL" });
+  });
+
   it("refuses a number that is not Ghanaian and a network it does not know", () => {
     expect(
       zPayStart.safeParse({ msisdn: "12345", network: "MTN" }).success,

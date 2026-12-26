@@ -6,18 +6,21 @@ import {
 } from "@omari/core";
 import { randomInt } from "node:crypto";
 
+import type { PlatformChargeKind } from "../../../generated/prisma/client";
+
 import { writeAudit } from "../../platform/audit";
 import { requireTrading, withActor } from "../../platform/authz";
 import { opsDb, type Tx } from "../../platform/db";
 import { setting } from "../../platform/settings";
-import { addCredits } from "../messaging";
+import { addCredits, senderNamePaid } from "../messaging";
 import { paySubscription } from "../plans";
 import { type AttemptStatus, payState } from "./domain/pay-state";
 import { appendEvent } from "../../platform/outbox";
 
 /*
- * What a business pays Omari itself for (design 7.21, 7.25): SMS credits
- * now, a subscription later. It is paid on the web, by mobile money, on
+ * What a business pays Omari itself for (design 7.21, 7.25): SMS credits,
+ * its plan, a sender name of its own, and sending through its own SMS
+ * account. It is paid on the web, by mobile money, on
  * the same page and through the same confirmation as a sale, but into
  * Omari's own account at the provider: it is never part of the business's
  * takings or its payouts.
@@ -69,6 +72,25 @@ const stateOf = (
     now,
   );
 
+/** What was bought, as the payment page lists it. */
+function wordOf(charge: {
+  credits: null | number;
+  kind: PlatformChargeKind;
+  plan: { name: string } | null;
+  senderName: null | string;
+}): string {
+  switch (charge.kind) {
+    case "OWN_SMS":
+      return "Sending through your own SMS account";
+    case "SENDER_NAME":
+      return `Sender name ${charge.senderName ?? ""}`.trim();
+    case "SMS_CREDITS":
+      return `${(charge.credits ?? 0).toLocaleString("en-GH")} SMS credits`;
+    case "SUBSCRIPTION":
+      return `${charge.plan?.name ?? "Omari"} plan, one month`;
+  }
+}
+
 /** A charge with where its payment stands, for the payment page. */
 export async function readCharge(
   tx: Tx,
@@ -95,9 +117,7 @@ export async function readCharge(
         {
           count: "1000",
           lineTotal: charge.amount.toString(),
-          name: charge.plan
-            ? `${charge.plan.name} plan, one month`
-            : `${(charge.credits ?? 0).toLocaleString("en-GH")} SMS credits`,
+          name: wordOf(charge),
         },
       ],
       number: charge.number,
@@ -141,6 +161,12 @@ export async function completeCharge(
     await paySubscription(tx, charge.businessId, now);
     return true;
   }
+  if (charge.kind === "SENDER_NAME") {
+    await senderNamePaid(tx, charge);
+    return true;
+  }
+  // The paid charge is itself what opens it.
+  if (charge.kind === "OWN_SMS") return true;
   await addCredits(tx, "PURCHASE", {
     actorId: charge.createdBy,
     businessId: charge.businessId,

@@ -1,16 +1,15 @@
-import { SMS_MAX_SEGMENTS, smsStats } from "@omari/core";
+import { SMS_MAX_SEGMENTS, type SmsBalance, smsStats } from "@omari/core";
 
 /*
  * The SMS gateways (design 7.20), carried over from Docavra, which the
- * owner also owns: one port, an adapter each for Frog (Wigal) and Arkesel,
+ * owner also owns: one port, an adapter each for Frog (Wigal), Arkesel and Hubtel,
  * a failover over two of them, and gateways that send nothing for
  * development and tests. A caller sees one of two failures: the message
  * itself is wrong and no provider would take it, or the provider failed
  * and another might not.
  *
- * VERIFY on the client's accounts: both adapters follow the providers'
- * published references and Docavra's use of them; neither has sent from
- * this codebase.
+ * VERIFY on the client's accounts: the Hubtel adapter follows its published
+ * send call and has not sent from this codebase.
  */
 
 export type GatewayErrorCode = "INVALID_MESSAGE" | "PROVIDER_FAILED";
@@ -58,11 +57,12 @@ export interface NoopSmsGateway extends SmsGateway {
   readonly sent: readonly SmsMessage[];
 }
 
-/** A provider account's balance: messages left in a bundle, or money. */
-export interface ProviderBalance {
-  readonly amount: number;
-  /** "SMS" for a bundle of messages, else the currency, "USD". */
-  readonly unit: string;
+export interface HubtelSmsGatewayOptions {
+  readonly baseUrl?: string;
+  readonly clientId: string;
+  readonly clientSecret: string;
+  readonly fetch?: FetchLike;
+  readonly senderId: string;
 }
 
 export interface SmsGateway {
@@ -75,7 +75,7 @@ export interface SmsGateway {
   fetchStatus?(providerMessageId: string): Promise<SmsStatusReport>;
   readonly name: string;
   /** What the account holds now, where the provider answers it . */
-  readBalance?(): Promise<ProviderBalance>;
+  readBalance?(): Promise<SmsBalance>;
   send(message: SmsMessage): Promise<SmsResult>;
 }
 
@@ -108,7 +108,9 @@ type FetchLike = typeof fetch;
 const GHANA_E164 = /^\+233\d{9}$/;
 const E164 = /^\+[1-9]\d{6,14}$/;
 
-const REQUEST_TIMEOUT_MS = 5000;
+// Long enough for a slow gateway to answer: one given up on may still have
+// sent, and the provider behind it would then send again.
+const REQUEST_TIMEOUT_MS = 15_000;
 // Both providers register alphanumeric sender ids of 3 to 11 characters.
 const SENDER_ID = /^[A-Za-z0-9 ]{3,11}$/;
 
@@ -249,6 +251,15 @@ const asRecord = (value: unknown): Record<string, unknown> =>
 const asString = (value: unknown): string | undefined =>
   typeof value === "string" ? value : undefined;
 
+/** A figure a provider gives as a number or as text; undefined when it gives none. */
+const asNumber = (value: unknown): number | undefined => {
+  const read =
+    typeof value === "number" || (typeof value === "string" && value.trim())
+      ? Number(value)
+      : NaN;
+  return Number.isFinite(read) ? read : undefined;
+};
+
 const providerRequest = async (
   provider: string,
   fetchImpl: FetchLike,
@@ -329,7 +340,7 @@ export function createArkeselSmsGateway(
       return { outcome: arkeselDeliveryOutcome(raw), raw };
     },
     name,
-    async readBalance(): Promise<ProviderBalance> {
+    async readBalance(): Promise<SmsBalance> {
       const { body, response } = await providerRequest(
         name,
         fetchImpl,
@@ -337,14 +348,14 @@ export function createArkeselSmsGateway(
         { headers, method: "GET" },
       );
       const data = asRecord(body.data);
-      const amount = Number(data.sms_balance ?? data.balance);
-      if (!response.ok || body.status !== "success" || !Number.isFinite(amount))
+      const texts = asNumber(data.sms_balance ?? data.balance);
+      if (!response.ok || body.status !== "success" || texts === undefined)
         throw new GatewayError(
           name,
           "PROVIDER_FAILED",
           `Arkesel did not give its balance (${asString(body.message) ?? String(response.status)})`,
         );
-      return { amount, unit: "SMS" };
+      return { cash: asString(data.main_balance) ?? null, texts };
     },
     async send(message: SmsMessage): Promise<SmsResult> {
       assertSmsMessage(name, message, { ghanaOnly: true });
@@ -360,7 +371,8 @@ export function createArkeselSmsGateway(
               ? { callback_url: message.callbackUrl }
               : {}),
             message: message.body,
-            recipients: [message.to],
+            // Arkesel takes the country code without the plus.
+            recipients: [message.to.replace(/^\+/, "")],
             sender: senderId,
           }),
           headers,
@@ -392,10 +404,16 @@ export function createArkeselSmsGateway(
       const data = Array.isArray(body.data)
         ? asRecord(body.data[0])
         : asRecord(body.data);
-      return {
-        provider: name,
-        providerMessageId: asString(data.id) ?? `arkesel-${String(Date.now())}`,
-      };
+      // It answers "success" even when it drops the number as invalid: the
+      // message went only when the recipient came back with an id.
+      const providerMessageId = asString(data.id);
+      if (!providerMessageId)
+        throw new GatewayError(
+          name,
+          "PROVIDER_FAILED",
+          "Arkesel did not accept the number",
+        );
+      return { provider: name, providerMessageId };
     },
   };
 }
@@ -514,21 +532,30 @@ export function createFrogSmsGateway(
       return { outcome: frogDeliveryOutcome(raw), raw };
     },
     name,
-    async readBalance(): Promise<ProviderBalance> {
+    async readBalance(): Promise<SmsBalance> {
       const { body, response } = await providerRequest(
         name,
         fetchImpl,
         `${baseUrl}/balance`,
         { headers, method: "GET" },
       );
-      const sms = Number(asRecord(asRecord(body.data).bundles).SMS);
-      if (!response.ok || body.status !== "SUCCESS" || !Number.isFinite(sms))
+      const data = asRecord(body.data);
+      const texts = asNumber(asRecord(data.bundles).SMS);
+      const cash = asNumber(data.paidcashbalance) ?? asNumber(data.cashbalance);
+      if (
+        !response.ok ||
+        body.status !== "SUCCESS" ||
+        (texts === undefined && cash === undefined)
+      )
         throw new GatewayError(
           name,
           "PROVIDER_FAILED",
           `Frog did not give its balance (${asString(body.status) ?? String(response.status)})`,
         );
-      return { amount: sms, unit: "SMS" };
+      return {
+        cash: cash === undefined ? null : `GHS ${cash.toFixed(2)}`,
+        texts: texts ?? null,
+      };
     },
     async send(message: SmsMessage): Promise<SmsResult> {
       assertSmsMessage(name, message, { ghanaOnly: true });
@@ -565,6 +592,63 @@ export function createFrogSmsGateway(
           name,
           "PROVIDER_FAILED",
           `Frog did not accept the message (${status}${asString(body.message) ? `: ${asString(body.message) ?? ""}` : ""})`,
+        );
+      }
+      return { provider: name, providerMessageId };
+    },
+  };
+}
+
+// Hubtel: POST /v1/messages/send with the client id and secret as Basic
+// auth and { From, To, Content, RegisteredDelivery }. It answers with a
+// MessageId and a Status, 0 when it took the message, in either letter
+// case. Hubtel publishes no call for the account's balance, so none is
+// offered here: its own dashboard shows it.
+export function createHubtelSmsGateway(
+  options: HubtelSmsGatewayOptions,
+): SmsGateway {
+  const name = "hubtel";
+  assertSenderId(name, options.senderId);
+  const baseUrl = options.baseUrl ?? "https://smsc.hubtel.com/v1";
+  const fetchImpl = options.fetch ?? fetch;
+  const headers = {
+    Authorization: `Basic ${Buffer.from(`${options.clientId}:${options.clientSecret}`).toString("base64")}`,
+    "Content-Type": "application/json",
+  };
+  return {
+    name,
+    async send(message: SmsMessage): Promise<SmsResult> {
+      assertSmsMessage(name, message, { ghanaOnly: true });
+      const senderId = message.senderId ?? options.senderId;
+      assertSenderId(name, senderId);
+      const { body, response } = await providerRequest(
+        name,
+        fetchImpl,
+        `${baseUrl}/messages/send`,
+        {
+          body: JSON.stringify({
+            Content: message.body,
+            From: senderId,
+            RegisteredDelivery: true,
+            To: message.to.replace(/^\+/, ""),
+          }),
+          headers,
+          method: "POST",
+        },
+      );
+      const status = asNumber(body.status ?? body.Status);
+      const providerMessageId = asString(body.messageId ?? body.MessageId);
+      if (!response.ok || status !== 0 || !providerMessageId) {
+        const reason =
+          response.status === 401 || response.status === 403
+            ? "the client id or secret is wrong"
+            : (asString(body.statusDescription) ??
+              asString(body.message ?? body.Message) ??
+              `status ${String(status ?? response.status)}`);
+        throw new GatewayError(
+          name,
+          "PROVIDER_FAILED",
+          `Hubtel did not accept the message (${reason})`,
         );
       }
       return { provider: name, providerMessageId };

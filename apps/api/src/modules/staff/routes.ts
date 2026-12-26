@@ -1,16 +1,17 @@
 import {
   zId,
   zInviteStaff,
-  zMyName,
+  zMyProfile,
   zSetPin,
   zStaffStanding,
   zTransferOwnership,
   zUpdateStaff,
 } from "@omari/core";
-import { type Request, type Response, Router } from "express";
+import express, { type Request, type Response, Router } from "express";
 import { z } from "zod";
 
 import { access } from "../../platform/access";
+import { MAX_PICTURE_BYTES } from "../../platform/picture";
 import { hasSteppedUp, personOf, requirePerson } from "../identity";
 import {
   acceptInvitation,
@@ -23,10 +24,11 @@ import {
   cancelOwnershipTransfer,
   requestOwnershipTransfer,
 } from "./ownership.usecase";
+import { removePhoto, setPhoto } from "./photo.usecase";
 import { resetPin, setMyPin } from "./pin.usecase";
 import {
   listStaff,
-  renameMyself,
+  changeMyself,
   setStanding,
   updateStaff,
 } from "./staff.usecase";
@@ -112,14 +114,40 @@ export function staffRoutes(): Router {
 
   router.put(
     "/businesses/:businessId/my-name",
-    access("business.view"),
+    access("profile.edit"),
     requirePerson,
     async (req, res) => {
-      const { name } = zMyName.parse(req.body);
-      await renameMyself(personOf(res), businessOf(req), name);
+      const input = zMyProfile.parse(req.body);
+      await changeMyself(personOf(res), businessOf(req), input);
       res.status(204).end();
     },
   );
+
+  // Photos: one's own, and that of someone one manages. The body is the
+  // picture itself: what it is comes from its bytes.
+  const picture = express.raw({ limit: MAX_PICTURE_BYTES, type: () => true });
+  const bytesOf = (req: Request) =>
+    Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+  const mine = "/businesses/:businessId/my-photo";
+  const MINE = access("profile.edit");
+  router.put(mine, MINE, requirePerson, picture, async (req, res) => {
+    const business = businessOf(req);
+    res.json(await setPhoto(personOf(res), business, null, bytesOf(req)));
+  });
+  router.post(`${mine}/remove`, MINE, requirePerson, async (req, res) => {
+    res.json(await removePhoto(personOf(res), businessOf(req), null));
+  });
+  const theirs = `${staff}/:membershipId/photo`;
+  router.put(theirs, MANAGE, requirePerson, picture, async (req, res) => {
+    const { businessId, membershipId } = zMember.parse(req.params);
+    res.json(
+      await setPhoto(personOf(res), businessId, membershipId, bytesOf(req)),
+    );
+  });
+  router.post(`${theirs}/remove`, MANAGE, requirePerson, async (req, res) => {
+    const { businessId, membershipId } = zMember.parse(req.params);
+    res.json(await removePhoto(personOf(res), businessId, membershipId));
+  });
 
   // A member's own PIN: every role has one.
   router.put(

@@ -1,7 +1,10 @@
-import { AppError, type SignedInBrowser } from "@omari/core";
+import { AppError, newToken, type SignedInBrowser } from "@omari/core";
 
 import { opsDb } from "../../platform/db";
 import { hashPassword } from "../../platform/password";
+import { FACE_SIDE, keptPicture } from "../../platform/picture";
+import { scan } from "../../platform/scanner";
+import { putPublic } from "../../platform/storage";
 import { verifyStaff } from "../../platform/staff-sign-in";
 import { auditAs, type OperatorContext } from "./operator";
 import { operatorStore } from "./sign-in.usecase";
@@ -25,6 +28,30 @@ export const renameOperator = (
       resource: { id: operator.id, type: "operator" },
     });
   });
+
+/** Their own photo, kept under their id; no bytes takes it away. */
+export async function setOperatorPhoto(
+  operator: OperatorContext,
+  bytes: Buffer | null,
+): Promise<void> {
+  let photoKey: null | string = null;
+  if (bytes) {
+    if ((await scan(bytes)) === "INFECTED")
+      throw new AppError("FILE_REJECTED", "scanner flagged the file");
+    photoKey = `${operator.id}/${newToken()}.webp`;
+    await putPublic(photoKey, await keptPicture(bytes, FACE_SIDE));
+  }
+  await opsDb.$transaction(async (tx) => {
+    await tx.operator.update({
+      data: { photoKey },
+      where: { id: operator.id },
+    });
+    await auditAs(tx, operator, {
+      action: photoKey ? "operator.photo_set" : "operator.photo_removed",
+      resource: { id: operator.id, type: "operator" },
+    });
+  });
+}
 
 /** Every live session but the one asking. */
 const others = (operator: OperatorContext) => ({

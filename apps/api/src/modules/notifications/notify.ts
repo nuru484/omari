@@ -213,7 +213,7 @@ const MAKERS: Record<string, Maker> = {
     say({
       business: {
         body: "Your texts now go out under it.",
-        link: "messages",
+        link: "sms",
         permission: "campaign.manage",
         title: "Your sender name is approved",
       },
@@ -221,8 +221,8 @@ const MAKERS: Record<string, Maker> = {
   "sender_id.rejected": () =>
     say({
       business: {
-        body: "Open Messages to see why and choose another.",
-        link: "messages",
+        body: "Open Settings, Text messages, to see why and choose another.",
+        link: "sms",
         permission: "campaign.manage",
         title: "Your sender name was not approved",
       },

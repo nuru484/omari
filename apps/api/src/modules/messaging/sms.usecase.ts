@@ -10,6 +10,7 @@ import { Prisma, type SmsKind } from "../../../generated/prisma/client";
 
 import { env } from "../../platform/config";
 import { opsDb, type Tx } from "../../platform/db";
+import { ownGatewayOf, ownSender } from "./own-sms.usecase";
 import { alert } from "../../platform/logging";
 import { deliverSms } from "../../platform/sms";
 import { addCredits, consumeCredits } from "./credits.usecase";
@@ -40,6 +41,7 @@ const STALE_MS = 10 * 60_000;
  * with none is told at once (INSUFFICIENT_SMS_CREDITS) and nothing is
  * written; they come back if the message then fails to send. A campaign's
  * credits are set aside by the campaign, and a notice is Omari's own cost.
+ * What goes through the business's own account at a provider uses none.
  */
 export async function queueSms(
   tx: Tx,
@@ -51,6 +53,8 @@ export async function queueSms(
     kind: SmsKind;
     /** Not sent before this; left out, as soon as the worker takes it. */
     notBefore?: Date | null;
+    /** Through the business's own account; left out, as it is set now. */
+    ownAccount?: boolean;
     /** Left out, the business's own approved sender name is used where it has one. */
     senderId?: null | string;
     text: string;
@@ -67,7 +71,14 @@ export async function queueSms(
       `the message is longer than ${String(SMS_MAX_SEGMENTS)} texts`,
     );
   const id = message.id ?? newId();
+  // A notice is Omari speaking, whatever the business sends through.
+  const own =
+    message.kind === "NOTICE" || message.ownAccount !== undefined
+      ? null
+      : await ownSender(tx, message.businessId);
+  const ownAccount = message.ownAccount ?? own !== null;
   if (
+    !ownAccount &&
     (message.kind === "RECEIPT" || message.kind === "REMINDER") &&
     !(await consumeCredits(
       tx,
@@ -88,10 +99,11 @@ export async function queueSms(
       id,
       kind: message.kind,
       notBefore: message.notBefore ?? null,
+      ownAccount,
       segments,
       senderId:
         message.senderId === undefined
-          ? await approvedSender(tx, message.businessId)
+          ? (own?.senderName ?? (await approvedSender(tx, message.businessId)))
           : message.senderId,
       to: message.to,
     },
@@ -138,6 +150,7 @@ export async function sendQueuedSms(
       business_id: string;
       id: string;
       kind: SmsKind;
+      own_account: boolean;
       segments: number;
       sender_id: null | string;
       to: string;
@@ -152,7 +165,7 @@ export async function sendQueuedSms(
       LIMIT ${limit}
       FOR UPDATE SKIP LOCKED
     )
-    RETURNING business_id, id, body, kind, segments, sender_id, "to"`;
+    RETURNING business_id, id, body, kind, own_account, segments, sender_id, "to"`;
 
   let sent = 0;
   let failed = stale.count;
@@ -162,12 +175,24 @@ export async function sendQueuedSms(
     };
     try {
       const reportTo = callbackUrl();
-      const result = await deliverSms({
-        ...(reportTo ? { callbackUrl: reportTo } : {}),
-        ...(message.sender_id ? { senderId: message.sender_id } : {}),
-        text: message.body,
-        to: message.to,
-      });
+      const through = message.own_account
+        ? await ownGatewayOf(opsDb, message.business_id)
+        : undefined;
+      if (through === null)
+        throw new GatewayError(
+          "own account",
+          "PROVIDER_FAILED",
+          "The business's own SMS account was removed before this was sent",
+        );
+      const result = await deliverSms(
+        {
+          ...(reportTo ? { callbackUrl: reportTo } : {}),
+          ...(message.sender_id ? { senderId: message.sender_id } : {}),
+          text: message.body,
+          to: message.to,
+        },
+        through,
+      );
       await opsDb.smsMessage.update({
         data: {
           provider: result.provider,
@@ -194,8 +219,9 @@ export async function sendQueuedSms(
           },
           where,
         });
-        // A notice is Omari's own cost; everything else was paid in credits.
-        if (message.kind !== "NOTICE")
+        // A notice is Omari's own cost, and the business's own account costs
+        // no credits; everything else was paid in them.
+        if (message.kind !== "NOTICE" && !message.own_account)
           await addCredits(tx, "REFUND", {
             businessId: message.business_id,
             credits: BigInt(message.segments),

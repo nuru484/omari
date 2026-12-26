@@ -8,6 +8,7 @@ import {
 import type { Prisma } from "../../../generated/prisma/client";
 
 import { type AuditEntry, writeAudit } from "../../platform/audit";
+import { pictureUrl } from "../../platform/brand";
 import { opsDb, type Tx } from "../../platform/db";
 
 /** The verified operator a console request comes from. */
@@ -18,6 +19,7 @@ export interface OperatorContext {
   id: string;
   name: string;
   permissions: ReadonlySet<OperatorPermission>;
+  photoUrl: null | string;
   role: string;
   sessionId: string;
   twoFactor: boolean;
@@ -43,6 +45,7 @@ export const toOperatorView = (operator: {
   email: string;
   id: string;
   name: string;
+  photoKey: null | string;
   role: { name: string; permissions: string[]; system: boolean };
   totpConfirmedAt: Date | null;
 }): OperatorView => ({
@@ -50,6 +53,7 @@ export const toOperatorView = (operator: {
   id: operator.id,
   name: operator.name,
   permissions: permissionsOf(operator.role),
+  photoUrl: pictureUrl(operator.photoKey),
   role: operator.role.name,
   twoFactor: operator.totpConfirmedAt !== null,
 });

@@ -3,6 +3,8 @@ import {
   zCampaignPreview,
   zCampaignStart,
   zId,
+  zOwnSmsInput,
+  zOwnSmsSwitch,
   zSenderIdRequest,
 } from "@omari/core";
 import { Router } from "express";
@@ -20,6 +22,13 @@ import {
   startCampaign,
 } from "./campaigns.usecase";
 import { creditsOf } from "./credits.usecase";
+import {
+  buyOwnSms,
+  ownSmsOf,
+  removeOwnSms,
+  saveOwnSms,
+  switchOwnSms,
+} from "./own-sms.usecase";
 import { requestSenderId, senderIdOf } from "./sender-id.usecase";
 import { readDeliveryReport, recordDeliveryReport } from "./sms.usecase";
 
@@ -83,6 +92,32 @@ export function messagingRoutes(): Router {
     res
       .status(201)
       .json(await requestSenderId(personOf(res), businessId, name));
+  });
+
+  // The business's own account at an SMS provider.
+  const own = "/businesses/:businessId/own-sms";
+  const OWN = access("settings.business");
+  router.get(own, OWN, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    res.json(await ownSmsOf(personOf(res), businessId));
+  });
+  router.post(`${own}/purchase`, OWN, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    res.status(201).json(await buyOwnSms(personOf(res), businessId));
+  });
+  router.put(own, OWN, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    const input = zOwnSmsInput.parse(req.body);
+    res.json(await saveOwnSms(personOf(res), businessId, input));
+  });
+  router.put(`${own}/enabled`, OWN, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    const { enabled } = zOwnSmsSwitch.parse(req.body);
+    res.json(await switchOwnSms(personOf(res), businessId, enabled));
+  });
+  router.post(`${own}/remove`, OWN, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    res.json(await removeOwnSms(personOf(res), businessId));
   });
 
   // Messages to many customers (design 7.20).

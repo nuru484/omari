@@ -28,7 +28,7 @@ const APPENDIX_A: [string, string][] = [
   ["stock.adjust stocktake.post stock.write_off", "OM"],
   ["transfer.create transfer.receive", "OMS"],
   ["catalogue.manage price.manage recipe.manage", "OM"],
-  ["cost.view profit.view", "OM"],
+  ["cost.view profit.view profile.edit", "OM"],
   ["customer.view customer.create", "OMC"],
   ["customer.export customer.import customer.erase", "O"],
   ["credit.give", "OMC"],

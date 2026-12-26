@@ -1,5 +1,6 @@
 import type { Request, RequestHandler, Response } from "express";
 
+import { pictureUrl } from "../../platform/brand";
 import { AppError } from "@omari/core";
 
 import { csrfTokenFor, hashToken, sameHash } from "../../platform/auth";
@@ -41,6 +42,7 @@ export const requireOperator: RequestHandler = async (req, res, next) => {
           email: true,
           id: true,
           name: true,
+          photoKey: true,
           role: true,
           status: true,
           totpConfirmedAt: true,
@@ -69,6 +71,7 @@ export const requireOperator: RequestHandler = async (req, res, next) => {
     id: session.operator.id,
     name: session.operator.name,
     permissions: new Set(permissionsOf(session.operator.role)),
+    photoUrl: pictureUrl(session.operator.photoKey),
     role: session.operator.role.name,
     sessionId: session.id,
     twoFactor: session.operator.totpConfirmedAt !== null,

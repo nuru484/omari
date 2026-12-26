@@ -381,6 +381,9 @@ export interface MembershipView {
   membershipId: string;
   /** What colleagues call this person here; null shows their number. */
   myName: null | string;
+  /** Their email, and their photo here. Absent from what an older phone kept. */
+  myEmail?: null | string;
+  myPhotoUrl?: null | string;
   name: string;
   role: MemberRole;
   /** Whether it may trade now, and if not, why. */

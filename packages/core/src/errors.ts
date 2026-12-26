@@ -110,6 +110,11 @@ export const ERRORS = {
       "Your plan has room for no more staff. Remove someone, or ask Omari about a bigger plan.",
     status: 403,
   },
+  SMS_KEYS_REFUSED: {
+    message:
+      "The SMS provider did not accept these keys. Check them in its dashboard and try again.",
+    status: 422,
+  },
   SUBSCRIPTION_SUSPENDED: {
     message:
       "Mobile money and messages to customers are off for this business until its Omari plan is paid. Cash and credit still work.",

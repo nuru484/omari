@@ -135,6 +135,8 @@ export interface OperatorView {
   id: string;
   name: string;
   permissions: OperatorPermission[];
+  /** Under the API's own address; null while they have none. */
+  photoUrl: null | string;
   role: string;
   /** They chose to be asked for an authenticator's code when signing in. */
   twoFactor: boolean;

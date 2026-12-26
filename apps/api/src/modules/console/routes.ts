@@ -28,6 +28,7 @@ import {
   zSmsAllowanceChange,
   zSmsCreditGrant,
   zSmsPackInput,
+  zSmsRoute,
   zWalletDecision,
   zNotificationsRead,
   zWithReason,
@@ -35,11 +36,12 @@ import {
   zExceptionResolve,
   zProviderRefund,
 } from "@omari/core";
-import { type CookieOptions, type Request, Router } from "express";
+import express, { type CookieOptions, type Request, Router } from "express";
 import { z } from "zod";
 
 import { access } from "../../platform/access";
 import { env } from "../../platform/config";
+import { MAX_PICTURE_BYTES } from "../../platform/picture";
 import {
   confirmAuthenticator,
   removeAuthenticator,
@@ -74,6 +76,7 @@ import {
   runReconciliation,
 } from "./reconciliation.usecase";
 import { decideWalletChange, walletCase, walletQueue } from "./wallets.usecase";
+import { changeSmsRoute, smsOverview, smsUsage } from "./sms.usecase";
 import { decideSenderId, senderIdQueue } from "./sender-ids.usecase";
 import { pauseMessages, recordComplaint } from "./messages.usecase";
 import { grantSmsCredits, saveSmsPack, smsPacks } from "./sms-credits.usecase";
@@ -91,6 +94,7 @@ import {
   changeOperatorPassword,
   operatorBrowsers,
   renameOperator,
+  setOperatorPhoto,
   signOutOtherOperatorBrowsers,
 } from "./profile.usecase";
 import {
@@ -255,6 +259,26 @@ export function consoleRoutes(): Router {
     },
   );
   router.put(
+    "/console/auth/photo",
+    OPERATOR,
+    requireOperator,
+    express.raw({ limit: MAX_PICTURE_BYTES, type: () => true }),
+    async (req, res) => {
+      const bytes = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+      await setOperatorPhoto(operatorOf(res), bytes);
+      res.status(204).end();
+    },
+  );
+  router.post(
+    "/console/auth/photo/remove",
+    OPERATOR,
+    requireOperator,
+    async (_req, res) => {
+      await setOperatorPhoto(operatorOf(res), null);
+      res.status(204).end();
+    },
+  );
+  router.put(
     "/console/auth/password",
     OPERATOR,
     requireOperator,
@@ -357,6 +381,7 @@ export function consoleRoutes(): Router {
           id: operator.id,
           name: operator.name,
           permissions: [...operator.permissions],
+          photoUrl: operator.photoUrl,
           role: operator.role,
           twoFactor: operator.twoFactor,
         },
@@ -425,6 +450,28 @@ export function consoleRoutes(): Router {
     requireOperator,
     async (_req, res) => {
       res.json({ packs: await smsPacks(operatorOf(res)) });
+    },
+  );
+  // Omari's accounts at the SMS providers, and what businesses use.
+  router.get("/console/sms", PLANS, requireOperator, async (_req, res) => {
+    res.json(await smsOverview(operatorOf(res)));
+  });
+  router.get("/console/sms/usage", PLANS, requireOperator, async (req, res) => {
+    const query = z
+      .strictObject({
+        page: z.coerce.number().int().min(1).max(10_000).default(1),
+        search: z.string().trim().max(120).optional(),
+      })
+      .parse(req.query);
+    res.json(await smsUsage(operatorOf(res), query));
+  });
+  router.put(
+    "/console/sms/route",
+    access("settings.manage"),
+    requireOperator,
+    async (req, res) => {
+      await changeSmsRoute(operatorOf(res), zSmsRoute.parse(req.body));
+      res.status(204).end();
     },
   );
   router.post(

@@ -31,8 +31,18 @@ export const SENDER_ID_STATUSES = [
 ] as const;
 export type SenderIdStatus = (typeof SENDER_ID_STATUSES)[number];
 
+/** Something bought from Omari that is waiting to be paid. */
+export interface OpenCharge {
+  /** Pesewas. */
+  amount: string;
+  /** Where it is paid: Omari's payment page. */
+  payPath: string;
+}
+
 /** The name a business's messages come from, and what it has asked for. */
 export interface SenderIdView {
+  /** What asking costs now, in pesewas; "0" when it is free. */
+  fee: string;
   /** The business's own approved name; null while it uses the shared one. */
   inUse: null | string;
   /** The latest name it asked for that is not the one in use: waiting, or refused. */
@@ -45,6 +55,141 @@ export interface SenderIdView {
   };
   /** Omari's shared name, which messages carry until the business has its own. */
   shared: string;
+  /** A name asked for that is waiting to be paid for. */
+  unpaid: null | ({ name: string } & OpenCharge);
+}
+
+/** The SMS providers Omari can send through, for itself or for a business. */
+export const SMS_PROVIDERS = ["arkesel", "frog", "hubtel"] as const;
+export type SmsProviderName = (typeof SMS_PROVIDERS)[number];
+export const SMS_PROVIDER_WORDS: Record<SmsProviderName, string> = {
+  arkesel: "Arkesel",
+  frog: "Frog (Wigal)",
+  hubtel: "Hubtel",
+};
+
+const zKey = z.string().trim().min(4).max(200);
+
+/** A provider's keys, as its own dashboard gives them. */
+export const zSmsCredentials = z.discriminatedUnion("provider", [
+  z.strictObject({ apiKey: zKey, provider: z.literal("arkesel") }),
+  z.strictObject({
+    apiKey: zKey,
+    provider: z.literal("frog"),
+    username: z.string().trim().min(1).max(100),
+  }),
+  z.strictObject({
+    clientId: zKey,
+    clientSecret: zKey,
+    provider: z.literal("hubtel"),
+  }),
+]);
+export type SmsCredentials = z.output<typeof zSmsCredentials>;
+
+/** A business's own account at a provider, as it is entered. */
+export const zOwnSmsInput = z.strictObject({
+  credentials: zSmsCredentials,
+  /** The sender name registered with that provider. */
+  senderName: zSenderName,
+});
+export type OwnSmsInput = z.output<typeof zOwnSmsInput>;
+
+export const zOwnSmsSwitch = z.strictObject({ enabled: z.boolean() });
+
+/** What an SMS account holds, as its provider says it. */
+export interface SmsBalance {
+  /** Messages left; null where the provider answers only in money, or not at all. */
+  texts: null | number;
+  /** Money left, in the provider's own words. */
+  cash: null | string;
+}
+
+/** Sending through the business's own account at a provider. */
+export interface OwnSmsView {
+  account: null | {
+    /** Null when the provider does not answer it. */
+    balance: null | SmsBalance;
+    enabled: boolean;
+    /** The key's last characters. */
+    keyHint: string;
+    /** Why the balance could not be read. */
+    problem: null | string;
+    provider: SmsProviderName;
+    senderName: string;
+  };
+  /** What opening it costs now, in pesewas; "0" when it is free. */
+  fee: string;
+  /** Whether the business may add an account: paid for, or free. */
+  open: boolean;
+  unpaid: null | OpenCharge;
+}
+
+/** Which provider Omari's messages go through first, and which stands behind it. */
+export const zSmsRoute = z
+  .strictObject({
+    backup: z.enum(SMS_PROVIDERS).nullable(),
+    primary: z.enum(SMS_PROVIDERS),
+  })
+  .refine((route) => route.backup !== route.primary, {
+    message: "Choose a different one to stand behind it",
+    path: ["backup"],
+  });
+export type SmsRoute = z.output<typeof zSmsRoute>;
+
+/** One of Omari's own accounts at a provider, for the console. */
+export interface SmsAccountRow {
+  balance: null | SmsBalance;
+  /** Whether its keys are set on the server. */
+  configured: boolean;
+  problem: null | string;
+  provider: SmsProviderName;
+  role: "BACKUP" | "PRIMARY" | null;
+  /** Texts it carried for Omari this month. */
+  sent: number;
+}
+
+/** What one business did with texts in a month. */
+export interface SmsUsageRow {
+  /** Texts its plan gave it this month, and what is left of them. */
+  allowance: number;
+  allowanceLeft: number;
+  /** All it can still send: the plan's and what it bought. */
+  balance: number;
+  bought: number;
+  businessId: string;
+  businessName: string;
+  /** Pesewas it paid for texts, sender names and its own account. */
+  paid: string;
+  plan: null | string;
+  /** The provider of its own account, while that is on. */
+  own: null | SmsProviderName;
+  /** Texts sent through its own account: none of Omari's credits. */
+  ownSent: number;
+  senderName: null | string;
+  /** Texts it used of Omari's. */
+  used: number;
+}
+
+export interface SmsOverview {
+  accounts: SmsAccountRow[];
+  /** The first of the month the figures are for, "2026-12". */
+  month: string;
+  /** Messages are only written to the log on this server. */
+  logOnly: boolean;
+  totals: {
+    bought: number;
+    /** What every business together can still send. */
+    outstanding: number;
+    paid: string;
+    ownSent: number;
+    used: number;
+  };
+}
+
+export interface SmsUsagePage {
+  page: number;
+  rows: SmsUsageRow[];
+  total: number;
 }
 
 /** A sender name waiting for a person at Omari. */
