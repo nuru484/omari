@@ -7,6 +7,7 @@ import { formatDate } from "../../lib/format";
 import { manage } from "../../lib/runtime";
 import { Body, Button, Loading, Row, Screen } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
+import { MonthTexts } from "../../ui/month-texts";
 
 const count = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
@@ -26,11 +27,14 @@ export default function Messages() {
     setNext(undefined);
     return manage.campaigns(id);
   }, id);
+  const texts = useRemote(() => manage.smsCredits(id), id);
+  const recount = texts.reload;
   // Coming back from a new message shows it.
   useFocusEffect(
     useCallback(() => {
       void reload();
-    }, [reload]),
+      void recount();
+    }, [recount, reload]),
   );
   const rows = [...(data?.campaigns ?? []), ...more];
   const after = next === undefined ? data?.next : next;
@@ -56,7 +60,7 @@ export default function Messages() {
 
   return (
     <Screen
-      title="Messages to customers"
+      title="Messages and offers"
       onBack={() => {
         router.back();
       }}
@@ -78,6 +82,7 @@ export default function Messages() {
         News and offers by text message, to customers who agreed to get them.
         Every message ends with a link to stop.
       </Body>
+      {texts.data?.month ? <MonthTexts month={texts.data.month} /> : null}
       {problem ? (
         <LoadProblem text={problem} onRetry={() => void reload()} />
       ) : null}

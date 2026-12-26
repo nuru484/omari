@@ -153,7 +153,7 @@ export default function Message() {
       ) : campaign.pausedFor === "NO_CREDITS" ? (
         <Banner
           tone="danger"
-          text="It ran out of SMS credits. Add credits, then carry on."
+          text="It ran out of texts. Add more, then carry on."
         />
       ) : null}
       <Body>{campaign.example ?? campaign.text}</Body>

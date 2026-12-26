@@ -75,15 +75,15 @@ export const MANAGE: {
     permission: "campaign.manage",
     icon: MessageSquare,
     tint: "#7A6FF0",
-    title: "Messages to customers",
+    title: "Messages and offers",
   },
   {
-    detail: "What you have left for text messages to customers",
+    detail: "How many you can still send this month",
     href: "/manage/sms-credits",
     permission: "campaign.manage",
     icon: Coins,
     tint: "#7A6FF0",
-    title: "SMS credits",
+    title: "Texts to customers",
   },
   {
     detail: "Invite people, change what they can do, reset a PIN",

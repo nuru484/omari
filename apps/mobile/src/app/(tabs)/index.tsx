@@ -155,8 +155,8 @@ export default function Home() {
       manageable.some((item) => item.href === "/manage/sms-credits") ? (
         <Banner
           tone="warning"
-          text="Receipts are not being texted to customers: there are no SMS credits left."
-          actionLabel="SMS credits"
+          text="Receipts are not being texted to customers: there are no texts left."
+          actionLabel="See texts"
           onAction={() => {
             router.push("/manage/sms-credits");
           }}

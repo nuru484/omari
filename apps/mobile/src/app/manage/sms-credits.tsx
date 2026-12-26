@@ -19,6 +19,7 @@ import {
   SectionTitle,
 } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
+import { MonthTexts } from "../../ui/month-texts";
 
 const count = (credits: string) =>
   credits.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
@@ -65,7 +66,7 @@ export default function SmsCredits() {
 
   return (
     <Screen
-      title="SMS credits"
+      title="Texts to customers"
       onBack={() => {
         router.back();
       }}
@@ -76,13 +77,14 @@ export default function SmsCredits() {
       ) : null}
       {data === null ? (
         problem ? null : (
-          <Loading label="Counting your credits" />
+          <Loading label="Counting your texts" />
         )
       ) : (
         <>
+          {data.month ? <MonthTexts month={data.month} /> : null}
           <MoneyLine
             total
-            label="Credits you can use now"
+            label="Texts you can send now"
             amount={count(data.available)}
           />
           {data.held === "0" ? null : (
@@ -92,10 +94,10 @@ export default function SmsCredits() {
             />
           )}
           <Body muted>
-            {`One credit sends one part of one text message.${
+            {`A long message counts as two or more texts.${
               Platform.OS === "ios"
                 ? ""
-                : " Credits are bought in Omari on the web."
+                : " More are bought in Omari on the web."
             }`}
           </Body>
           <SectionTitle>What happened to them</SectionTitle>
