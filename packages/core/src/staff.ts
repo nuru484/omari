@@ -1,6 +1,9 @@
 import { z } from "zod";
 
+import type { BrandingView } from "./branding";
 import {
+  type BusinessStanding,
+  type BusinessStatus,
   type GeoPoint,
   type MemberRole,
   zDigitalAddress,
@@ -330,4 +333,29 @@ export interface AuditEntryView {
   occurredAt: string;
   reason: null | string;
   resource: { id: null | string; type: string };
+}
+
+/** A business a person belongs to, for choosing one and for the app's gate. */
+export interface MembershipView {
+  /** Absent from what a phone remembered before businesses had their own look. */
+  brand?: BrandingView;
+  businessId: string;
+  /** Whether the person has set the PIN that switches staff on a phone. */
+  hasPin: boolean;
+  /** Their membership's id: what a sale names as its seller. */
+  membershipId: string;
+  /** What colleagues call this person here; null shows their number. */
+  myName: null | string;
+  /** Their email, and their photo here. Absent from what an older phone kept. */
+  myEmail?: null | string;
+  myPhotoUrl?: null | string;
+  name: string;
+  /** What they may do here: their role's, unless the owner chose otherwise. */
+  permissions: Permission[];
+  role: MemberRole;
+  /** Whether it may trade now, and if not, why. */
+  standing: BusinessStanding;
+  status: BusinessStatus;
+  /** When an unverified business must have sent its verification details. */
+  verificationDueAt: string;
 }
