@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import {
   type BranchView,
   can,
@@ -13,7 +14,6 @@ import {
 import { LocateFixed, MapPin } from "lucide-react";
 import { type SubmitEvent, useId, useState } from "react";
 
-import { TableSkeleton } from "@/components/skeletons";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import {
@@ -411,19 +411,7 @@ export function BranchRegister({ me }: { me: MembershipView }) {
         error={branches.error}
         loading={branches.isLoading}
         onRetry={() => void branches.refetch()}
-        skeleton={
-          <TableSkeleton
-            columns={[
-              "Branch",
-              "Where",
-              "Digital address",
-              "Status",
-              "Actions",
-            ]}
-            end="badge"
-            rows={4}
-          />
-        }
+        skeleton={<PageBody of="branches" />}
       />
       {branches.data ? (
         <>

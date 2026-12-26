@@ -1,8 +1,8 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import { usePageSize } from "@/hooks/use-page-size";
 import { BUSINESS_STATUSES, localPhone } from "@omari/core";
-import { RecordSkeleton, TableSkeleton } from "@/components/skeletons";
 import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -125,12 +125,7 @@ export function BusinessList() {
             ? "No business matches. Try another name, or all statuses."
             : undefined
         }
-        skeleton={
-          <TableSkeleton
-            columns={["Business", "Merchant code", "Sells", "Status", "Since"]}
-            end="badge"
-          />
-        }
+        skeleton={<PageBody of="businesses" side="console" />}
       />
       {rows.length > 0 ? (
         <>
@@ -428,12 +423,12 @@ export function BusinessRecordPage() {
   if (!business)
     return (
       <section className="grid gap-4">
-        <h1 className="type-page-title">Business</h1>
+        <BackTo href="/console/businesses" />
         <ListState
           error={profile.error}
           loading={profile.isLoading}
           onRetry={() => void profile.refetch()}
-          skeleton={<RecordSkeleton facts={6} parts={3} />}
+          skeleton={<PageBody of="businesses/:id" side="console" />}
         />
       </section>
     );

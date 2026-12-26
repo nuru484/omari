@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import {
   can,
   type BranchView,
@@ -13,7 +14,6 @@ import {
 } from "@omari/core";
 import { type SubmitEvent, useId, useState } from "react";
 
-import { TableSkeleton } from "@/components/skeletons";
 import { Face } from "@/components/face";
 import { PictureField } from "@/components/picture-field";
 import { Badge } from "@/components/ui/badge";
@@ -535,14 +535,7 @@ export function StaffRegister({ me }: { me: MembershipView }) {
         error={staff.error}
         loading={staff.isLoading}
         onRetry={() => void staff.refetch()}
-        skeleton={
-          <TableSkeleton
-            columns={["Name", "Phone", "Role", "Branches", "Actions"]}
-            end="badge"
-            rows={5}
-            thumb="round"
-          />
-        }
+        skeleton={<PageBody of="staff" />}
       />
       {staff.data ? (
         <>

@@ -1,9 +1,9 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import { can, type CategoryView, type MembershipView } from "@omari/core";
 import { type SubmitEvent, useId, useState } from "react";
 
-import { ListSkeleton } from "@/components/skeletons";
 import {
   type CallError,
   ChangeError,
@@ -179,7 +179,7 @@ export function Categories({ me }: { me: MembershipView }) {
             ? "No categories yet. Products work without them."
             : undefined
         }
-        skeleton={<ListSkeleton end="button" />}
+        skeleton={<PageBody of="products/categories" />}
       />
       <ol className="grid gap-3">
         {rows.map((row, at) => (

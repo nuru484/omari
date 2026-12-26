@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import { usePageSize } from "@/hooks/use-page-size";
 import {
   Banknote,
@@ -22,7 +23,6 @@ import {
   resolutionWord,
 } from "@omari/core";
 import { Copyable } from "@/components/copyable";
-import { RecordSkeleton, TableSkeleton } from "@/components/skeletons";
 import {
   BackTo,
   FactList,
@@ -36,6 +36,7 @@ import { useId, useState } from "react";
 
 import { ListState } from "@/components/business/shared";
 import { SelectField } from "@/components/ui/select-field";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -166,12 +167,7 @@ export function ExceptionQueue() {
               : "Nothing closed matches."
             : undefined
         }
-        skeleton={
-          <TableSkeleton
-            columns={["Kind", "Business", "Amount", "Waiting", "Whose to act"]}
-            right={["Amount"]}
-          />
-        }
+        skeleton={<PageBody of="exceptions" side="console" />}
       />
       {rows.length > 0 ? (
         <>
@@ -529,6 +525,7 @@ export function ExceptionCase() {
     open &&
     mayRefund &&
     attempt?.status === "SUCCEEDED" &&
+    !attempt.ownAccount &&
     item.refunds.length === 0;
   const about = item && read(item);
   const status = attempt && ATTEMPT_WORDS[attempt.status];
@@ -564,7 +561,7 @@ export function ExceptionCase() {
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
-        skeleton={<RecordSkeleton facts={5} parts={3} />}
+        skeleton={<PageBody of="exceptions/:id/:id" side="console" />}
       />
       {item && about ? (
         <RecordPage
@@ -606,6 +603,19 @@ export function ExceptionCase() {
           {open ? (
             <Part title="What to do">
               <p className="type-body max-w-prose">{about.next}</p>
+              {attempt?.ownAccount ? (
+                <Alert>
+                  <AlertTitle>
+                    The money is in the business's own account
+                  </AlertTitle>
+                  <AlertDescription>
+                    Omari cannot send it back. Ask them to refund the customer
+                    from their{" "}
+                    {attempt.provider === "hubtel" ? "Hubtel" : "Paystack"}{" "}
+                    dashboard, then close this.
+                  </AlertDescription>
+                </Alert>
+              ) : null}
               {ours || refundable ? (
                 <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                   {refundFirst ? refundButton : null}

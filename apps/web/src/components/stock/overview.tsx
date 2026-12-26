@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import { usePageSize } from "@/hooks/use-page-size";
 import {
   ADJUSTMENT_REASONS,
@@ -15,7 +16,6 @@ import {
 import Link from "next/link";
 import { type SubmitEvent, useId, useState } from "react";
 
-import { TableSkeleton } from "@/components/skeletons";
 import { ChangeError, ListState, Pager } from "@/components/business/shared";
 import { SelectField } from "@/components/ui/select-field";
 import { Badge } from "@/components/ui/badge";
@@ -464,19 +464,7 @@ export function StockOverview({ me }: { me: MembershipView }) {
                 : "Nothing is counted in stock yet. Add products first."
             : undefined
         }
-        skeleton={
-          <TableSkeleton
-            columns={[
-              "Item",
-              "On hand",
-              "Low at",
-              "Average cost",
-              "Value",
-              "Actions",
-            ]}
-            end="button"
-          />
-        }
+        skeleton={<PageBody of="stock" />}
       />
       {rows.length > 0 ? (
         <>

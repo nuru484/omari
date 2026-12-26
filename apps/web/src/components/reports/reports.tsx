@@ -23,7 +23,7 @@ import {
   type StaffRow,
 } from "@omari/core";
 import Link from "next/link";
-import { ReportSkeleton } from "@/components/skeletons";
+import { PageBody } from "@/components/page-skeletons";
 import { PeriodChip } from "@/components/ui/period-chip";
 import { dayWord } from "@/lib/day";
 import { useParams } from "next/navigation";
@@ -1178,7 +1178,7 @@ export function ReportPage({ me }: { me: MembershipView }) {
       </div>
 
       {!ordered ? null : found.isLoading ? (
-        <ReportSkeleton figures={3} />
+        <PageBody of={`reports/${name}`} />
       ) : (
         <ListState
           error={found.error}

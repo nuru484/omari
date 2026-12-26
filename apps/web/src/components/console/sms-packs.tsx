@@ -1,9 +1,9 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import { Money, type SmsPackRow } from "@omari/core";
 import { type SubmitEvent, useId, useState } from "react";
 
-import { TableSkeleton } from "@/components/skeletons";
 import { ChangeError, ListState } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
 import { Badge } from "@/components/ui/badge";
@@ -278,14 +278,7 @@ export function SmsPacks() {
             ? "No pack yet. Businesses cannot buy credits until there is one."
             : undefined
         }
-        skeleton={
-          <TableSkeleton
-            columns={COLUMNS}
-            right={AT_RIGHT}
-            rows={4}
-            end="button"
-          />
-        }
+        skeleton={<PageBody of="sms-packs" side="console" />}
       />
       {rows.length > 0 ? (
         <>

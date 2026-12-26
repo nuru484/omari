@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import {
   can,
   canStillReturn,
@@ -18,7 +19,6 @@ import {
 import { useState } from "react";
 
 import { ReceiptText } from "lucide-react";
-import { RecordSkeleton } from "@/components/skeletons";
 import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import { ListState, when } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
@@ -149,7 +149,7 @@ export function SaleRecord({
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
-        skeleton={<RecordSkeleton facts={6} parts={2} rows={3} />}
+        skeleton={<PageBody of="sales/:id" />}
       />
       {sale ? (
         <RecordPage

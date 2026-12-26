@@ -1,12 +1,12 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import { type SiteContact, zSiteContact } from "@omari/core";
 import { type SubmitEvent, useId, useState } from "react";
 
 import { FactList } from "@/components/business/detail";
 import { ListState } from "@/components/business/shared";
 import { EditActions, EditPart, saved } from "@/components/edit-part";
-import { FactsSkeleton, Loading, PanelSkeleton } from "@/components/skeletons";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Field,
@@ -142,13 +142,7 @@ export function Website() {
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
-        skeleton={
-          <Loading>
-            <PanelSkeleton action>
-              <FactsSkeleton rows={FIELDS.length} />
-            </PanelSkeleton>
-          </Loading>
-        }
+        skeleton={<PageBody of="website" side="console" />}
       />
     );
   return (

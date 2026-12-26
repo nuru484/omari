@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import { usePageSize } from "@/hooks/use-page-size";
 import { MessageSquare } from "lucide-react";
 import {
@@ -14,12 +15,7 @@ import {
   SMS_DAY_FROM,
   SMS_DAY_TO,
 } from "@omari/core";
-import {
-  FactsSkeleton,
-  ListSkeleton,
-  Loading,
-  RecordSkeleton,
-} from "@/components/skeletons";
+import { FactsSkeleton, Loading } from "@/components/skeletons";
 import {
   BackTo,
   FactList,
@@ -144,7 +140,7 @@ export function CampaignList({ me }: { me: MembershipView }) {
               : "No message yet."
             : undefined
         }
-        skeleton={<ListSkeleton rows={5} end="badge" />}
+        skeleton={<PageBody of="messages" />}
       />
       {rows.length > 0 ? (
         <ul className="grid gap-3">
@@ -639,12 +635,12 @@ export function CampaignRecord({ me }: { me: MembershipView }) {
   if (!campaign)
     return (
       <section className="grid gap-4">
-        <h1 className="type-page-title">Message</h1>
+        <BackTo href={base} />
         <ListState
           error={found.error}
           loading={found.isLoading}
           onRetry={() => void found.refetch()}
-          skeleton={<RecordSkeleton facts={5} parts={2} rows={2} />}
+          skeleton={<PageBody of="messages/:id" />}
         />
       </section>
     );

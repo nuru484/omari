@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import { usePageSize } from "@/hooks/use-page-size";
 import {
   can,
@@ -14,7 +15,6 @@ import { useParams } from "next/navigation";
 import { useId, useState } from "react";
 
 import { CircleCheck, TriangleAlert } from "lucide-react";
-import { ListSkeleton, RecordSkeleton } from "@/components/skeletons";
 import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import { ButtonLink } from "@/components/ui/button";
 import {
@@ -123,7 +123,7 @@ export function PaymentIssues({ me }: { me: MembershipView }) {
               : "No closed issues yet."
             : undefined
         }
-        skeleton={<ListSkeleton rows={5} end="money" />}
+        skeleton={<PageBody of="issues" />}
       />
       {rows.length > 0 ? (
         <ul className="grid gap-3 sm:max-w-2xl">
@@ -263,7 +263,7 @@ export function PaymentIssueRecord({ me }: { me: MembershipView }) {
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
-        skeleton={<RecordSkeleton facts={5} parts={2} rows={2} />}
+        skeleton={<PageBody of="issues/:id" />}
       />
       {issue ? (
         <RecordPage

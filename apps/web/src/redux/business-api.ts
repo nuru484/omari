@@ -3,6 +3,7 @@ import type {
   AuditEntryView,
   BranchView,
   BusinessCategory,
+  CollectionView,
   DeviceView,
   GeoPoint,
   InvitationView,
@@ -13,6 +14,8 @@ import type {
   OtpSent,
   PayCodeView,
   PayerNetwork,
+  PaymentCredentials,
+  PaymentProviderName,
   Permission,
   PlaceNear,
   RoleView,
@@ -45,6 +48,7 @@ export interface StaffInput {
 
 const tagged = apiSlice.enhanceEndpoints({
   addTagTypes: [
+    "Collection",
     "AppSettings",
     "Support",
     "Memberships",
@@ -375,6 +379,42 @@ export const businessApi = tagged.injectEndpoints({
       query: (businessId) => `/businesses/${businessId}/staff`,
       transformResponse: (body: { staff: StaffView[] }) => body.staff,
     }),
+    /** Whose account takes the shop's mobile money, and the shop's own accounts. */
+    collectionView: build.query<CollectionView, string>({
+      providesTags: ["Collection"],
+      query: (businessId) => `/businesses/${businessId}/payment-accounts`,
+    }),
+    saveOwnAccount: build.mutation<
+      CollectionView,
+      { businessId: string; keys: PaymentCredentials }
+    >({
+      invalidatesTags: (_done, error) => (error ? [] : ["Collection"]),
+      query: ({ businessId, keys }) => ({
+        body: keys,
+        method: "PUT",
+        url: `/businesses/${businessId}/payment-accounts`,
+      }),
+    }),
+    chooseOwnAccount: build.mutation<
+      CollectionView,
+      { businessId: string; provider: PaymentProviderName }
+    >({
+      invalidatesTags: (_done, error) => (error ? [] : ["Collection"]),
+      query: ({ businessId, provider }) => ({
+        method: "POST",
+        url: `/businesses/${businessId}/payment-accounts/${provider}/use`,
+      }),
+    }),
+    removeOwnAccount: build.mutation<
+      CollectionView,
+      { businessId: string; provider: PaymentProviderName }
+    >({
+      invalidatesTags: (_done, error) => (error ? [] : ["Collection"]),
+      query: ({ businessId, provider }) => ({
+        method: "POST",
+        url: `/businesses/${businessId}/payment-accounts/${provider}/remove`,
+      }),
+    }),
     /** What each role may do here; the owner's to read and change. */
     businessRoles: build.query<RoleView[], string>({
       providesTags: ["Staff"],
@@ -465,6 +505,10 @@ export const {
   useSupportRequestsQuery,
   useRequestStepUpMutation,
   useBusinessRolesQuery,
+  useChooseOwnAccountMutation,
+  useCollectionViewQuery,
+  useRemoveOwnAccountMutation,
+  useSaveOwnAccountMutation,
   useSetMemberAccessMutation,
   useSetRoleAccessMutation,
   useResetPinMutation,

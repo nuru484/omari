@@ -1,17 +1,12 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import type {
   InvoiceView,
   MembershipView,
   SubscriptionView,
 } from "@omari/core";
 
-import {
-  FactsSkeleton,
-  ListSkeleton,
-  Loading,
-  PanelSkeleton,
-} from "@/components/skeletons";
 import { ListState, when } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -145,16 +140,7 @@ export function PlanAndBilling({ me }: { me: MembershipView }) {
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
-        skeleton={
-          <Loading>
-            <PanelSkeleton>
-              <FactsSkeleton rows={5} />
-            </PanelSkeleton>
-            <PanelSkeleton>
-              <ListSkeleton bare rows={3} end="badge" />
-            </PanelSkeleton>
-          </Loading>
-        }
+        skeleton={<PageBody of="plan" />}
       />
       {view ? (
         <>

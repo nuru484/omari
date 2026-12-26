@@ -44,6 +44,7 @@ describe("the console's sections", () => {
       labels("payment.resolve", "wallet.review", "verification.review"),
     ).toEqual(["Verification", "Wallet changes", "Exceptions", "Profile"]);
     expect(labels("legal.publish", "settings.manage")).toEqual([
+      "Payment accounts",
       "SMS fees",
       "Plans and sign-up",
       "Payments",

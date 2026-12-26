@@ -1,5 +1,7 @@
 "use client";
 
+import { ProviderCardsSkeleton } from "@/components/page-skeletons";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Pager } from "@/components/business/shared";
 import { usePageSize } from "@/hooks/use-page-size";
 import {
@@ -21,9 +23,7 @@ import { money } from "@/components/catalogue/shared";
 import { EditActions, EditPart, saved } from "@/components/edit-part";
 import {
   FiguresSkeleton,
-  ListSkeleton,
   Loading,
-  PanelSkeleton,
   TableSkeleton,
 } from "@/components/skeletons";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -338,7 +338,12 @@ function Usage() {
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
         skeleton={
-          <TableSkeleton columns={COLUMNS} right={COLUMNS.slice(1)} rows={6} />
+          <TableSkeleton
+            columns={COLUMNS}
+            right={COLUMNS.slice(1)}
+            rows={6}
+            two={["Business"]}
+          />
         }
         empty={
           view?.rows.length === 0 ? "No business matches that name." : undefined
@@ -450,13 +455,8 @@ export function SmsUsage({ session }: { session: ConsoleSession }) {
         onRetry={() => void found.refetch()}
         skeleton={
           <Loading className="gap-6">
-            <div className="grid gap-4 @[44rem]/main:grid-cols-3">
-              {SMS_PROVIDERS.map((provider) => (
-                <PanelSkeleton key={provider}>
-                  <ListSkeleton bare rows={1} lines={3} />
-                </PanelSkeleton>
-              ))}
-            </div>
+            <ProviderCardsSkeleton />
+            <Skeleton className="h-5 w-36" />
             <FiguresSkeleton count={5} />
           </Loading>
         }

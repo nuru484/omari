@@ -2,11 +2,15 @@
 
 import { BackTo, FactList } from "@/components/business/detail";
 import { can, type MembershipView } from "@omari/core";
+import { Share2 } from "lucide-react";
 import { useMemo, useState, useSyncExternalStore } from "react";
 
 import { Copyable } from "@/components/copyable";
+import { PageBody } from "@/components/page-skeletons";
 import { PosterSkeleton } from "@/components/skeletons";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { BranchSelect, useBranch } from "@/components/stock/shared";
 import { BrandLogo } from "@/components/brand-mark";
 import { qrPath } from "@/lib/qr";
 import {
@@ -27,6 +31,121 @@ const useOrigin = () =>
 /** Space around a QR, in modules, that a camera needs to find its edges. */
 const QUIET = 4;
 
+const LINK_WORDS = (name: string) => `Pay ${name} by mobile money`;
+
+/** Hands the link to another app, where the browser can: WhatsApp, a message, an email. */
+function ShareLink({
+  link,
+  name,
+  size,
+}: {
+  link: string;
+  name: string;
+  size?: "sm";
+}) {
+  const shares = useSyncExternalStore(
+    () => () => undefined,
+    () => typeof navigator.share === "function",
+    () => false,
+  );
+  if (!shares) return null;
+  return (
+    <Button
+      variant="outline"
+      {...(size ? { size } : {})}
+      onClick={() => {
+        // Closing the share sheet is not a failure.
+        navigator
+          .share({ text: LINK_WORDS(name), title: name, url: link })
+          .catch(() => undefined);
+      }}
+    >
+      <Share2 aria-hidden />
+      Share
+    </Button>
+  );
+}
+
+/** The QR of whichever branch is picked, from the menu: the first until another is. */
+export function ShopQrs({ me }: { me: MembershipView }) {
+  const [picked, setPicked] = useState("");
+  const { branchId, open } = useBranch(me, picked);
+  return (
+    <section className="grid gap-5">
+      {open.length > 1 ? (
+        <div className="mx-auto w-full max-w-md print:hidden">
+          <BranchSelect open={open} value={branchId} onChange={setPicked} />
+        </div>
+      ) : null}
+      {branchId ? (
+        <ShopQr key={branchId} open branchId={branchId} me={me} />
+      ) : (
+        <PageBody of="shop-qr" />
+      )}
+    </section>
+  );
+}
+
+/** The shop's QR on Home, to scan off the screen or send to a customer. */
+export function ShopQrCard({ me }: { me: MembershipView }) {
+  const { businessId } = me;
+  const [picked, setPicked] = useState("");
+  const { branchId, open } = useBranch(me, picked);
+  const code = usePayCodeQuery(
+    { branchId, businessId },
+    { skip: branchId === "" },
+  );
+  const origin = useOrigin();
+  const link = code.data && origin ? `${origin}${code.data.path}` : null;
+  const qr = useMemo(() => (link ? qrPath(link) : null), [link]);
+  // Home is for reading: what cannot be shown here is left to its own page.
+  if (code.error) return null;
+  return (
+    <section className="panel flex flex-wrap items-center gap-x-6 gap-y-4">
+      {qr ? (
+        <svg
+          role="img"
+          aria-label="QR code customers scan to pay you"
+          viewBox={`${String(-QUIET)} ${String(-QUIET)} ${String(qr.size + 2 * QUIET)} ${String(qr.size + 2 * QUIET)}`}
+          shapeRendering="crispEdges"
+          className="size-32 flex-none rounded-control border bg-white"
+        >
+          <path d={qr.path} fill="#000" />
+        </svg>
+      ) : (
+        <Skeleton className="size-32 flex-none" />
+      )}
+      <div className="grid min-w-0 flex-1 basis-64 gap-3">
+        <div className="grid gap-1">
+          <h2 className="type-section-title">Your shop QR</h2>
+          <p className="type-help">
+            Customers scan it, or open the link, type the amount and pay by
+            mobile money.
+          </p>
+        </div>
+        {link ? (
+          <Copyable text={link} />
+        ) : (
+          <Skeleton className="h-4 w-full max-w-80" />
+        )}
+        <div className="flex flex-wrap items-end gap-2">
+          {open.length > 1 ? (
+            <div className="w-44">
+              <BranchSelect open={open} value={branchId} onChange={setPicked} />
+            </div>
+          ) : null}
+          {link && code.data ? (
+            <ShareLink link={link} name={code.data.businessName} />
+          ) : null}
+          <ButtonLink variant="outline" href={`/app/b/${businessId}/shop-qr`}>
+            Open and print
+          </ButtonLink>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /**
  * A branch's own QR for the counter (design 7.13, UI-SPEC 4.1): printed
  * once and stuck where customers pay. They scan it, type the amount and
@@ -36,9 +155,12 @@ const QUIET = 4;
 export function ShopQr({
   branchId,
   me,
+  open = false,
 }: {
   branchId: string;
   me: MembershipView;
+  /** It stands on a page of its own, which says the rest. */
+  open?: boolean;
 }) {
   const businessId = me.businessId;
   const code = usePayCodeQuery({ branchId, businessId });
@@ -50,9 +172,11 @@ export function ShopQr({
 
   return (
     <section className="grid gap-5">
-      <div className="print:hidden">
-        <BackTo href={`/app/b/${businessId}/branches`} />
-      </div>
+      {open ? null : (
+        <div className="print:hidden">
+          <BackTo href={`/app/b/${businessId}/branches`} />
+        </div>
+      )}
       <div className="mx-auto grid w-full max-w-md gap-5">
         <div className="grid gap-1 text-center print:hidden">
           <h1 className="type-page-title">Shop QR</h1>
@@ -124,6 +248,7 @@ export function ShopQr({
                 >
                   Print
                 </Button>
+                <ShareLink link={link} name={code.data.businessName} />
                 {can(me, "branch.manage") ? (
                   <Button
                     variant="destructive-outline"

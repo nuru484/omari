@@ -10,12 +10,12 @@ import {
   Store,
   Users,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
 
 import { AppShell } from "@/components/app-shell";
 import { SETTING_GROUPS } from "@/components/console/platform";
-import { Loading, PanelSkeleton } from "@/components/skeletons";
+import { PageSkeleton } from "@/components/page-skeletons";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -80,6 +80,11 @@ const MENU: {
         href: "/console/businesses",
         label: "Businesses",
         permission: "merchant.read",
+      },
+      {
+        href: "/console/payment-accounts",
+        label: "Payment accounts",
+        permission: "settings.manage",
       },
       { href: "/console/pilot", label: "Pilot", permission: "merchant.read" },
     ],
@@ -177,6 +182,16 @@ export const sectionsFor = (permissions: readonly OperatorPermission[]) => [
   { href: PROFILE, label: "Profile", permission: null },
 ];
 
+/** What the page at an address is called, before it is known who may open it. */
+const titleAt = (path: string): string | undefined => {
+  if (path.startsWith("/console/notifications")) return "Notifications";
+  if (path.startsWith(PROFILE)) return "Profile";
+  if (SETTINGS.some(({ href }) => path.startsWith(href))) return "Settings";
+  return MENU.flatMap(({ pages }) => pages)
+    .filter(({ href }) => path === href || path.startsWith(`${href}/`))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.label;
+};
+
 /**
  * The console's frame (UI-SPEC 2.3): the sections an operator's role
  * opens, and who is signed in. It sits in the layout of the console's
@@ -192,6 +207,7 @@ export function ConsoleFrame({ children }: { children: ReactNode }) {
       side="Operator console"
       navLabel="Console"
       loading={isLoading}
+      title={titleAt(usePathname())}
       groups={(data ? consoleMenuFor(data.operator.permissions) : []).map(
         ({ pages, ...group }) => ({ ...group, items: pages }),
       )}
@@ -259,10 +275,7 @@ export function ConsoleGate({
       </Button>
     </Alert>
   ) : (
-    <Loading>
-      <PanelSkeleton />
-      <PanelSkeleton />
-    </Loading>
+    <PageSkeleton side="console" />
   );
 }
 

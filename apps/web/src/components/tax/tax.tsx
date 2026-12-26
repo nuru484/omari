@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import {
   can,
   type MembershipView,
@@ -19,12 +20,6 @@ import { SelectField } from "@/components/ui/select-field";
 import { todayInGhana } from "@/components/stock/shared";
 import { FactList } from "@/components/business/detail";
 import { EditActions, EditPart, saved } from "@/components/edit-part";
-import {
-  FactsSkeleton,
-  ListSkeleton,
-  Loading,
-  PanelSkeleton,
-} from "@/components/skeletons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -605,16 +600,7 @@ export function TaxSettings({ me }: { me: MembershipView }) {
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
-        skeleton={
-          <Loading>
-            <PanelSkeleton action>
-              <FactsSkeleton rows={3} />
-            </PanelSkeleton>
-            <PanelSkeleton>
-              <ListSkeleton bare rows={3} end="button" />
-            </PanelSkeleton>
-          </Loading>
-        }
+        skeleton={<PageBody of="tax" />}
       />
       {view ? (
         <>

@@ -17,6 +17,7 @@ import { SenderIdQueue } from "./sender-ids";
 import { SmsUsage } from "./sms-usage";
 import { NotificationsList } from "@/components/notifications";
 import { Pricing } from "./pricing";
+import { Collection } from "./collection";
 import { Plans } from "./plans";
 import { PilotMeasures, StalePhones } from "./pilot";
 import { PlatformReports } from "./reports";
@@ -55,6 +56,9 @@ export const ConsoleNotificationsPage = () => (
   </ConsoleGate>
 );
 export const PlansPage = () => <ConsoleGate>{() => <Plans />}</ConsoleGate>;
+export const CollectionPage = () => (
+  <ConsoleGate>{() => <Collection />}</ConsoleGate>
+);
 export const RevenuePage = () => <ConsoleGate>{() => <Revenue />}</ConsoleGate>;
 export const PlatformReportsPage = () => (
   <ConsoleGate>{() => <PlatformReports />}</ConsoleGate>

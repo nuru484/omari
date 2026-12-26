@@ -242,7 +242,7 @@ export function NotificationsBell({ side }: { side: NoticeSide }) {
               loading={found.isLoading}
               onRetry={() => void found.refetch()}
               empty={found.data ? "Nothing yet." : undefined}
-              skeleton={<ListSkeleton bare rows={5} />}
+              skeleton={<ListSkeleton bare rows={5} thumb="square" />}
             />
           )}
         </div>
@@ -302,7 +302,7 @@ export function NotificationsList({ side }: { side: NoticeSide }) {
         empty={
           found.data && rows.length === 0 ? "No notifications." : undefined
         }
-        skeleton={<ListSkeleton rows={8} />}
+        skeleton={<ListSkeleton rows={9} thumb="square" />}
       />
       {rows.length > 0 ? (
         <div className="overflow-hidden rounded-control border bg-card">

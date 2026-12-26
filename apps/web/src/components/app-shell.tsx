@@ -110,9 +110,19 @@ function MenuList({
     return (
       <ul className="grid gap-0.5 p-3">
         {/* Fixed widths: the server and the browser must draw the same. */}
-        {["w-24", "w-16", "w-28", "w-20", "w-24", "w-14"].map((width, at) => (
-          <li key={at} className="flex h-12 items-center gap-3.5 px-3">
-            <Skeleton className="size-6 flex-none rounded-full" />
+        {[
+          "w-14",
+          "w-16",
+          "w-32",
+          "w-12",
+          "w-12",
+          "w-20",
+          "w-14",
+          "w-34",
+          "w-16",
+        ].map((width, at) => (
+          <li key={at} className="flex h-11.5 items-center gap-3.5 px-3">
+            <Skeleton className="size-5 flex-none rounded-[6px]" />
             <Skeleton className={cn("h-4", width)} />
           </li>
         ))}
@@ -311,6 +321,7 @@ export function AppShell({
   settings = [],
   side,
   signingOut,
+  title,
   who,
 }: {
   /** More of a person's own pages, in the menu under their picture. */
@@ -337,6 +348,8 @@ export function AppShell({
   /** Which side of Omari this is, after its name. */
   side?: string;
   signingOut: boolean;
+  /** What this page is called, while the pages are not known yet. */
+  title?: string | undefined;
   who: ReactNode;
 }) {
   const pathname = usePathname();
@@ -414,6 +427,7 @@ export function AppShell({
               ? "Settings"
               : (current?.item.label ??
                 account?.find((item) => isAt(pathname, item.href))?.label ??
+                title ??
                 navLabel)}
           {side ? (
             <span className="ml-3 align-middle text-xs font-normal text-foreground/75 max-sm:hidden">

@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import {
   ACCESS_GROUPS,
   type AccessItem,
@@ -22,7 +23,6 @@ import {
   PermissionTicks,
   RoleGrid,
 } from "@/components/permissions";
-import { TableSkeleton } from "@/components/skeletons";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -323,13 +323,7 @@ export function BusinessRoles({ me }: { me: MembershipView }) {
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
-        skeleton={
-          <TableSkeleton
-            columns={["Permission", "Owner", "Manager", "Cashier", "Stock"]}
-            rows={12}
-            end="button"
-          />
-        }
+        skeleton={<PageBody of="roles" />}
       />
       {roles.length > 0 ? (
         <RoleGrid

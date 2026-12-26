@@ -1,10 +1,10 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import type { BranchView, DeviceView, MembershipView } from "@omari/core";
 
 import { type SubmitEvent, useId, useState } from "react";
 
-import { TableSkeleton } from "@/components/skeletons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -214,20 +214,7 @@ export function DeviceRegister({ me }: { me: MembershipView }) {
             ? "No phone is set up for this business yet."
             : undefined
         }
-        skeleton={
-          <TableSkeleton
-            columns={[
-              "Phone",
-              "Code",
-              "Branch",
-              "Status",
-              "Last seen",
-              "Actions",
-            ]}
-            end="badge"
-            rows={4}
-          />
-        }
+        skeleton={<PageBody of="devices" />}
       />
       {ordered.length > 0 ? (
         <>

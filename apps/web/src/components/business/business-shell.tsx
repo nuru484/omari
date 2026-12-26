@@ -15,17 +15,18 @@ import {
   LifeBuoy,
   type LucideIcon,
   Package,
+  QrCode,
   Store,
   Users,
 } from "lucide-react";
 import Link from "next/link";
 import { ButtonLink } from "@/components/ui/button";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
 
 import { AppShell } from "@/components/app-shell";
 import { AccountBar } from "@/components/signed-in";
-import { HomeSkeleton } from "@/components/skeletons";
+import { PageSkeleton } from "@/components/page-skeletons";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useMeQuery, useSignOutMutation } from "@/redux/auth-api";
 import { useMembershipsQuery } from "@/redux/business-api";
@@ -90,7 +91,7 @@ export function ChooseBusiness() {
           error={memberships.error}
           loading
           onRetry={() => void memberships.refetch()}
-          skeleton={<HomeSkeleton />}
+          skeleton={<PageSkeleton side="business" />}
         />
       </AppShell>
     );
@@ -143,6 +144,17 @@ const MENU: {
     label: "Home",
     pages: [
       { href: "home", label: "Home", permission: "report.view_operational" },
+    ],
+  },
+  {
+    icon: QrCode,
+    label: "Shop QR",
+    pages: [
+      {
+        href: "shop-qr",
+        label: "Shop QR",
+        permission: "sale.collect_digital",
+      },
     ],
   },
   {
@@ -229,6 +241,11 @@ const MENU: {
         label: "Payout wallet",
         permission: "settlement.manage",
       },
+      {
+        href: "payment-account",
+        label: "Payment account",
+        permission: "settlement.manage",
+      },
     ],
   },
   {
@@ -271,6 +288,16 @@ export const menuFor = (membership: Access) =>
     ...group,
     pages: group.pages.filter((page) => can(membership, page.permission)),
   })).filter((group) => group.pages.length > 0);
+
+/** What the page at an address is called, before it is known who may open it. */
+const titleAt = (page: string): string | undefined => {
+  if (page.startsWith("notifications")) return "Notifications";
+  if (page.startsWith("profile")) return "Profile";
+  if (SETTINGS.some(({ href }) => page.startsWith(href))) return "Settings";
+  return MENU.flatMap(({ pages }) => pages)
+    .filter(({ href }) => page === href || page.startsWith(`${href}/`))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.label;
+};
 
 /** The pages a member may open, in the menu's order. */
 export const tabsFor = (membership: MembershipView) =>
@@ -316,6 +343,7 @@ export function BusinessFrame({
           }
         : {})}
       loading={memberships.isLoading}
+      title={titleAt(usePathname().slice(base.length + 1))}
       groups={(me ? menuFor(me) : []).map(({ pages, ...group }) => ({
         ...group,
         items: pages.map((page) => ({
@@ -389,7 +417,7 @@ export function BusinessShell({
       error={memberships.error}
       loading={memberships.isLoading}
       onRetry={() => void memberships.refetch()}
-      skeleton={<HomeSkeleton />}
+      skeleton={<PageSkeleton side="business" />}
     />
   );
 }

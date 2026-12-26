@@ -158,6 +158,19 @@ describe("the payment page", () => {
     );
   });
 
+  it("asks for the network's code when there is one, and never reloads under it", () => {
+    const html = payPage(TOKEN, view("WAITING", { needsCode: true }));
+    const page = dom(html);
+    expect(page.querySelector("form")?.getAttribute("action")).toBe(
+      `/pay/${TOKEN}/code`,
+    );
+    expect(page.querySelector("#code")?.getAttribute("autocomplete")).toBe(
+      "one-time-code",
+    );
+    expect(html).not.toContain('http-equiv="refresh"');
+    expect(text(html)).not.toContain("Approve on your phone");
+  });
+
   it("offers no second payment while one is being approved, and says where a missed prompt is", () => {
     const html = payPage(TOKEN, view("WAITING"));
     const page = dom(html);

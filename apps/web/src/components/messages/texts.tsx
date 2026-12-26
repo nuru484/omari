@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import { usePageSize } from "@/hooks/use-page-size";
 import {
   can,
@@ -15,13 +16,6 @@ import {
 import { Check } from "lucide-react";
 import { useState } from "react";
 
-import {
-  CardsSkeleton,
-  FiguresSkeleton,
-  ListSkeleton,
-  Loading,
-  PanelSkeleton,
-} from "@/components/skeletons";
 import {
   ChangeError,
   ListState,
@@ -163,15 +157,7 @@ export function Texts({ me }: { me: MembershipView }) {
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
-        skeleton={
-          <Loading className="gap-6">
-            <FiguresSkeleton count={2} />
-            <CardsSkeleton count={3} lines={2} />
-            <PanelSkeleton>
-              <ListSkeleton bare rows={5} end="money" />
-            </PanelSkeleton>
-          </Loading>
-        }
+        skeleton={<PageBody of="texts" />}
       />
       {view ? (
         <>

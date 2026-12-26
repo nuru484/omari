@@ -887,6 +887,7 @@ export function CreditBookPage({ me }: { me: MembershipView }) {
           <TableSkeleton
             columns={["Customer", "Owes", "How long", "Limit and due date"]}
             right={["Owes"]}
+            two={["Customer"]}
           />
         }
       />

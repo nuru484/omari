@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import { usePageSize } from "@/hooks/use-page-size";
 import {
   can,
@@ -12,7 +13,6 @@ import {
 import Link from "next/link";
 import { type SubmitEvent, useId, useState } from "react";
 
-import { TableSkeleton } from "@/components/skeletons";
 import {
   ChangeError,
   errorCode,
@@ -410,12 +410,7 @@ export function Customers({ me }: { me: MembershipView }) {
                     : "No customers yet. Add one here, or at the counter when you sell."
             : undefined
         }
-        skeleton={
-          <TableSkeleton
-            columns={["Name", "Phone number", "Owes"]}
-            right={["Owes"]}
-          />
-        }
+        skeleton={<PageBody of="customers" />}
       />
       {rows.length > 0 ? (
         <>

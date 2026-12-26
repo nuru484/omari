@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import { LEGAL_KINDS, type LegalKind, zLegalPublish } from "@omari/core";
 import { Pencil } from "lucide-react";
 import { type SubmitEvent, useId, useState } from "react";
@@ -340,7 +341,7 @@ export function LegalVersions() {
         error={versions.error}
         loading={versions.isLoading}
         onRetry={() => void versions.refetch()}
-        skeleton={<ListSkeleton rows={4} end="badge" />}
+        skeleton={<PageBody of="legal" side="console" />}
       />
       {versions.data
         ? LEGAL_KINDS.map((kind) => {

@@ -1,9 +1,9 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import { Money, type PlanRow } from "@omari/core";
 import { type SubmitEvent, useId, useState } from "react";
 
-import { TableSkeleton } from "@/components/skeletons";
 import { ChangeError, ListState } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
 import { SelectField } from "@/components/ui/select-field";
@@ -388,14 +388,7 @@ export function Plans() {
         error={plans.error}
         loading={plans.isLoading}
         onRetry={() => void plans.refetch()}
-        skeleton={
-          <TableSkeleton
-            columns={COLUMNS}
-            right={AT_RIGHT}
-            rows={4}
-            end="button"
-          />
-        }
+        skeleton={<PageBody of="plans" side="console" />}
       />
       {rows.length > 0 ? (
         <>

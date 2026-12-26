@@ -60,7 +60,10 @@ export function settingsIn<T extends { key: string }>(
     SETTING_GROUPS.find(({ keys }) =>
       keys.some((key) => row.key.startsWith(key)),
     )?.slug;
-  return settings.filter((row) => claims(row) === slug);
+  // Chosen on a page of its own, in words: Payment accounts.
+  return settings.filter(
+    (row) => claims(row) === slug && row.key !== "pay.new_business_own_account",
+  );
 }
 
 /** A value as it is read: an amount in cedis says so. */
@@ -169,7 +172,12 @@ export function PlatformSettings({ slug }: { slug: string }) {
         skeleton={
           <Loading>
             <PanelSkeleton>
-              <ListSkeleton bare rows={slug === "fees" ? 2 : 5} end="button" />
+              <ListSkeleton
+                bare
+                rows={slug === "fees" ? 2 : 6}
+                lines={2}
+                end="button"
+              />
             </PanelSkeleton>
           </Loading>
         }
@@ -352,7 +360,7 @@ export function AuditBrowser() {
             ? "Nothing recorded matches."
             : undefined
         }
-        skeleton={<ListSkeleton rows={8} />}
+        skeleton={<ListSkeleton rows={8} lines={3} />}
       />
       <ul className="grid gap-3">
         {entries.map((entry) => (

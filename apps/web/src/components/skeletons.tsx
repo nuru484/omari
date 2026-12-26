@@ -104,41 +104,109 @@ export function ListSkeleton({
   );
 }
 
+/** What a column's cells look like, told by its heading. */
+function Cell({
+  at,
+  heading,
+  wrapped,
+}: {
+  at: number;
+  heading: string;
+  /** Its cells hold a second, smaller line. */
+  wrapped: boolean;
+}) {
+  if (/^(status|state|outcome|setting|role)$/i.test(heading))
+    return (
+      <Skeleton
+        className={cn("h-5.5 rounded-full", at % 2 ? "w-20" : "w-16")}
+      />
+    );
+  if (/^actions$/i.test(heading))
+    return (
+      <span className="flex gap-2">
+        <Skeleton className="h-[30px] w-14" />
+      </span>
+    );
+  if (
+    /^(when|sent|started|made|since|last seen|last day|paid out|day|added)$/i.test(
+      heading,
+    )
+  )
+    return <Skeleton className="h-4 w-28" />;
+  if (
+    /^(items|counts|variants|payments|staff|phones|branches|businesses|used|left|bought|change|code|waiting)$/i.test(
+      heading,
+    )
+  )
+    return <Skeleton className={cn("h-4", at % 2 ? "w-10" : "w-8")} />;
+  if (
+    /amount|total|owes|price|value|cost|fees|paid|wallet|month|texts/i.test(
+      heading,
+    )
+  )
+    return <Skeleton className={cn("h-4", at % 2 ? "w-20" : "w-16")} />;
+  return (
+    <span className="grid flex-1 gap-1.5">
+      <Skeleton className={cn("h-4", wide(at))} />
+      {wrapped ? <Skeleton className={cn("h-3", wide(at + 2))} /> : null}
+    </span>
+  );
+}
+
 /**
  * A register: on a phone its lines, at the desk a table under its real
- * headings, with amounts set to the right as they will be.
+ * headings, each cell the shape of what it will hold: a name, an amount, a
+ * badge, a button.
  */
 export function TableSkeleton({
   columns,
   end = "money",
+  from = "50rem",
   right = [],
   rows = 8,
   thumb = "none",
+  tick = false,
+  two = [],
 }: {
   columns: readonly string[];
   /** What a phone's line ends with. */
   end?: End;
+  /** How much room the table waits for before it is one. */
+  from?: "50rem" | "60rem" | "64rem";
   /** The headings whose cells stand at the right. */
   right?: readonly string[];
   rows?: number;
   thumb?: "none" | "round" | "square";
+  /** A box to tick stands before each row. */
+  tick?: boolean;
+  /** The headings whose cells hold a second line. */
+  two?: readonly string[];
 }) {
+  const [lines, table] = {
+    "50rem": ["@[50rem]/main:hidden", "@[50rem]/main:block"],
+    "60rem": ["@[60rem]/main:hidden", "@[60rem]/main:block"],
+    "64rem": ["@[64rem]/main:hidden", "@[64rem]/main:block"],
+  }[from] as [string, string];
   return (
     <Loading>
-      <div className="rounded-[14px] bg-card px-4 @[50rem]/main:hidden">
+      <div className={cn("rounded-[14px] bg-card px-4", lines)}>
         {times(rows).map((at) => (
           <Line key={at} at={at} end={end} lines={2} thumb={thumb} />
         ))}
       </div>
-      <div className="hidden overflow-hidden rounded-[14px] bg-card @[50rem]/main:block">
+      <div
+        className={cn("hidden overflow-hidden rounded-[14px] bg-card", table)}
+      >
         <table className="w-full table-fixed text-left">
           <thead>
             <tr className="border-b">
+              {tick ? <th className="w-12" /> : null}
               {columns.map((column) => (
                 <th
                   key={column}
                   className={cn(
-                    "h-11 px-4 text-[0.6875rem] font-semibold tracking-wide text-muted-foreground uppercase first:w-[32%]",
+                    "type-table-header h-11 px-4 whitespace-nowrap",
+                    column === columns[0] && "w-[26%] pl-5",
                     right.includes(column) && "text-right",
                   )}
                 >
@@ -149,9 +217,20 @@ export function TableSkeleton({
           </thead>
           <tbody>
             {times(rows).map((row) => (
-              <tr key={row} className="border-b last:border-b-0">
+              <tr
+                key={row}
+                className="border-b border-secondary last:border-b-0"
+              >
+                {tick ? (
+                  <td className="pl-5">
+                    <Skeleton className="size-4 rounded-full" />
+                  </td>
+                ) : null}
                 {columns.map((column, at) => (
-                  <td key={column} className="h-14 px-4">
+                  <td
+                    key={column}
+                    className={cn("h-14 px-4", at === 0 && "pl-5")}
+                  >
                     <div
                       className={cn(
                         "flex items-center gap-3",
@@ -161,12 +240,16 @@ export function TableSkeleton({
                       {at === 0 && thumb !== "none" ? (
                         <Skeleton
                           className={cn(
-                            "size-10 flex-none",
+                            "size-9 flex-none",
                             thumb === "round" && "rounded-full",
                           )}
                         />
                       ) : null}
-                      <Skeleton className={cn("h-4", wide(row + at * 2))} />
+                      <Cell
+                        at={row + at * 2}
+                        heading={column}
+                        wrapped={two.includes(column)}
+                      />
                     </div>
                   </td>
                 ))}
@@ -232,26 +315,20 @@ export function PanelSkeleton({
   );
 }
 
-/** One thing's own page: its slip on the left, its figures and parts beside it. */
+/** A record: who or what it is at the side, and beside it its own parts, drawn by the page they belong to. */
 export function RecordSkeleton({
   buttons = 2,
+  children,
   facts = 4,
-  figures = 0,
-  parts = 2,
   picture = "round",
-  rows = 4,
 }: {
   buttons?: number;
+  children: ReactNode;
   facts?: number;
-  figures?: number;
-  parts?: number;
   picture?: "round" | "square";
-  /** How many lines the first part holds. */
-  rows?: number;
 }) {
   return (
-    <Loading className="gap-6">
-      <Skeleton className="h-5 w-36" />
+    <Loading>
       <div className="grid items-start gap-4 @[56rem]/main:grid-cols-[21rem_minmax(0,1fr)]">
         <div className="panel grid gap-5">
           <div className="grid justify-items-center gap-3 pt-2">
@@ -259,9 +336,12 @@ export function RecordSkeleton({
               className={cn(
                 picture === "round"
                   ? "size-16 rounded-full"
-                  : "size-32 rounded-control",
+                  : "size-36 rounded-control",
               )}
             />
+            {picture === "square" ? (
+              <Skeleton className="h-[30px] w-32" />
+            ) : null}
             <Skeleton className="h-6 w-44" />
             <Skeleton className="h-5 w-20 rounded-full" />
           </div>
@@ -276,24 +356,7 @@ export function RecordSkeleton({
             <FactsSkeleton rows={facts} />
           </div>
         </div>
-        <div className="grid min-w-0 gap-4">
-          {figures > 0 ? <FiguresSkeleton count={figures} /> : null}
-          {times(parts).map((part) => (
-            <PanelSkeleton key={part}>
-              <div>
-                {times(part === 0 ? rows : 2).map((at) => (
-                  <Line
-                    key={at}
-                    at={at + part}
-                    end="money"
-                    lines={2}
-                    thumb="none"
-                  />
-                ))}
-              </div>
-            </PanelSkeleton>
-          ))}
-        </div>
+        <div className="grid min-w-0 gap-4">{children}</div>
       </div>
     </Loading>
   );
@@ -366,31 +429,6 @@ export function ChartSkeleton({ className }: { className?: string }) {
   );
 }
 
-/** A report: its figures, its chart, and the lists beside each other. */
-export function ReportSkeleton({
-  figures = 4,
-  parts = 2,
-}: {
-  figures?: number;
-  parts?: number;
-}) {
-  return (
-    <Loading className="gap-5">
-      <FiguresSkeleton count={figures} />
-      <PanelSkeleton>
-        <ChartSkeleton />
-      </PanelSkeleton>
-      <div className="grid gap-5 @3xl/main:grid-cols-2">
-        {times(parts).map((part) => (
-          <PanelSkeleton key={part}>
-            <FactsSkeleton rows={5} />
-          </PanelSkeleton>
-        ))}
-      </div>
-    </Loading>
-  );
-}
-
 /** The poster of a shop's QR code, as it prints. */
 export function PosterSkeleton() {
   return (
@@ -401,25 +439,6 @@ export function PosterSkeleton() {
         <Skeleton className="aspect-square w-full max-w-64" />
         <Skeleton className="h-4 w-56" />
         <Skeleton className="h-6 w-24" />
-      </div>
-    </Loading>
-  );
-}
-
-/** A business's Home: the day across the top, then its cards in pairs. */
-export function HomeSkeleton() {
-  return (
-    <Loading>
-      <FiguresSkeleton count={6} />
-      <PanelSkeleton>
-        <ChartSkeleton />
-      </PanelSkeleton>
-      <div className="grid gap-4 @3xl/main:grid-cols-2">
-        {times(4).map((at) => (
-          <PanelSkeleton key={at}>
-            <FactsSkeleton rows={5} />
-          </PanelSkeleton>
-        ))}
       </div>
     </Loading>
   );

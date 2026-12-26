@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import { usePageSize } from "@/hooks/use-page-size";
 import {
   can,
@@ -18,7 +19,6 @@ import { useParams } from "next/navigation";
 import { useId, useState } from "react";
 
 import { ClipboardCheck } from "lucide-react";
-import { RecordSkeleton, TableSkeleton } from "@/components/skeletons";
 import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import {
   ChangeError,
@@ -147,20 +147,7 @@ export function Stocktakes({ me }: { me: MembershipView }) {
               : "No stocktakes here yet."
             : undefined
         }
-        skeleton={
-          <TableSkeleton
-            columns={[
-              "Stocktake",
-              "Branch",
-              "Covers",
-              "Counts",
-              "Started",
-              "Status",
-            ]}
-            right={["Counts"]}
-            end="badge"
-          />
-        }
+        skeleton={<PageBody of="stock/stocktakes" />}
       />
       {rows.length > 0 ? (
         <>
@@ -575,7 +562,7 @@ export function StocktakeRecord({ me }: { me: MembershipView }) {
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
-        skeleton={<RecordSkeleton figures={3} facts={4} parts={1} rows={6} />}
+        skeleton={<PageBody of="stock/stocktakes/:id" />}
       />
       {take ? (
         <RecordPage

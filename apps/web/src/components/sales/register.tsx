@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import { usePageSize } from "@/hooks/use-page-size";
 import {
   flagWord,
@@ -11,7 +12,6 @@ import {
   type TenderMethod,
 } from "@omari/core";
 import Link from "next/link";
-import { TableSkeleton } from "@/components/skeletons";
 import { PeriodChip } from "@/components/ui/period-chip";
 import { shiftPeriod } from "@/lib/day";
 import { useSearchParams } from "next/navigation";
@@ -237,20 +237,7 @@ export function SalesRegister({ me }: { me: MembershipView }) {
                 : "No sales match."
               : undefined
           }
-          skeleton={
-            <TableSkeleton
-              columns={[
-                "Sale",
-                "When",
-                "Sold by",
-                "Customer",
-                "Paid by",
-                "Total",
-                "State",
-              ]}
-              right={["Total"]}
-            />
-          }
+          skeleton={<PageBody of="sales" />}
         />
         {rows.length > 0 ? (
           <>

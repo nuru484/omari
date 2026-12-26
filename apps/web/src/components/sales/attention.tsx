@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import { usePageSize } from "@/hooks/use-page-size";
 import {
   type AttentionRow,
@@ -15,7 +16,6 @@ import { type SubmitEvent, useId, useState } from "react";
 
 import { FactList } from "@/components/business/detail";
 import { saved } from "@/components/edit-part";
-import { TableSkeleton } from "@/components/skeletons";
 import {
   ChangeError,
   Confirm,
@@ -404,14 +404,7 @@ export function NeedsAttention({ me }: { me: MembershipView }) {
             ? "Nothing is waiting for you."
             : undefined
         }
-        skeleton={
-          <TableSkeleton
-            columns={COLUMNS}
-            right={["Amount"]}
-            rows={5}
-            end="button"
-          />
-        }
+        skeleton={<PageBody of="sales/attention" />}
       />
       {rows.length > 0 ? (
         <>

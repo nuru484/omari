@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import { usePageSize } from "@/hooks/use-page-size";
 import {
   can,
@@ -14,7 +15,7 @@ import {
 import Link from "next/link";
 import { dayWord } from "@/lib/day";
 import { PackageCheck } from "lucide-react";
-import { ListSkeleton, RecordSkeleton } from "@/components/skeletons";
+import { ListSkeleton } from "@/components/skeletons";
 import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import { DateField } from "@/components/ui/date-field";
 import { type SubmitEvent, useId, useState } from "react";
@@ -106,7 +107,7 @@ export function Receipts({ me }: { me: MembershipView }) {
             ? "No stock has been received yet."
             : undefined
         }
-        skeleton={<ListSkeleton rows={6} end="money" />}
+        skeleton={<PageBody of="stock/receipts" />}
       />
       <ul className="grid gap-3">
         {rows.map((row) => (
@@ -255,7 +256,7 @@ export function ReceiptRecord({
           error={found.error}
           loading={found.isLoading}
           onRetry={() => void found.refetch()}
-          skeleton={<RecordSkeleton buttons={0} facts={4} parts={1} />}
+          skeleton={<PageBody of="stock/receipts/:id" />}
         />
       )}
     </section>

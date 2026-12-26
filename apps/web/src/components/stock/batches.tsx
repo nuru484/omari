@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import { usePageSize } from "@/hooks/use-page-size";
 import {
   type BatchRow,
@@ -11,7 +12,7 @@ import {
   newId,
   Quantity,
 } from "@omari/core";
-import { ListSkeleton, TableSkeleton } from "@/components/skeletons";
+import { ListSkeleton } from "@/components/skeletons";
 import { BackTo } from "@/components/business/detail";
 import Link from "next/link";
 import { dayWord } from "@/lib/day";
@@ -404,13 +405,7 @@ export function Expiry({ me }: { me: MembershipView }) {
                 : `Nothing here expires within ${show} days.`
             : undefined
         }
-        skeleton={
-          <TableSkeleton
-            columns={["Item", "Batch", "Last day", "On hand", "Actions"]}
-            right={["On hand"]}
-            end="badge"
-          />
-        }
+        skeleton={<PageBody of="stock/expiry" />}
       />
       {rows.length > 0 ? (
         <>

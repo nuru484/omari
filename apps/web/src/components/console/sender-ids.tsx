@@ -1,10 +1,10 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import type { SenderIdQueueRow } from "@omari/core";
 
 import { useState } from "react";
 
-import { ListSkeleton } from "@/components/skeletons";
 import { Confirm, ListState } from "@/components/business/shared";
 import { Button } from "@/components/ui/button";
 import {
@@ -56,7 +56,7 @@ export function SenderIdQueue() {
             ? "No sender name is waiting."
             : undefined
         }
-        skeleton={<ListSkeleton rows={3} lines={3} end="button" />}
+        skeleton={<PageBody of="sender-ids" side="console" />}
       />
       {rows.length > 0 ? (
         <ul className="grid gap-3">

@@ -324,7 +324,13 @@ export function payPage(
     }</p>`;
   else {
     body = `<p class="amount center">${amount}</p><p class="help center" style="margin-top:4px">${what} <span class="id">${e(view.number)}</span></p>`;
-    if (view.state === "WAITING")
+    if (view.state === "WAITING" && view.needsCode)
+      body += `<form method="post" action="${path}/code">${TRAP}<div><label for="code">Code from your network</label><p class="help" style="margin-top:2px">Your network has texted you a code. Type it here to go on.</p><input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" required maxlength="10" placeholder="123456"${error ? ' aria-invalid="true" aria-describedby="code-error"' : ""}>${
+        error
+          ? `<p class="error" id="code-error">${error === "OTP_INVALID" || error === "VALIDATION_FAILED" ? "That code is not right. Check the message and type it again." : e(ERRORS[error].message)}</p>`
+          : ""
+      }</div><button type="submit">Continue</button></form><p class="center" style="margin-top:12px"><a class="link" href="${path}">Check again</a></p>`;
+    else if (view.state === "WAITING")
       body += `<section class="box wait"><h2>Approve on your phone</h2><p>A request for ${amount} is on its way to your phone. Approve it there with your PIN.</p><p>This page checks every few seconds. Keep it open.</p><a class="link" href="${path}">Check again</a>${MISSED_PROMPT}</section>`;
     if (view.state === "EXPIRED")
       body += toOmari
@@ -348,7 +354,9 @@ export function payPage(
   return page({
     body: head + body,
     under,
-    ...(view.state === "WAITING" ? { refresh: `/pay/${token}` } : {}),
+    ...(view.state === "WAITING" && !view.needsCode
+      ? { refresh: `/pay/${token}` }
+      : {}),
     title: view.state === "PAID" ? "Paid" : "Pay with Omari",
   });
 }

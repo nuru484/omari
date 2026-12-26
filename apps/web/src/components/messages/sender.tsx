@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   can,
   type MembershipView,
@@ -142,7 +143,10 @@ function SenderName({ me }: { me: MembershipView }) {
         skeleton={
           <Loading>
             <PanelSkeleton action>
-              <FactsSkeleton rows={2} />
+              <div className="grid gap-4">
+                <Skeleton className="-mt-2 h-3 w-2/3 max-w-80" />
+                <FactsSkeleton rows={1} />
+              </div>
             </PanelSkeleton>
           </Loading>
         }
@@ -370,7 +374,12 @@ function OwnAccount({ me }: { me: MembershipView }) {
         onRetry={() => void found.refetch()}
         skeleton={
           <Loading>
-            <PanelSkeleton action />
+            <PanelSkeleton action>
+              <div className="grid gap-4">
+                <Skeleton className="-mt-2 h-3 w-2/3 max-w-80" />
+                <Skeleton className="h-5 w-20 rounded-full" />
+              </div>
+            </PanelSkeleton>
           </Loading>
         }
       />

@@ -1,5 +1,7 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
+
 import { PictureField } from "@/components/picture-field";
 import {
   can,
@@ -12,7 +14,7 @@ import {
 import Link from "next/link";
 import { type SubmitEvent, useId, useState } from "react";
 
-import { ListSkeleton, RecordSkeleton } from "@/components/skeletons";
+import { ListSkeleton } from "@/components/skeletons";
 import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import {
   ChangeError,
@@ -297,14 +299,15 @@ export function ProductRecord({
 
   if (!product)
     return (
-      <ListState
-        error={found.error}
-        loading={found.isLoading}
-        onRetry={() => void found.refetch()}
-        skeleton={
-          <RecordSkeleton picture="square" facts={2} parts={2} rows={2} />
-        }
-      />
+      <section className="grid gap-4">
+        <BackTo href={base} />
+        <ListState
+          error={found.error}
+          loading={found.isLoading}
+          onRetry={() => void found.refetch()}
+          skeleton={<PageBody of="products/:id" />}
+        />
+      </section>
     );
   const archived = product.status === "ARCHIVED";
   const category = categories.data?.find(

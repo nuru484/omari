@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import { usePageSize } from "@/hooks/use-page-size";
 import {
   can,
@@ -10,7 +11,6 @@ import {
 import Link from "next/link";
 import { type SubmitEvent, useId, useState } from "react";
 
-import { TableSkeleton } from "@/components/skeletons";
 import {
   type CallError,
   Confirm,
@@ -209,12 +209,7 @@ export function ProductRegister({ me }: { me: MembershipView }) {
                 : "No products yet."
             : undefined
         }
-        skeleton={
-          <TableSkeleton
-            columns={["Product", "Category", "Variants", "Price"]}
-            thumb="square"
-          />
-        }
+        skeleton={<PageBody of="products" />}
       />
       {rows.length > 0 ? (
         <>

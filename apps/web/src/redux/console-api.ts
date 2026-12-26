@@ -9,6 +9,8 @@ import type {
   DeviceStatus,
   DocumentKind,
   LegalKind,
+  CollectionMode,
+  CollectionRow,
   MemberRole,
   MembershipStatus,
   OnboardingStep,
@@ -202,6 +204,7 @@ const query = (values: Record<string, number | string | undefined>) => {
 
 const tagged = apiSlice.enhanceEndpoints({
   addTagTypes: [
+    "Collection",
     "SenderIds",
     "Sms",
     "SmsPacks",
@@ -274,6 +277,30 @@ export const consoleApi = tagged.injectEndpoints({
         body,
         method: "PUT",
         url: `/console/operators/${id}`,
+      }),
+    }),
+    /** Whose account takes each business's mobile money. */
+    collection: build.query<
+      { businesses: CollectionRow[]; next: null | string },
+      {
+        after?: string;
+        limit?: number;
+        mode?: CollectionMode;
+        search?: string;
+      }
+    >({
+      providesTags: ["Collection"],
+      query: (filter) => `/console/collection${query(filter)}`,
+    }),
+    setCollection: build.mutation<
+      null,
+      { businessId: string; mode: CollectionMode; reason: string }
+    >({
+      invalidatesTags: ["Collection"],
+      query: ({ businessId, ...body }) => ({
+        body,
+        method: "PUT",
+        url: `/console/collection/${businessId}`,
       }),
     }),
     changeSetting: build.mutation<null, { key: string; value: number }>({
@@ -841,6 +868,8 @@ export const {
   useBusinessProfileQuery,
   useChangeOperatorMutation,
   useChangeSettingMutation,
+  useCollectionQuery,
+  useSetCollectionMutation,
   useConfirmOwnerChangeMutation,
   useConsoleBusinessesQuery,
   useConsoleMeQuery,

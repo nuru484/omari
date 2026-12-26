@@ -1,7 +1,7 @@
 "use client";
 
 import type { BusinessStatus } from "@omari/core";
-import { ReportSkeleton } from "@/components/skeletons";
+import { PageBody } from "@/components/page-skeletons";
 import { PeriodChip } from "@/components/ui/period-chip";
 import { Banknote, Receipt, Smartphone, Store } from "lucide-react";
 import Link from "next/link";
@@ -112,7 +112,7 @@ export function PlatformReports() {
       )}
 
       {!ordered || found.error ? null : !r ? (
-        <ReportSkeleton />
+        <PageBody of="reports" side="console" />
       ) : (
         <div
           className={cn(

@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import { usePageSize } from "@/hooks/use-page-size";
 import {
   type MembershipView,
@@ -12,7 +13,6 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useId, useState } from "react";
 
-import { TableSkeleton } from "@/components/skeletons";
 import { ListState, Pager, when } from "@/components/business/shared";
 import { SelectField } from "@/components/ui/select-field";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -132,18 +132,7 @@ export function Movements({ me }: { me: MembershipView }) {
         empty={
           found.data && rows.length === 0 ? "No stock has moved." : undefined
         }
-        skeleton={
-          <TableSkeleton
-            columns={[
-              "When",
-              "Item",
-              "Change",
-              "What happened",
-              "Branch",
-              "From",
-            ]}
-          />
-        }
+        skeleton={<PageBody of="stock/movements" />}
       />
       {rows.length > 0 ? (
         <>

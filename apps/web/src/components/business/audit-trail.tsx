@@ -1,11 +1,11 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import type { AuditActorKind, AuditEntryView } from "@omari/core";
 
 import { usePageSize } from "@/hooks/use-page-size";
 import { useState } from "react";
 
-import { ListSkeleton } from "@/components/skeletons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAuditTrailQuery } from "@/redux/business-api";
@@ -306,7 +306,7 @@ export function AuditTrail({ businessId }: { businessId: string }) {
               : "Nothing has been recorded yet."
             : undefined
         }
-        skeleton={<ListSkeleton rows={8} />}
+        skeleton={<PageBody of="audit" />}
       />
       <ul className="grid gap-3">
         {entries.map((entry) => (

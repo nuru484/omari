@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import { usePageSize } from "@/hooks/use-page-size";
 import { OPERATOR_PERMISSIONS, type OperatorPermission } from "@omari/core";
 import { Lock } from "lucide-react";
@@ -7,7 +8,6 @@ import { type SubmitEvent, useId, useState } from "react";
 
 import { PermissionTicks, RoleGrid } from "@/components/permissions";
 import { Face } from "@/components/face";
-import { TableSkeleton } from "@/components/skeletons";
 import {
   type CallError,
   ChangeError,
@@ -381,9 +381,7 @@ export function Operators({ me }: { me: string }) {
         error={operators.error}
         loading={operators.isLoading}
         onRetry={() => void operators.refetch()}
-        skeleton={
-          <TableSkeleton columns={COLUMNS} rows={5} end="badge" thumb="round" />
-        }
+        skeleton={<PageBody of="operators" side="console" />}
       />
       {rows.length > 0 ? (
         <>
@@ -668,13 +666,7 @@ export function Roles() {
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
-        skeleton={
-          <TableSkeleton
-            columns={["Permission", "Role one", "Role two", "Role three"]}
-            rows={10}
-            end="button"
-          />
-        }
+        skeleton={<PageBody of="roles" side="console" />}
       />
       {roles.length > 0 ? (
         <RoleGrid

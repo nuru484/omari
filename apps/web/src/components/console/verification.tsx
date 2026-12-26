@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import {
   digitalAddressPlace,
   type DocumentKind,
@@ -9,7 +10,6 @@ import {
   type OnboardingStep,
   type VerificationCheckKind,
 } from "@omari/core";
-import { RecordSkeleton, TableSkeleton } from "@/components/skeletons";
 import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
@@ -102,12 +102,7 @@ export function VerificationQueue() {
             ? "Nothing is waiting. New applications appear here as they are sent."
             : undefined
         }
-        skeleton={
-          <TableSkeleton
-            columns={["Business", "Sells", "Registered", "Status", "Waiting"]}
-            end="badge"
-          />
-        }
+        skeleton={<PageBody of="verification" side="console" />}
       />
       {rows.length > 0 ? (
         <>
@@ -425,12 +420,12 @@ export function VerificationCase() {
   if (!view)
     return (
       <section className="grid gap-4">
-        <h1 className="type-page-title">Application</h1>
+        <BackTo href="/console/verification" />
         <ListState
           error={found.error}
           loading={found.isLoading}
           onRetry={() => void found.refetch()}
-          skeleton={<RecordSkeleton facts={6} parts={2} />}
+          skeleton={<PageBody of="verification/:id" side="console" />}
         />
       </section>
     );

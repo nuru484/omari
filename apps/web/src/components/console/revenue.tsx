@@ -1,8 +1,8 @@
 "use client";
 
-import type { RevenueMonth } from "@omari/core";
+import { PageBody } from "@/components/page-skeletons";
+import { PAYMENT_PROVIDER_WORDS, type RevenueMonth } from "@omari/core";
 
-import { FactsSkeleton, Loading, PanelSkeleton } from "@/components/skeletons";
 import { ListState } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
 import { useRevenueQuery } from "@/redux/console-api";
@@ -55,6 +55,11 @@ function Month({
       money(month.fees.amount),
       plural(month.fees.payments, "payment", "payments"),
     ],
+    ...month.ownFees.map((one): [string, string, string] => [
+      `Of those, for ${PAYMENT_PROVIDER_WORDS[one.provider]} to pass on`,
+      money(one.amount),
+      `${plural(one.payments, "payment", "payments")} on shops' own accounts`,
+    ]),
     [
       "Paid to Omari by the provider",
       money(month.paidToOmari.amount),
@@ -105,16 +110,7 @@ export function Revenue() {
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
-        skeleton={
-          <Loading>
-            <PanelSkeleton>
-              <FactsSkeleton rows={5} />
-            </PanelSkeleton>
-            <PanelSkeleton>
-              <FactsSkeleton rows={5} />
-            </PanelSkeleton>
-          </Loading>
-        }
+        skeleton={<PageBody of="revenue" side="console" />}
       />
       {view ? (
         <div className="grid gap-3">

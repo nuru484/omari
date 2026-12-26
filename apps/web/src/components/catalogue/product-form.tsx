@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import { PictureField } from "@/components/picture-field";
 import {
   draftOf,
@@ -20,7 +21,6 @@ import { useRouter } from "next/navigation";
 import { type SubmitEvent, useId, useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { FormSkeleton } from "@/components/skeletons";
 import {
   ChangeError,
   errorCode,
@@ -618,7 +618,7 @@ export function EditProduct({
       error={found.error}
       loading={found.isLoading}
       onRetry={() => void found.refetch()}
-      skeleton={<FormSkeleton fields={6} className="panel" />}
+      skeleton={<PageBody of="products/:id/edit" />}
     />
   );
 }

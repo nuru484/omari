@@ -51,7 +51,8 @@ import { Branding } from "./branding";
 import { BranchRegister } from "./branch-register";
 import { BusinessShell, tabsFor } from "./business-shell";
 import { BusinessRoles } from "./roles";
-import { ShopQr } from "./shop-qr";
+import { PaymentAccounts } from "./payment-account";
+import { ShopQr, ShopQrs } from "./shop-qr";
 import { PhoneApp } from "./phone-app";
 import { Profile } from "./profile";
 import { Support } from "./support";
@@ -66,6 +67,22 @@ export function StaffPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <StaffRegister me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function PaymentAccountPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <PaymentAccounts me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function ShopQrsPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <ShopQrs me={me} />}
     </BusinessShell>
   );
 }

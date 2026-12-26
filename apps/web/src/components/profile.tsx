@@ -279,7 +279,7 @@ export function Browsers({
         error={error}
         loading={loading}
         onRetry={onRetry}
-        skeleton={<ListSkeleton bare rows={2} lines={1} end="badge" />}
+        skeleton={<ListSkeleton bare rows={5} lines={1} end="none" />}
       />
       <ul className="grid gap-2">
         {(browsers ?? []).map(({ current, id, signedInAt }) => (

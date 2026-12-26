@@ -33,6 +33,7 @@ describe("the menu of a business", () => {
       ]),
     ).toEqual([
       ["Home", "Home"],
+      ["Shop QR", "Shop QR"],
       ["Sales and reports", "Sales", "Needs attention", "Reports"],
       ["Items", "Products", "Categories", "Recipes"],
       [
@@ -45,7 +46,14 @@ describe("the menu of a business", () => {
         "Movements",
       ],
       ["Customers", "Customers", "Credit book", "Messages", "SMS balance"],
-      ["Money", "Expenses", "Payouts", "Payment issues", "Payout wallet"],
+      [
+        "Money",
+        "Expenses",
+        "Payouts",
+        "Payment issues",
+        "Payout wallet",
+        "Payment account",
+      ],
       ["Team and branches", "Staff", "Roles", "Branches", "Phones"],
       ["Support", "Support"],
     ]);
@@ -77,6 +85,7 @@ describe("the menu of a business", () => {
   it("shows a Cashier and a Stock keeper only what they may see", () => {
     expect(labels("CASHIER")).toEqual([
       "Home",
+      "Shop QR",
       "Sales",
       "Reports",
       "Products",

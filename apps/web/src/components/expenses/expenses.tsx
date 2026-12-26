@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { usePageSize } from "@/hooks/use-page-size";
 import {
   type ExpenseCategoryView,
@@ -827,10 +828,13 @@ export function Expenses({ me }: { me: MembershipView }) {
               : undefined
           }
           skeleton={
-            <TableSkeleton
-              columns={["Day", "Category", "Note", "Amount"]}
-              right={["Amount"]}
-            />
+            <Loading>
+              <Skeleton className="h-9 w-72" />
+              <TableSkeleton
+                columns={["Day", "Category", "Note", "Branch", "Amount"]}
+                right={["Amount"]}
+              />
+            </Loading>
           }
         />
         {found.data && rows.length > 0 ? (

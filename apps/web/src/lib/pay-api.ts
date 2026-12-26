@@ -73,6 +73,25 @@ export async function startPay(
   return isErrorCode(code) ? code : "INTERNAL";
 }
 
+/** Sends the code a customer was texted. Returns the API's refusal code, or null when it was taken. */
+export async function sendPayCode(
+  request: Request,
+  token: string,
+  code: string,
+): Promise<ErrorCode | null> {
+  const response = await fetch(`${API}/v1/pay/${token}/code`, {
+    body: JSON.stringify({ code }),
+    cache: "no-store",
+    headers: { "Content-Type": "application/json", ...vouch(request.headers) },
+    method: "POST",
+  });
+  if (response.ok) return null;
+  const { code: why } = (await response.json().catch(() => ({}))) as {
+    code?: unknown;
+  };
+  return isErrorCode(why) ? why : "INTERNAL";
+}
+
 /** What a shop's own QR page shows, or null when the code opens nothing. */
 export async function readShop(token: string): Promise<null | ShopPayView> {
   if (!isPayToken(token)) return null;

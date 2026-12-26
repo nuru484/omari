@@ -1,14 +1,10 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import type { PilotWeek } from "@omari/core";
 import Link from "next/link";
 
-import {
-  FiguresSkeleton,
-  Loading,
-  PanelSkeleton,
-  TableSkeleton,
-} from "@/components/skeletons";
+import { TableSkeleton } from "@/components/skeletons";
 import { ListState } from "@/components/business/shared";
 import {
   Table,
@@ -302,16 +298,7 @@ export function PilotMeasures() {
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
-        skeleton={
-          <Loading className="gap-3">
-            <PanelSkeleton>
-              <FiguresSkeleton />
-            </PanelSkeleton>
-            <PanelSkeleton>
-              <FiguresSkeleton />
-            </PanelSkeleton>
-          </Loading>
-        }
+        skeleton={<PageBody of="pilot" side="console" />}
       />
       {view ? (
         <div className="grid gap-3">

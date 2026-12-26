@@ -25,7 +25,7 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { ReportSkeleton } from "@/components/skeletons";
+import { PageBody } from "@/components/page-skeletons";
 import { type Period, PeriodChip } from "@/components/ui/period-chip";
 import { useState } from "react";
 
@@ -142,7 +142,7 @@ function Overview({ me }: { me: MembershipView }) {
 
       {!t ? (
         sales.error ? null : (
-          <ReportSkeleton />
+          <PageBody of="reports" />
         )
       ) : (
         <div

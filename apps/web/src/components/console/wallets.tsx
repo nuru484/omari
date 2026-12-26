@@ -1,8 +1,8 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import { Wallet } from "lucide-react";
 import { localPhone, type PayerNetwork } from "@omari/core";
-import { RecordSkeleton, TableSkeleton } from "@/components/skeletons";
 import {
   BackTo,
   FactList,
@@ -72,12 +72,7 @@ export function WalletQueue() {
             ? "Nothing is waiting. Wallet changes appear here once the new wallet's code has come back."
             : undefined
         }
-        skeleton={
-          <TableSkeleton
-            columns={["Business", "New wallet", "Waiting"]}
-            end="none"
-          />
-        }
+        skeleton={<PageBody of="wallets" side="console" />}
       />
       {rows.length > 0 ? (
         <>
@@ -156,7 +151,7 @@ export function WalletCase() {
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
-        skeleton={<RecordSkeleton facts={4} parts={3} />}
+        skeleton={<PageBody of="wallets/:id/:id" side="console" />}
       />
       {change ? (
         <RecordPage

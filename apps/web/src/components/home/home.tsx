@@ -14,11 +14,9 @@ import {
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import {
-  FactsSkeleton,
-  FiguresSkeleton,
-  Loading,
-} from "@/components/skeletons";
+import { FactsSkeleton, Loading } from "@/components/skeletons";
+import { ChartCardSkeleton, HomeFigures } from "@/components/page-skeletons";
+import { ShopQrCard } from "@/components/business/shop-qr";
 import { ListState } from "@/components/business/shared";
 import { Panel, Trend } from "@/components/reports/charts";
 import { Figures, State } from "@/components/reports/reports";
@@ -242,13 +240,15 @@ export function Home({ me }: { me: MembershipView }) {
             loading={day.loading}
             onRetry={day.retry}
             skeleton={
-              <Loading>
-                <FiguresSkeleton count={6} />
+              <Loading className="@container">
+                <HomeFigures />
               </Loading>
             }
           />
         )
       ) : null}
+      {can(me, "sale.collect_digital") ? <ShopQrCard me={me} /> : null}
+      {month.loading ? <ChartCardSkeleton /> : null}
       {month.allowed && month.data && month.data.days.length > 0 ? (
         <Panel title="Sales this month">
           <Trend

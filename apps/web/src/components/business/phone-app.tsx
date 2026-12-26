@@ -1,8 +1,8 @@
 "use client";
 
+import { PageBody } from "@/components/page-skeletons";
 import { ChangeError, ListState } from "@/components/business/shared";
 import { saved } from "@/components/edit-part";
-import { ListSkeleton, Loading, PanelSkeleton } from "@/components/skeletons";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -21,13 +21,7 @@ export function PhoneApp({ businessId }: { businessId: string }) {
         error={settings.error}
         loading={settings.isLoading}
         onRetry={() => void settings.refetch()}
-        skeleton={
-          <Loading>
-            <PanelSkeleton>
-              <ListSkeleton bare rows={1} end="switch" />
-            </PanelSkeleton>
-          </Loading>
-        }
+        skeleton={<PageBody of="phone-app" />}
       />
       <ChangeError error={saving.error} />
       {settings.data ? (

@@ -1,6 +1,7 @@
 import type {
   LateChoice,
   PaymentIssueView,
+  PaymentProviderName,
   PayoutRow,
   PayoutsPending,
   PayoutView,
@@ -62,7 +63,12 @@ export const paymentsApi = tagged.injectEndpoints({
         `/businesses/${businessId}/payouts/${payoutId}`,
     }),
     payouts: build.query<
-      { next: null | string; payouts: PayoutRow[] } & PayoutsPending,
+      {
+        next: null | string;
+        /** The provider paying the shop out itself, through its own account. */
+        own: null | PaymentProviderName;
+        payouts: PayoutRow[];
+      } & PayoutsPending,
       { after?: string; limit?: number; businessId: string }
     >({
       providesTags: ["Payouts"],
