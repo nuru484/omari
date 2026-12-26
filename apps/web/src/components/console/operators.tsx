@@ -2,9 +2,10 @@
 
 import { usePageSize } from "@/hooks/use-page-size";
 import { OPERATOR_PERMISSIONS, type OperatorPermission } from "@omari/core";
-import { Check, Lock, Minus } from "lucide-react";
+import { Lock } from "lucide-react";
 import { type SubmitEvent, useId, useState } from "react";
 
+import { PermissionTicks, RoleGrid } from "@/components/permissions";
 import { Face } from "@/components/face";
 import { TableSkeleton } from "@/components/skeletons";
 import {
@@ -15,7 +16,6 @@ import {
 } from "@/components/business/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogClose,
@@ -95,6 +95,11 @@ export const PERMISSION_GROUPS: readonly {
     title: "Team and records",
   },
 ];
+
+const GROUPS = PERMISSION_GROUPS.map((group) => ({
+  items: group.permissions.map(([key, label]) => ({ key, label })),
+  title: group.title,
+}));
 
 function RoleChoice({
   onChange,
@@ -564,66 +569,17 @@ function RoleDialog({
               }}
             />
           </Field>
-          <p className="type-help" aria-live="polite">
-            {permissions.length} of {OPERATOR_PERMISSIONS.length} permissions
-            chosen
-          </p>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {PERMISSION_GROUPS.map((group) => {
-              const all = group.permissions.map(([permission]) => permission);
-              const held = all.filter((one) => permissions.includes(one));
-              const full = held.length === all.length;
-              return (
-                <fieldset
-                  key={group.title}
-                  className="grid content-start gap-3 rounded-control border p-4"
-                >
-                  <legend className="sr-only">{group.title}</legend>
-                  <div className="flex items-center justify-between gap-3">
-                    <p aria-hidden className="type-field-label">
-                      {group.title}
-                    </p>
-                    <Button
-                      variant="link"
-                      size="sm"
-                      className="h-auto p-0"
-                      aria-label={`${full ? "Clear" : "Choose"} all: ${group.title}`}
-                      onClick={() => {
-                        setPermissions((now) => [
-                          ...now.filter((one) => !all.includes(one)),
-                          ...(full ? [] : all),
-                        ]);
-                      }}
-                    >
-                      {full ? "Clear all" : "Choose all"}
-                    </Button>
-                  </div>
-                  {group.permissions.map(([permission, words]) => (
-                    <div key={permission} className="flex items-start gap-2">
-                      <Checkbox
-                        id={`${id}-${permission}`}
-                        className="mt-0.5"
-                        checked={permissions.includes(permission)}
-                        onCheckedChange={(on) => {
-                          setPermissions((now) =>
-                            on
-                              ? [...now, permission]
-                              : now.filter((kept) => kept !== permission),
-                          );
-                        }}
-                      />
-                      <Label
-                        htmlFor={`${id}-${permission}`}
-                        className="min-w-0 font-normal"
-                      >
-                        {words}
-                      </Label>
-                    </div>
-                  ))}
-                </fieldset>
+          <PermissionTicks
+            groups={GROUPS}
+            held={(key) => permissions.some((one) => one === key)}
+            onChange={(keys, on) => {
+              setPermissions((now) =>
+                OPERATOR_PERMISSIONS.filter((one) =>
+                  keys.includes(one) ? on : now.includes(one),
+                ),
               );
-            })}
-          </div>
+            }}
+          />
           {problem ? <FieldError>{problem}</FieldError> : null}
           <DialogFooter>
             <DialogClose render={<Button variant="outline" />}>
@@ -645,21 +601,6 @@ type RoleAction =
 const people = (role: RoleRow) =>
   `${String(role.operators)} ${role.operators === 1 ? "operator" : "operators"}`;
 
-/** Whether a role holds a permission, said as well as drawn. */
-function Holds({ yes }: { yes: boolean }) {
-  return yes ? (
-    <span className="mx-auto grid size-6 place-items-center rounded-full bg-success-tint text-success">
-      <Check aria-hidden className="size-4" strokeWidth={2.5} />
-      <span className="sr-only">Yes</span>
-    </span>
-  ) : (
-    <span className="mx-auto grid size-6 place-items-center text-faint-foreground">
-      <Minus aria-hidden className="size-4" />
-      <span className="sr-only">No</span>
-    </span>
-  );
-}
-
 /**
  * UI-SPEC 4.1 item 56: every permission against every role, so what one
  * role has and another lacks is read across a line. Where there is no room
@@ -673,8 +614,6 @@ export function Roles() {
     setAction(null);
   };
   const roles = found.data ?? [];
-  const holds = (role: RoleRow, permission: OperatorPermission) =>
-    role.system || role.permissions.includes(permission);
   const actions = (role: RoleRow) =>
     role.system ? (
       <span className="type-help inline-flex items-center gap-1.5">
@@ -738,110 +677,18 @@ export function Roles() {
         }
       />
       {roles.length > 0 ? (
-        <>
-          <ul className="grid gap-3 @[50rem]/main:hidden">
-            {roles.map((role) => (
-              <li key={role.id} className="list-line grid gap-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="grid min-w-0 gap-0.5">
-                    <h2 className="type-section-title [overflow-wrap:anywhere]">
-                      {role.name}
-                    </h2>
-                    <p className="type-help">{people(role)}</p>
-                  </div>
-                  {actions(role)}
-                </div>
-                {role.system ? (
-                  <p className="type-body">Holds every permission.</p>
-                ) : role.permissions.length === 0 ? (
-                  <p className="type-help">Opens nothing yet.</p>
-                ) : (
-                  PERMISSION_GROUPS.map((group) => {
-                    const held = group.permissions.filter(([permission]) =>
-                      holds(role, permission),
-                    );
-                    return held.length === 0 ? null : (
-                      <div key={group.title} className="grid gap-1.5">
-                        <h3 className="type-help">{group.title}</h3>
-                        <ul className="type-body grid gap-1.5">
-                          {held.map(([permission, words]) => (
-                            <li key={permission} className="flex gap-2">
-                              <Check
-                                aria-hidden
-                                className="mt-0.5 size-4 flex-none text-success"
-                              />
-                              {words}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    );
-                  })
-                )}
-              </li>
-            ))}
-          </ul>
-          <Table className="hidden @[50rem]/main:table">
-            <TableHeader>
-              <TableRow>
-                <TableHead className="sticky left-0 z-10 min-w-72 bg-card py-4 align-bottom">
-                  Permission
-                </TableHead>
-                {roles.map((role) => (
-                  <TableHead
-                    key={role.id}
-                    className="min-w-36 px-2 py-4 text-center align-top tracking-normal whitespace-normal normal-case"
-                  >
-                    <div className="grid h-full content-start justify-items-center gap-1">
-                      <span className="text-sm font-semibold text-foreground [overflow-wrap:anywhere]">
-                        {role.name}
-                      </span>
-                      <span className="type-help font-normal">
-                        {people(role)}
-                      </span>
-                      <div className="mt-1.5 flex min-h-8 items-center">
-                        {actions(role)}
-                      </div>
-                    </div>
-                  </TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            {PERMISSION_GROUPS.map((group) => (
-              <TableBody key={group.title}>
-                <TableRow className="h-auto border-0 bg-muted hover:bg-muted">
-                  <th
-                    scope="rowgroup"
-                    colSpan={roles.length + 1}
-                    className="p-0 text-left"
-                  >
-                    <span className="type-help sticky left-0 inline-block px-4 py-2 font-semibold">
-                      {group.title}
-                    </span>
-                  </th>
-                </TableRow>
-                {group.permissions.map(([permission, words]) => (
-                  <TableRow key={permission} className="group/line">
-                    <th
-                      scope="row"
-                      className="sticky left-0 z-10 bg-card px-4 py-2.5 text-left font-normal transition-colors group-hover/line:bg-surface-raised"
-                    >
-                      {words}
-                    </th>
-                    {roles.map((role) => (
-                      <TableCell
-                        key={role.id}
-                        className="py-2.5 text-center align-middle"
-                      >
-                        <Holds yes={holds(role, permission)} />
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableBody>
-            ))}
-          </Table>
-        </>
+        <RoleGrid
+          groups={GROUPS}
+          roles={roles.map((role) => ({
+            actions: actions(role),
+            ...(role.system ? { everything: "Holds every permission." } : {}),
+            holds: (key) =>
+              role.system || role.permissions.some((one) => one === key),
+            key: role.id,
+            name: role.name,
+            note: people(role),
+          }))}
+        />
       ) : null}
       {action?.kind === "edit" ? (
         <RoleDialog role={action.role} onClose={close} />

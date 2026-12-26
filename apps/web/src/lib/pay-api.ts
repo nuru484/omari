@@ -7,6 +7,7 @@ import {
   type StopView,
 } from "@omari/core";
 
+import { humanHeaders } from "./human";
 import { API, vouch } from "./upstream";
 
 // 128 bits in base62. Anything else never reaches the API.
@@ -51,12 +52,18 @@ export async function readPicture(
 export async function startPay(
   request: Request,
   token: string,
+  /** Cloudflare's word that a person is there; empty when none was asked for. */
+  human: string,
   payer: { msisdn: string; network?: string; optIn: boolean },
 ): Promise<ErrorCode | null> {
   const response = await fetch(`${API}/v1/pay/${token}/attempts`, {
     body: JSON.stringify(payer),
     cache: "no-store",
-    headers: { "Content-Type": "application/json", ...vouch(request.headers) },
+    headers: {
+      "Content-Type": "application/json",
+      ...vouch(request.headers),
+      ...humanHeaders(human),
+    },
     method: "POST",
   });
   if (response.ok) return null;
@@ -85,12 +92,17 @@ export async function readShop(token: string): Promise<null | ShopPayView> {
 export async function payShop(
   request: Request,
   token: string,
+  human: string,
   body: { amount: string; msisdn: string; optIn: boolean },
 ): Promise<{ payToken: string } | { refused: ErrorCode }> {
   const response = await fetch(`${API}/v1/shop/${token}/payments`, {
     body: JSON.stringify(body),
     cache: "no-store",
-    headers: { "Content-Type": "application/json", ...vouch(request.headers) },
+    headers: {
+      "Content-Type": "application/json",
+      ...vouch(request.headers),
+      ...humanHeaders(human),
+    },
     method: "POST",
   });
   const answer = (await response.json().catch(() => ({}))) as {

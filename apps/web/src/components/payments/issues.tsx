@@ -253,14 +253,12 @@ export function PaymentIssueRecord({ me }: { me: MembershipView }) {
   const decides =
     issue?.kind === "LATE_SUCCESS" &&
     issue.status === "OPEN" &&
-    can(me.role, "sale.approve_override");
+    can(me, "sale.approve_override");
   const amount = issue?.amount ? money(issue.amount) : "the money";
 
   return (
     <section className="grid gap-5">
-      <BackTo href={`/app/b/${businessId}/issues`}>
-        Back to payment issues
-      </BackTo>
+      <BackTo href={`/app/b/${businessId}/issues`} />
       <ListState
         error={found.error}
         loading={found.isLoading}

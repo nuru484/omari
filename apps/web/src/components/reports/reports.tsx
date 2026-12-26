@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  can,
   coverageNotes,
   daySplit,
   type ExceptionKind,
@@ -1060,7 +1061,7 @@ export function ReportPage({ me }: { me: MembershipView }) {
   const { open } = useBranch(me, "");
   const [recordExport] = useRecordReportExportMutation();
   const [history] = useSalesHistoryMutation();
-  const allowed = name !== undefined && mayOpenReport(me.role, name);
+  const allowed = name !== undefined && mayOpenReport(me, name);
   const period = {
     ...(picked ? { branchId: picked } : {}),
     from,
@@ -1170,7 +1171,7 @@ export function ReportPage({ me }: { me: MembershipView }) {
               if (!single) setTo(next.to);
             }}
           />
-          {open.length > 1 && me.role !== "CASHIER" && name !== "credit" ? (
+          {open.length > 1 && can(me, "sale.view_all") && name !== "credit" ? (
             <BranchSelect all open={open} value={picked} onChange={setPicked} />
           ) : null}
         </div>

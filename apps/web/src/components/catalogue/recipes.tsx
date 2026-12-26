@@ -1,5 +1,6 @@
 "use client";
 
+import { BackTo } from "@/components/business/detail";
 import { usePageSize } from "@/hooks/use-page-size";
 import {
   can,
@@ -460,17 +461,12 @@ export function RecipeRecord({ me }: { me: MembershipView }) {
   const found = useRecipeQuery({ businessId, variantId });
   const [editing, setEditing] = useState(false);
   const recipe = found.data;
-  const manages = can(me.role, "recipe.manage") && me.status === "APPROVED";
+  const manages = can(me, "recipe.manage") && me.status === "APPROVED";
   const [current, ...older] = recipe?.versions ?? [];
   return (
     <section className="grid gap-5">
-      <div className="grid gap-1">
-        <Link
-          href={`/app/b/${businessId}/recipes`}
-          className="type-help w-fit hover:underline"
-        >
-          Back to recipes
-        </Link>
+      <div className="grid gap-3">
+        <BackTo href={`/app/b/${businessId}/recipes`} />
         <h1 className="type-page-title [overflow-wrap:anywhere]">
           {recipe ? itemName(recipe) : "Recipe"}
         </h1>

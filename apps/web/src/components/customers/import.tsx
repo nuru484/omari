@@ -67,7 +67,7 @@ export function ImportCustomers({ me }: { me: MembershipView }) {
   const [attested, setAttested] = useState(false);
   const [done, setDone] = useState(false);
 
-  if (!can(me.role, "customer.import"))
+  if (!can(me, "customer.import"))
     return (
       <Alert variant="warning">
         <AlertDescription>
@@ -113,7 +113,7 @@ export function ImportCustomers({ me }: { me: MembershipView }) {
 
   return (
     <section className="grid gap-4">
-      <BackTo href={base}>Back to customers</BackTo>
+      <BackTo href={base} />
       <h1 className="sr-only">Import customers</h1>
       <Steps at={done ? 3 : plan ? 1 : 0} steps={["Upload", "Check", "Done"]} />
       <ChangeError error={state.error} />

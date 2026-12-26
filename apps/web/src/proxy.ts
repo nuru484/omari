@@ -36,8 +36,9 @@ export function proxy(request: NextRequest) {
     "img-src 'self' blob: data:",
     "font-src 'self'",
     `connect-src 'self'${dev ? " ws:" : ""}`,
-    // The one frame: a branch's spot on OpenStreetMap.
-    "frame-src https://www.openstreetmap.org",
+    // Two frames: a branch's spot on OpenStreetMap, and Cloudflare's check
+    // that a person is there.
+    "frame-src https://www.openstreetmap.org https://challenges.cloudflare.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

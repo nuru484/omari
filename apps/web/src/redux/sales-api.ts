@@ -28,11 +28,16 @@ export const salesApi = tagged.injectEndpoints({
   endpoints: (build) => ({
     attention: build.query<
       { next: null | string; ops: AttentionRow[] },
-      { after?: string; limit?: number; businessId: string }
+      {
+        after?: string;
+        businessId: string;
+        limit?: number;
+        status?: AttentionRow["status"];
+      }
     >({
       providesTags: ["Attention"],
-      query: ({ after, limit, businessId }) =>
-        `/businesses/${businessId}/sync/attention${query({ after, limit })}`,
+      query: ({ businessId, ...filter }) =>
+        `/businesses/${businessId}/sync/attention${query(filter)}`,
     }),
     reviewOp: build.mutation<
       { status: "APPLIED" | "DUPLICATE" | "REJECTED" },

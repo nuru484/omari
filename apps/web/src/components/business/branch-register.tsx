@@ -322,12 +322,12 @@ export function BranchRegister({ me }: { me: MembershipView }) {
   const branches = useBranchesQuery(businessId);
   const [closeBranch] = useCloseBranchMutation();
   const [action, setAction] = useState<Action | null>(null);
-  const manages = can(me.role, "branch.manage");
+  const manages = can(me, "branch.manage");
   const close = () => {
     setAction(null);
   };
 
-  const takesQr = can(me.role, "sale.collect_digital");
+  const takesQr = can(me, "sale.collect_digital");
   const actions = (branch: BranchView) =>
     branch.status !== "OPEN" ? null : (
       <div className="flex flex-wrap gap-1">

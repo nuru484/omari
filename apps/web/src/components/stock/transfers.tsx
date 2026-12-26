@@ -507,9 +507,7 @@ export function TransferRecord({ me }: { me: MembershipView }) {
   const onItsWay = transfer?.status === "SENT";
   return (
     <section className="grid gap-5">
-      <BackTo href={`/app/b/${businessId}/stock/transfers`}>
-        Back to transfers
-      </BackTo>
+      <BackTo href={`/app/b/${businessId}/stock/transfers`} />
       <ListState
         error={found.error}
         loading={found.isLoading}
@@ -525,7 +523,7 @@ export function TransferRecord({ me }: { me: MembershipView }) {
           actions={
             onItsWay && doing !== "arrival" ? (
               <>
-                {can(me.role, "transfer.receive") ? (
+                {can(me, "transfer.receive") ? (
                   <Button
                     onClick={() => {
                       setDoing("arrival");
@@ -534,7 +532,7 @@ export function TransferRecord({ me }: { me: MembershipView }) {
                     Confirm what arrived
                   </Button>
                 ) : null}
-                {can(me.role, "stock.adjust") ? (
+                {can(me, "stock.adjust") ? (
                   <Button
                     variant="destructive-outline"
                     onClick={() => {

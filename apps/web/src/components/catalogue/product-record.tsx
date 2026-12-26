@@ -291,8 +291,8 @@ export function ProductRecord({
   const [pricing, setPricing] = useState<null | SellingUnitView>(null);
   const [confirming, setConfirming] = useState(false);
   const product = found.data;
-  const manages = can(me.role, "catalogue.manage");
-  const prices = can(me.role, "price.manage");
+  const manages = can(me, "catalogue.manage");
+  const prices = can(me, "price.manage");
   const suspended = me.status === "SUSPENDED";
 
   if (!product)
@@ -319,7 +319,7 @@ export function ProductRecord({
 
   return (
     <section className="grid gap-6">
-      <BackTo href={base}>Back to products</BackTo>
+      <BackTo href={base} />
       {archived ? (
         <Alert variant="warning">
           <AlertDescription>

@@ -638,9 +638,9 @@ export function CreditSection({
   const [doing, setDoing] = useState<Doing>(null);
   const account = found.data;
   const approved = me.status === "APPROVED" && !forgotten;
-  const collects = approved && can(me.role, "credit.collect");
-  const writesOff = approved && can(me.role, "credit.write_off");
-  const setsTerms = approved && can(me.role, "credit.terms");
+  const collects = approved && can(me, "credit.collect");
+  const writesOff = approved && can(me, "credit.write_off");
+  const setsTerms = approved && can(me, "credit.terms");
   const close = () => {
     setDoing(null);
   };
@@ -838,7 +838,7 @@ export function CreditBookPage({ me }: { me: MembershipView }) {
   const [show, setShow] = useState<"OWED" | "OWING">("OWING");
   const found = useCreditBookQuery({ businessId, show });
   const [reminding, setReminding] = useState(false);
-  const reminds = me.status === "APPROVED" && can(me.role, "credit.collect");
+  const reminds = me.status === "APPROVED" && can(me, "credit.collect");
   const rows = found.data?.customers ?? [];
   const now = new Date();
   const today = todayInGhana();

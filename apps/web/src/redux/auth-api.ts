@@ -7,10 +7,14 @@ import type {
   WebSession,
 } from "@omari/core";
 
+import { humanHeaders } from "@/lib/human";
+
 import { apiSlice } from "./api-slice";
 
 export interface WebCredentials {
   code?: string;
+  /** What `useHuman` gave, where the form is checked. */
+  human?: string | undefined;
   password: string;
   phone: string;
 }
@@ -22,7 +26,12 @@ export const authApi = apiSlice.injectEndpoints({
     /** Who is signed in, and the CSRF token their requests carry. 401 when nobody is. */
     me: build.query<WebSession, void>({ query: () => "/auth/me" }),
     signIn: build.mutation<SignInResult<WebSession>, WebCredentials>({
-      query: (body) => ({ body, method: "POST", url: "/auth/web/sign-in" }),
+      query: ({ human, ...body }) => ({
+        body,
+        headers: humanHeaders(human),
+        method: "POST",
+        url: "/auth/web/sign-in",
+      }),
       async onQueryStarted(_credentials, { dispatch, queryFulfilled }) {
         const { data } = await queryFulfilled.catch(() => ({ data: null }));
         if (data?.step !== "DONE") return;
@@ -32,23 +41,29 @@ export const authApi = apiSlice.injectEndpoints({
       },
     }),
     /** Texts the code that proves a number, to someone signing up. */
-    requestSignUpCode: build.mutation<OtpSent, string>({
-      query: (phone) => ({
+    requestSignUpCode: build.mutation<
+      OtpSent,
+      { human: string | undefined; phone: string }
+    >({
+      query: ({ human, phone }) => ({
         body: { phone, purpose: "SIGN_UP" },
+        headers: humanHeaders(human),
         method: "POST",
         url: "/auth/otp",
       }),
     }),
     /** Creates the account and signs this browser in, with the one code. */
-    signUp: build.mutation<WebSession, Required<WebCredentials>>({
-      query: (body) => ({ body, method: "POST", url: "/auth/web/sign-up" }),
-      async onQueryStarted(_credentials, { dispatch, queryFulfilled }) {
-        const { data } = await queryFulfilled.catch(() => ({ data: null }));
-        // The session starts here: later calls find its CSRF token in `me`.
-        if (data)
-          void dispatch(authApi.util.upsertQueryData("me", undefined, data));
+    signUp: build.mutation<WebSession, Required<Omit<WebCredentials, "human">>>(
+      {
+        query: (body) => ({ body, method: "POST", url: "/auth/web/sign-up" }),
+        async onQueryStarted(_credentials, { dispatch, queryFulfilled }) {
+          const { data } = await queryFulfilled.catch(() => ({ data: null }));
+          // The session starts here: later calls find its CSRF token in `me`.
+          if (data)
+            void dispatch(authApi.util.upsertQueryData("me", undefined, data));
+        },
       },
-    }),
+    ),
     /** What this person is asked for when signing in, which is theirs to choose. */
     signInSecurity: build.query<SignInSecurity, void>({
       query: () => "/auth/security",

@@ -111,7 +111,7 @@ export function VerificationQueue() {
       />
       {rows.length > 0 ? (
         <>
-          <ul className="grid gap-3 md:hidden">
+          <ul className="grid gap-3 @[50rem]/main:hidden">
             {rows.map((row) => (
               <li key={row.businessId} className="list-line grid gap-2">
                 <Link
@@ -136,7 +136,7 @@ export function VerificationQueue() {
               </li>
             ))}
           </ul>
-          <Table className="hidden md:table">
+          <Table className="hidden @[50rem]/main:table">
             <TableHeader>
               <TableRow>
                 <TableHead>Business</TableHead>
@@ -443,7 +443,7 @@ export function VerificationCase() {
 
   return (
     <section className="grid gap-4">
-      <BackTo href="/console/verification">Back to verification</BackTo>
+      <BackTo href="/console/verification" />
       <RecordPage
         title={view.business.name}
         badge={

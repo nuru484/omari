@@ -563,16 +563,14 @@ export function StocktakeRecord({ me }: { me: MembershipView }) {
   const [submit, submitting] = useSubmitStocktakeMutation();
   const [doing, setDoing] = useState<"cancel" | "post" | null>(null);
   const take = found.data;
-  const posts = can(me.role, "stocktake.post");
+  const posts = can(me, "stocktake.post");
   const mayCancel =
     take?.status === "COUNTING"
-      ? can(me.role, "stock.count")
+      ? can(me, "stock.count")
       : take?.status === "IN_REVIEW" && posts;
   return (
     <section className="grid gap-5">
-      <BackTo href={`/app/b/${businessId}/stock/stocktakes`}>
-        Back to stocktakes
-      </BackTo>
+      <BackTo href={`/app/b/${businessId}/stock/stocktakes`} />
       <ListState
         error={found.error}
         loading={found.isLoading}
@@ -598,7 +596,7 @@ export function StocktakeRecord({ me }: { me: MembershipView }) {
               ) : null}
               {take.status === "COUNTING" &&
               take.counted > 0 &&
-              can(me.role, "stock.count") ? (
+              can(me, "stock.count") ? (
                 <Button
                   disabled={submitting.isLoading}
                   onClick={() => {

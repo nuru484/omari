@@ -223,7 +223,7 @@ export function PayoutRecord({ me }: { me: MembershipView }) {
   const payout = found.data;
   return (
     <section className="grid gap-5">
-      <BackTo href={`/app/b/${businessId}/payouts`}>Back to payouts</BackTo>
+      <BackTo href={`/app/b/${businessId}/payouts`} />
       <ListState
         error={found.error}
         loading={found.isLoading}

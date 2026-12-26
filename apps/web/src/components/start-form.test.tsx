@@ -65,7 +65,10 @@ describe("signing up on the web", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Send me the code" }));
     await screen.findByText("Check your messages");
-    expect(requestCode).toHaveBeenCalledWith("+233241234567");
+    expect(requestCode).toHaveBeenCalledWith({
+      human: undefined,
+      phone: "+233241234567",
+    });
 
     fireEvent.change(screen.getByLabelText("Code"), {
       target: { value: "123456" },

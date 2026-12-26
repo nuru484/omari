@@ -81,7 +81,7 @@ export function WalletQueue() {
       />
       {rows.length > 0 ? (
         <>
-          <ul className="grid gap-3 md:hidden">
+          <ul className="grid gap-3 @[50rem]/main:hidden">
             {rows.map((row) => (
               <li key={row.accountId} className="list-line grid gap-1">
                 <Link
@@ -97,7 +97,7 @@ export function WalletQueue() {
               </li>
             ))}
           </ul>
-          <Table className="hidden md:table">
+          <Table className="hidden @[50rem]/main:table">
             <TableHeader>
               <TableRow>
                 <TableHead className="w-2/5">Business</TableHead>
@@ -151,7 +151,7 @@ export function WalletCase() {
 
   return (
     <section className="grid gap-5">
-      <BackTo href="/console/wallets">Back to wallet changes</BackTo>
+      <BackTo href="/console/wallets" />
       <ListState
         error={found.error}
         loading={found.isLoading}

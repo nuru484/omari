@@ -12,7 +12,9 @@ export async function POST(
   if (!isPayToken(token)) return new Response(null, { status: 404 });
   const form = await request.formData();
   const action = form.get("action") === "UNDO" ? "UNDO" : "STOP";
-  await pressStop(request, token, action).catch(() => false);
+  // The hidden field is filled only by a script: nothing is changed for it.
+  if (!form.get("website"))
+    await pressStop(request, token, action).catch(() => false);
   // Relative, so the browser stays on the host it came in by. 303 turns the
   // POST into a GET: a reload never presses the button again.
   return new Response(null, {

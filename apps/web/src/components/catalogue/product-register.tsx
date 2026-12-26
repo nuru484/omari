@@ -49,7 +49,7 @@ import { SelectField } from "@/components/ui/select-field";
 export function ProductRegister({ me }: { me: MembershipView }) {
   const id = useId();
   const { businessId } = me;
-  const manages = can(me.role, "catalogue.manage");
+  const manages = can(me, "catalogue.manage");
   const base = `/app/b/${businessId}/products`;
   const [typed, setTyped] = useState("");
   const [filter, setFilter] = useState<ProductFilter>({});

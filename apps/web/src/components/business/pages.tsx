@@ -50,6 +50,7 @@ import { AuditTrail } from "./audit-trail";
 import { Branding } from "./branding";
 import { BranchRegister } from "./branch-register";
 import { BusinessShell, tabsFor } from "./business-shell";
+import { BusinessRoles } from "./roles";
 import { ShopQr } from "./shop-qr";
 import { PhoneApp } from "./phone-app";
 import { Profile } from "./profile";
@@ -65,6 +66,14 @@ export function StaffPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <StaffRegister me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function RolesPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <BusinessRoles me={me} />}
     </BusinessShell>
   );
 }

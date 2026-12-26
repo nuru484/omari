@@ -18,14 +18,15 @@ export const initials = (name: string): string =>
     .filter((_, at, all) => at === 0 || at === all.length - 1)
     .join("");
 
-export function BackTo({ children, href }: { children: string; href: string }) {
+/** The way back to the list a page came from. */
+export function BackTo({ href }: { href: string }) {
   return (
     <Link
       href={href}
       className="type-body -ml-2 flex min-h-9 w-fit items-center gap-2 rounded-control px-2 font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring print:hidden"
     >
       <ArrowLeft aria-hidden className="size-5" />
-      {children}
+      Back
     </Link>
   );
 }

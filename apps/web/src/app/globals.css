@@ -1165,6 +1165,10 @@ body:has(.site) .app-topbar {
     max-width: 100%;
     margin-left: auto;
   }
+  /* Nothing to show before them: the filters start the row. */
+  .app-page > section > h1.sr-only + .list-filters {
+    margin-left: 0;
+  }
   .app-page > section > .list-filters:is([data-slot="field"]),
   .list-filters > [data-slot="field"] {
     width: 11rem;

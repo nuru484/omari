@@ -13,9 +13,10 @@ import {
   ProfilePage,
 } from "@/components/profile";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
+  useChangeOperatorEmailMutation,
   useChangeOperatorPasswordMutation,
   useConsoleMeQuery,
   useOperatorBrowsersQuery,
@@ -130,6 +131,114 @@ function PasswordForm({
   );
 }
 
+/** A new address to sign in with, proven as a new password is. */
+function EmailForm({
+  email,
+  onDone,
+  onSaved,
+  twoFactor,
+}: {
+  email: string;
+  onDone: () => void;
+  onSaved: () => Promise<unknown>;
+  twoFactor: boolean;
+}) {
+  const id = useId();
+  const [change, state] = useChangeOperatorEmailMutation();
+  const [typed, setTyped] = useState(email);
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [problem, setProblem] = useState<string>();
+  const newEmail = typed.trim().toLowerCase();
+  const refusal = errorCode(state.error);
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
+      setProblem("Enter an email address, such as ama@example.com.");
+      return;
+    }
+    setProblem(undefined);
+    const result = await change({
+      newEmail,
+      password,
+      ...(twoFactor ? { code } : {}),
+    });
+    setCode("");
+    if (result.error) return;
+    await onSaved();
+    saved("Sign in with your new email from now on");
+    onDone();
+  }
+  const shown =
+    problem ??
+    (refusal === "CONFLICT" ? "Another operator has this email." : undefined);
+  return (
+    <form
+      noValidate
+      className="grid gap-4"
+      onSubmit={(event) => {
+        void submit(event);
+      }}
+    >
+      <Field {...(shown ? { "data-invalid": true } : {})}>
+        <FieldLabel htmlFor={`${id}-email`}>New email</FieldLabel>
+        <Input
+          id={`${id}-email`}
+          type="email"
+          autoComplete="email"
+          maxLength={254}
+          placeholder="ama@example.com"
+          value={typed}
+          aria-invalid={shown ? true : undefined}
+          onChange={(event) => {
+            setTyped(event.target.value);
+          }}
+        />
+        {shown ? <FieldError>{shown}</FieldError> : null}
+      </Field>
+      <PasswordField
+        autoComplete="current-password"
+        label="Your password"
+        value={password}
+        problem={
+          refusal === "INVALID_CREDENTIALS"
+            ? "This password is not right."
+            : undefined
+        }
+        onChange={setPassword}
+      />
+      {twoFactor ? (
+        <Field>
+          <FieldLabel htmlFor={`${id}-code`}>Authenticator code</FieldLabel>
+          <Input
+            id={`${id}-code`}
+            autoComplete="one-time-code"
+            maxLength={11}
+            placeholder="123456"
+            value={code}
+            onChange={(event) => {
+              setCode(event.target.value.trim());
+            }}
+          />
+        </Field>
+      ) : null}
+      <EditActions
+        busy={state.isLoading}
+        disabled={
+          password === "" ||
+          newEmail === email ||
+          (twoFactor && code.length < 6)
+        }
+        {...(refusal === "CONFLICT" || refusal === "INVALID_CREDENTIALS"
+          ? {}
+          : { error: state.error })}
+        save="Change email"
+        onCancel={onDone}
+      />
+    </form>
+  );
+}
+
 /** The signed-in operator's own record. */
 export function OperatorProfile({ operator }: { operator: OperatorView }) {
   const me = useConsoleMeQuery();
@@ -163,7 +272,6 @@ export function OperatorProfile({ operator }: { operator: OperatorView }) {
           <Facts
             rows={[
               { label: "Name", value: operator.name },
-              { label: "Email you sign in with", value: operator.email },
               { label: "Role", value: operator.role },
             ]}
           />
@@ -183,6 +291,21 @@ export function OperatorProfile({ operator }: { operator: OperatorView }) {
                 done();
               });
             }}
+          />
+        )}
+      </EditPart>
+      <EditPart
+        action="Change"
+        title="Email"
+        help="What you sign in to the console with."
+        view={<Facts rows={[{ label: "Email", value: operator.email }]} />}
+      >
+        {(done) => (
+          <EmailForm
+            email={operator.email}
+            onDone={done}
+            onSaved={() => me.refetch()}
+            twoFactor={operator.twoFactor}
           />
         )}
       </EditPart>

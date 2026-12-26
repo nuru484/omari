@@ -124,7 +124,7 @@ type Open =
  */
 export function Categories({ me }: { me: MembershipView }) {
   const { businessId } = me;
-  const manages = can(me.role, "catalogue.manage") && me.status === "APPROVED";
+  const manages = can(me, "catalogue.manage") && me.status === "APPROVED";
   const categories = useCategoriesQuery(businessId);
   const [order, ordering] = useOrderCategoriesMutation();
   const [remove] = useRemoveCategoryMutation();

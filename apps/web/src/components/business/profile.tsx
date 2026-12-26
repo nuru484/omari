@@ -111,7 +111,7 @@ export function Profile({ me }: { me: MembershipView }) {
   const phone = person ? localPhone(person.phone) : "";
   const refresh = () => void browsers.refetch();
   // Everyone else is named and pictured by whoever manages them.
-  const mine = can(me.role, "profile.edit");
+  const mine = can(me, "profile.edit");
   return (
     <ProfilePage
       name={me.myName ?? phone}

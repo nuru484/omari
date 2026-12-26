@@ -199,7 +199,7 @@ Every row is LEGAL-VERIFY. The client's lawyer confirms each in Phase 0 and the 
 
 ## 2.2 Role and permission model
 
-Merchant roles are fixed (A5). A staff member holds one role per business, scoped to all branches or to named branches. A person can work for more than one business under one login. Permission constants are declared per module and enforced in the use case; the catalogue is in Appendix A. Cost prices, profit and supplier notes are visible only to Owner and Manager, and are never sent to a Cashier's phone: hiding them in the UI is not enough.
+Merchant roles are fixed (A5), and what each allows is the owner's to change (6.3). A staff member holds one role per business, scoped to all branches or to named branches. A person can work for more than one business under one login. Permission constants are declared per module and enforced in the use case; the catalogue is in Appendix A. Cost prices, profit and supplier notes are visible only to Owner and Manager, and are never sent to a Cashier's phone: hiding them in the UI is not enough.
 
 Operator roles are data-driven as in Docavra's console, because the client's team will change shape. Approving a wallet change and initiating a provider refund both need a second operator (maker and checker) once the client has more than one operator (OPEN-5).
 
@@ -537,6 +537,7 @@ Modules talk through another module's facade or through domain events, never by 
 
 1. Request id assigned and bound to the async context.
 2. Rate limit per IP, per person and per device. A browser's calls arrive through the web, so the web names the visitor's address and proves itself with a key both sides hold (`WEB_PROXY_KEY`); the API believes no one else who names one.
+   Signing in on the web, to the console, and asking for a sign-up code from a browser also pass Cloudflare Turnstile when its keys are set (`TURNSTILE_SECRET_KEY` here, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` on the web), and every public form carries a field only a script fills.
 3. Session resolution. App: bearer access token. Web: cookie to session record. Realm enforced by token audience.
 4. Business and branch context resolved from the path and checked against the person's membership.
 5. Zod validation of params, query and body. Unknown keys rejected.
@@ -639,7 +640,9 @@ Anything a regulator, the client or a merchant may change is data, not code: tax
 
 ## 6.3 Authorisation
 
-`authorize(actor, permission, resource)` in the use case, checking role, branch scope and business status. Fails closed. The catalogue is in Appendix A.
+`authorize(actor, permission, resource)` in the use case, checking permission, branch scope and business status. Fails closed. The catalogue is in Appendix A.
+
+What a member may do is worked out on every request (`accessOf`, owner's decision of 26 December 2026): an Owner everything; anyone else the access given to them alone (`membership.permissions`), else what the owner made their role allow (`business.role_permissions`), else the role's usual in Appendix A. The web and the phone read the same list. Only the Owner changes access (`access.manage`), with a fresh code when it gives more than the role usually has. The payout wallet, the plan, closing or handing over the business, and access itself are never given to anyone else. A Manager cannot bring in or make someone who may do more than they may. Work a phone did offline before a permission was taken is held for a manager (7.10), never dropped.
 
 ## 6.4 Segregation of duties
 
@@ -932,7 +935,7 @@ Sub-recipes and production batches are deferred.
 - The page loads under about 100 KB of JavaScript and works on old browsers. Its form posts as plain HTML and its waiting screen falls back to a meta refresh, so it still works with scripts blocked. If the Next.js runtime alone misses the budget, these routes are served as plain HTML from route handlers.
 - Pay tokens for sales die with the sale. A paid token opens its receipt instead.
 
-**Abuse controls:** prompts per phone number (3 per 10 minutes), per IP and per token. A challenge through Docavra's `captcha.ts` when thresholds trip, so a static QR cannot be used to bombard a stranger's phone with prompts. A static sticker can be overlaid with a fraudster's, which is why the page always shows the verified name and staff training says to check it.
+**Abuse controls:** prompts per phone number (3 per 10 minutes), per IP and per token. Cloudflare Turnstile (`platform/human.ts`) once an address has started five payments in ten minutes, or a shop's code thirty, so a static QR cannot be used to bombard a stranger's phone with prompts. A static sticker can be overlaid with a fraudster's, which is why the page always shows the verified name and staff training says to check it.
 
 **Failure modes:** a customer closes the page after approving (the webhook still completes the sale). A slow page shows the same state on reload because everything is server state.
 
@@ -1503,7 +1506,7 @@ Docavra modules will be copied into a codebase delivered to a client. The owner 
 
 # Appendix A: Permission catalogue (extract)
 
-O Owner, M Manager, C Cashier, S Stock keeper. Scope is the member's branches, except for Owner.
+The usual of each role, until an owner changes it for their business (6.3). O Owner, M Manager, C Cashier, S Stock keeper. Scope is the member's branches, except for Owner.
 
 | Permission | O | M | C | S |
 |---|---|---|---|---|

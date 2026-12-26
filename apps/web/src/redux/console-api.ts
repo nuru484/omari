@@ -38,6 +38,8 @@ import type {
   SmsUsagePage,
 } from "@omari/core";
 
+import { humanHeaders } from "@/lib/human";
+
 import { apiSlice } from "./api-slice";
 
 export interface QueueRow {
@@ -324,6 +326,13 @@ export const consoleApi = tagged.injectEndpoints({
     >({
       query: (body) => ({ body, method: "PUT", url: "/console/auth/password" }),
     }),
+    changeOperatorEmail: build.mutation<
+      null,
+      { code?: string; newEmail: string; password: string }
+    >({
+      invalidatesTags: ["Operators"],
+      query: (body) => ({ body, method: "PUT", url: "/console/auth/email" }),
+    }),
     operatorBrowsers: build.query<SignedInBrowser[], void>({
       query: () => "/console/auth/browsers",
       transformResponse: (body: { browsers: SignedInBrowser[] }) =>
@@ -398,9 +407,17 @@ export const consoleApi = tagged.injectEndpoints({
     }),
     consoleSignIn: build.mutation<
       ConsoleSignedIn | ConsoleSignInStep,
-      { code?: string; email: string; password: string }
+      {
+        code?: string;
+        email: string;
+        human?: string | undefined;
+        password: string;
+      }
     >({
-      query: (body) => post("/console/auth/sign-in", body),
+      query: ({ human, ...body }) => ({
+        ...post("/console/auth/sign-in", body),
+        headers: humanHeaders(human),
+      }),
       async onQueryStarted(_credentials, { dispatch, queryFulfilled }) {
         const { data } = await queryFulfilled.catch(() => ({ data: null }));
         if (data?.step !== "DONE") return;
@@ -776,6 +793,7 @@ export const consoleApi = tagged.injectEndpoints({
 export const {
   useAnswerSupportMutation,
   useSupportQueueQuery,
+  useChangeOperatorEmailMutation,
   useChangeOperatorPasswordMutation,
   useOperatorBrowsersQuery,
   useChangeSmsRouteMutation,

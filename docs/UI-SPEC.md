@@ -330,7 +330,7 @@ Tags: **(App)** merchant app, **(Web)** owner web, **(Console)**, **(Pay)** paym
 
 38. **Sign in** (Web). Phone and password, and a code on a new browser for someone who has asked for that in Profile.
 39. **Choose business** (Web).
-40. **Staff** (Web). Register and record.
+40. **Staff** (Web). Register and record. **Access** gives one person more or less than their role. **Roles** (Owner) is a grid of what each role allows, as in the console.
 41. **Branches** (Web). Register and record.
 42. **Devices** (Web). Register with revoke.
 43. **Audit trail** (Web). Filterable list including operator reads, with before and after.
@@ -351,7 +351,7 @@ Tags: **(App)** merchant app, **(Web)** owner web, **(Console)**, **(Pay)** paym
 55. **Operators** (Console). Register, invite, deactivate. A table: name with email, role, status, how they sign in, actions.
 56. **Operator roles** (Console). Permission matrix.
 57. **Audit browser** (Console). Filter by actor, business and action, with row diffs.
-58. **Legal versions** (Console). Publish terms versions, view acceptance.
+58. **Legal versions** (Console). Edit opens the words in force and publishes the change as a new version. View acceptance and earlier versions.
 
 **Public (3)**
 
@@ -431,7 +431,7 @@ Tags: **(App)** merchant app, **(Web)** owner web, **(Console)**, **(Pay)** paym
 113. **Sale record** (Web). Read-only with linked movements, payments, customer, return history.
 114. **Return** (Web). Dialog flow for managers.
 115. **Needs attention** (Web). Negative stock, clock drift, offline overrides, for review.
-116. **Held operations** (Web). From revoked devices or suspended staff, accept or reject with a reason.
+116. **Held operations** (Web). From revoked devices, or staff suspended or no longer allowed. A table; Review shows what was sold, how it was paid and why it is held, then accept or reject with a reason.
 117. **Daily summary** (Web). Per branch, per staff, by method.
 
 ## 4.4 Phase 4: Layer One payments
@@ -492,7 +492,7 @@ Tags: **(App)** merchant app, **(Web)** owner web, **(Console)**, **(Pay)** paym
 157. **Reconciliation runs** (Console). Date, counts, outcome, Run now.
 158. **Run detail** (Console). Matched, applied, raised.
 159. **Exceptions queue** (Console). By kind, age and owner.
-160. **Exception detail** (Console). Evidence and resolution with a reason.
+160. **Exception detail** (Console). What happened and what to do about it lead, by kind; then a timeline, the payment, references to copy, the sale. Resolution with a reason.
 161. **Provider refund** (Console). Maker and checker steps.
 162. **Provider health** (Console). Per-network success rate, delays, the pause switch.
 163. **Settlement statements** (Console). By day, against the provider's amounts.

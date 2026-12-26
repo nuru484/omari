@@ -114,6 +114,7 @@ a{color:inherit}
 details{margin-top:12px}
 summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
 .center{text-align:center}
+.trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .foot{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:28px}
 `.replaceAll("\n", "");
 
@@ -174,6 +175,22 @@ function items(view: PayView): string {
  */
 const MISSED_PROMPT = `<details><summary>No prompt on your phone?</summary><p>Keep this page open. On MTN, dial *170#, choose My Wallet, then My Approvals. On another network, open its mobile money menu and look for a payment waiting to be approved.</p><p>If nothing is there after a minute, tap Check again. You are not charged unless you approve.</p></details>`;
 
+/** A field nobody sees and only a script fills: a form sent with it filled goes nowhere. */
+const TRAP =
+  '<div class="trap" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>';
+
+/**
+ * Cloudflare's check that a person is there: only on the form given back
+ * because its address or its shop's code was too busy. The one script a
+ * payment page ever runs, stamped with the page's own nonce.
+ */
+const humanCheck = (problem: null | string, nonce: null | string): string => {
+  const key = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+  return problem === "HUMAN_CHECK_REQUIRED" && key && nonce
+    ? `<div class="cf-turnstile" data-sitekey="${e(key)}" data-size="flexible"></div><script nonce="${e(nonce)}" src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`
+    : "";
+};
+
 /** The wallet a payment comes from, and the customer's own choice to hear from the shop. */
 const payerFields = (
   business: string,
@@ -183,7 +200,7 @@ const payerFields = (
   /** After a try that failed: a moved number is on another network than it looks. */
   askNetwork = false,
 ): string =>
-  `<div><label for="msisdn">Your mobile money number</label><input id="msisdn" name="msisdn" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" placeholder="024 123 4567"${badNumber ? ' aria-invalid="true" aria-describedby="msisdn-error"' : ""}>${
+  `${TRAP}<div><label for="msisdn">Your mobile money number</label><input id="msisdn" name="msisdn" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" placeholder="024 123 4567"${badNumber ? ' aria-invalid="true" aria-describedby="msisdn-error"' : ""}>${
     badNumber
       ? '<p class="error" id="msisdn-error">Enter a Ghana mobile money number, like 024 123 4567.</p>'
       : ""
@@ -213,6 +230,7 @@ export function shopPage(
   view: ShopPayView,
   problem: null | ShopPayProblem = null,
   typedAmount = "",
+  nonce: null | string = null,
 ): string {
   const [least, most] = [money(view.minAmount), money(view.maxAmount)];
   const refusal =
@@ -239,7 +257,7 @@ export function shopPage(
       badAmount
         ? `<p class="error" id="amount-error">Enter an amount from ${e(least)} to ${e(most)}, like 25 or 12.50.</p>`
         : ""
-    }<p class="help" id="amount-help" style="margin-top:6px">Ask the shop how much to pay. From ${e(least)} to ${e(most)}.</p></div>${payerFields(view.business, problem === "number")}<button type="submit">Pay</button></form>`,
+    }<p class="help" id="amount-help" style="margin-top:6px">Ask the shop how much to pay. From ${e(least)} to ${e(most)}.</p></div>${payerFields(view.business, problem === "number")}${humanCheck(problem, nonce)}<button type="submit">Pay</button></form>`,
     title: "Pay with Omari",
     under: `<p class="help center" style="margin-top:16px">You approve the amount on your own phone before anything is paid. Omari will never ask for your MoMo PIN.</p>${PRIVACY}`,
   });
@@ -261,6 +279,7 @@ export function payPage(
   token: string,
   view: PayView,
   error: ErrorCode | null = null,
+  nonce: null | string = null,
 ): string {
   const amount = e(money(view.amount));
   const path = `/pay/${e(token)}`;
@@ -317,7 +336,7 @@ export function payPage(
     else if (canPay)
       body += `<form method="post" action="${path}/submit">${
         refusal ? `<p class="alert" role="alert">${e(refusal)}</p>` : ""
-      }${payerFields(view.business, badNumber, !toOmari, view.state === "FAILED")}<button type="submit">Pay ${amount}</button></form>`;
+      }${payerFields(view.business, badNumber, !toOmari, view.state === "FAILED")}${humanCheck(error, nonce)}<button type="submit">Pay ${amount}</button></form>`;
   }
 
   const under =
@@ -422,7 +441,7 @@ export function receiptPage(receipt: SaleReceiptView, token: string): string {
 export function stopPage(token: string, view: StopView): string {
   const business = e(view.business);
   const form = (action: "STOP" | "UNDO", label: string, quiet = false) =>
-    `<form method="post" action="/stop/${e(token)}/submit" style="margin-top:20px"><input type="hidden" name="action" value="${action}"><button type="submit"${
+    `<form method="post" action="/stop/${e(token)}/submit" style="margin-top:20px"><input type="hidden" name="action" value="${action}">${TRAP}<button type="submit"${
       quiet
         ? ' style="background:#fff;color:#1a1a1a;border:1px solid #1a1a1a"'
         : ""

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  can,
   type BranchView,
   canManageRole,
   type InvitationView,
@@ -53,6 +54,7 @@ import {
   useUpdateStaffMutation,
 } from "@/redux/business-api";
 
+import { MemberAccess } from "./roles";
 import {
   type CallError,
   ChangeError,
@@ -408,7 +410,10 @@ function EditDialog({
 }
 
 type Action =
-  | { kind: "edit" | "remove" | "reset" | "suspend"; member: StaffView }
+  | {
+      kind: "access" | "edit" | "remove" | "reset" | "suspend";
+      member: StaffView;
+    }
   | { kind: "invite" }
   | { kind: "uninvite"; offer: InvitationView };
 
@@ -447,6 +452,17 @@ export function StaffRegister({ me }: { me: MembershipView }) {
         >
           Change
         </Button>
+        {can(me, "access.manage") ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setAction({ kind: "access", member });
+            }}
+          >
+            Access
+          </Button>
+        ) : null}
         <Button
           variant="ghost"
           size="sm"
@@ -492,6 +508,7 @@ export function StaffRegister({ me }: { me: MembershipView }) {
       {member.status === "SUSPENDED" ? (
         <Badge variant="warning">Suspended</Badge>
       ) : null}
+      {member.ownAccess ? <Badge variant="secondary">Own access</Badge> : null}
       {member.hasPin ? null : <Badge variant="secondary">No PIN yet</Badge>}
     </div>
   );
@@ -648,6 +665,14 @@ export function StaffRegister({ me }: { me: MembershipView }) {
           businessId={businessId}
           member={action.member}
           roles={roles}
+          onClose={close}
+        />
+      ) : null}
+      {action?.kind === "access" ? (
+        <MemberAccess
+          businessId={businessId}
+          member={action.member}
+          name={nameOf(action.member)}
           onClose={close}
         />
       ) : null}

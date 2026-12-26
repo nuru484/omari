@@ -1,4 +1,4 @@
-import type { MemberRole, MembershipView } from "@omari/core";
+import { type MemberRole, type MembershipView, usualAccess } from "@omari/core";
 import { describe, expect, it } from "vitest";
 
 import { currentPage } from "@/components/app-shell";
@@ -16,6 +16,7 @@ const member = (role: MemberRole): MembershipView => ({
   membershipId: "m1",
   myName: null,
   name: "Adwoa's Provisions",
+  permissions: usualAccess(role),
   role,
   standing: "OPEN",
   status: "APPROVED",
@@ -45,7 +46,7 @@ describe("the menu of a business", () => {
       ],
       ["Customers", "Customers", "Credit book", "Messages", "SMS balance"],
       ["Money", "Expenses", "Payouts", "Payment issues", "Payout wallet"],
-      ["Team and branches", "Staff", "Branches", "Phones"],
+      ["Team and branches", "Staff", "Roles", "Branches", "Phones"],
       ["Support", "Support"],
     ]);
   });

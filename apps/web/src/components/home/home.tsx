@@ -44,7 +44,7 @@ function useReport<K extends ReportName>(
   from: string,
   to: string,
 ) {
-  const allowed = mayOpenReport(me.role, name);
+  const allowed = mayOpenReport(me, name);
   const found = useReportQuery(
     { businessId: me.businessId, from, name, to },
     { skip: !allowed },
@@ -163,8 +163,8 @@ export function Home({ me }: { me: MembershipView }) {
   const base = `/app/b/${me.businessId}`;
   const today = new Date().toISOString().slice(0, 10);
   const first = `${today.slice(0, 8)}01`;
-  const financial = can(me.role, "report.view_financial");
-  const phones = can(me.role, "device.manage");
+  const financial = can(me, "report.view_financial");
+  const phones = can(me, "device.manage");
 
   const day = useReport(me, "daily", today, today);
   const month = useReport(me, "sales", first, today);
@@ -182,7 +182,7 @@ export function Home({ me }: { me: MembershipView }) {
   // Payouts belong to the whole business: a member of some branches has none to see.
   const noPayouts = shownError(payouts.error).code === "FORBIDDEN";
 
-  const own = me.role === "CASHIER";
+  const own = !can(me, "sale.view_all");
   const money = day.data ? daySplit(day.data) : null;
   const open = issues.data?.issues.length ?? 0;
   const flags = flagged.data?.flagged.reduce((n, row) => n + row.sales, 0) ?? 0;

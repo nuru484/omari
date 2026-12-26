@@ -30,6 +30,7 @@ export async function GET(
           ? problem
           : null,
         query.get("amount") ?? "",
+        request.headers.get("x-nonce"),
       ),
     );
   } catch {

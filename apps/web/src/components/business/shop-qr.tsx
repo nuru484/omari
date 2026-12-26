@@ -50,7 +50,7 @@ export function ShopQr({
   return (
     <section className="grid gap-5">
       <div className="print:hidden">
-        <BackTo href={`/app/b/${businessId}/branches`}>Back to branches</BackTo>
+        <BackTo href={`/app/b/${businessId}/branches`} />
       </div>
       <div className="mx-auto grid w-full max-w-md gap-5">
         <div className="grid gap-1 text-center print:hidden">
@@ -123,7 +123,7 @@ export function ShopQr({
                 >
                   Print
                 </Button>
-                {can(me.role, "branch.manage") ? (
+                {can(me, "branch.manage") ? (
                   <Button
                     variant="destructive-outline"
                     onClick={() => {

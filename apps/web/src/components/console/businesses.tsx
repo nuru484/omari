@@ -134,7 +134,7 @@ export function BusinessList() {
       />
       {rows.length > 0 ? (
         <>
-          <ul className="grid gap-3 md:hidden">
+          <ul className="grid gap-3 @[50rem]/main:hidden">
             {rows.map((row) => (
               <li key={row.id} className="list-line grid gap-2">
                 <Link
@@ -155,7 +155,7 @@ export function BusinessList() {
               </li>
             ))}
           </ul>
-          <Table className="hidden md:table">
+          <Table className="hidden @[50rem]/main:table">
             <TableHeader>
               <TableRow>
                 <TableHead>Business</TableHead>
@@ -466,7 +466,7 @@ export function BusinessRecordPage() {
 
   return (
     <section className="grid gap-4">
-      <BackTo href="/console/businesses">Back to businesses</BackTo>
+      <BackTo href="/console/businesses" />
       <RecordPage
         title={business.name}
         badge={

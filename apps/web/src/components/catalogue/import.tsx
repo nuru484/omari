@@ -205,7 +205,7 @@ export function ImportProducts({ me }: { me: MembershipView }) {
   const chosen = branchId || (open[0]?.id ?? "");
   const branchName = open.find((branch) => branch.id === chosen)?.name;
 
-  if (!can(me.role, "catalogue.manage"))
+  if (!can(me, "catalogue.manage"))
     return (
       <Alert variant="warning">
         <AlertDescription>
@@ -251,7 +251,7 @@ export function ImportProducts({ me }: { me: MembershipView }) {
 
   return (
     <section className="grid gap-4">
-      <BackTo href={base}>Back to products</BackTo>
+      <BackTo href={base} />
       <h1 className="sr-only">Import products</h1>
       <Steps at={done ? 3 : plan ? 1 : 0} steps={["Upload", "Check", "Done"]} />
       <ChangeError error={state.error} />

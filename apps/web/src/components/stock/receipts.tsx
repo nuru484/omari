@@ -77,7 +77,7 @@ export function Receipts({ me }: { me: MembershipView }) {
     limit,
   });
   const rows = found.data?.receipts ?? [];
-  const receives = can(me.role, "stock.receive") && me.status === "APPROVED";
+  const receives = can(me, "stock.receive") && me.status === "APPROVED";
   return (
     <section className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -234,7 +234,7 @@ export function ReceiptRecord({
   const receipt = found.data;
   return (
     <section className="grid gap-4">
-      <BackTo href={`${base}/receipts`}>Back to receipts</BackTo>
+      <BackTo href={`${base}/receipts`} />
       {receipt ? (
         <RecordPage
           icon={PackageCheck}
@@ -526,7 +526,7 @@ export function ReceiveStock({ me }: { me: MembershipView }) {
     void receive({ body, businessId });
   };
 
-  if (!can(me.role, "stock.receive"))
+  if (!can(me, "stock.receive"))
     return (
       <Alert variant="warning">
         <AlertDescription>

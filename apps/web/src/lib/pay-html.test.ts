@@ -1,6 +1,6 @@
 import type { PayView, SaleReceiptView, ShopPayView } from "@omari/core";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   notFoundPage,
@@ -31,6 +31,50 @@ const view = (
 const dom = (html: string) =>
   new DOMParser().parseFromString(html, "text/html");
 const text = (html: string) => dom(html).body.textContent;
+
+describe("what keeps scripts off the payment pages", () => {
+  const shop: ShopPayView = {
+    branch: "Main shop",
+    business: "Ama's Provisions",
+    logoUrl: null,
+    maxAmount: "200000",
+    minAmount: "100",
+    paused: false,
+  };
+
+  it("carries a field nobody can see or reach on every form", () => {
+    for (const html of [
+      payPage(TOKEN, view("PAYABLE")),
+      shopPage(TOKEN, shop),
+      stopPage(TOKEN, { business: "Ama", canUndo: false, state: "GRANTED" }),
+    ]) {
+      const trap = dom(html).querySelector<HTMLInputElement>(
+        "form input[name=website]",
+      );
+      expect(trap?.tabIndex).toBe(-1);
+      expect(trap?.closest("[aria-hidden=true]")).not.toBeNull();
+    }
+  });
+
+  it("runs Cloudflare's check only on a form given back for it, under the page's nonce", () => {
+    vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "site-key");
+    expect(shopPage(TOKEN, shop, null, "", "n1")).not.toContain("<script");
+    expect(payPage(TOKEN, view("PAYABLE"), null, "n1")).not.toContain(
+      "<script",
+    );
+    for (const html of [
+      shopPage(TOKEN, shop, "HUMAN_CHECK_REQUIRED", "5", "n1"),
+      payPage(TOKEN, view("PAYABLE"), "HUMAN_CHECK_REQUIRED", "n1"),
+    ]) {
+      const page = dom(html);
+      expect(page.querySelector("script")?.getAttribute("nonce")).toBe("n1");
+      expect(
+        page.querySelector<HTMLElement>("form .cf-turnstile")?.dataset.sitekey,
+      ).toBe("site-key");
+    }
+    vi.unstubAllEnvs();
+  });
+});
 
 describe("the payment page", () => {
   it("names who is being paid, how much and for what, and posts a plain form", () => {

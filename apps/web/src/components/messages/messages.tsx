@@ -14,7 +14,7 @@ export function Messages({ me }: { me: MembershipView }) {
       <h1 className="sr-only">Messages</h1>
       <CampaignList me={me} />
       <p className="type-body flex flex-wrap gap-x-6 gap-y-2">
-        {can(me.role, "sms_credits.buy") ? (
+        {can(me, "sms_credits.buy") ? (
           <Link href={`${base}/texts`} className={link}>
             See your SMS balance, or buy more
           </Link>

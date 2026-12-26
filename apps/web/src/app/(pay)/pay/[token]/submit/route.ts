@@ -16,13 +16,24 @@ export async function POST(
     const value = form.get(name);
     return typeof value === "string" ? value : "";
   };
-  const refused = await startPay(request, token, {
-    msisdn: text("msisdn"),
-    // Asked only after a try that failed; else it is read from the number.
-    ...(text("network") ? { network: text("network") } : {}),
-    // Ticked by the customer, or not sent at all: never assumed.
-    optIn: form.get("optIn") === "1",
-  });
+  // Filled only by a script: it is told nothing, and nothing is sent.
+  if (text("website"))
+    return new Response(null, {
+      headers: { Location: `/pay/${token}` },
+      status: 303,
+    });
+  const refused = await startPay(
+    request,
+    token,
+    text("cf-turnstile-response"),
+    {
+      msisdn: text("msisdn"),
+      // Asked only after a try that failed; else it is read from the number.
+      ...(text("network") ? { network: text("network") } : {}),
+      // Ticked by the customer, or not sent at all: never assumed.
+      optIn: form.get("optIn") === "1",
+    },
+  );
   // Relative, so the browser stays on the host it came in by. 303 turns the
   // POST into a GET: a reload never sends the form again.
   return new Response(null, {

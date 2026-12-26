@@ -7,12 +7,16 @@ import {
   ERRORS,
   isErrorCode,
   type MembershipView,
+  methodWord,
+  Quantity,
+  type TenderMethod,
 } from "@omari/core";
 import { type SubmitEvent, useId, useState } from "react";
 
-import { ListSkeleton } from "@/components/skeletons";
+import { FactList } from "@/components/business/detail";
+import { saved } from "@/components/edit-part";
+import { TableSkeleton } from "@/components/skeletons";
 import {
-  type CallError,
   ChangeError,
   Confirm,
   ListState,
@@ -32,6 +36,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useAttentionQuery, useReviewOpMutation } from "@/redux/sales-api";
 
@@ -50,7 +62,7 @@ const WHY: Record<string, string> = {
 export function whyWord(row: Pick<AttentionRow, "code" | "status">): string {
   if (row.code === "FORBIDDEN")
     return row.status === "HELD"
-      ? "Sold by someone who has since been suspended."
+      ? "Done by someone since suspended, or no longer allowed to."
       : "Sold by someone who may not sell at this branch.";
   if (row.code && WHY[row.code]) return WHY[row.code] ?? "";
   return row.code && isErrorCode(row.code)
@@ -65,7 +77,9 @@ export function whatWord(row: Pick<AttentionRow, "about" | "type">): string {
       ? "Sale"
       : row.type === "customer.upsert"
         ? "Customer"
-        : "Something this server does not know";
+        : row.type === "credit.repayment"
+          ? "Credit repayment"
+          : "Something this server does not know";
   return row.about ? `${kind} ${row.about}` : kind;
 }
 
@@ -156,6 +170,161 @@ function Reject({
   );
 }
 
+const status = (row: AttentionRow) => (
+  <Badge variant={row.status === "HELD" ? "warning" : "destructive"}>
+    {row.status === "HELD" ? "Held" : "Rejected"}
+  </Badge>
+);
+
+/** "2", "1.5": a count that came in thousandths. */
+const many = (count: null | string) =>
+  count && /^\d+$/.test(count)
+    ? Quantity.format(Quantity.of(BigInt(count)))
+    : "";
+
+/**
+ * One item whole, as the phone sent it, and the decision on it: what was
+ * sold, how it was paid, who sent it and why it was not simply recorded.
+ */
+function Look({
+  businessId,
+  decides,
+  onAccept,
+  onClose,
+  onReject,
+  row,
+}: {
+  businessId: string;
+  decides: boolean;
+  onAccept: () => void;
+  onClose: () => void;
+  onReject: () => void;
+  row: AttentionRow;
+}) {
+  const [review, state] = useReviewOpMutation();
+  const held = row.status === "HELD";
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent>
+        <div className="grid gap-5">
+          <DialogHeader>
+            <DialogTitle className="flex flex-wrap items-center gap-2 pr-8 [overflow-wrap:anywhere]">
+              {whatWord(row)}
+              {status(row)}
+            </DialogTitle>
+            <DialogDescription>{whyWord(row)}</DialogDescription>
+          </DialogHeader>
+          <ChangeError error={state.error} />
+          {row.items.length > 0 ? (
+            <section className="grid gap-1">
+              <h3 className="type-field-label">What was sold</h3>
+              <ul className="divide-y">
+                {row.items.map((item, at) => (
+                  <li
+                    key={at}
+                    className="type-body flex items-baseline justify-between gap-4 py-2"
+                  >
+                    <span className="min-w-0 [overflow-wrap:anywhere]">
+                      {item.count ? `${many(item.count)} x ` : ""}
+                      {item.name}
+                    </span>
+                    {item.total ? (
+                      <span className="flex-none tabular-nums">
+                        {money(item.total)}
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          <div className="border-t border-dashed border-border-strong pt-1">
+            <FactList
+              rows={[
+                [
+                  row.type === "sale.record" ? "Total" : "Amount",
+                  row.amount ? money(row.amount) : null,
+                ],
+                [
+                  "Paid by",
+                  row.paid
+                    .map((one) =>
+                      row.paid.length > 1
+                        ? `${methodWord(one.method as TenderMethod)} ${money(one.amount)}`
+                        : methodWord(one.method as TenderMethod),
+                    )
+                    .join(", "),
+                ],
+                ["Sent by", row.member],
+                ["Phone", row.device],
+                ["Made", row.occurredAt ? when(row.occurredAt) : null],
+                ["Reached Omari", when(row.receivedAt)],
+              ]}
+            />
+          </div>
+          {decides && held ? (
+            <p className="type-help">
+              Accept records it exactly as the phone sent it, and takes its
+              items from stock. Reject records nothing.
+            </p>
+          ) : null}
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>
+              Close
+            </DialogClose>
+            {!decides ? null : held ? (
+              <>
+                <Button variant="destructive-outline" onClick={onReject}>
+                  Reject
+                </Button>
+                <Button onClick={onAccept}>Accept</Button>
+              </>
+            ) : (
+              <Button
+                disabled={state.isLoading}
+                onClick={() => {
+                  void review({
+                    action: "DISMISS",
+                    businessId,
+                    note: null,
+                    opId: row.opId,
+                  }).then((result) => {
+                    if (result.error) return;
+                    saved("Taken off the list");
+                    onClose();
+                  });
+                }}
+              >
+                {state.isLoading ? "Working" : "I have seen it"}
+              </Button>
+            )}
+          </DialogFooter>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const COLUMNS = [
+  "Item",
+  "Why",
+  "Sent by",
+  "Made",
+  "Amount",
+  "Status",
+  "Actions",
+] as const;
+const SHOWN = [
+  ["", "All"],
+  ["HELD", "Held"],
+  ["REJECTED", "Rejected"],
+] as const;
+
 /**
  * UI-SPEC 4.3 items 115 and 116: what a phone sent that the server did not
  * simply apply. A held one waits for a manager to accept, which applies it
@@ -165,37 +334,67 @@ function Reject({
 export function NeedsAttention({ me }: { me: MembershipView }) {
   const { businessId } = me;
   const base = `/app/b/${businessId}/sales`;
+  const [only, setOnly] = useState<"" | AttentionRow["status"]>("");
   const [after, setAfter] = useState<string>();
   const limit = usePageSize();
   const found = useAttentionQuery({
     businessId,
     ...(after ? { after } : {}),
+    ...(only ? { status: only } : {}),
     limit,
   });
   const [review] = useReviewOpMutation();
   const [asking, setAsking] = useState<{
-    kind: "accept" | "reject";
+    kind: "accept" | "look" | "reject";
     row: AttentionRow;
   }>();
-  const [failed, setFailed] = useState<{ error: CallError; opId: string }>();
+  const close = () => {
+    setAsking(undefined);
+  };
   const rows = found.data?.ops ?? [];
-  const decides = can(me.role, "sale.approve_override");
+  const decides = can(me, "sale.approve_override");
+  const look = (row: AttentionRow) => (
+    <Button
+      variant="outline"
+      size="sm"
+      aria-label={`Review ${whatWord(row)}`}
+      onClick={() => {
+        setAsking({ kind: "look", row });
+      }}
+    >
+      Review
+    </Button>
+  );
 
   return (
     <section className="grid gap-4">
-      <div className="grid gap-1">
-        <h1 className="sr-only">Needs attention</h1>
-        <p className="type-help max-w-prose">
+      <h1 className="sr-only">Needs attention</h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="type-help max-w-prose min-w-0 flex-1 basis-64">
           What your phones sent that Omari did not simply record. Held items
-          wait for you to accept or reject them. Rejected items stay here until
-          you have seen them.
+          wait for you to accept or reject them. Rejected ones stay until you
+          have seen them.
         </p>
-      </div>
-      <p>
-        <ButtonLink variant="outline" size="sm" href={`${base}?flagged=1`}>
+        <ButtonLink variant="outline" href={`${base}?flagged=1`}>
           Sales to look at
         </ButtonLink>
-      </p>
+      </div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
+        {SHOWN.map(([value, label]) => (
+          <Button
+            key={value}
+            size="sm"
+            variant={only === value ? "default" : "outline"}
+            aria-pressed={only === value}
+            onClick={() => {
+              setOnly(value);
+              setAfter(undefined);
+            }}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
       <ListState
         error={found.error}
         loading={found.isLoading}
@@ -205,87 +404,89 @@ export function NeedsAttention({ me }: { me: MembershipView }) {
             ? "Nothing is waiting for you."
             : undefined
         }
-        skeleton={<ListSkeleton rows={4} lines={3} end="button" />}
+        skeleton={
+          <TableSkeleton
+            columns={COLUMNS}
+            right={["Amount"]}
+            rows={5}
+            end="button"
+          />
+        }
       />
-      <ul className="grid gap-4">
-        {rows.map((row) => (
-          <li key={row.opId} className="list-line grid gap-2">
-            <div className="flex items-baseline justify-between gap-3">
-              <p className="type-body min-w-0 font-semibold [overflow-wrap:anywhere]">
-                {whatWord(row)}
-              </p>
-              {row.amount ? (
-                <span className="type-body flex-none font-semibold">
-                  {money(row.amount)}
-                </span>
-              ) : null}
-            </div>
-            <div>
-              <Badge
-                variant={row.status === "HELD" ? "warning" : "destructive"}
-              >
-                {row.status === "HELD" ? "Held" : "Rejected"}
-              </Badge>
-            </div>
-            <p className="type-body max-w-prose [overflow-wrap:anywhere]">
-              {whyWord(row)}
-            </p>
-            <p className="type-help [overflow-wrap:anywhere]">
-              From phone {row.device}
-              {row.member ? `, signed in as ${row.member}` : ""}.{" "}
-              {row.occurredAt ? `Made ${when(row.occurredAt)}, ` : ""}
-              received {when(row.receivedAt)}.
-            </p>
-            {failed?.opId === row.opId ? (
-              <ChangeError error={failed.error} />
-            ) : null}
-            {decides ? (
-              <div className="flex flex-wrap gap-2">
-                {row.status === "HELD" ? (
-                  <>
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        setAsking({ kind: "accept", row });
-                      }}
-                    >
-                      Accept
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setAsking({ kind: "reject", row });
-                      }}
-                    >
-                      Reject
-                    </Button>
-                  </>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      setFailed(undefined);
-                      void review({
-                        action: "DISMISS",
-                        businessId,
-                        note: null,
-                        opId: row.opId,
-                      }).then((result) => {
-                        if (result.error)
-                          setFailed({ error: result.error, opId: row.opId });
-                      });
-                    }}
+      {rows.length > 0 ? (
+        <>
+          <ul className="grid gap-3 @[60rem]/main:hidden">
+            {rows.map((row) => (
+              <li key={row.opId} className="list-line grid gap-2">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="grid min-w-0 gap-1">
+                    <p className="type-body font-semibold [overflow-wrap:anywhere]">
+                      {whatWord(row)}
+                    </p>
+                    <p className="type-body">{whyWord(row)}</p>
+                    <p className="type-help [overflow-wrap:anywhere]">
+                      {[row.member, when(row.occurredAt ?? row.receivedAt)]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </p>
+                  </div>
+                  {row.amount ? (
+                    <span className="type-body flex-none font-semibold tabular-nums">
+                      {money(row.amount)}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  {status(row)}
+                  {look(row)}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <Table className="hidden @[60rem]/main:table">
+            <TableHeader>
+              <TableRow>
+                {COLUMNS.map((column) => (
+                  <TableHead
+                    key={column}
+                    className={column === "Amount" ? "text-right" : ""}
                   >
-                    I have seen it
-                  </Button>
-                )}
-              </div>
-            ) : null}
-          </li>
-        ))}
-      </ul>
+                    {column}
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.opId}>
+                  <TableCell className="font-medium whitespace-normal [overflow-wrap:anywhere]">
+                    {whatWord(row)}
+                  </TableCell>
+                  <TableCell className="min-w-52 whitespace-normal">
+                    {whyWord(row)}
+                  </TableCell>
+                  <TableCell className="whitespace-normal">
+                    <p className="[overflow-wrap:anywhere]">
+                      {row.member ?? "Nobody named"}
+                    </p>
+                    <p className="type-help [overflow-wrap:anywhere]">
+                      {row.device}
+                    </p>
+                  </TableCell>
+                  <TableCell>
+                    {when(row.occurredAt ?? row.receivedAt)}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {row.amount ? money(row.amount) : ""}
+                  </TableCell>
+                  <TableCell>{status(row)}</TableCell>
+                  <TableCell>{look(row)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </>
+      ) : null}
       <Pager
         shown={rows.length}
         after={after}
@@ -294,13 +495,25 @@ export function NeedsAttention({ me }: { me: MembershipView }) {
         words={{ first: "Back to the newest", more: "Older items" }}
         onPage={setAfter}
       />
+      {asking?.kind === "look" ? (
+        <Look
+          businessId={businessId}
+          decides={decides}
+          row={asking.row}
+          onClose={close}
+          onAccept={() => {
+            setAsking({ kind: "accept", row: asking.row });
+          }}
+          onReject={() => {
+            setAsking({ kind: "reject", row: asking.row });
+          }}
+        />
+      ) : null}
       {asking?.kind === "accept" ? (
         <Confirm
           title={`Accept ${whatWord(asking.row)}?`}
           confirmLabel="Accept it"
-          onClose={() => {
-            setAsking(undefined);
-          }}
+          onClose={close}
           onConfirm={async () =>
             (
               await review({
@@ -320,13 +533,7 @@ export function NeedsAttention({ me }: { me: MembershipView }) {
         </Confirm>
       ) : null}
       {asking?.kind === "reject" ? (
-        <Reject
-          businessId={businessId}
-          row={asking.row}
-          onClose={() => {
-            setAsking(undefined);
-          }}
-        />
+        <Reject businessId={businessId} row={asking.row} onClose={close} />
       ) : null}
     </section>
   );

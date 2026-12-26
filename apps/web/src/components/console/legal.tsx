@@ -1,13 +1,15 @@
 "use client";
 
 import { LEGAL_KINDS, type LegalKind, zLegalPublish } from "@omari/core";
+import { Pencil } from "lucide-react";
 import { type SubmitEvent, useId, useState } from "react";
 
 import { ListSkeleton } from "@/components/skeletons";
 import { ChangeError, ListState } from "@/components/business/shared";
+import { saved } from "@/components/edit-part";
 import { LegalText } from "@/components/legal-text";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -26,7 +28,6 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import {
   type LegalVersionRow,
@@ -92,12 +93,23 @@ type Problems = Partial<Record<"body" | "sure" | "version", string>>;
  * edited or withdrawn. So the form shows the text as it will read, and asks
  * for a tick before it sends.
  */
-function Publish({ onClose }: { onClose: () => void }) {
+function Publish({
+  before,
+  kind,
+  onClose,
+  version: next,
+}: {
+  /** The words in force, to change; empty when there are none yet. */
+  before: string;
+  kind: LegalKind;
+  onClose: () => void;
+  /** A name nothing of this kind has yet. */
+  version: string;
+}) {
   const id = useId();
   const [publish, state] = usePublishLegalMutation();
-  const [kind, setKind] = useState<LegalKind>("TERMS");
-  const [version, setVersion] = useState("");
-  const [body, setBody] = useState("");
+  const [version, setVersion] = useState(next);
+  const [body, setBody] = useState(before);
   const [sure, setSure] = useState(false);
   const [problems, setProblems] = useState<Problems>({});
 
@@ -116,11 +128,15 @@ function Publish({ onClose }: { onClose: () => void }) {
               ? "Paste the text."
               : "The text is too long to publish in one piece. Ask for it to be shortened.";
       }
+    if (body.trim() !== "" && body.trim() === before.trim())
+      found.body ??= "This is what is in force already. Change it first.";
     if (!sure) found.sure = "Tick the box to confirm.";
     setProblems(found);
-    if (!parsed.success || !sure) return;
+    if (!parsed.success || Object.keys(found).length > 0) return;
     void publish(parsed.data).then((result) => {
-      if (!result.error) onClose();
+      if (result.error) return;
+      saved(`The new ${KIND_WORDS[kind].toLowerCase()} is in force`);
+      onClose();
     });
   };
 
@@ -131,36 +147,20 @@ function Publish({ onClose }: { onClose: () => void }) {
         if (!open) onClose();
       }}
     >
-      <DialogContent className="sm:max-w-3xl">
+      <DialogContent size="lg">
         <form onSubmit={submit} noValidate className="grid gap-5">
           <DialogHeader>
-            <DialogTitle>Publish a version</DialogTitle>
+            <DialogTitle>
+              {before ? "Edit" : "Write"} the {KIND_WORDS[kind].toLowerCase()}
+            </DialogTitle>
             <DialogDescription>
-              It is in force at once and cannot be changed or withdrawn, only
-              followed by a newer version. New applications must accept the
-              newest terms.
+              Your changes are published as a new version, in force at once.
+              Earlier versions are kept as they were, so there is always a
+              record of what each business agreed to.
             </DialogDescription>
           </DialogHeader>
           <ChangeError error={state.error} />
           <div className="grid max-h-[55dvh] grid-cols-[minmax(0,1fr)] gap-5 overflow-x-hidden overflow-y-auto pr-1">
-            <fieldset className="grid gap-2">
-              <legend className="type-field-label mb-2">Which text</legend>
-              <RadioGroup
-                value={kind}
-                onValueChange={(chosen) => {
-                  setKind(chosen as LegalKind);
-                }}
-              >
-                {LEGAL_KINDS.map((option) => (
-                  <div key={option} className="flex items-center gap-2">
-                    <RadioGroupItem id={`${id}-${option}`} value={option} />
-                    <Label htmlFor={`${id}-${option}`}>
-                      {KIND_WORDS[option]}
-                    </Label>
-                  </div>
-                ))}
-              </RadioGroup>
-            </fieldset>
             <Field {...(problems.version ? { "data-invalid": true } : {})}>
               <FieldLabel htmlFor={`${id}-version`}>Version</FieldLabel>
               <Input
@@ -169,7 +169,6 @@ function Publish({ onClose }: { onClose: () => void }) {
                 value={version}
                 maxLength={20}
                 autoComplete="off"
-                className="sm:max-w-60"
                 aria-invalid={problems.version ? true : undefined}
                 onChange={(event) => {
                   setVersion(event.target.value);
@@ -189,7 +188,7 @@ function Publish({ onClose }: { onClose: () => void }) {
                 placeholder="By using Omari you agree to these terms."
                 id={`${id}-body`}
                 value={body}
-                rows={10}
+                rows={16}
                 aria-invalid={problems.body ? true : undefined}
                 onChange={(event) => {
                   setBody(event.target.value);
@@ -238,7 +237,7 @@ function Publish({ onClose }: { onClose: () => void }) {
               Cancel
             </DialogClose>
             <Button type="submit" disabled={state.isLoading}>
-              Publish
+              {state.isLoading ? "Publishing" : "Publish"}
             </Button>
           </DialogFooter>
         </form>
@@ -247,31 +246,96 @@ function Publish({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** UI-SPEC 4.1 item 58: every published version, and who accepted the terms. */
+/** The day as a version's name, with a letter after it when it is taken. */
+function nextVersion(taken: readonly string[]): string {
+  const day = new Date().toISOString().slice(0, 10);
+  if (!taken.includes(day)) return day;
+  for (let at = 2; ; at++)
+    if (!taken.includes(`${day}.${String(at)}`)) return `${day}.${String(at)}`;
+}
+
+/** Opens the editor on the words in force, once they are read. */
+function Edit({
+  kind,
+  onClose,
+  rows,
+}: {
+  kind: LegalKind;
+  onClose: () => void;
+  rows: readonly LegalVersionRow[];
+}) {
+  const current = rows.find((row) => row.inForce);
+  const text = useLegalTextQuery(current?.id ?? "", { skip: !current });
+  const version = nextVersion(rows.map((row) => row.version));
+  if (!current)
+    return (
+      <Publish before="" kind={kind} version={version} onClose={onClose} />
+    );
+  if (text.data)
+    return (
+      <Publish
+        before={text.data.body}
+        kind={kind}
+        version={version}
+        onClose={onClose}
+      />
+    );
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent size="lg">
+        <DialogHeader>
+          <DialogTitle>Edit the {KIND_WORDS[kind].toLowerCase()}</DialogTitle>
+          <DialogDescription>Opening the text in force.</DialogDescription>
+        </DialogHeader>
+        <ChangeError error={text.error} />
+        {text.error ? null : <ListSkeleton bare rows={5} lines={3} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const PUBLIC: Record<LegalKind, string> = {
+  PRIVACY: "/privacy",
+  TERMS: "/terms",
+};
+
+/** UI-SPEC 4.1 item 58: each legal text, the words in force and those before them. */
 export function LegalVersions() {
   const versions = useLegalVersionsQuery();
   const [reading, setReading] = useState<LegalVersionRow | null>(null);
-  const [publishing, setPublishing] = useState(false);
+  const [editing, setEditing] = useState<LegalKind | null>(null);
   const rows = versions.data ?? [];
+  const about = (row: LegalVersionRow) =>
+    `Published ${when(row.publishedAt)}${row.publishedBy ? ` by ${row.publishedBy}` : ""}.${
+      row.kind === "TERMS"
+        ? ` Accepted by ${String(row.acceptances)} ${row.acceptances === 1 ? "business" : "businesses"}.`
+        : ""
+    }`;
+  const read = (row: LegalVersionRow) => (
+    <Button
+      variant="outline"
+      size="sm"
+      aria-label={`Read version ${row.version}`}
+      onClick={() => {
+        setReading(row);
+      }}
+    >
+      Read
+    </Button>
+  );
 
   return (
     <section className="grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="grid gap-1">
-          <h1 className="sr-only">Legal</h1>
-          <p className="type-help max-w-prose">
-            The terms a business accepts when it applies, and the privacy
-            notice. The public pages show the version in force.
-          </p>
-        </div>
-        <Button
-          onClick={() => {
-            setPublishing(true);
-          }}
-        >
-          Publish a version
-        </Button>
-      </div>
+      <h1 className="sr-only">Legal</h1>
+      <p className="type-help max-w-prose">
+        The terms a business accepts when it applies, and the privacy notice.
+        The public pages show the version in force.
+      </p>
       <ListState
         error={versions.error}
         loading={versions.isLoading}
@@ -281,54 +345,82 @@ export function LegalVersions() {
       {versions.data
         ? LEGAL_KINDS.map((kind) => {
             const ofKind = rows.filter((row) => row.kind === kind);
+            const current = ofKind.find((row) => row.inForce);
+            const past = ofKind.filter((row) => !row.inForce);
             return (
-              <section key={kind} className="grid gap-3">
-                <h2 className="type-section-title">{KIND_WORDS[kind]}</h2>
-                {ofKind.length === 0 ? (
-                  <p className="type-help">
-                    {kind === "TERMS"
-                      ? "Nothing published yet. No business can send an application until the terms are published."
-                      : "Nothing published yet."}
-                  </p>
-                ) : (
-                  <ul className="grid gap-3">
-                    {ofKind.map((row) => (
-                      <li
-                        key={row.id}
-                        className="list-line flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
-                      >
-                        <div className="grid min-w-0 gap-1">
-                          <p className="flex flex-wrap items-center gap-2">
-                            <span className="type-identifier [overflow-wrap:anywhere]">
-                              {row.version}
-                            </span>
-                            {row.inForce ? (
-                              <Badge variant="success">In force</Badge>
-                            ) : (
-                              <Badge variant="secondary">Replaced</Badge>
-                            )}
-                          </p>
-                          <p className="type-help [overflow-wrap:anywhere]">
-                            Published {when(row.publishedAt)}
-                            {row.publishedBy ? ` by ${row.publishedBy}` : ""}.
-                            {kind === "TERMS"
-                              ? ` Accepted by ${String(row.acceptances)} ${row.acceptances === 1 ? "business" : "businesses"}.`
-                              : ""}
-                          </p>
-                        </div>
-                        <Button
-                          variant="outline"
+              <section
+                key={kind}
+                className="panel grid min-w-0 content-start gap-4"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="grid min-w-0 flex-1 basis-56 gap-1">
+                    <h2 className="type-section-title flex flex-wrap items-center gap-2">
+                      {KIND_WORDS[kind]}
+                      {current ? (
+                        <Badge variant="success">
+                          In force, version {current.version}
+                        </Badge>
+                      ) : (
+                        <Badge variant="warning">Not published</Badge>
+                      )}
+                    </h2>
+                    <p className="type-help [overflow-wrap:anywhere]">
+                      {current
+                        ? about(current)
+                        : kind === "TERMS"
+                          ? "No business can send an application until the terms are published."
+                          : "The public page has nothing to show yet."}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {current ? (
+                      <>
+                        <ButtonLink
+                          variant="ghost"
                           size="sm"
-                          onClick={() => {
-                            setReading(row);
-                          }}
+                          href={PUBLIC[kind]}
+                          target="_blank"
                         >
-                          Read
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                          Open the page
+                        </ButtonLink>
+                        {read(current)}
+                      </>
+                    ) : null}
+                    <Button
+                      size="sm"
+                      aria-label={`${current ? "Edit" : "Write"} the ${KIND_WORDS[kind].toLowerCase()}`}
+                      onClick={() => {
+                        setEditing(kind);
+                      }}
+                    >
+                      <Pencil aria-hidden />
+                      {current ? "Edit" : "Write"}
+                    </Button>
+                  </div>
+                </div>
+                {past.length > 0 ? (
+                  <div className="grid gap-1 border-t pt-4">
+                    <h3 className="type-field-label">Earlier versions</h3>
+                    <ul className="grid">
+                      {past.map((row) => (
+                        <li
+                          key={row.id}
+                          className="list-line flex items-center justify-between gap-4"
+                        >
+                          <div className="grid min-w-0 gap-0.5">
+                            <p className="type-body font-medium [overflow-wrap:anywhere]">
+                              {row.version}
+                            </p>
+                            <p className="type-help [overflow-wrap:anywhere]">
+                              {about(row)}
+                            </p>
+                          </div>
+                          {read(row)}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
               </section>
             );
           })
@@ -341,10 +433,12 @@ export function LegalVersions() {
           }}
         />
       ) : null}
-      {publishing ? (
-        <Publish
+      {editing ? (
+        <Edit
+          kind={editing}
+          rows={rows.filter((row) => row.kind === editing)}
           onClose={() => {
-            setPublishing(false);
+            setEditing(null);
           }}
         />
       ) : null}

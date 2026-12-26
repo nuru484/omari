@@ -141,10 +141,10 @@ export function SaleRecord({
   const sale = found.data;
   const [returning, setReturning] = useState(false);
   const returns =
-    can(me.role, "sale.return_within_limit") && me.status === "APPROVED";
+    can(me, "sale.return_within_limit") && me.status === "APPROVED";
   return (
     <section className="grid gap-4">
-      <BackTo href={`/app/b/${businessId}/sales`}>Back to sales</BackTo>
+      <BackTo href={`/app/b/${businessId}/sales`} />
       <ListState
         error={found.error}
         loading={found.isLoading}
@@ -232,7 +232,7 @@ export function SaleRecord({
                       now has them gone twice. If the shelf holds more than the
                       book says, put the book right with an adjustment.
                     </p>
-                    {can(me.role, "stock.adjust") ? (
+                    {can(me, "stock.adjust") ? (
                       <div>
                         <ButtonLink
                           variant="outline"
@@ -418,7 +418,7 @@ export function SaleRecord({
           {returning ? (
             <ReturnDialog
               businessId={businessId}
-              managesReturns={can(me.role, "sale.return_any")}
+              managesReturns={can(me, "sale.return_any")}
               sale={sale}
               onClose={() => {
                 setReturning(false);

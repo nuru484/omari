@@ -295,8 +295,8 @@ export function Customers({ me }: { me: MembershipView }) {
     limit,
   });
   const rows = found.data?.customers ?? [];
-  const adds = can(me.role, "customer.create") && me.status === "APPROVED";
-  const owner = can(me.role, "customer.export");
+  const adds = can(me, "customer.create") && me.status === "APPROVED";
+  const owner = can(me, "customer.export");
   const name = (row: CustomerRow) => (
     <Link
       href={`${base}/${row.id}`}

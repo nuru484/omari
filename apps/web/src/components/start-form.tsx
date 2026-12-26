@@ -16,6 +16,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type SubmitEvent, useEffect, useId, useState } from "react";
 
+import { HumanCheck, useHuman } from "@/components/human-check";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -196,6 +197,7 @@ export function StartForm({
   const me = useMeQuery();
   const memberships = useMembershipsQuery(undefined, { skip: !me.data });
   const terms = useTermsQuery();
+  const human = useHuman();
   const [requestCode, requesting] = useRequestSignUpCodeMutation();
   const [signUp, signingUp] = useSignUpMutation();
   const [startBusiness, starting] = useStartBusinessMutation();
@@ -243,7 +245,9 @@ export function StartForm({
       return;
     }
     setProblems({});
-    const result = await requestCode(parsedPhone.data);
+    const token = await human.take();
+    if (token === null) return;
+    const result = await requestCode({ human: token, phone: parsedPhone.data });
     if (result.error) setProblem(shownError(result.error).message);
     else setSent(result.data);
   }
@@ -355,7 +359,8 @@ export function StartForm({
     );
 
   return (
-    <form onSubmit={submit} noValidate className="grid gap-6">
+    <form onSubmit={submit} noValidate className="relative grid gap-6">
+      <HumanCheck human={human} />
       <Progress step={step} />
       {problem ? (
         <Alert variant="destructive">

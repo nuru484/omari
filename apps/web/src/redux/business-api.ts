@@ -13,7 +13,10 @@ import type {
   OtpSent,
   PayCodeView,
   PayerNetwork,
+  Permission,
   PlaceNear,
+  RoleView,
+  StaffRole,
   StaffView,
   SubscriptionView,
   WalletView,
@@ -372,6 +375,43 @@ export const businessApi = tagged.injectEndpoints({
       query: (businessId) => `/businesses/${businessId}/staff`,
       transformResponse: (body: { staff: StaffView[] }) => body.staff,
     }),
+    /** What each role may do here; the owner's to read and change. */
+    businessRoles: build.query<RoleView[], string>({
+      providesTags: ["Staff"],
+      query: (businessId) => `/businesses/${businessId}/roles`,
+      transformResponse: (body: { roles: RoleView[] }) => body.roles,
+    }),
+    /** Null goes back to the usual, or to the role's, after a fresh code when it gives more. */
+    setRoleAccess: build.mutation<
+      { roles: RoleView[] },
+      {
+        businessId: string;
+        permissions: null | Permission[];
+        role: StaffRole;
+      }
+    >({
+      invalidatesTags: (_done, error) => (error ? [] : ["Staff"]),
+      query: ({ businessId, permissions, role }) => ({
+        body: { permissions },
+        method: "PUT",
+        url: `/businesses/${businessId}/roles/${role}`,
+      }),
+    }),
+    setMemberAccess: build.mutation<
+      StaffView,
+      {
+        businessId: string;
+        membershipId: string;
+        permissions: null | Permission[];
+      }
+    >({
+      invalidatesTags: (_done, error) => (error ? [] : ["Staff"]),
+      query: ({ businessId, membershipId, permissions }) => ({
+        body: { permissions },
+        method: "PUT",
+        url: `/businesses/${businessId}/staff/${membershipId}/access`,
+      }),
+    }),
     updateStaff: build.mutation<
       StaffView,
       { businessId: string; input: StaffInput; membershipId: string }
@@ -424,6 +464,9 @@ export const {
   useSetLogoMutation,
   useSupportRequestsQuery,
   useRequestStepUpMutation,
+  useBusinessRolesQuery,
+  useSetMemberAccessMutation,
+  useSetRoleAccessMutation,
   useResetPinMutation,
   useRevokeDeviceMutation,
   useRotatePayCodeMutation,

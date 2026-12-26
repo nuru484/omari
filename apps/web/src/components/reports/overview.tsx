@@ -307,9 +307,9 @@ function Overview({ me }: { me: MembershipView }) {
 
 /** UI-SPEC item 231: how the business is doing, and the reports a member may open. */
 export function ReportsHub({ me }: { me: MembershipView }) {
-  const open = REPORTS.filter((name) => mayOpenReport(me.role, name));
+  const open = REPORTS.filter((name) => mayOpenReport(me, name));
   // The overview reads the reports of money: only who may open them sees it.
-  const financial = mayOpenReport(me.role, "sales");
+  const financial = mayOpenReport(me, "sales");
   return (
     <section className="grid gap-6">
       <div className="grid gap-1">

@@ -27,6 +27,8 @@ export async function POST(
       `/shop/${token}?${new URLSearchParams({ amount: typed, problem }).toString()}`,
     );
 
+  // Filled only by a script: it is told nothing, and nothing is sent.
+  if (text("website")) return seeOther(`/shop/${token}`);
   let amount: Money;
   try {
     amount = Money.parse(typed.replaceAll(",", ""));
@@ -34,12 +36,18 @@ export async function POST(
     return back("amount");
   }
   if (!zPhone.safeParse(msisdn).success) return back("number");
-  const answer = await payShop(request, token, {
-    amount: Money.toWire(amount),
-    msisdn,
-    // Ticked by the customer, or not sent at all: never assumed.
-    optIn: form.get("optIn") === "1",
-  });
+  const human = form.get("cf-turnstile-response");
+  const answer = await payShop(
+    request,
+    token,
+    typeof human === "string" ? human : "",
+    {
+      amount: Money.toWire(amount),
+      msisdn,
+      // Ticked by the customer, or not sent at all: never assumed.
+      optIn: form.get("optIn") === "1",
+    },
+  );
   if ("payToken" in answer) return seeOther(`/pay/${answer.payToken}`);
   // The number was checked above, so what the API found wrong is the amount.
   return back(

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type SubmitEvent, useId, useState } from "react";
 
+import { HumanCheck, useHuman } from "@/components/human-check";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -60,11 +61,13 @@ export function StaffSignInForm({
   signIn: (credentials: {
     code?: string;
     email: string;
+    human?: string | undefined;
     password: string;
   }) => PromiseLike<Outcome<StaffSignInAnswer>>;
 }) {
   const router = useRouter();
   const id = useId();
+  const human = useHuman();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -75,7 +78,10 @@ export function StaffSignInForm({
 
   async function send(withCode?: string) {
     setProblem(undefined);
+    const token = await human.take();
+    if (token === null) return;
     const result = await signIn({
+      human: token,
       email,
       password,
       ...(withCode === undefined ? {} : { code: withCode }),
@@ -133,7 +139,8 @@ export function StaffSignInForm({
   );
 
   return (
-    <form onSubmit={submit} noValidate className="grid gap-5">
+    <form onSubmit={submit} noValidate className="relative grid gap-5">
+      <HumanCheck human={human} />
       {problem ? (
         <Alert variant="destructive">
           <AlertDescription>{problem}</AlertDescription>

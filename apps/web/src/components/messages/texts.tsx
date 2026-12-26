@@ -155,7 +155,7 @@ export function Texts({ me }: { me: MembershipView }) {
     limit,
   });
   const view = found.data;
-  const buys = me.status === "APPROVED" && can(me.role, "sms_credits.buy");
+  const buys = me.status === "APPROVED" && can(me, "sms_credits.buy");
   return (
     <div className="grid gap-6">
       <h1 className="sr-only">SMS balance</h1>

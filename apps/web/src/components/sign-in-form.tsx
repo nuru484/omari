@@ -4,6 +4,7 @@ import { localPhone, type OtpSent, secondsUntil, zPhone } from "@omari/core";
 import { useRouter } from "next/navigation";
 import { type SubmitEvent, useEffect, useId, useState } from "react";
 
+import { HumanCheck, useHuman } from "@/components/human-check";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -44,6 +45,7 @@ function useNow(running: boolean): number {
 export function SignInForm() {
   const router = useRouter();
   const id = useId();
+  const human = useHuman();
   const [signIn, { isLoading }] = useSignInMutation();
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -56,7 +58,10 @@ export function SignInForm() {
 
   async function send(withCode?: string) {
     setProblem(undefined);
+    const token = await human.take();
+    if (token === null) return;
     const result = await signIn({
+      human: token,
       password,
       phone,
       ...(withCode === undefined ? {} : { code: withCode }),
@@ -96,7 +101,8 @@ export function SignInForm() {
 
   const parsedPhone = zPhone.safeParse(phone);
   return (
-    <form onSubmit={submit} noValidate className="grid gap-5">
+    <form onSubmit={submit} noValidate className="relative grid gap-5">
+      <HumanCheck human={human} />
       {problem ? (
         <Alert variant="destructive">
           <AlertDescription>{problem}</AlertDescription>

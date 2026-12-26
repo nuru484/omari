@@ -346,9 +346,9 @@ export function StockOverview({ me }: { me: MembershipView }) {
     { skip: !branchId },
   );
   const rows = found.data?.stock ?? [];
-  const costs = can(me.role, "cost.view");
-  const adjusts = can(me.role, "stock.adjust") && me.status === "APPROVED";
-  const receives = can(me.role, "stock.receive") && me.status === "APPROVED";
+  const costs = can(me, "cost.view");
+  const adjusts = can(me, "stock.adjust") && me.status === "APPROVED";
+  const receives = can(me, "stock.receive") && me.status === "APPROVED";
   const close = () => {
     setDialog(null);
   };

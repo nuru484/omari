@@ -486,7 +486,7 @@ export function TextSettings({ me }: { me: MembershipView }) {
     <div className="grid gap-4">
       <h1 className="sr-only">Text messages</h1>
       <SenderName me={me} />
-      {can(me.role, "settings.business") ? <OwnAccount me={me} /> : null}
+      {can(me, "settings.business") ? <OwnAccount me={me} /> : null}
     </div>
   );
 }

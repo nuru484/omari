@@ -789,7 +789,7 @@ export function ProductTax({
 }) {
   const id = useId();
   const { businessId } = me;
-  const owns = me.status === "APPROVED" && can(me.role, "settings.business");
+  const owns = me.status === "APPROVED" && can(me, "settings.business");
   const settings = useTaxSettingsQuery(businessId, { skip: !owns });
   const tax = owns && settings.data?.enabled ? settings.data : null;
   const held = useProductTaxQuery(

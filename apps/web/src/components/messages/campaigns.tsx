@@ -662,7 +662,7 @@ export function CampaignRecord({ me }: { me: MembershipView }) {
   const approved = me.status === "APPROVED";
   return (
     <section className="grid gap-4">
-      <BackTo href={base}>Back to messages</BackTo>
+      <BackTo href={base} />
       <RecordPage
         icon={MessageSquare}
         title={people(campaign.recipients)}

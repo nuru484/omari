@@ -484,12 +484,12 @@ export function CustomerRecordPage({ me }: { me: MembershipView }) {
   const found = useCustomerQuery({ businessId, customerId });
   const [doing, setDoing] = useState<"edit" | "forget" | null>(null);
   const customer = found.data;
-  const writes = can(me.role, "customer.create") && me.status === "APPROVED";
-  const forgets = can(me.role, "customer.erase") && me.status === "APPROVED";
+  const writes = can(me, "customer.create") && me.status === "APPROVED";
+  const forgets = can(me, "customer.erase") && me.status === "APPROVED";
   const base = `/app/b/${businessId}`;
   return (
     <section className="grid gap-5">
-      <BackTo href={`${base}/customers`}>Back to customers</BackTo>
+      <BackTo href={`${base}/customers`} />
       <ListState
         error={found.error}
         loading={found.isLoading}

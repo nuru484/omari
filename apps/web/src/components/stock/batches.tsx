@@ -323,8 +323,8 @@ export function Expiry({ me }: { me: MembershipView }) {
   );
   const rows = found.data?.batches ?? [];
   const costs = rows.some((row) => "value" in row);
-  const writesOff = can(me.role, "stock.write_off");
-  const corrects = can(me.role, "stock.adjust");
+  const writesOff = can(me, "stock.write_off");
+  const corrects = can(me, "stock.adjust");
   const value = (row: BatchRow) =>
     row.value ? Money.format(Money.fromWire(row.value)) : "Not known";
   const actions = (row: BatchRow) => (
@@ -533,9 +533,7 @@ export function BatchBuyers({ me }: { me: MembershipView }) {
   return (
     <section className="grid gap-4">
       <div className="grid gap-1">
-        <BackTo href={`/app/b/${businessId}/stock/expiry`}>
-          Back to expiry
-        </BackTo>
+        <BackTo href={`/app/b/${businessId}/stock/expiry`} />
         <h1 className="type-page-title">Who bought this batch</h1>
         {name ? (
           <p className="type-body [overflow-wrap:anywhere]">{name}</p>

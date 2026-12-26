@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  type Access,
   can,
   localPhone,
   type MembershipView,
@@ -226,7 +227,7 @@ const MENU: {
       {
         href: "wallet",
         label: "Payout wallet",
-        permission: "settings.business",
+        permission: "settlement.manage",
       },
     ],
   },
@@ -235,6 +236,7 @@ const MENU: {
     label: "Team and branches",
     pages: [
       { href: "staff", label: "Staff", permission: "staff.manage" },
+      { href: "roles", label: "Roles", permission: "access.manage" },
       { href: "branches", label: "Branches", permission: "business.view" },
       { href: "devices", label: "Phones", permission: "device.manage" },
     ],
@@ -260,14 +262,14 @@ const SETTINGS: readonly MenuPage[] = [
   { href: "audit", label: "Audit trail", permission: "audit.view" },
 ];
 
-export const settingsFor = (membership: Pick<MembershipView, "role">) =>
-  SETTINGS.filter((page) => can(membership.role, page.permission));
+export const settingsFor = (membership: Access) =>
+  SETTINGS.filter((page) => can(membership, page.permission));
 
 /** The headings a member may open, each holding only the pages their role may. */
-export const menuFor = (membership: Pick<MembershipView, "role">) =>
+export const menuFor = (membership: Access) =>
   MENU.map((group) => ({
     ...group,
-    pages: group.pages.filter((page) => can(membership.role, page.permission)),
+    pages: group.pages.filter((page) => can(membership, page.permission)),
   })).filter((group) => group.pages.length > 0);
 
 /** The pages a member may open, in the menu's order. */

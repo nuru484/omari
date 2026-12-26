@@ -128,7 +128,7 @@ export function ReconciliationRuns() {
       />
       {rows.length > 0 ? (
         <>
-          <ul className="grid gap-3 md:hidden">
+          <ul className="grid gap-3 @[50rem]/main:hidden">
             {rows.map((run) => (
               <li key={run.id} className="list-line grid gap-1">
                 <Link
@@ -149,7 +149,7 @@ export function ReconciliationRuns() {
               </li>
             ))}
           </ul>
-          <Table className="hidden md:table">
+          <Table className="hidden @[50rem]/main:table">
             <TableHeader>
               <TableRow>
                 <TableHead>Started</TableHead>
@@ -237,7 +237,7 @@ export function ReconciliationRunRecord() {
   const items = found.data?.items ?? [];
   return (
     <section className="grid gap-5">
-      <BackTo href="/console/reconciliation">Back to reconciliation</BackTo>
+      <BackTo href="/console/reconciliation" />
       <ListState
         error={found.error}
         loading={found.isLoading}

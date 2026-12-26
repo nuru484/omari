@@ -241,31 +241,29 @@ export function NotificationsBell({ side }: { side: NoticeSide }) {
               error={found.error}
               loading={found.isLoading}
               onRetry={() => void found.refetch()}
-              empty={found.data ? "Nothing new." : undefined}
+              empty={found.data ? "Nothing yet." : undefined}
               skeleton={<ListSkeleton bare rows={5} />}
             />
           )}
         </div>
-        {rows.length > 0 ? (
-          <div className="flex-none border-t p-2">
-            <ButtonLink
-              href={side.list}
-              variant="ghost"
-              className="w-full"
-              onClick={() => {
-                setOpen(false);
-              }}
-            >
-              See all
-            </ButtonLink>
-          </div>
-        ) : null}
+        <div className="flex-none border-t p-2">
+          <ButtonLink
+            href={side.list}
+            variant="ghost"
+            className="w-full"
+            onClick={() => {
+              setOpen(false);
+            }}
+          >
+            See all notifications
+          </ButtonLink>
+        </div>
       </PopoverContent>
     </Popover>
   );
 }
 
-/** Every notification still in date, a page at a time. */
+/** Every notification still kept, old ones among them, a page at a time. */
 export function NotificationsList({ side }: { side: NoticeSide }) {
   const [after, setAfter] = useState<string>();
   const limit = usePageSize();
