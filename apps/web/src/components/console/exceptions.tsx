@@ -21,6 +21,7 @@ import {
   Money,
   resolutionWord,
 } from "@omari/core";
+import { Copyable } from "@/components/copyable";
 import { RecordSkeleton, TableSkeleton } from "@/components/skeletons";
 import {
   BackTo,
@@ -32,7 +33,6 @@ import {
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 
 import { ListState } from "@/components/business/shared";
 import { SelectField } from "@/components/ui/select-field";
@@ -505,28 +505,6 @@ function Timeline({ item }: { item: ExceptionCaseView }) {
   );
 }
 
-/** A reference as the provider knows it, to take to the provider's own page. */
-function Reference({ value }: { value: string }) {
-  return (
-    <span className="inline-flex items-center gap-1">
-      <span className="type-identifier [overflow-wrap:anywhere]">{value}</span>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={`Copy ${value}`}
-        onClick={() => {
-          navigator.clipboard.writeText(value).then(
-            () => toast.success("Copied"),
-            () => toast.error("Could not copy. Select it and copy it."),
-          );
-        }}
-      >
-        <Copy aria-hidden />
-      </Button>
-    </span>
-  );
-}
-
 type Asking = "none" | "refund" | "settled" | undefined;
 
 /**
@@ -709,7 +687,7 @@ export function ExceptionCase() {
                   ] as const
                 ).map(([label, value]) => [
                   label,
-                  value ? <Reference value={value} /> : null,
+                  value ? <Copyable text={value} /> : null,
                 ])}
               />
             </Part>

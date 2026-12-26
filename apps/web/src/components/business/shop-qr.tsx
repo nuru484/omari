@@ -4,6 +4,7 @@ import { BackTo, FactList } from "@/components/business/detail";
 import { can, type MembershipView } from "@omari/core";
 import { useMemo, useState, useSyncExternalStore } from "react";
 
+import { Copyable } from "@/components/copyable";
 import { PosterSkeleton } from "@/components/skeletons";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/brand-mark";
@@ -138,12 +139,7 @@ export function ShopQr({
                 <FactList
                   rows={[
                     ["In use since", when(code.data.since)],
-                    [
-                      "The link it opens",
-                      <span key="link" className="type-identifier">
-                        {link}
-                      </span>,
-                    ],
+                    ["The link it opens", <Copyable key="link" text={link} />],
                   ]}
                 />
               </div>
