@@ -143,12 +143,12 @@ export function AboutPage({ offers }: { offers: null | SiteOffers }) {
         </div>
         <div className="relative lg:pb-7.5">
           <Image
-            src={PHOTOS.shop.src}
-            alt={PHOTOS.shop.alt}
+            src={PHOTOS.pair.src}
+            alt={PHOTOS.pair.alt}
             sizes="(min-width: 1024px) 42rem, 90vw"
-            className="aspect-square w-full rounded-[10px_10px_50px_10px] object-cover object-[50%_20%]"
+            className="aspect-square w-full rounded-[10px_10px_50px_10px] object-cover"
           />
-          <div className="rounded-[10px_10px_50px_10px] bg-[var(--site-accent)] px-10 py-7.5 shadow-[0_11px_55px_-8px_rgb(12_12_12/0.27)] max-lg:relative max-lg:mx-5 max-lg:-mt-16 lg:absolute lg:bottom-0 lg:-left-12.5 lg:w-88 lg:pr-8 lg:pl-12.5">
+          <div className="rounded-[10px_10px_50px_10px] bg-[var(--site-accent)] px-10 py-7.5 shadow-[0_11px_55px_-8px_rgb(12_12_12/0.27)] max-lg:relative max-lg:mx-5 max-lg:-mt-16 lg:absolute lg:bottom-0 lg:left-0 lg:w-80 xl:-left-12.5 xl:w-88 lg:pr-8 lg:pl-12.5">
             <h3 className="site-heading">
               Built Just For
               <span className="block">Shops In Ghana</span>

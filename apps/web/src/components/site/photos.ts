@@ -1,11 +1,11 @@
+import cutApp from "@/assets/site/cut-app.webp";
 import cutClothes from "@/assets/site/cut-clothes.webp";
 import cutMan from "@/assets/site/cut-man.webp";
 import cutOwner from "@/assets/site/cut-owner.webp";
-import cutShop from "@/assets/site/cut-shop.webp";
-import cutStreet from "@/assets/site/cut-street.webp";
 import clothes from "@/assets/site/seller-clothes.jpg";
 import fruit from "@/assets/site/seller-fruit.jpg";
 import market from "@/assets/site/seller-market.jpg";
+import pair from "@/assets/site/seller-pair.jpg";
 import shop from "@/assets/site/seller-shop.jpg";
 import street from "@/assets/site/seller-street.jpg";
 import tomatoes from "@/assets/site/seller-tomatoes.jpg";
@@ -33,6 +33,11 @@ export const PHOTOS = {
     from: "https://www.pexels.com/photo/woman-in-orange-dress-using-smartphone-at-market-34523114/",
     src: market,
   },
+  pair: {
+    alt: "Two food sellers in aprons laughing together behind their counter",
+    from: "https://www.pexels.com/photo/12268585/",
+    src: pair,
+  },
   shop: {
     alt: "A shopkeeper among his goods, using his phone",
     from: "https://www.pexels.com/photo/man-in-traditional-attire-using-smartphone-indoors-39916918/",
@@ -54,6 +59,11 @@ export type Photo = (typeof PHOTOS)[keyof typeof PHOTOS];
 
 /** The same photographs with the background taken away, to stand on colour. */
 export const CUTOUTS = {
+  /* The app's own Home screen, of the demonstration shop, set in a stock photograph. */
+  app: {
+    alt: "A hand holding a phone with the Omari app open: today's sales, mobile money, cash, and what is running low",
+    src: cutApp,
+  },
   clothes: { alt: PHOTOS.clothes.alt, src: cutClothes },
   man: {
     alt: "A man in a grey polo shirt smiling, his chin on his hand",
@@ -64,8 +74,6 @@ export const CUTOUTS = {
     alt: "A business owner in glasses smiling at her tablet",
     src: cutOwner,
   },
-  shop: { alt: "A shopkeeper using his phone", src: cutShop },
-  street: { alt: "A trader smiling", src: cutStreet },
 } as const;
 
 export type Cutout = (typeof CUTOUTS)[keyof typeof CUTOUTS];

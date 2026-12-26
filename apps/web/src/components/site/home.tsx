@@ -469,19 +469,20 @@ function Facts({ offers }: { offers: null | SiteOffers }) {
         </div>
         <div className="relative h-100 rounded-[6px_6px_60px_6px] bg-[var(--site-accent)] lg:h-175 xl:w-143.5">
           <Figure
-            cut={CUTOUTS.shop}
-            sizes="(min-width: 1024px) 40rem, 20rem"
-            className="bottom-0 left-1/2 h-[97%] w-auto max-w-[108%] -translate-x-1/2"
+            cut={CUTOUTS.app}
+            sizes="(min-width: 1024px) 40rem, 24rem"
+            // The sleeve runs to the edge of the photograph: so it does here.
+            className="right-0 bottom-0 h-auto w-full max-w-[28rem] lg:max-w-none"
           />
-          <p className="absolute right-3 bottom-10 grid justify-items-end text-base font-semibold uppercase lg:top-49 lg:bottom-auto xl:-right-20.5 lg:text-[1.375rem]">
-            <span className="grid h-16 w-18 place-items-center rounded-[6px_14px_0_0] bg-[var(--site-ink)] text-[var(--site-accent)] lg:h-18 lg:w-20.5">
+          <p className="absolute right-3 bottom-3 grid justify-items-end text-sm font-semibold uppercase lg:top-49 lg:right-0 lg:bottom-auto lg:text-lg xl:-right-20.5 xl:text-[1.375rem]">
+            <span className="grid h-13 w-15 place-items-center rounded-[6px_14px_0_0] bg-[var(--site-ink)] text-[var(--site-accent)] lg:h-18 lg:w-20.5">
               <Users
                 aria-hidden
                 className="size-10 lg:size-12"
                 strokeWidth={1.3}
               />
             </span>
-            <span className="rounded-[6px_0_6px_20px] bg-white px-7 py-4 whitespace-nowrap shadow-[0_15px_30px_rgb(26_26_26/0.15)]">
+            <span className="rounded-[6px_0_6px_20px] bg-white px-4 py-3 whitespace-nowrap shadow-[0_15px_30px_rgb(26_26_26/0.15)] xl:px-7 xl:py-4">
               We are for <span className="site-accent">shops</span>
             </span>
           </p>
