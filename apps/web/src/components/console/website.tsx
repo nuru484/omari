@@ -3,9 +3,11 @@
 import { type SiteContact, zSiteContact } from "@omari/core";
 import { type SubmitEvent, useId, useState } from "react";
 
-import { ChangeError, ListState } from "@/components/business/shared";
+import { FactList } from "@/components/business/detail";
+import { ListState } from "@/components/business/shared";
+import { EditActions, EditPart, saved } from "@/components/edit-part";
+import { FactsSkeleton, Loading, PanelSkeleton } from "@/components/skeletons";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import {
   Field,
   FieldDescription,
@@ -67,10 +69,16 @@ const EMPTY: Record<keyof SiteContact, string> = {
   whatsapp: "",
 };
 
-function ContactForm({ saved }: { saved: null | SiteContact }) {
+function ContactForm({
+  contact,
+  onDone,
+}: {
+  contact: null | SiteContact;
+  onDone: () => void;
+}) {
   const id = useId();
   const [save, state] = useSaveSiteContactMutation();
-  const [typed, setTyped] = useState({ ...EMPTY, ...saved });
+  const [typed, setTyped] = useState({ ...EMPTY, ...contact });
   const [problems, setProblems] = useState<Record<string, string>>({});
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -83,18 +91,15 @@ function ContactForm({ saved }: { saved: null | SiteContact }) {
         ]),
       ),
     );
-    if (checked.success) void save(checked.data);
+    if (checked.success)
+      void save(checked.data).then((result) => {
+        if (result.error) return;
+        saved("Saved. The website shows it within ten minutes.");
+        onDone();
+      });
   };
   return (
     <form noValidate onSubmit={submit} className="grid gap-5">
-      <ChangeError error={state.error} />
-      {state.isSuccess ? (
-        <Alert variant="success">
-          <AlertDescription>
-            Saved. The website shows it within ten minutes.
-          </AlertDescription>
-        </Alert>
-      ) : null}
       <div className="grid gap-5 sm:grid-cols-2">
         {FIELDS.map(({ help, key, label, placeholder, type = "text" }) => (
           <Field key={key} {...(problems[key] ? { "data-invalid": true } : {})}>
@@ -118,32 +123,38 @@ function ContactForm({ saved }: { saved: null | SiteContact }) {
           </Field>
         ))}
       </div>
-      <div>
-        <Button type="submit" disabled={state.isLoading}>
-          {state.isLoading ? "Saving" : "Save"}
-        </Button>
-      </div>
+      <EditActions
+        busy={state.isLoading}
+        error={state.error}
+        onCancel={onDone}
+      />
     </form>
   );
 }
 
 /** How the public site says to reach Omari: its header, footer and contact page. */
 export function Website() {
-  const contact = useSiteContactQuery();
-  return (
-    <section className="panel grid gap-5">
-      <div className="grid gap-1">
-        <h1 className="type-section-title">Contact details on the website</h1>
-        <p className="type-help max-w-[60ch]">
-          Shown at the top and foot of every page, and on Contact and FAQ.
-        </p>
-      </div>
+  const found = useSiteContactQuery();
+  const contact = found.data;
+  if (contact === undefined)
+    return (
       <ListState
-        error={contact.error}
-        loading={contact.isLoading}
-        onRetry={() => void contact.refetch()}
+        error={found.error}
+        loading={found.isLoading}
+        onRetry={() => void found.refetch()}
+        skeleton={
+          <Loading>
+            <PanelSkeleton action>
+              <FactsSkeleton rows={FIELDS.length} />
+            </PanelSkeleton>
+          </Loading>
+        }
       />
-      {contact.data === null ? (
+    );
+  return (
+    <div className="grid gap-4">
+      <h1 className="sr-only">Website</h1>
+      {contact === null ? (
         <Alert variant="warning">
           <AlertTitle>The website shows made-up details</AlertTitle>
           <AlertDescription>
@@ -152,7 +163,19 @@ export function Website() {
           </AlertDescription>
         </Alert>
       ) : null}
-      {contact.data === undefined ? null : <ContactForm saved={contact.data} />}
-    </section>
+      <EditPart
+        title="Contact details on the website"
+        help="Shown at the top and foot of every page, and on Contact and FAQ."
+        view={
+          <FactList
+            rows={FIELDS.map(
+              ({ key, label }) => [label, contact?.[key] ?? "Not set"] as const,
+            )}
+          />
+        }
+      >
+        {(done) => <ContactForm contact={contact} onDone={done} />}
+      </EditPart>
+    </div>
   );
 }

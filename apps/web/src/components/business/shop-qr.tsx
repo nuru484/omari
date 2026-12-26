@@ -1,9 +1,10 @@
 "use client";
 
+import { BackTo, FactList } from "@/components/business/detail";
 import { can, type MembershipView } from "@omari/core";
-import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore } from "react";
 
+import { PosterSkeleton } from "@/components/skeletons";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/brand-mark";
 import { qrPath } from "@/lib/qr";
@@ -48,114 +49,113 @@ export function ShopQr({
 
   return (
     <section className="grid gap-5">
-      <div className="grid gap-1 print:hidden">
-        <Link
-          href={`/app/b/${businessId}/branches`}
-          className="type-help w-fit hover:underline"
-        >
-          Back to branches
-        </Link>
-        <h1 className="type-page-title">Shop QR</h1>
-        <p className="type-body text-muted-foreground max-w-prose">
-          Print this and stick it where customers pay. They scan it with their
-          phone camera, type the amount and approve it with their mobile money
-          PIN. No app is needed. You see each payment under Sales, where you say
-          what it was for.
-        </p>
-      </div>
       <div className="print:hidden">
-        <ListState
-          error={code.error}
-          loading={code.isLoading}
-          onRetry={() => void code.refetch()}
-        />
+        <BackTo href={`/app/b/${businessId}/branches`}>Back to branches</BackTo>
       </div>
-      {code.data && qr && link ? (
-        <>
-          <div
-            data-print-area
-            className="bg-card grid w-full max-w-sm justify-items-center gap-3 rounded-lg border p-6 text-center"
-          >
-            <p className="text-2xl font-bold">Scan to pay</p>
-            <p className="type-body font-semibold [overflow-wrap:anywhere]">
-              {code.data.businessName}
-            </p>
-            <p className="type-help [overflow-wrap:anywhere]">
-              {code.data.branchName}
-            </p>
-            <svg
-              role="img"
-              aria-label={`QR code to pay ${code.data.businessName}`}
-              viewBox={`${String(-QUIET)} ${String(-QUIET)} ${String(qr.size + 2 * QUIET)} ${String(qr.size + 2 * QUIET)}`}
-              shapeRendering="crispEdges"
-              className="aspect-square w-full max-w-64 bg-white print:max-w-none"
+      <div className="mx-auto grid w-full max-w-md gap-5">
+        <div className="grid gap-1 text-center print:hidden">
+          <h1 className="type-page-title">Shop QR</h1>
+          <p className="type-body text-muted-foreground">
+            Print this and stick it where customers pay. They scan it, type the
+            amount and approve it on their own phone. Each payment shows under
+            Sales.
+          </p>
+        </div>
+        <div className="print:hidden">
+          <ListState
+            error={code.error}
+            loading={code.isLoading}
+            onRetry={() => void code.refetch()}
+            skeleton={<PosterSkeleton />}
+          />
+        </div>
+        {code.data && qr && link ? (
+          <>
+            <div
+              data-print-area
+              className="bg-card grid w-full justify-items-center gap-3 rounded-[14px] border p-6 text-center"
             >
-              <path d={qr.path} fill="#000" />
-            </svg>
-            <p className="type-body">
-              Pay with mobile money. Type the amount, then approve on your
-              phone.
-            </p>
-            {code.data.ussd ? (
-              <p className="type-body">
-                No smartphone? Dial{" "}
-                <span className="font-semibold whitespace-nowrap">
-                  {code.data.ussd.dial}
-                </span>{" "}
-                and enter shop code{" "}
-                <span className="font-semibold whitespace-nowrap">
-                  {code.data.ussd.shopCode}
-                </span>
-                .
+              <p className="text-2xl font-bold">Scan to pay</p>
+              <p className="type-body font-semibold [overflow-wrap:anywhere]">
+                {code.data.businessName}
               </p>
-            ) : null}
-            <BrandLogo className="h-6 w-auto" />
-            <p className="type-help">
-              Secured by Omari. Code{" "}
-              <span className="type-identifier">{code.data.serial}</span>
-            </p>
-          </div>
-          <div className="grid gap-4 print:hidden">
-            <div className="flex flex-wrap gap-2">
-              <Button
-                onClick={() => {
-                  window.print();
-                }}
+              <p className="type-help [overflow-wrap:anywhere]">
+                {code.data.branchName}
+              </p>
+              <svg
+                role="img"
+                aria-label={`QR code to pay ${code.data.businessName}`}
+                viewBox={`${String(-QUIET)} ${String(-QUIET)} ${String(qr.size + 2 * QUIET)} ${String(qr.size + 2 * QUIET)}`}
+                shapeRendering="crispEdges"
+                className="aspect-square w-full max-w-64 bg-white print:max-w-none"
               >
-                Print
-              </Button>
-              {can(me.role, "branch.manage") ? (
+                <path d={qr.path} fill="#000" />
+              </svg>
+              <p className="type-body">
+                Pay with mobile money. Type the amount, then approve on your
+                phone.
+              </p>
+              {code.data.ussd ? (
+                <p className="type-body">
+                  No smartphone? Dial{" "}
+                  <span className="font-semibold whitespace-nowrap">
+                    {code.data.ussd.dial}
+                  </span>{" "}
+                  and enter shop code{" "}
+                  <span className="font-semibold whitespace-nowrap">
+                    {code.data.ussd.shopCode}
+                  </span>
+                  .
+                </p>
+              ) : null}
+              <BrandLogo className="h-6 w-auto" />
+              <p className="type-help">
+                Secured by Omari. Code{" "}
+                <span className="type-identifier">{code.data.serial}</span>
+              </p>
+            </div>
+            <div className="grid gap-4 print:hidden">
+              <div className="flex flex-wrap justify-center gap-2">
                 <Button
-                  variant="outline"
-                  className="text-destructive"
                   onClick={() => {
-                    setReplacing(true);
+                    window.print();
                   }}
                 >
-                  Replace this code
+                  Print
                 </Button>
-              ) : null}
+                {can(me.role, "branch.manage") ? (
+                  <Button
+                    variant="destructive-outline"
+                    onClick={() => {
+                      setReplacing(true);
+                    }}
+                  >
+                    Replace this code
+                  </Button>
+                ) : null}
+              </div>
+              <div className="panel">
+                <FactList
+                  rows={[
+                    ["In use since", when(code.data.since)],
+                    [
+                      "The link it opens",
+                      <span key="link" className="type-identifier">
+                        {link}
+                      </span>,
+                    ],
+                  ]}
+                />
+              </div>
+              <p className="type-help text-center">
+                Check the code on your sticker against the one here from time to
+                time. If they differ, someone has pasted another sticker over
+                yours: take it down and print this one.
+              </p>
             </div>
-            <dl className="grid max-w-prose gap-3">
-              <div>
-                <dt className="type-help">In use since</dt>
-                <dd className="type-body">{when(code.data.since)}</dd>
-              </div>
-              <div>
-                <dt className="type-help">The link it opens</dt>
-                <dd className="type-identifier [overflow-wrap:anywhere]">
-                  {link}
-                </dd>
-              </div>
-            </dl>
-            <p className="type-help max-w-prose">
-              Check the code on your sticker against the one here from time to
-              time. If they differ, someone has pasted another sticker over
-              yours: take it down and print this one.
-            </p>
-          </div>
-        </>
-      ) : null}
+          </>
+        ) : null}
+      </div>
       {replacing && code.data ? (
         <Confirm
           title={`Replace the QR of ${code.data.branchName}?`}

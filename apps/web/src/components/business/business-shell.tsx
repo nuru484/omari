@@ -14,40 +14,27 @@ import {
   LifeBuoy,
   type LucideIcon,
   Package,
-  Settings,
   Store,
   Users,
 } from "lucide-react";
 import Link from "next/link";
 import { ButtonLink } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 
 import { AppShell } from "@/components/app-shell";
 import { AccountBar } from "@/components/signed-in";
+import { HomeSkeleton } from "@/components/skeletons";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { useMeQuery, useSignOutMutation } from "@/redux/auth-api";
 import { useMembershipsQuery } from "@/redux/business-api";
 
-import { BusinessLogo, ListState, roleWord } from "./shared";
-
-const STATUS_WORDS: Record<MembershipView["status"], string> = {
-  APPROVED: "Verified",
-  CLOSED: "Closed",
-  DRAFT: "Not verified yet",
-  IN_REVIEW: "Being verified",
-  NEEDS_INFO: "More information needed",
-  REJECTED: "Not verified",
-  SUBMITTED: "Being verified",
-  SUSPENDED: "Suspended",
-};
-
-/**
- * Whether the owner web has anything to show for a business: it trades
- * from the day it starts, and its records stay readable after (design 7.2).
- */
-const isOpen = (membership: MembershipView) => membership.status !== "CLOSED";
+import {
+  businessToOpen,
+  BusinessSwitcher,
+  rememberBusiness,
+} from "./business-switcher";
+import { ListState, roleWord } from "./shared";
 
 const dueDay = new Intl.DateTimeFormat("en-GH", {
   day: "numeric",
@@ -74,61 +61,65 @@ export function standingNotice(me: MembershipView): null | string {
   return null;
 }
 
-/** UI-SPEC 4.1 item 39: the businesses a person belongs to. */
+/**
+ * Where signing in lands: straight in the business last opened, which is
+ * changed from the menu there. Only someone with none is kept here.
+ */
 export function ChooseBusiness() {
+  const router = useRouter();
   const memberships = useMembershipsQuery();
+  const { data } = memberships;
+  const next = data ? businessToOpen(data)?.businessId : undefined;
+  useEffect(() => {
+    if (next) router.replace(`/app/b/${next}`);
+  }, [next, router]);
+  if (!data || next)
+    return (
+      // The frame the business opens in, so it is only filled, never swapped.
+      <AppShell
+        home="/app"
+        navLabel="Omari"
+        loading
+        groups={[]}
+        who={null}
+        signingOut={false}
+        onSignOut={() => Promise.resolve()}
+      >
+        <ListState
+          error={memberships.error}
+          loading
+          onRetry={() => void memberships.refetch()}
+          skeleton={<HomeSkeleton />}
+        />
+      </AppShell>
+    );
   return (
     <>
       <AccountBar />
       <main className="page-enter mx-auto grid w-full max-w-2xl gap-4 px-4 py-8">
         <h1 className="type-page-title">Your businesses</h1>
-        <ListState
-          error={memberships.error}
-          loading={memberships.isLoading}
-          onRetry={() => void memberships.refetch()}
-          empty={
-            memberships.data?.length === 0
-              ? "You have no business on Omari yet. Start one here, or open the Omari app on your phone to accept an invitation."
-              : undefined
-          }
-        />
-        {memberships.data?.length === 0 ? (
-          <ButtonLink href="/app/start" className="justify-self-start">
-            Start a business
-          </ButtonLink>
-        ) : null}
-        <ul className="grid gap-3">
-          {(memberships.data ?? []).map((membership) => (
-            <li
-              key={membership.businessId}
-              className="grid gap-2 rounded-surface border bg-card p-4 transition-surface hover:border-border-strong"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="type-body min-w-0 font-semibold [overflow-wrap:anywhere]">
+        <p className="type-body text-muted-foreground">
+          {data.length === 0
+            ? "You have no business on Omari yet. Start one here, or open the Omari app on your phone to accept an invitation."
+            : "The businesses you worked in are closed. You can start a new one."}
+        </p>
+        <ButtonLink href="/app/start" className="justify-self-start">
+          Start a business
+        </ButtonLink>
+        {data.length > 0 ? (
+          <ul className="grid gap-3">
+            {data.map((membership) => (
+              <li key={membership.businessId} className="list-line grid gap-1">
+                <p className="type-body font-semibold [overflow-wrap:anywhere]">
                   {membership.name}
                 </p>
-                <Badge
-                  variant={
-                    membership.status === "APPROVED" ? "success" : "secondary"
-                  }
-                >
-                  {STATUS_WORDS[membership.status]}
-                </Badge>
-              </div>
-              <p className="type-help">{roleWord(membership.role)}</p>
-              {isOpen(membership) ? (
-                <Link
-                  href={`/app/b/${membership.businessId}`}
-                  className="type-body font-semibold text-primary-strong underline underline-offset-4"
-                >
-                  Open {membership.name}
-                </Link>
-              ) : (
-                <p className="type-help">This business is closed.</p>
-              )}
-            </li>
-          ))}
-        </ul>
+                <p className="type-help">
+                  {roleWord(membership.role)}. Closed.
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </main>
     </>
   );
@@ -214,7 +205,7 @@ const MENU: {
         permission: "customer.view",
       },
       { href: "messages", label: "Messages", permission: "campaign.manage" },
-      { href: "texts", label: "Buy texts", permission: "sms_credits.buy" },
+      { href: "texts", label: "SMS balance", permission: "sms_credits.buy" },
     ],
   },
   {
@@ -249,31 +240,28 @@ const MENU: {
     ],
   },
   {
-    icon: Settings,
-    label: "Settings",
-    pages: [
-      {
-        href: "plan",
-        label: "Plan and billing",
-        permission: "subscription.manage",
-      },
-      { href: "branding", label: "Branding", permission: "settings.business" },
-      { href: "tax", label: "Tax", permission: "settings.business" },
-      {
-        href: "phone-app",
-        label: "Phone app",
-        permission: "settings.business",
-      },
-      { href: "audit", label: "Audit trail", permission: "audit.view" },
-      { href: "profile", label: "Profile", permission: "business.view" },
-    ],
-  },
-  {
     icon: LifeBuoy,
     label: "Support",
     pages: [{ href: "help", label: "Support", permission: "business.view" }],
   },
 ];
+
+/** The settings, which open as tabs from a person's own menu. */
+const SETTINGS: readonly MenuPage[] = [
+  { href: "branding", label: "Branding", permission: "settings.business" },
+  { href: "sms", label: "Text messages", permission: "campaign.manage" },
+  { href: "tax", label: "Tax", permission: "settings.business" },
+  { href: "phone-app", label: "Phone app", permission: "settings.business" },
+  {
+    href: "plan",
+    label: "Plan and billing",
+    permission: "subscription.manage",
+  },
+  { href: "audit", label: "Audit trail", permission: "audit.view" },
+];
+
+export const settingsFor = (membership: Pick<MembershipView, "role">) =>
+  SETTINGS.filter((page) => can(membership.role, page.permission));
 
 /** The headings a member may open, each holding only the pages their role may. */
 export const menuFor = (membership: Pick<MembershipView, "role">) =>
@@ -306,6 +294,10 @@ export function BusinessFrame({
     (membership) => membership.businessId === businessId,
   );
   const base = `/app/b/${businessId}`;
+  const found = me !== undefined;
+  useEffect(() => {
+    if (found) rememberBusiness(businessId);
+  }, [businessId, found]);
   const notice = me ? standingNotice(me) : null;
   return (
     <AppShell
@@ -329,37 +321,17 @@ export function BusinessFrame({
           label: page.label,
         })),
       }))}
-      account={
-        me
-          ? [
-              { href: `${base}/profile`, label: "Profile" },
-              { href: "/app", label: "Your businesses" },
-            ]
-          : []
-      }
+      account={me ? [{ href: `${base}/profile`, label: "Profile" }] : []}
+      settings={(me ? settingsFor(me) : []).map(({ href, label }) => ({
+        href: `${base}/${href}`,
+        label,
+      }))}
+      {...(me
+        ? { face: { name: me.myName ?? "", photoUrl: me.myPhotoUrl } }
+        : {})}
       context={
         me ? (
-          <div className="flex min-w-0 items-center gap-3">
-            <BusinessLogo
-              brand={me.brand}
-              name={me.name}
-              className="size-11 text-lg"
-            />
-            <div className="grid min-w-0 gap-0.5">
-              <p
-                title={me.name}
-                className="type-body line-clamp-1 font-semibold [overflow-wrap:anywhere]"
-              >
-                {me.name}
-              </p>
-              <p className="type-help">
-                {roleWord(me.role)}.{" "}
-                <Link href="/app" className="underline underline-offset-4">
-                  Switch business
-                </Link>
-              </p>
-            </div>
-          </div>
+          <BusinessSwitcher businesses={memberships.data ?? []} me={me} />
         ) : undefined
       }
       notice={
@@ -415,6 +387,7 @@ export function BusinessShell({
       error={memberships.error}
       loading={memberships.isLoading}
       onRetry={() => void memberships.refetch()}
+      skeleton={<HomeSkeleton />}
     />
   );
 }

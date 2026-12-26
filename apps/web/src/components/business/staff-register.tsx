@@ -12,8 +12,11 @@ import {
 } from "@omari/core";
 import { type SubmitEvent, useId, useState } from "react";
 
+import { TableSkeleton } from "@/components/skeletons";
+import { Face } from "@/components/face";
+import { PictureField } from "@/components/picture-field";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -42,7 +45,9 @@ import {
   useCancelInvitationMutation,
   useInvitationsQuery,
   useInviteStaffMutation,
+  useRemovePhotoMutation,
   useResetPinMutation,
+  useSetPhotoMutation,
   useSetStandingMutation,
   useStaffQuery,
   useUpdateStaffMutation,
@@ -291,6 +296,10 @@ function EditDialog({
   roles: readonly Exclude<MemberRole, "OWNER">[];
 }) {
   const [update, state] = useUpdateStaffMutation();
+  const [setPhoto] = useSetPhotoMutation();
+  const [removePhoto] = useRemovePhotoMutation();
+  // Kept here too: the member handed in is as they were when this opened.
+  const [photoUrl, setPhotoUrl] = useState(member.photoUrl);
   const [form, setForm] = useState<StaffInput>({
     allBranches: member.allBranches,
     branchIds: member.branchIds,
@@ -346,6 +355,37 @@ function EditDialog({
           {errorCode(state.error) === "STEP_UP_REQUIRED" ? null : (
             <ChangeError error={state.error} />
           )}
+          <PictureField
+            round
+            noun="photo"
+            has={photoUrl !== null}
+            src={photoUrl ? `/api/v1${photoUrl}` : null}
+            help="How the shop knows who is who. Only you and the owner can change it."
+            removeAsk="Their initials show in its place."
+            onSend={async (file) => {
+              const sent = await setPhoto({
+                businessId,
+                file,
+                membershipId: member.id,
+              });
+              if (sent.data) setPhotoUrl(sent.data.photoUrl);
+              return sent.error;
+            }}
+            onRemove={async () => {
+              const gone = await removePhoto({
+                businessId,
+                membershipId: member.id,
+              });
+              if (!gone.error) setPhotoUrl(null);
+              return gone.error;
+            }}
+          >
+            <Face
+              name={nameOf(member)}
+              photoUrl={photoUrl}
+              className="size-20 text-2xl"
+            />
+          </PictureField>
           <StaffForm
             branches={branches}
             roles={roles}
@@ -436,6 +476,15 @@ export function StaffRegister({ me }: { me: MembershipView }) {
           Remove
         </Button>
       </div>
+    ) : member.id === me.membershipId ? (
+      // Nobody suspends or removes themselves: their own record is elsewhere.
+      <ButtonLink
+        variant="ghost"
+        size="sm"
+        href={`/app/b/${businessId}/profile`}
+      >
+        Your profile
+      </ButtonLink>
     ) : null;
   const standing = (member: StaffView) => (
     <div className="flex flex-wrap gap-1">
@@ -469,18 +518,31 @@ export function StaffRegister({ me }: { me: MembershipView }) {
         error={staff.error}
         loading={staff.isLoading}
         onRetry={() => void staff.refetch()}
+        skeleton={
+          <TableSkeleton
+            columns={["Name", "Phone", "Role", "Branches", "Actions"]}
+            end="badge"
+            rows={5}
+            thumb="round"
+          />
+        }
       />
       {staff.data ? (
         <>
           <ul className="grid gap-3 @[50rem]/main:hidden">
             {staff.data.map((member) => (
               <li key={member.id} className="list-line grid gap-2">
-                <p className="type-body font-semibold [overflow-wrap:anywhere]">
-                  {nameOf(member)}
-                </p>
-                {member.name ? (
-                  <p className="type-help">{localPhone(member.phone)}</p>
-                ) : null}
+                <div className="flex items-center gap-3">
+                  <Face name={nameOf(member)} photoUrl={member.photoUrl} />
+                  <div className="grid min-w-0">
+                    <p className="type-body font-semibold [overflow-wrap:anywhere]">
+                      {nameOf(member)}
+                    </p>
+                    {member.name ? (
+                      <p className="type-help">{localPhone(member.phone)}</p>
+                    ) : null}
+                  </div>
+                </div>
                 {standing(member)}
                 <p className="type-help [overflow-wrap:anywhere]">
                   {branchesLine(member, all)}
@@ -496,21 +558,26 @@ export function StaffRegister({ me }: { me: MembershipView }) {
                 <TableHead>Phone</TableHead>
                 <TableHead>Role</TableHead>
                 <TableHead>Branches</TableHead>
-                <TableHead>
-                  <span className="sr-only">Actions</span>
-                </TableHead>
+                <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {staff.data.map((member) => (
                 <TableRow key={member.id}>
                   <TableCell className="max-w-[40%]">
-                    <span
-                      title={nameOf(member)}
-                      className="line-clamp-1 min-w-0 whitespace-normal [overflow-wrap:anywhere]"
-                    >
-                      {nameOf(member)}
-                    </span>
+                    <div className="cell-media">
+                      <Face
+                        name={nameOf(member)}
+                        photoUrl={member.photoUrl}
+                        className="size-9 text-sm"
+                      />
+                      <span
+                        title={nameOf(member)}
+                        className="line-clamp-1 min-w-0 whitespace-normal [overflow-wrap:anywhere]"
+                      >
+                        {nameOf(member)}
+                      </span>
+                    </div>
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
                     {localPhone(member.phone)}
@@ -524,7 +591,9 @@ export function StaffRegister({ me }: { me: MembershipView }) {
                       {branchesLine(member, all)}
                     </span>
                   </TableCell>
-                  <TableCell>{actions(member)}</TableCell>
+                  <TableCell>
+                    <div className="-ml-2.5">{actions(member)}</div>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

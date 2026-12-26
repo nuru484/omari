@@ -17,6 +17,14 @@ import { type SubmitEvent, useId, useState } from "react";
 import { ChangeError, Confirm, ListState } from "@/components/business/shared";
 import { SelectField } from "@/components/ui/select-field";
 import { todayInGhana } from "@/components/stock/shared";
+import { FactList } from "@/components/business/detail";
+import { EditActions, EditPart, saved } from "@/components/edit-part";
+import {
+  FactsSkeleton,
+  ListSkeleton,
+  Loading,
+  PanelSkeleton,
+} from "@/components/skeletons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -65,21 +73,21 @@ function typedRate(text: string): null | number {
 /** On or off, how prices are set, and the TIN that goes on receipts. */
 function SettingsForm({
   businessId,
-  saved,
+  onDone,
+  view,
 }: {
   businessId: string;
-  saved: TaxSettingsView;
+  onDone: () => void;
+  view: TaxSettingsView;
 }) {
   const id = useId();
   const [save, state] = useSaveTaxSettingsMutation();
-  const [enabled, setEnabled] = useState(saved.enabled);
-  const [inclusive, setInclusive] = useState(saved.inclusive);
-  const [tin, setTin] = useState(saved.tin ?? "");
+  const [enabled, setEnabled] = useState(view.enabled);
+  const [inclusive, setInclusive] = useState(view.inclusive);
+  const [tin, setTin] = useState(view.tin ?? "");
   const [problem, setProblem] = useState<string>();
-  const [done, setDone] = useState(false);
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setDone(false);
     const typed = tin.trim() === "" ? null : zTin.safeParse(tin);
     if (typed && !typed.success) {
       setProblem(
@@ -99,14 +107,12 @@ function SettingsForm({
       tin: typed?.data ?? null,
     }).then((result) => {
       if (!result.data) return;
-      // As it was kept: a TIN typed in small letters is stored in capitals.
-      setTin(result.data.tin ?? "");
-      setDone(true);
+      saved("Saved. Your phones charge by it once they next sync.");
+      onDone();
     });
   };
   return (
     <form onSubmit={submit} noValidate className="grid gap-5 sm:max-w-xl">
-      <ChangeError error={state.error} />
       <Field {...(problem ? { "data-invalid": true } : {})}>
         <FieldLabel htmlFor={`${id}-tin`}>
           Taxpayer identification number (TIN)
@@ -122,7 +128,6 @@ function SettingsForm({
           aria-invalid={problem ? true : undefined}
           onChange={(event) => {
             setTin(event.target.value);
-            setDone(false);
           }}
         />
         {problem ? (
@@ -138,10 +143,7 @@ function SettingsForm({
           id={`${id}-on`}
           className="mt-0.5"
           checked={enabled}
-          onCheckedChange={(on) => {
-            setEnabled(on);
-            setDone(false);
-          }}
+          onCheckedChange={setEnabled}
         />
         <Label htmlFor={`${id}-on`} className="min-w-0">
           Charge tax on sales
@@ -154,7 +156,6 @@ function SettingsForm({
           value={inclusive ? "in" : "out"}
           onChange={(next) => {
             setInclusive(next === "in");
-            setDone(false);
           }}
         >
           <option value="in">My prices already include the tax</option>
@@ -166,16 +167,11 @@ function SettingsForm({
             : "A price of GHS 100.00 is charged with the tax on top of it."}
         </FieldDescription>
       </Field>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={state.isLoading}>
-          {state.isLoading ? "Saving" : "Save"}
-        </Button>
-        {done ? (
-          <p role="status" className="type-help">
-            Saved. Your phones charge by it once they next sync.
-          </p>
-        ) : null}
-      </div>
+      <EditActions
+        busy={state.isLoading}
+        error={state.error}
+        onCancel={onDone}
+      />
     </form>
   );
 }
@@ -593,12 +589,13 @@ export function TaxSettings({ me }: { me: MembershipView }) {
   const [remove] = useRemoveTaxRuleMutation();
   const [doing, setDoing] = useState<Doing>(null);
   const [name, setName] = useState("");
+  const [adding, setAdding] = useState(false);
   const view = found.data;
   const close = () => {
     setDoing(null);
   };
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-4">
       <div className="grid gap-1">
         <h1 className="sr-only">Tax</h1>
         <p className="type-help max-w-prose">
@@ -610,13 +607,40 @@ export function TaxSettings({ me }: { me: MembershipView }) {
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
+        skeleton={
+          <Loading>
+            <PanelSkeleton action>
+              <FactsSkeleton rows={3} />
+            </PanelSkeleton>
+            <PanelSkeleton>
+              <ListSkeleton bare rows={3} end="button" />
+            </PanelSkeleton>
+          </Loading>
+        }
       />
       {view ? (
         <>
-          <section className="panel grid gap-4">
-            <h2 className="type-section-title">Charging tax</h2>
-            <SettingsForm businessId={businessId} saved={view} />
-          </section>
+          <EditPart
+            title="Charging tax"
+            view={
+              <FactList
+                rows={[
+                  ["Tax on sales", view.enabled ? "On" : "Off"],
+                  ["Your TIN", view.tin ?? "Not added"],
+                  [
+                    "Your prices",
+                    view.inclusive
+                      ? "Already include the tax"
+                      : "Tax is added on top",
+                  ],
+                ]}
+              />
+            }
+          >
+            {(done) => (
+              <SettingsForm businessId={businessId} view={view} onDone={done} />
+            )}
+          </EditPart>
 
           <section className="panel grid gap-4">
             <div className="grid gap-1">
@@ -643,44 +667,68 @@ export function TaxSettings({ me }: { me: MembershipView }) {
                     />
                   ))}
                 </ul>
-                <form
-                  className="grid gap-2 sm:max-w-xl sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    if (name.trim().length < 2) return;
-                    void saveCategory({
-                      adding: true,
-                      businessId,
-                      id: newId(),
-                      name,
-                    }).then((result) => {
-                      if (!result.error) setName("");
-                    });
-                  }}
-                >
-                  <Field>
-                    <FieldLabel htmlFor={`${id}-category`}>
-                      Add a category
-                    </FieldLabel>
-                    <Input
-                      placeholder="Drinks"
-                      id={`${id}-category`}
-                      value={name}
-                      maxLength={60}
-                      autoComplete="off"
-                      onChange={(event) => {
-                        setName(event.target.value);
-                      }}
-                    />
-                  </Field>
-                  <Button
-                    type="submit"
-                    variant="outline"
-                    disabled={savingCategory.isLoading}
+                {adding ? (
+                  <form
+                    className="grid gap-2 sm:max-w-xl sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      if (name.trim().length < 2) return;
+                      void saveCategory({
+                        adding: true,
+                        businessId,
+                        id: newId(),
+                        name,
+                      }).then((result) => {
+                        if (result.error) return;
+                        setName("");
+                        setAdding(false);
+                      });
+                    }}
                   >
-                    Add
-                  </Button>
-                </form>
+                    <Field>
+                      <FieldLabel htmlFor={`${id}-category`}>
+                        Add a category
+                      </FieldLabel>
+                      <Input
+                        placeholder="Drinks"
+                        id={`${id}-category`}
+                        value={name}
+                        maxLength={60}
+                        autoComplete="off"
+                        onChange={(event) => {
+                          setName(event.target.value);
+                        }}
+                      />
+                    </Field>
+                    <Button
+                      type="submit"
+                      variant="outline"
+                      disabled={savingCategory.isLoading}
+                    >
+                      Add
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        setAdding(false);
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                  </form>
+                ) : (
+                  <div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setAdding(true);
+                      }}
+                    >
+                      Add a category
+                    </Button>
+                  </div>
+                )}
                 <ChangeError error={savingCategory.error} />
               </>
             )}

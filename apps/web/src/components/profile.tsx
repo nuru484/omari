@@ -4,15 +4,18 @@ import type { SignedInBrowser } from "@omari/core";
 
 import { type ReactNode, type SubmitEvent, useId, useState } from "react";
 
+import { FactList } from "@/components/business/detail";
 import {
   ConfirmButton,
   type CallError,
-  ChangeError,
   ListState,
   when,
 } from "@/components/business/shared";
+import { EditActions } from "@/components/edit-part";
+import { Face } from "@/components/face";
+import { PictureField } from "@/components/picture-field";
+import { ListSkeleton } from "@/components/skeletons";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Field,
   FieldDescription,
@@ -28,40 +31,56 @@ import { PasswordInput } from "@/components/ui/password-input";
  * in. Each side gives these its own calls.
  */
 
-/** "Ama Mensah" is AM; a phone number has none. */
-export const initialsOf = (name: string): string =>
-  name
-    .split(/\s+/)
-    .filter((word) => /^\p{L}/u.test(word))
-    .map((word) => word.charAt(0).toUpperCase())
-    .filter((_, at, all) => at === 0 || at === all.length - 1)
-    .join("");
+export interface PhotoCalls {
+  onRemove: () => Promise<CallError>;
+  onSend: (file: File) => Promise<CallError>;
+}
 
 /** Who it is, over the cards, then the cards in two columns at the desk. */
 export function ProfilePage({
   children,
   name,
   note,
+  photo,
+  photoUrl,
 }: {
   children: ReactNode;
   name: string;
   note: string;
+  /** How their photo is changed; left out where it is not theirs to change. */
+  photo?: PhotoCalls;
+  photoUrl: null | string | undefined;
 }) {
+  const face = (
+    <Face name={name} photoUrl={photoUrl} className="size-24 text-3xl" />
+  );
   return (
     <div className="grid gap-4">
-      <header className="panel flex items-center gap-4">
-        <span
-          aria-hidden
-          className="grid size-16 flex-none place-items-center rounded-full bg-primary-tint font-display text-xl font-bold text-primary-strong"
-        >
-          {initialsOf(name) || "#"}
-        </span>
-        <div className="grid min-w-0 gap-0.5">
+      <header className="panel flex flex-wrap items-center gap-x-6 gap-y-4">
+        {photo ? (
+          <div className="order-last sm:order-none">
+            <PictureField
+              round
+              noun="photo"
+              has={Boolean(photoUrl)}
+              src={photoUrl ? `/api/v1${photoUrl}` : null}
+              removeAsk="Your initials show in its place."
+              {...photo}
+            >
+              {face}
+            </PictureField>
+          </div>
+        ) : (
+          face
+        )}
+        <div className="grid min-w-0 flex-1 basis-48 gap-0.5 sm:border-l sm:pl-6">
           <h1 className="type-page-title [overflow-wrap:anywhere]">{name}</h1>
           <p className="type-help [overflow-wrap:anywhere]">{note}</p>
         </div>
       </header>
-      <div className="grid items-start gap-4 lg:grid-cols-2">{children}</div>
+      <div className="grid gap-4 lg:block lg:columns-2 lg:gap-4 lg:*:mb-4 lg:*:break-inside-avoid">
+        {children}
+      </div>
     </div>
   );
 }
@@ -86,83 +105,102 @@ export function ProfileCard({
   );
 }
 
-/** What is on the record and not theirs to change here. */
+/** Their facts, as they stand. */
 export function Facts({
   rows,
 }: {
-  rows: readonly { label: string; value: string }[];
+  rows: readonly { label: string; value: ReactNode }[];
 }) {
   return (
-    <dl className="grid gap-2 border-t pt-4">
-      {rows.map(({ label, value }) => (
-        <div
-          key={label}
-          className="flex flex-wrap items-baseline justify-between gap-x-4"
-        >
-          <dt className="type-help">{label}</dt>
-          <dd className="type-body font-medium [overflow-wrap:anywhere]">
-            {value}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <FactList rows={rows.map(({ label, value }) => [label, value] as const)} />
   );
 }
 
-/** Their name, saved on its own. */
-export function NameForm({
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Their name, and their email where they have one to give. */
+export function DetailsForm({
+  email,
   error,
   help,
   name,
+  onCancel,
   onSave,
   saving,
 }: {
+  /** Left out where the email is not theirs to change. */
+  email?: null | string;
   error: CallError;
   help: string;
   name: string;
-  onSave: (name: string) => void;
+  onCancel: () => void;
+  onSave: (details: { email: null | string; name: string }) => void;
   saving: boolean;
 }) {
   const id = useId();
   const [typed, setTyped] = useState(name);
-  const [problem, setProblem] = useState<string>();
+  const [mail, setMail] = useState(email ?? "");
+  const [problems, setProblems] = useState<{ email?: string; name?: string }>(
+    {},
+  );
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const next = typed.trim();
-    if (next.length < 2) {
-      setProblem("Enter your name.");
-      return;
-    }
-    setProblem(undefined);
-    onSave(next);
+    const next = { email: mail.trim() || null, name: typed.trim() };
+    const found = {
+      ...(next.name.length < 2 ? { name: "Enter your name." } : {}),
+      ...(next.email && !EMAIL.test(next.email)
+        ? { email: "Enter an email address, such as ama@example.com." }
+        : {}),
+    };
+    setProblems(found);
+    if (Object.keys(found).length === 0) onSave(next);
   };
   return (
     <form noValidate onSubmit={submit} className="grid gap-4">
-      <ChangeError error={error} />
-      <Field {...(problem ? { "data-invalid": true } : {})}>
-        <FieldLabel htmlFor={id}>Your name</FieldLabel>
+      <Field {...(problems.name ? { "data-invalid": true } : {})}>
+        <FieldLabel htmlFor={`${id}-name`}>Your name</FieldLabel>
         <Input
-          id={id}
+          id={`${id}-name`}
           autoComplete="name"
           maxLength={80}
           placeholder="Ama Mensah"
           value={typed}
-          aria-invalid={problem ? true : undefined}
+          aria-invalid={problems.name ? true : undefined}
           onChange={(event) => {
             setTyped(event.target.value);
           }}
         />
-        {problem ? (
-          <FieldError>{problem}</FieldError>
+        {problems.name ? (
+          <FieldError>{problems.name}</FieldError>
         ) : (
           <FieldDescription>{help}</FieldDescription>
         )}
       </Field>
-      <div>
-        <Button type="submit" disabled={saving || typed.trim() === name}>
-          {saving ? "Saving" : "Save name"}
-        </Button>
-      </div>
+      {email === undefined ? null : (
+        <Field {...(problems.email ? { "data-invalid": true } : {})}>
+          <FieldLabel htmlFor={`${id}-email`}>Email</FieldLabel>
+          <Input
+            id={`${id}-email`}
+            type="email"
+            autoComplete="email"
+            maxLength={254}
+            placeholder="ama@example.com"
+            value={mail}
+            aria-invalid={problems.email ? true : undefined}
+            onChange={(event) => {
+              setMail(event.target.value);
+            }}
+          />
+          {problems.email ? (
+            <FieldError>{problems.email}</FieldError>
+          ) : (
+            <FieldDescription>
+              If you have one. You still sign in with your phone number.
+            </FieldDescription>
+          )}
+        </Field>
+      )}
+      <EditActions busy={saving} error={error} onCancel={onCancel} />
     </form>
   );
 }
@@ -225,7 +263,12 @@ export function Browsers({
 }) {
   return (
     <ProfileCard title="Where you are signed in" help={help}>
-      <ListState error={error} loading={loading} onRetry={onRetry} />
+      <ListState
+        error={error}
+        loading={loading}
+        onRetry={onRetry}
+        skeleton={<ListSkeleton bare rows={2} lines={1} end="badge" />}
+      />
       <ul className="grid gap-2">
         {(browsers ?? []).map(({ current, id, signedInAt }) => (
           <li

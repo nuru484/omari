@@ -9,6 +9,7 @@ import {
 } from "@omari/core";
 import { type SubmitEvent, useId, useState } from "react";
 
+import { ListSkeleton } from "@/components/skeletons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -95,6 +96,7 @@ export function Support({ businessId }: { businessId: string }) {
         error={asked.error}
         loading={asked.isLoading}
         onRetry={() => void asked.refetch()}
+        skeleton={<ListSkeleton rows={3} end="badge" />}
       />
       <ul className="grid gap-3">
         {(asked.data ?? []).map((request) => (

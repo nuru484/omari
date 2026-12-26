@@ -37,7 +37,6 @@ export async function POST(
   const answer = await payShop(request, token, {
     amount: Money.toWire(amount),
     msisdn,
-    network: text("network"),
     // Ticked by the customer, or not sent at all: never assumed.
     optIn: form.get("optIn") === "1",
   });

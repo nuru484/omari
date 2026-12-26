@@ -9,6 +9,7 @@ import {
 } from "@omari/core";
 import { type SubmitEvent, useId, useState } from "react";
 
+import { ListSkeleton } from "@/components/skeletons";
 import {
   type CallError,
   ChangeError,
@@ -198,6 +199,7 @@ export function NeedsAttention({ me }: { me: MembershipView }) {
             ? "Nothing is waiting for you."
             : undefined
         }
+        skeleton={<ListSkeleton rows={4} lines={3} end="button" />}
       />
       <ul className="grid gap-4">
         {rows.map((row) => (

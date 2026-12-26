@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import { type SubmitEvent, useId, useState } from "react";
 
+import { TableSkeleton } from "@/components/skeletons";
 import {
   ChangeError,
   errorCode,
@@ -405,6 +406,12 @@ export function Customers({ me }: { me: MembershipView }) {
                     ? "No more customers."
                     : "No customers yet. Add one here, or at the counter when you sell."
             : undefined
+        }
+        skeleton={
+          <TableSkeleton
+            columns={["Name", "Phone number", "Owes"]}
+            right={["Owes"]}
+          />
         }
       />
       {rows.length > 0 ? (

@@ -17,6 +17,7 @@ import { useParams } from "next/navigation";
 import { useId, useState } from "react";
 
 import { ClipboardCheck } from "lucide-react";
+import { RecordSkeleton, TableSkeleton } from "@/components/skeletons";
 import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import {
   ChangeError,
@@ -142,6 +143,20 @@ export function Stocktakes({ me }: { me: MembershipView }) {
               ? "No older stocktakes."
               : "No stocktakes here yet."
             : undefined
+        }
+        skeleton={
+          <TableSkeleton
+            columns={[
+              "Stocktake",
+              "Branch",
+              "Covers",
+              "Counts",
+              "Started",
+              "Status",
+            ]}
+            right={["Counts"]}
+            end="badge"
+          />
         }
       />
       {rows.length > 0 ? (
@@ -558,6 +573,7 @@ export function StocktakeRecord({ me }: { me: MembershipView }) {
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
+        skeleton={<RecordSkeleton figures={3} facts={4} parts={1} rows={6} />}
       />
       {take ? (
         <RecordPage

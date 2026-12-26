@@ -3,6 +3,7 @@
 import { OPERATOR_PERMISSIONS, type OperatorPermission } from "@omari/core";
 import { type SubmitEvent, useId, useState } from "react";
 
+import { ListSkeleton } from "@/components/skeletons";
 import {
   type CallError,
   ChangeError,
@@ -287,6 +288,7 @@ export function Operators({ me }: { me: string }) {
         error={operators.error}
         loading={operators.isLoading}
         onRetry={() => void operators.refetch()}
+        skeleton={<ListSkeleton rows={4} end="badge" />}
       />
       <ul className="grid gap-3">
         {(operators.data?.operators ?? []).map((operator) => (
@@ -522,6 +524,7 @@ export function Roles() {
         error={roles.error}
         loading={roles.isLoading}
         onRetry={() => void roles.refetch()}
+        skeleton={<ListSkeleton rows={4} lines={3} end="button" />}
       />
       <ul className="grid gap-4">
         {(roles.data ?? []).map((role) => (

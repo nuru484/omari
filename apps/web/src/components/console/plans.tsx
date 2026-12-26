@@ -3,6 +3,7 @@
 import { Money, type PlanRow } from "@omari/core";
 import { type SubmitEvent, useId, useState } from "react";
 
+import { ListSkeleton } from "@/components/skeletons";
 import { ChangeError, ListState } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
 import { SelectField } from "@/components/ui/select-field";
@@ -350,6 +351,7 @@ export function Plans() {
         error={plans.error}
         loading={plans.isLoading}
         onRetry={() => void plans.refetch()}
+        skeleton={<ListSkeleton rows={4} lines={3} end="button" />}
       />
       {rows.length > 0 ? (
         <ul className="grid gap-3">

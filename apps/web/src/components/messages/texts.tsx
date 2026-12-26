@@ -15,6 +15,13 @@ import { Check } from "lucide-react";
 import { useState } from "react";
 
 import {
+  CardsSkeleton,
+  FiguresSkeleton,
+  ListSkeleton,
+  Loading,
+  PanelSkeleton,
+} from "@/components/skeletons";
+import {
   ChangeError,
   ListState,
   Pager,
@@ -148,17 +155,26 @@ export function Texts({ me }: { me: MembershipView }) {
   const buys = me.status === "APPROVED" && can(me.role, "sms_credits.buy");
   return (
     <div className="grid gap-6">
-      <h1 className="sr-only">Texts</h1>
+      <h1 className="sr-only">SMS balance</h1>
       <ListState
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
+        skeleton={
+          <Loading className="gap-6">
+            <FiguresSkeleton count={2} />
+            <CardsSkeleton count={3} lines={2} />
+            <PanelSkeleton>
+              <ListSkeleton bare rows={5} end="money" />
+            </PanelSkeleton>
+          </Loading>
+        }
       />
       {view ? (
         <>
           <section className="grid gap-4 panel sm:grid-cols-2">
             <div className="grid content-start gap-1">
-              <p className="type-help">Texts you can send now</p>
+              <p className="type-help">SMS you can send now</p>
               <p className="text-4xl font-semibold tabular-nums">
                 {count(view.available)}
               </p>
@@ -173,10 +189,11 @@ export function Texts({ me }: { me: MembershipView }) {
 
           <section className="grid gap-3">
             <div className="grid gap-1">
-              <h2 className="type-section-title">Buy more texts</h2>
+              <h2 className="type-section-title">Buy more SMS</h2>
               <p className="type-help max-w-prose">
-                These do not end with the month. A long message counts as two or
-                more texts.
+                Used when you text customers a receipt, a reminder or a message.
+                What you buy does not end with the month. A long message counts
+                as two or more.
               </p>
             </div>
             {view.packs.length === 0 ? (

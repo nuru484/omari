@@ -8,6 +8,7 @@ import {
   type ReconciliationItemView,
   type ReconciliationRunView,
 } from "@omari/core";
+import { RecordSkeleton, TableSkeleton } from "@/components/skeletons";
 import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -112,6 +113,12 @@ export function ReconciliationRuns() {
           runs.data && rows.length === 0
             ? "No run yet. The first runs tonight, or press Run now."
             : undefined
+        }
+        skeleton={
+          <TableSkeleton
+            columns={["Started", "How", "Read", "Found", "Outcome"]}
+            end="badge"
+          />
         }
       />
       {rows.length > 0 ? (
@@ -229,6 +236,7 @@ export function ReconciliationRunRecord() {
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
+        skeleton={<RecordSkeleton buttons={0} facts={5} parts={1} />}
       />
       {run ? (
         <RecordPage

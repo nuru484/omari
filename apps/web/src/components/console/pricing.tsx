@@ -6,6 +6,8 @@ import { type SubmitEvent, useId, useState } from "react";
 
 import { ChangeError, ListState } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
+import { saved } from "@/components/edit-part";
+import { ListSkeleton } from "@/components/skeletons";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -32,6 +34,7 @@ function Fee({ plan }: { plan: PlanRow }) {
   const [save, state] = useSavePlanMutation();
   const [text, setText] = useState(String(plan.feeBasisPoints / 100));
   const [problem, setProblem] = useState<string>();
+  const [editing, setEditing] = useState(false);
   const typed = typedPercent(text);
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -41,7 +44,11 @@ function Fee({ plan }: { plan: PlanRow }) {
     }
     setProblem(undefined);
     const { businesses: _businesses, ...kept } = plan;
-    void save({ ...kept, feeBasisPoints: typed });
+    void save({ ...kept, feeBasisPoints: typed }).then((result) => {
+      if (result.error) return;
+      saved(`${plan.name} is now charged ${percent(typed)}`);
+      setEditing(false);
+    });
   };
   return (
     <li className="list-line grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
@@ -53,40 +60,71 @@ function Fee({ plan }: { plan: PlanRow }) {
           {plan.businesses === 1
             ? "1 business"
             : `${plan.businesses.toLocaleString("en-GH")} businesses`}
-          . Omari keeps {percent(plan.feeBasisPoints)} of each payment.
+          .
         </p>
       </div>
-      <form
-        onSubmit={submit}
-        noValidate
-        className="flex flex-wrap items-end gap-2"
-      >
-        <Field className="w-28" {...(problem ? { "data-invalid": true } : {})}>
-          <FieldLabel htmlFor={id}>Fee, in %</FieldLabel>
-          <Input
-            id={id}
-            value={text}
-            inputMode="decimal"
-            maxLength={5}
-            placeholder="1.5"
-            autoComplete="off"
-            aria-invalid={problem ? true : undefined}
-            onChange={(event) => {
-              setText(event.target.value);
-            }}
-          />
-        </Field>
-        <Button
-          type="submit"
-          variant="outline"
-          disabled={state.isLoading || typed === plan.feeBasisPoints}
+      {editing ? (
+        <form
+          onSubmit={submit}
+          noValidate
+          className="flex flex-wrap items-end gap-2"
         >
-          {state.isLoading ? "Saving" : "Save"}
-        </Button>
-        {problem ? (
-          <FieldError className="basis-full">{problem}</FieldError>
-        ) : null}
-      </form>
+          <Field
+            className="w-28"
+            {...(problem ? { "data-invalid": true } : {})}
+          >
+            <FieldLabel htmlFor={id}>Fee, in %</FieldLabel>
+            <Input
+              id={id}
+              value={text}
+              inputMode="decimal"
+              maxLength={5}
+              placeholder="1.5"
+              autoComplete="off"
+              aria-invalid={problem ? true : undefined}
+              onChange={(event) => {
+                setText(event.target.value);
+              }}
+            />
+          </Field>
+          <Button
+            type="submit"
+            variant="outline"
+            disabled={state.isLoading || typed === plan.feeBasisPoints}
+          >
+            {state.isLoading ? "Saving" : "Save"}
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setText(String(plan.feeBasisPoints / 100));
+              setProblem(undefined);
+              setEditing(false);
+            }}
+          >
+            Cancel
+          </Button>
+          {problem ? (
+            <FieldError className="basis-full">{problem}</FieldError>
+          ) : null}
+        </form>
+      ) : (
+        <div className="flex items-center gap-4">
+          <p className="text-xl font-semibold tabular-nums">
+            {percent(plan.feeBasisPoints)}
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={`Change the fee on ${plan.name}`}
+            onClick={() => {
+              setEditing(true);
+            }}
+          >
+            Change
+          </Button>
+        </div>
+      )}
       <div className="sm:col-span-2 empty:hidden">
         <ChangeError error={state.error} />
       </div>
@@ -221,6 +259,7 @@ export function Pricing() {
           error={plans.error}
           loading={plans.isLoading}
           onRetry={() => void plans.refetch()}
+          skeleton={<ListSkeleton rows={4} end="button" />}
         />
         {rows.length > 0 ? (
           <ul className="grid">

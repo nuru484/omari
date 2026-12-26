@@ -59,6 +59,12 @@ function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
 // for the rules that close a section, under the header and above the
 // totals. The row height token carries the density, so the cell padding
 // below is only the floor a two-line cell needs.
+//
+// Cells line up on their first line of text, whatever each holds: what is
+// the main thing in one column reads across to the main thing in the next,
+// and only secondary words fall below. What stands taller than text (a
+// button, a badge, a picture) takes less padding, so a row of one line
+// keeps its height.
 function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   return (
     <tr
@@ -90,7 +96,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        "px-4 py-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+        "px-4 pt-4.5 pb-3 align-baseline whitespace-nowrap has-data-[slot=badge]:pt-4 has-data-[slot=button]:pt-[0.8125rem] has-[.cell-media]:py-2 [&:has([role=checkbox])]:pr-0 [&_[role=checkbox]]:top-0.5",
         className,
       )}
       {...props}

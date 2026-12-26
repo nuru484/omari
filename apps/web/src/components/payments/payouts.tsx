@@ -7,6 +7,12 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 
 import { Landmark } from "lucide-react";
+import {
+  FiguresSkeleton,
+  Loading,
+  RecordSkeleton,
+  TableSkeleton,
+} from "@/components/skeletons";
 import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import { ListState, Pager, when } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
@@ -79,6 +85,22 @@ export function Payouts({ me }: { me: MembershipView }) {
         error={payouts.error}
         loading={payouts.isLoading}
         onRetry={() => void payouts.refetch()}
+        skeleton={
+          <Loading>
+            <FiguresSkeleton count={2} />
+            <TableSkeleton
+              columns={[
+                "Paid out",
+                "Payments",
+                "Customers paid",
+                "Fees",
+                "To your wallet",
+              ]}
+              right={["Payments", "Customers paid", "Fees", "To your wallet"]}
+              rows={6}
+            />
+          </Loading>
+        }
       />
       {data ? (
         <>
@@ -199,6 +221,7 @@ export function PayoutRecord({ me }: { me: MembershipView }) {
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
+        skeleton={<RecordSkeleton buttons={0} facts={5} parts={1} rows={6} />}
       />
       {payout ? (
         <RecordPage

@@ -13,6 +13,7 @@ import {
 import { LocateFixed, MapPin } from "lucide-react";
 import { type SubmitEvent, useId, useState } from "react";
 
+import { TableSkeleton } from "@/components/skeletons";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import {
@@ -364,6 +365,10 @@ export function BranchRegister({ me }: { me: MembershipView }) {
         ) : null}
       </div>
     );
+  // No column for actions when no row has any.
+  const acts =
+    (takesQr || manages) &&
+    (branches.data ?? []).some((branch) => branch.status === "OPEN");
   const onMap = (branch: BranchView) =>
     branch.point ? (
       <a
@@ -406,6 +411,19 @@ export function BranchRegister({ me }: { me: MembershipView }) {
         error={branches.error}
         loading={branches.isLoading}
         onRetry={() => void branches.refetch()}
+        skeleton={
+          <TableSkeleton
+            columns={[
+              "Branch",
+              "Where",
+              "Digital address",
+              "Status",
+              "Actions",
+            ]}
+            end="badge"
+            rows={4}
+          />
+        }
       />
       {branches.data ? (
         <>
@@ -433,9 +451,7 @@ export function BranchRegister({ me }: { me: MembershipView }) {
                 <TableHead>Where</TableHead>
                 <TableHead>Digital address</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>
-                  <span className="sr-only">Actions</span>
-                </TableHead>
+                {acts ? <TableHead>Actions</TableHead> : null}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -462,7 +478,11 @@ export function BranchRegister({ me }: { me: MembershipView }) {
                     {branch.digitalAddress}
                   </TableCell>
                   <TableCell>{status(branch)}</TableCell>
-                  <TableCell>{actions(branch)}</TableCell>
+                  {acts ? (
+                    <TableCell>
+                      <div className="-ml-2.5">{actions(branch)}</div>
+                    </TableCell>
+                  ) : null}
                 </TableRow>
               ))}
             </TableBody>

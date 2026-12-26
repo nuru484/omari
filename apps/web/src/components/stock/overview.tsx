@@ -14,6 +14,7 @@ import {
 import Link from "next/link";
 import { type SubmitEvent, useId, useState } from "react";
 
+import { TableSkeleton } from "@/components/skeletons";
 import { ChangeError, ListState, Pager } from "@/components/business/shared";
 import { SelectField } from "@/components/ui/select-field";
 import { Badge } from "@/components/ui/badge";
@@ -450,7 +451,7 @@ export function StockOverview({ me }: { me: MembershipView }) {
       </div>
       <ListState
         error={found.error}
-        loading={found.isLoading}
+        loading={found.isLoading || found.isUninitialized}
         onRetry={() => void found.refetch()}
         empty={
           found.data && rows.length === 0
@@ -460,6 +461,19 @@ export function StockOverview({ me }: { me: MembershipView }) {
                 ? "Nothing matches. Try another name."
                 : "Nothing is counted in stock yet. Add products first."
             : undefined
+        }
+        skeleton={
+          <TableSkeleton
+            columns={[
+              "Item",
+              "On hand",
+              "Low at",
+              "Average cost",
+              "Value",
+              "Actions",
+            ]}
+            end="button"
+          />
         }
       />
       {rows.length > 0 ? (
@@ -504,11 +518,7 @@ export function StockOverview({ me }: { me: MembershipView }) {
                 <TableHead>Low at</TableHead>
                 {costs ? <TableHead>Average cost</TableHead> : null}
                 {costs ? <TableHead>Value</TableHead> : null}
-                {adjusts ? (
-                  <TableHead>
-                    <span className="sr-only">Change</span>
-                  </TableHead>
-                ) : null}
+                {adjusts ? <TableHead>Actions</TableHead> : null}
               </TableRow>
             </TableHeader>
             <TableBody>

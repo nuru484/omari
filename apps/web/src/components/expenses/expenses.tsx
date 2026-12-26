@@ -8,6 +8,7 @@ import {
   Money,
   newId,
 } from "@omari/core";
+import { FactsSkeleton, Loading, TableSkeleton } from "@/components/skeletons";
 import { presets } from "@/components/reports/reports";
 import { PeriodChip } from "@/components/ui/period-chip";
 import { dayWord } from "@/lib/day";
@@ -386,6 +387,11 @@ function ExpenseRecord({
           error={found.error}
           loading={found.isLoading}
           onRetry={() => void found.refetch()}
+          skeleton={
+            <Loading>
+              <FactsSkeleton rows={4} />
+            </Loading>
+          }
         />
         <ChangeError error={setting.error ?? removing.error} />
         {expense ? (
@@ -816,6 +822,12 @@ export function Expenses({ me }: { me: MembershipView }) {
                 ? "No deleted expense in these days."
                 : "No expense recorded in these days."
               : undefined
+          }
+          skeleton={
+            <TableSkeleton
+              columns={["Day", "Category", "Note", "Amount"]}
+              right={["Amount"]}
+            />
           }
         />
         {found.data && rows.length > 0 ? (

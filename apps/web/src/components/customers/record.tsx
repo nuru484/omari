@@ -15,6 +15,7 @@ import { useParams } from "next/navigation";
 import { dayWord } from "@/lib/day";
 import { type SubmitEvent, useId, useState } from "react";
 
+import { RecordSkeleton } from "@/components/skeletons";
 import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import {
   ChangeError,
@@ -493,6 +494,7 @@ export function CustomerRecordPage({ me }: { me: MembershipView }) {
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
+        skeleton={<RecordSkeleton facts={4} parts={3} />}
       />
       {customer ? (
         <>

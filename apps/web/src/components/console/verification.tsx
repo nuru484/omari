@@ -9,7 +9,9 @@ import {
   type OnboardingStep,
   type VerificationCheckKind,
 } from "@omari/core";
+import { RecordSkeleton, TableSkeleton } from "@/components/skeletons";
 import { BackTo, Part, RecordPage } from "@/components/business/detail";
+import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { type SubmitEvent, useId, useState } from "react";
@@ -99,6 +101,12 @@ export function VerificationQueue() {
           queue.data && rows.length === 0
             ? "Nothing is waiting. New applications appear here as they are sent."
             : undefined
+        }
+        skeleton={
+          <TableSkeleton
+            columns={["Business", "Sells", "Registered", "Status", "Waiting"]}
+            end="badge"
+          />
         }
       />
       {rows.length > 0 ? (
@@ -406,6 +414,7 @@ export function VerificationCase() {
   const found = useVerificationCaseQuery(businessId);
   const [decide, deciding] = useDecideMutation();
   const [reveal, revealed] = useRevealCardMutation();
+  const [whole, setWhole] = useState(false);
   const [addCheck, adding] = useAddCheckMutation();
   const [action, setAction] = useState<Action | null>(null);
   const close = () => {
@@ -421,6 +430,7 @@ export function VerificationCase() {
           error={found.error}
           loading={found.isLoading}
           onRetry={() => void found.refetch()}
+          skeleton={<RecordSkeleton facts={6} parts={2} />}
         />
       </section>
     );
@@ -548,24 +558,32 @@ export function VerificationCase() {
           ],
           [
             "Ghana Card number",
-            <>
+            <span key="card" className="inline-flex items-center gap-1.5">
               <span className="type-identifier">
-                {revealed.data?.number ?? view.ghanaCard ?? "None given"}
+                {(whole ? revealed.data?.number : undefined) ??
+                  view.ghanaCard ??
+                  "None given"}
               </span>
-              {view.ghanaCard && !revealed.data ? (
+              {view.ghanaCard ? (
                 <Button
-                  variant="link"
-                  className="ml-2"
-                  size="sm"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={
+                    whole
+                      ? "Hide the Ghana Card number"
+                      : "Show the whole Ghana Card number"
+                  }
                   disabled={revealed.isLoading}
                   onClick={() => {
-                    void reveal(businessId);
+                    setWhole(!whole);
+                    // Read once: each reading is written to the audit trail.
+                    if (!whole && !revealed.data) void reveal(businessId);
                   }}
                 >
-                  Show the whole number
+                  {whole ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
                 </Button>
               ) : null}
-            </>,
+            </span>,
           ],
         ]}
         note={

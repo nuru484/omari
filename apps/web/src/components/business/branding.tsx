@@ -5,12 +5,12 @@ import {
   localPhone,
   type MembershipView,
   zBranding,
-  zPhone,
 } from "@omari/core";
-import { ImageUp } from "lucide-react";
-import { type SubmitEvent, useId, useRef, useState } from "react";
+import { type SubmitEvent, useId, useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { EditActions, EditPart, saved } from "@/components/edit-part";
+import { ReceiptTexts } from "@/components/messages/receipts";
+import { PictureField } from "@/components/picture-field";
 import {
   Field,
   FieldDescription,
@@ -24,22 +24,22 @@ import {
   useSetLogoMutation,
 } from "@/redux/business-api";
 
-import { BusinessLogo, ChangeError, ConfirmButton } from "./shared";
+import { FactList } from "./detail";
+import { BusinessLogo } from "./shared";
 
 const NONE: BrandingView = { contactPhone: null, logoUrl: null, tagline: null };
 
-/**
- * What makes a business's receipts its own: a logo, the number customers
- * call and a few words. Its name is changed by Omari, since that is what
- * was verified.
- */
-export function Branding({ me }: { me: MembershipView }) {
+/** The number customers call and the line under the name. */
+function DetailsForm({
+  brand,
+  businessId,
+  onDone,
+}: {
+  brand: BrandingView;
+  businessId: string;
+  onDone: () => void;
+}) {
   const id = useId();
-  const { businessId, name } = me;
-  const brand = me.brand ?? NONE;
-  const picked = useRef<HTMLInputElement>(null);
-  const [setLogo, setting] = useSetLogoMutation();
-  const [removeLogo] = useRemoveLogoMutation();
   const [save, saving] = useSaveBrandingMutation();
   const [phone, setPhone] = useState(
     brand.contactPhone ? localPhone(brand.contactPhone) : "",
@@ -49,15 +49,12 @@ export function Branding({ me }: { me: MembershipView }) {
     phone?: string;
     tagline?: string;
   }>({});
-  const [saved, setSaved] = useState(false);
-
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const typed = {
+    const read = zBranding.safeParse({
       contactPhone: phone.trim() || null,
       tagline: tagline.trim() || null,
-    };
-    const read = zBranding.safeParse(typed);
+    });
     if (!read.success) {
       const about = (field: string) =>
         read.error.issues.some((issue) => issue.path[0] === field);
@@ -71,128 +68,120 @@ export function Branding({ me }: { me: MembershipView }) {
     }
     setProblems({});
     void save({ businessId, ...read.data }).then((result) => {
-      setSaved(!result.error);
+      if (result.error) return;
+      saved("Your receipts are updated");
+      onDone();
     });
   };
-  const called = zPhone.safeParse(phone);
-
   return (
-    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
-      <h1 className="sr-only">Branding</h1>
-      <div className="grid gap-5">
-        <section className="grid gap-4 panel">
-          <h2 className="type-section-title">Logo</h2>
-          <div className="flex flex-wrap items-center gap-5">
+    <form onSubmit={submit} noValidate className="grid gap-5">
+      <Field {...(problems.phone ? { "data-invalid": true } : {})}>
+        <FieldLabel htmlFor={`${id}-phone`}>
+          Number customers can call
+        </FieldLabel>
+        <Input
+          id={`${id}-phone`}
+          type="tel"
+          value={phone}
+          maxLength={20}
+          placeholder="024 123 4567"
+          autoComplete="off"
+          className="sm:max-w-xs"
+          aria-invalid={problems.phone ? true : undefined}
+          onChange={(event) => {
+            setPhone(event.target.value);
+          }}
+        />
+        {problems.phone ? <FieldError>{problems.phone}</FieldError> : null}
+      </Field>
+      <Field {...(problems.tagline ? { "data-invalid": true } : {})}>
+        <FieldLabel htmlFor={`${id}-tagline`}>A few words about you</FieldLabel>
+        <Input
+          id={`${id}-tagline`}
+          value={tagline}
+          maxLength={80}
+          placeholder="Fresh groceries every day"
+          autoComplete="off"
+          aria-invalid={problems.tagline ? true : undefined}
+          onChange={(event) => {
+            setTagline(event.target.value);
+          }}
+        />
+        {problems.tagline ? (
+          <FieldError>{problems.tagline}</FieldError>
+        ) : (
+          <FieldDescription>Shown under your name.</FieldDescription>
+        )}
+      </Field>
+      <EditActions
+        busy={saving.isLoading}
+        error={saving.error}
+        onCancel={onDone}
+      />
+    </form>
+  );
+}
+
+/**
+ * What makes a business's receipts its own: a logo, the number customers
+ * call and a few words. Its name is changed by Omari, since that is what
+ * was verified.
+ */
+export function Branding({ me }: { me: MembershipView }) {
+  const { businessId, name } = me;
+  const brand = me.brand ?? NONE;
+  const [setLogo] = useSetLogoMutation();
+  const [removeLogo] = useRemoveLogoMutation();
+  return (
+    <div className="grid items-start gap-4 @[52rem]/main:grid-cols-[minmax(0,1fr)_20rem]">
+      <h1 className="sr-only">Branding and receipts</h1>
+      <div className="grid gap-4">
+        <section className="panel grid gap-4">
+          <div className="grid gap-1">
+            <h2 className="type-section-title">Logo</h2>
+            <p className="type-help">
+              Shown on your receipts, your shop&apos;s payment page and here.
+            </p>
+          </div>
+          <PictureField
+            keep="png"
+            noun="logo"
+            has={Boolean(brand.logoUrl)}
+            src={brand.logoUrl ? `/api/v1${brand.logoUrl}` : null}
+            help="A PNG with a clear background looks best."
+            removeAsk="Receipts go back to showing only your business's name."
+            onSend={async (file) => (await setLogo({ businessId, file })).error}
+            onRemove={async () => (await removeLogo(businessId)).error}
+          >
             <BusinessLogo
               brand={brand}
               name={name}
-              className="size-24 text-3xl"
+              className="size-24 border bg-white text-3xl"
             />
-            <div className="grid gap-2">
-              <div className="flex flex-wrap gap-2">
-                <input
-                  ref={picked}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  className="sr-only"
-                  tabIndex={-1}
-                  aria-label="Logo file"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = "";
-                    if (file) void setLogo({ businessId, file });
-                  }}
-                />
-                <Button
-                  variant="outline"
-                  disabled={setting.isLoading}
-                  onClick={() => picked.current?.click()}
-                >
-                  <ImageUp aria-hidden />
-                  {setting.isLoading
-                    ? "Sending"
-                    : brand.logoUrl
-                      ? "Change the logo"
-                      : "Add your logo"}
-                </Button>
-                {brand.logoUrl ? (
-                  <ConfirmButton
-                    variant="ghost"
-                    title="Remove your logo?"
-                    ask="Receipts go back to showing only your business's name."
-                    confirmLabel="Remove the logo"
-                    onConfirm={async () => (await removeLogo(businessId)).error}
-                  >
-                    Remove
-                  </ConfirmButton>
-                ) : null}
-              </div>
-              <p className="type-help">PNG or JPG, up to 5 MB.</p>
-            </div>
-          </div>
-          <ChangeError error={setting.error} />
+          </PictureField>
         </section>
-
-        <form
-          onSubmit={submit}
-          noValidate
-          className="grid gap-5 rounded-control border bg-card p-5"
+        <EditPart
+          title="On your receipts"
+          view={
+            <FactList
+              rows={[
+                ["Business name", name],
+                [
+                  "Number customers can call",
+                  brand.contactPhone
+                    ? localPhone(brand.contactPhone)
+                    : "Not added",
+                ],
+                ["A few words about you", brand.tagline ?? "Not added"],
+              ]}
+            />
+          }
         >
-          <h2 className="type-section-title">On your receipts</h2>
-          <Field {...(problems.phone ? { "data-invalid": true } : {})}>
-            <FieldLabel htmlFor={`${id}-phone`}>
-              Number customers can call
-            </FieldLabel>
-            <Input
-              id={`${id}-phone`}
-              type="tel"
-              value={phone}
-              maxLength={20}
-              placeholder="024 123 4567"
-              autoComplete="off"
-              className="sm:max-w-xs"
-              aria-invalid={problems.phone ? true : undefined}
-              onChange={(event) => {
-                setPhone(event.target.value);
-                setSaved(false);
-              }}
-            />
-            {problems.phone ? <FieldError>{problems.phone}</FieldError> : null}
-          </Field>
-          <Field {...(problems.tagline ? { "data-invalid": true } : {})}>
-            <FieldLabel htmlFor={`${id}-tagline`}>
-              A few words about you
-            </FieldLabel>
-            <Input
-              id={`${id}-tagline`}
-              value={tagline}
-              maxLength={80}
-              placeholder="Fresh groceries every day"
-              autoComplete="off"
-              aria-invalid={problems.tagline ? true : undefined}
-              onChange={(event) => {
-                setTagline(event.target.value);
-                setSaved(false);
-              }}
-            />
-            {problems.tagline ? (
-              <FieldError>{problems.tagline}</FieldError>
-            ) : (
-              <FieldDescription>Shown under your name.</FieldDescription>
-            )}
-          </Field>
-          <ChangeError error={saving.error} />
-          <div className="flex items-center gap-3">
-            <Button type="submit" disabled={saving.isLoading}>
-              {saving.isLoading ? "Saving" : "Save"}
-            </Button>
-            {saved ? (
-              <p role="status" className="type-body text-success">
-                Saved.
-              </p>
-            ) : null}
-          </div>
-        </form>
+          {(done) => (
+            <DetailsForm brand={brand} businessId={businessId} onDone={done} />
+          )}
+        </EditPart>
+        {me.status === "APPROVED" ? <ReceiptTexts me={me} /> : null}
       </div>
 
       <section className="grid gap-3" aria-label="How a receipt looks">
@@ -206,14 +195,14 @@ export function Branding({ me }: { me: MembershipView }) {
               <p className="text-lg leading-tight font-bold [overflow-wrap:anywhere]">
                 {name}
               </p>
-              {tagline.trim() ? (
+              {brand.tagline ? (
                 <p className="text-sm text-[#5c5850] [overflow-wrap:anywhere]">
-                  {tagline.trim()}
+                  {brand.tagline}
                 </p>
               ) : null}
-              {called.success ? (
+              {brand.contactPhone ? (
                 <p className="text-sm text-[#5c5850]">
-                  {localPhone(called.data)}
+                  {localPhone(brand.contactPhone)}
                 </p>
               ) : null}
             </div>

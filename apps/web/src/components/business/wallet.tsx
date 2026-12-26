@@ -9,6 +9,7 @@ import {
 } from "@omari/core";
 import { type SubmitEvent, useId, useState } from "react";
 
+import { FactsSkeleton, Loading, PanelSkeleton } from "@/components/skeletons";
 import { SelectField } from "@/components/ui/select-field";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -227,6 +228,13 @@ export function WalletSettings({ me }: { me: MembershipView }) {
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
+        skeleton={
+          <Loading>
+            <PanelSkeleton action>
+              <FactsSkeleton rows={2} />
+            </PanelSkeleton>
+          </Loading>
+        }
       />
       {wallet ? (
         <>

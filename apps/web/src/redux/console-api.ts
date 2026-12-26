@@ -33,6 +33,9 @@ import type {
   SignedInBrowser,
   SiteContact,
   SupportQueueRow,
+  SmsOverview,
+  SmsRoute,
+  SmsUsagePage,
 } from "@omari/core";
 
 import { apiSlice } from "./api-slice";
@@ -197,6 +200,7 @@ const query = (values: Record<string, string | undefined>) => {
 const tagged = apiSlice.enhanceEndpoints({
   addTagTypes: [
     "SenderIds",
+    "Sms",
     "SmsPacks",
     "Plans",
     "Revenue",
@@ -317,6 +321,32 @@ export const consoleApi = tagged.injectEndpoints({
       query: () => "/console/auth/browsers",
       transformResponse: (body: { browsers: SignedInBrowser[] }) =>
         body.browsers,
+    }),
+    /** Omari's own accounts at the SMS providers, and the month's totals. */
+    smsOverview: build.query<SmsOverview, void>({
+      providesTags: ["Sms"],
+      query: () => "/console/sms",
+    }),
+    smsUsage: build.query<SmsUsagePage, { page: number; search?: string }>({
+      providesTags: ["Sms"],
+      query: ({ page, search }) =>
+        `/console/sms/usage?${new URLSearchParams({ page: String(page), ...(search ? { search } : {}) }).toString()}`,
+    }),
+    changeSmsRoute: build.mutation<null, SmsRoute>({
+      invalidatesTags: ["Sms"],
+      query: (body) => ({ body, method: "PUT", url: "/console/sms/route" }),
+    }),
+    /** The body is the picture itself. */
+    setOperatorPhoto: build.mutation<null, File>({
+      query: (file) => ({
+        body: file,
+        headers: { "Content-Type": "application/octet-stream" },
+        method: "PUT",
+        url: "/console/auth/photo",
+      }),
+    }),
+    removeOperatorPhoto: build.mutation<null, void>({
+      query: () => post("/console/auth/photo/remove"),
     }),
     renameOperator: build.mutation<null, string>({
       invalidatesTags: ["Operators"],
@@ -733,7 +763,12 @@ export const {
   useSupportQueueQuery,
   useChangeOperatorPasswordMutation,
   useOperatorBrowsersQuery,
+  useChangeSmsRouteMutation,
+  useRemoveOperatorPhotoMutation,
   useRenameOperatorMutation,
+  useSetOperatorPhotoMutation,
+  useSmsOverviewQuery,
+  useSmsUsageQuery,
   useSaveSiteContactMutation,
   useSignOutOtherOperatorBrowsersMutation,
   useSiteContactQuery,

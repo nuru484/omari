@@ -51,7 +51,7 @@ export async function readPicture(
 export async function startPay(
   request: Request,
   token: string,
-  payer: { msisdn: string; network: string; optIn: boolean },
+  payer: { msisdn: string; network?: string; optIn: boolean },
 ): Promise<ErrorCode | null> {
   const response = await fetch(`${API}/v1/pay/${token}/attempts`, {
     body: JSON.stringify(payer),
@@ -85,7 +85,7 @@ export async function readShop(token: string): Promise<null | ShopPayView> {
 export async function payShop(
   request: Request,
   token: string,
-  body: { amount: string; msisdn: string; network: string; optIn: boolean },
+  body: { amount: string; msisdn: string; optIn: boolean },
 ): Promise<{ payToken: string } | { refused: ErrorCode }> {
   const response = await fetch(`${API}/v1/shop/${token}/payments`, {
     body: JSON.stringify(body),

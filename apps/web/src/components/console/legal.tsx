@@ -3,6 +3,7 @@
 import { LEGAL_KINDS, type LegalKind, zLegalPublish } from "@omari/core";
 import { type SubmitEvent, useId, useState } from "react";
 
+import { ListSkeleton } from "@/components/skeletons";
 import { ChangeError, ListState } from "@/components/business/shared";
 import { LegalText } from "@/components/legal-text";
 import { Badge } from "@/components/ui/badge";
@@ -26,7 +27,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import {
   type LegalVersionRow,
@@ -75,10 +75,7 @@ function ReadVersion({
             <LegalText body={text.data.body} />
           </div>
         ) : text.error ? null : (
-          <div role="status" aria-label="Loading" className="grid gap-2">
-            <Skeleton className="h-6 w-2/3" />
-            <Skeleton className="h-24 w-full" />
-          </div>
+          <ListSkeleton bare rows={6} lines={3} />
         )}
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>Close</DialogClose>
@@ -279,6 +276,7 @@ export function LegalVersions() {
         error={versions.error}
         loading={versions.isLoading}
         onRetry={() => void versions.refetch()}
+        skeleton={<ListSkeleton rows={4} end="badge" />}
       />
       {versions.data
         ? LEGAL_KINDS.map((kind) => {

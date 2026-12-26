@@ -115,7 +115,7 @@ function page(options: {
   refresh?: string;
   title: string;
 }): string {
-  return `<!doctype html><html lang="en-GH"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="light">${
+  return `<!doctype html><html lang="en-GH"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="light"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png"><link rel="apple-touch-icon" href="/icons/icon-192.png">${
     options.refresh
       ? `<meta http-equiv="refresh" content="${String(REFRESH_SECONDS)};url=${e(options.refresh)}">`
       : ""
@@ -150,15 +150,21 @@ const payerFields = (
   badNumber: boolean,
   /** Whether the payer may agree to the business's messages: not when the business itself is paying Omari. */
   offerMessages = true,
+  /** After a try that failed: a moved number is on another network than it looks. */
+  askNetwork = false,
 ): string =>
   `<div><label for="msisdn">Your mobile money number</label><input id="msisdn" name="msisdn" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" placeholder="024 123 4567"${badNumber ? ' aria-invalid="true" aria-describedby="msisdn-error"' : ""}>${
     badNumber
       ? '<p class="error" id="msisdn-error">Enter a Ghana mobile money number, like 024 123 4567.</p>'
       : ""
-  }</div><fieldset><legend>Network</legend><div class="networks">${PAYER_NETWORKS.map(
-    (network) =>
-      `<label><input type="radio" name="network" value="${network}" required> ${NETWORK_NAME[network]}</label>`,
-  ).join("")}</div></fieldset>${
+  }</div>${
+    askNetwork
+      ? `<fieldset><legend>Moved to another network?</legend><p class="help">If you kept your number when you changed network, choose the one you are on now.</p><div class="networks">${PAYER_NETWORKS.map(
+          (network) =>
+            `<label><input type="radio" name="network" value="${network}"> ${NETWORK_NAME[network]}</label>`,
+        ).join("")}</div></fieldset>`
+      : ""
+  }${
     offerMessages
       ? `<label class="check"><input type="checkbox" name="optIn" value="1"><span>${e(CONSENT_WORDING.text(business))}</span></label>`
       : ""
@@ -277,7 +283,7 @@ export function payPage(
     else if (canPay)
       body += `<form method="post" action="${path}/submit">${
         refusal ? `<p class="alert" role="alert">${e(refusal)}</p>` : ""
-      }${payerFields(view.business, badNumber, !toOmari)}<button type="submit">Pay ${amount}</button></form>`;
+      }${payerFields(view.business, badNumber, !toOmari, view.state === "FAILED")}<button type="submit">Pay ${amount}</button></form>`;
   }
 
   const foot =

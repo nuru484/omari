@@ -4,6 +4,7 @@ import type { SenderIdQueueRow } from "@omari/core";
 
 import { useState } from "react";
 
+import { ListSkeleton } from "@/components/skeletons";
 import { Confirm, ListState } from "@/components/business/shared";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,8 +41,9 @@ export function SenderIdQueue() {
         <h1 className="sr-only">Sender names</h1>
         <p className="type-help max-w-prose">
           A business asking for its text messages to come from its own name
-          instead of Omari&apos;s. Register the name with Frog and Arkesel
-          first, and approve it here only once both have accepted it.
+          instead of Omari&apos;s. Register the name with every provider Omari
+          sends through first, and approve it here only once each has accepted
+          it. The fee for asking is under Settings, SMS fees.
           {queue.data?.more ? " The 50 that have waited longest." : ""}
         </p>
       </div>
@@ -54,6 +56,7 @@ export function SenderIdQueue() {
             ? "No sender name is waiting."
             : undefined
         }
+        skeleton={<ListSkeleton rows={3} lines={3} end="button" />}
       />
       {rows.length > 0 ? (
         <ul className="grid gap-3">
@@ -106,7 +109,7 @@ export function SenderIdQueue() {
           }}
           onConfirm={() => send(asking.row, true, null)}
         >
-          {`${asking.row.businessName}'s messages will go out as ${asking.row.name} from now on. Do this only once Frog and Arkesel have both registered the name.`}
+          {`${asking.row.businessName}'s messages will go out as ${asking.row.name} from now on. Do this only once every provider Omari sends through has registered the name.`}
         </Confirm>
       ) : null}
       {asking && !asking.approve ? (

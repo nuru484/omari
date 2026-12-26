@@ -45,11 +45,20 @@ describe("the payment page", () => {
       "Your mobile money number",
     );
     expect(page.querySelector("#msisdn")?.getAttribute("name")).toBe("msisdn");
-    expect(
-      [...page.querySelectorAll("input[type=radio]")].map((radio) =>
+    // The network is read from the number, and asked only after a failed try.
+    const networks = (html: string) =>
+      [...dom(html).querySelectorAll("input[type=radio]")].map((radio) =>
         radio.getAttribute("value"),
-      ),
-    ).toEqual(["MTN", "TELECEL", "AT"]);
+      );
+    expect(networks(html)).toEqual([]);
+    expect(networks(payPage(TOKEN, view("FAILED")))).toEqual([
+      "MTN",
+      "TELECEL",
+      "AT",
+    ]);
+    expect(page.querySelector("link[rel=icon]")?.getAttribute("href")).toBe(
+      "/favicon.ico",
+    );
     expect(page.querySelector("button")?.textContent).toBe("Pay GHS 90.00");
     expect(text(html)).toMatch(/never ask for your MoMo PIN/);
     // Design 11.3: the notice for paying customers is one tap away.
@@ -326,7 +335,7 @@ describe("a shop's own QR page", () => {
     expect(amount?.hasAttribute("required")).toBe(true);
     expect(text(html)).toContain("From GHS 1.00 to GHS 2,000.00");
     expect(page.querySelector("#msisdn")?.getAttribute("name")).toBe("msisdn");
-    expect(page.querySelectorAll("input[type=radio]")).toHaveLength(3);
+    expect(page.querySelectorAll("input[type=radio]")).toHaveLength(0);
     expect(page.querySelector("button")?.textContent).toBe("Pay");
     expect(text(html)).toMatch(/never ask for your MoMo PIN/);
     expect(page.querySelectorAll("script")).toHaveLength(0);

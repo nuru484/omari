@@ -6,7 +6,6 @@ import {
   ChartColumn,
   CreditCard,
   type LucideIcon,
-  Settings,
   ShieldCheck,
   Store,
   Users,
@@ -15,10 +14,11 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
 
 import { AppShell } from "@/components/app-shell";
+import { SETTING_GROUPS } from "@/components/console/platform";
+import { Loading, PanelSkeleton } from "@/components/skeletons";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { shownError } from "@/lib/api-error";
 import {
   useConsoleMeQuery,
@@ -112,6 +112,11 @@ const MENU: {
       { href: "/console/pricing", label: "Fees", permission: "plan.manage" },
       { href: "/console/plans", label: "Plans", permission: "plan.manage" },
       {
+        href: "/console/texts",
+        label: "SMS credit and usage",
+        permission: "plan.manage",
+      },
+      {
         href: "/console/sms-packs",
         label: "SMS packs",
         permission: "plan.manage",
@@ -130,26 +135,30 @@ const MENU: {
       { href: "/console/roles", label: "Roles", permission: "operator.manage" },
     ],
   },
-  {
-    icon: Settings,
-    label: "Settings",
-    pages: [
-      { href: PROFILE, label: "Profile", permission: null },
-      {
-        href: "/console/settings",
-        label: "Settings",
-        permission: "settings.manage",
-      },
-      {
-        href: "/console/website",
-        label: "Website",
-        permission: "settings.manage",
-      },
-      { href: "/console/legal", label: "Legal", permission: "legal.publish" },
-      { href: "/console/audit", label: "Audit", permission: "audit.read" },
-    ],
-  },
 ];
+
+/** The console's settings, which open as tabs from an operator's own menu. */
+const SETTINGS: readonly Section[] = [
+  ...SETTING_GROUPS.map(({ label, slug }) => ({
+    href: `/console/settings/${slug}`,
+    label,
+    permission: "settings.manage" as const,
+  })),
+  {
+    href: "/console/website",
+    label: "Website",
+    permission: "settings.manage",
+  },
+  { href: "/console/legal", label: "Legal", permission: "legal.publish" },
+  { href: "/console/audit", label: "Audit", permission: "audit.read" },
+];
+
+export const consoleSettingsFor = (
+  permissions: readonly OperatorPermission[],
+) =>
+  SETTINGS.filter(
+    ({ permission }) => permission === null || permissions.includes(permission),
+  );
 
 /** The headings an operator's role opens, each holding only its pages they may read. */
 export const consoleMenuFor = (permissions: readonly OperatorPermission[]) =>
@@ -161,9 +170,12 @@ export const consoleMenuFor = (permissions: readonly OperatorPermission[]) =>
     ),
   })).filter((group) => group.pages.length > 0);
 
-/** The sections an operator's role opens, in the order of the console's menu. */
-export const sectionsFor = (permissions: readonly OperatorPermission[]) =>
-  consoleMenuFor(permissions).flatMap((group) => group.pages);
+/** The sections an operator's role opens, in the order of the console's menu; their own record last. */
+export const sectionsFor = (permissions: readonly OperatorPermission[]) => [
+  ...consoleMenuFor(permissions).flatMap((group) => group.pages),
+  ...consoleSettingsFor(permissions),
+  { href: PROFILE, label: "Profile", permission: null },
+];
 
 /**
  * The console's frame (UI-SPEC 2.3): the sections an operator's role
@@ -184,8 +196,13 @@ export function ConsoleFrame({ children }: { children: ReactNode }) {
         ({ pages, ...group }) => ({ ...group, items: pages }),
       )}
       account={[{ href: PROFILE, label: "Profile" }]}
+      settings={data ? consoleSettingsFor(data.operator.permissions) : []}
       {...(data
         ? {
+            face: {
+              name: data.operator.name,
+              photoUrl: data.operator.photoUrl,
+            },
             notices: {
               api: "/console",
               list: "/console/notifications",
@@ -242,10 +259,10 @@ export function ConsoleGate({
       </Button>
     </Alert>
   ) : (
-    <div role="status" aria-label="Loading" className="grid gap-3">
-      <Skeleton className="h-8 w-40" />
-      <Skeleton className="h-24 w-full" />
-    </div>
+    <Loading>
+      <PanelSkeleton />
+      <PanelSkeleton />
+    </Loading>
   );
 }
 

@@ -164,7 +164,11 @@ export function Part({
 
 export type Fact = readonly [label: string, value: ReactNode];
 
-/** Named facts, each on a line; one with nothing to say is left out. */
+/**
+ * Named facts, each on a line; one with nothing to say is left out. A short
+ * value stands at the end of its line. One that does not fit goes under its
+ * name, from the left, over as many lines as it needs.
+ */
 export function FactList({ rows }: { rows: readonly Fact[] }) {
   return (
     <dl className="grid">
@@ -173,10 +177,10 @@ export function FactList({ rows }: { rows: readonly Fact[] }) {
         .map(([label, value]) => (
           <div
             key={label}
-            className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5 py-2.5"
+            className="flex flex-wrap items-baseline gap-x-6 gap-y-0.5 py-2.5"
           >
-            <dt className="type-help">{label}</dt>
-            <dd className="type-body ml-auto min-w-0 text-right font-medium [overflow-wrap:anywhere]">
+            <dt className="type-help grow">{label}</dt>
+            <dd className="type-body min-w-0 font-medium [overflow-wrap:anywhere]">
               {value}
             </dd>
           </div>

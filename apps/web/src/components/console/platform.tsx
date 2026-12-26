@@ -2,7 +2,9 @@
 
 import { type SubmitEvent, useId, useState } from "react";
 
-import { ChangeError, ListState } from "@/components/business/shared";
+import { ListSkeleton, Loading, PanelSkeleton } from "@/components/skeletons";
+import { ListState } from "@/components/business/shared";
+import { EditActions, saved } from "@/components/edit-part";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,12 +24,61 @@ import {
 
 import { Pager, when } from "./shared";
 
+/** The settings by what they are about, each found by the start of its key. */
+export const SETTING_GROUPS: {
+  keys: readonly string[];
+  label: string;
+  slug: string;
+}[] = [
+  {
+    keys: ["sms.sender_name_fee_ghs", "sms.own_account_fee_ghs"],
+    label: "SMS fees",
+    slug: "fees",
+  },
+  {
+    keys: ["subscription.", "verification."],
+    label: "Plans and sign-up",
+    slug: "plans",
+  },
+  {
+    keys: ["pay.", "sale.", "credit.", "wallet.", "ussd."],
+    label: "Payments",
+    slug: "payments",
+  },
+  { keys: ["sms."], label: "Text limits", slug: "texts" },
+  {
+    keys: ["sign_in.", "otp.", "limits.", "invitation."],
+    label: "Sign-in and safety",
+    slug: "safety",
+  },
+  // Last: whatever no other claims shows here rather than nowhere.
+  { keys: [""], label: "Reconciliation", slug: "reconciliation" },
+];
+
+/** The settings of one group: those the groups before it do not claim. */
+export function settingsIn<T extends { key: string }>(
+  slug: string,
+  settings: readonly T[],
+): T[] {
+  const claims = (row: T) =>
+    SETTING_GROUPS.find(({ keys }) =>
+      keys.some((key) => row.key.startsWith(key)),
+    )?.slug;
+  return settings.filter((row) => claims(row) === slug);
+}
+
+/** A value as it is read: an amount in cedis says so. */
+const shown = (setting: SettingRow) =>
+  /_(ghs|cedis)$/.test(setting.key)
+    ? `GHS ${setting.value.toLocaleString("en-GH")}`
+    : setting.value.toLocaleString("en-GH");
+
 function Setting({ setting }: { setting: SettingRow }) {
   const id = useId();
   const [change, state] = useChangeSettingMutation();
+  const [editing, setEditing] = useState(false);
   const [typed, setTyped] = useState(String(setting.value));
   const [problem, setProblem] = useState<string>();
-  const changed = typed.trim() !== String(setting.value);
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const value = Number(typed);
@@ -43,82 +94,124 @@ function Setting({ setting }: { setting: SettingRow }) {
       return;
     }
     setProblem(undefined);
-    void change({ key: setting.key, value });
+    void change({ key: setting.key, value }).then((result) => {
+      if (!result.error) saved("Setting changed");
+    });
   };
   return (
-    <li className="list-line grid gap-2">
-      <form
-        noValidate
-        onSubmit={submit}
-        className="flex flex-col gap-3 sm:flex-row sm:items-end"
-      >
-        <Field
-          className="min-w-0 flex-1"
-          {...(problem ? { "data-invalid": true } : {})}
-        >
-          <FieldLabel htmlFor={id}>{setting.description}</FieldLabel>
-          <Input
-            id={id}
-            type="number"
-            inputMode="numeric"
-            step={1}
-            min={setting.min}
-            max={setting.max}
-            value={typed}
-            aria-invalid={problem ? true : undefined}
-            className="sm:max-w-40"
-            onChange={(event) => {
-              setTyped(event.target.value);
-            }}
-          />
-          {problem ? <FieldError>{problem}</FieldError> : null}
-          <FieldDescription>
-            <span className="type-identifier">{setting.key}</span>. From{" "}
-            {setting.min} to {setting.max}; starts at {setting.default}.{" "}
+    <li className="list-line grid gap-3">
+      <div className="flex items-start justify-between gap-4">
+        <div className="grid min-w-0 gap-1">
+          <p className="type-body max-w-[65ch]">{setting.description}</p>
+          <p className="type-help">
             {setting.updatedAt
               ? `Changed ${when(setting.updatedAt)}.`
               : "Never changed."}
-          </FieldDescription>
-        </Field>
-        <Button
-          type="submit"
-          variant="outline"
-          disabled={!changed || state.isLoading}
-        >
-          {state.isLoading ? "Saving" : "Save"}
-        </Button>
-      </form>
-      <ChangeError error={state.error} />
+          </p>
+        </div>
+        {editing ? null : (
+          <div className="flex flex-none flex-col items-end gap-2 sm:flex-row sm:items-center sm:gap-4">
+            <p className="text-base font-semibold whitespace-nowrap tabular-nums">
+              {shown(setting)}
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={`Change: ${setting.description}`}
+              onClick={() => {
+                setEditing(true);
+              }}
+            >
+              Change
+            </Button>
+          </div>
+        )}
+      </div>
+      {editing ? (
+        <form noValidate onSubmit={submit} className="grid gap-4">
+          <Field
+            className="sm:max-w-60"
+            {...(problem ? { "data-invalid": true } : {})}
+          >
+            <FieldLabel htmlFor={id}>New value</FieldLabel>
+            <Input
+              id={id}
+              type="number"
+              inputMode="numeric"
+              autoFocus
+              step={1}
+              min={setting.min}
+              max={setting.max}
+              value={typed}
+              aria-invalid={problem ? true : undefined}
+              onChange={(event) => {
+                setTyped(event.target.value);
+              }}
+            />
+            {problem ? (
+              <FieldError>{problem}</FieldError>
+            ) : (
+              <FieldDescription>
+                From {setting.min.toLocaleString("en-GH")} to{" "}
+                {setting.max.toLocaleString("en-GH")}. It started at{" "}
+                {setting.default.toLocaleString("en-GH")}.
+              </FieldDescription>
+            )}
+          </Field>
+          <EditActions
+            busy={state.isLoading}
+            disabled={typed.trim() === String(setting.value)}
+            error={state.error}
+            onCancel={() => {
+              setTyped(String(setting.value));
+              setProblem(undefined);
+              setEditing(false);
+            }}
+          />
+        </form>
+      ) : null}
     </li>
   );
 }
 
 /** UI-SPEC 4.1 item 53: what the client may change without a release, each with what it does. */
-export function PlatformSettings() {
+export function PlatformSettings({ slug }: { slug: string }) {
   const settings = useSettingsQuery();
+  const group = SETTING_GROUPS.find((one) => one.slug === slug);
+  const rows = settingsIn(slug, settings.data ?? []);
   return (
     <section className="grid gap-4">
-      <div className="grid gap-1">
-        <h2 className="type-section-title">Platform</h2>
-        <p className="type-help max-w-[60ch]">
-          Each change takes effect within half a minute and is recorded in the
-          audit trail. A value outside its safe range is refused.
-        </p>
-      </div>
+      <h1 className="sr-only">Settings</h1>
+      <p className="type-help max-w-[60ch]">
+        Each change takes effect within half a minute and is recorded in the
+        audit trail.
+      </p>
       <ListState
         error={settings.error}
         loading={settings.isLoading}
         onRetry={() => void settings.refetch()}
+        skeleton={
+          <Loading>
+            <PanelSkeleton>
+              <ListSkeleton bare rows={slug === "fees" ? 2 : 5} end="button" />
+            </PanelSkeleton>
+          </Loading>
+        }
       />
-      <ul className="grid gap-4">
-        {(settings.data ?? []).map((setting) => (
-          // Keyed by its value too, so a saved change shows as the new starting point.
-          <Setting
-            key={`${setting.key}=${String(setting.value)}`}
-            setting={setting}
-          />
-        ))}
-      </ul>
+      {group && rows.length > 0 ? (
+        <section className="panel grid gap-3">
+          <h2 className="type-section-title">{group.label}</h2>
+          <ul className="grid">
+            {rows.map((setting) => (
+              // Keyed by its value too, so a saved change shows as the new starting point.
+              <Setting
+                key={`${setting.key}=${String(setting.value)}`}
+                setting={setting}
+              />
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </section>
   );
 }
@@ -282,6 +375,7 @@ export function AuditBrowser() {
             ? "Nothing recorded matches."
             : undefined
         }
+        skeleton={<ListSkeleton rows={8} />}
       />
       <ul className="grid gap-3">
         {entries.map((entry) => (

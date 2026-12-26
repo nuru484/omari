@@ -9,6 +9,7 @@ import {
 import Link from "next/link";
 import { type SubmitEvent, useId, useState } from "react";
 
+import { TableSkeleton } from "@/components/skeletons";
 import {
   type CallError,
   Confirm,
@@ -28,6 +29,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 import {
   type ProductFilter,
   useArchiveProductMutation,
@@ -205,6 +207,12 @@ export function ProductRegister({ me }: { me: MembershipView }) {
                 : "No products yet."
             : undefined
         }
+        skeleton={
+          <TableSkeleton
+            columns={["Product", "Category", "Variants", "Price"]}
+            thumb="square"
+          />
+        }
       />
       {rows.length > 0 ? (
         <>
@@ -257,9 +265,14 @@ export function ProductRegister({ me }: { me: MembershipView }) {
                     <TableCell>{select(row)}</TableCell>
                   ) : null}
                   <TableCell className="max-w-[45%]">
-                    <div className="flex items-center gap-3">
+                    <div className="cell-media">
                       <Thumb imageUrl={row.imageUrl} name={row.name} />
-                      <div className="grid min-w-0 gap-1">
+                      <div
+                        className={cn(
+                          "grid min-w-0 gap-1",
+                          row.kind !== "STOCKED" && "self-baseline",
+                        )}
+                      >
                         <Link
                           href={`${base}/${row.id}`}
                           title={row.name}

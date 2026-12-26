@@ -3,6 +3,12 @@
 import type { PilotWeek } from "@omari/core";
 import Link from "next/link";
 
+import {
+  FiguresSkeleton,
+  Loading,
+  PanelSkeleton,
+  TableSkeleton,
+} from "@/components/skeletons";
 import { ListState } from "@/components/business/shared";
 import {
   Table,
@@ -60,6 +66,18 @@ export function StalePhones() {
           found.data && rows.length === 0
             ? "Every phone has sent what it sold in the last day."
             : undefined
+        }
+        skeleton={
+          <TableSkeleton
+            columns={[
+              "Business",
+              "Phone",
+              "Holding sales for",
+              "Held",
+              "Last seen",
+              "App",
+            ]}
+          />
         }
       />
       {rows.length > 0 ? (
@@ -284,6 +302,16 @@ export function PilotMeasures() {
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
+        skeleton={
+          <Loading className="gap-3">
+            <PanelSkeleton>
+              <FiguresSkeleton />
+            </PanelSkeleton>
+            <PanelSkeleton>
+              <FiguresSkeleton />
+            </PanelSkeleton>
+          </Loading>
+        }
       />
       {view ? (
         <div className="grid gap-3">

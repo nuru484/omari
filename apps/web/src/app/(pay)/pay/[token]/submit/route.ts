@@ -18,7 +18,8 @@ export async function POST(
   };
   const refused = await startPay(request, token, {
     msisdn: text("msisdn"),
-    network: text("network"),
+    // Asked only after a try that failed; else it is read from the number.
+    ...(text("network") ? { network: text("network") } : {}),
     // Ticked by the customer, or not sent at all: never assumed.
     optIn: form.get("optIn") === "1",
   });

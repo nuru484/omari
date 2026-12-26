@@ -1,6 +1,7 @@
 "use client";
 
 import { BUSINESS_STATUSES, localPhone } from "@omari/core";
+import { RecordSkeleton, TableSkeleton } from "@/components/skeletons";
 import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -121,6 +122,12 @@ export function BusinessList() {
           found.data && rows.length === 0
             ? "No business matches. Try another name, or all statuses."
             : undefined
+        }
+        skeleton={
+          <TableSkeleton
+            columns={["Business", "Merchant code", "Sells", "Status", "Since"]}
+            end="badge"
+          />
         }
       />
       {rows.length > 0 ? (
@@ -423,6 +430,7 @@ export function BusinessRecordPage() {
           error={profile.error}
           loading={profile.isLoading}
           onRetry={() => void profile.refetch()}
+          skeleton={<RecordSkeleton facts={6} parts={3} />}
         />
       </section>
     );

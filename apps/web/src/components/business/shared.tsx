@@ -30,7 +30,6 @@ import {
   InputOTPGroup,
   InputOTPSlot,
 } from "@/components/ui/input-otp";
-import { Skeleton } from "@/components/ui/skeleton";
 import { shownError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 import {
@@ -72,12 +71,15 @@ export function ListState({
   error,
   loading,
   onRetry,
+  skeleton,
 }: {
   /** The one sentence for an empty list; its main action stays beside it. */
   empty?: string | undefined;
   error: CallError;
   loading: boolean;
   onRetry: () => void;
+  /** The shape of what is coming, from `components/skeletons`. */
+  skeleton: ReactNode;
 }) {
   if (error)
     return (
@@ -89,14 +91,7 @@ export function ListState({
         </Button>
       </Alert>
     );
-  if (loading)
-    return (
-      <div role="status" aria-label="Loading" className="grid gap-2">
-        {Array.from({ length: 8 }, (_, at) => (
-          <Skeleton key={at} className="h-12 w-full" />
-        ))}
-      </div>
-    );
+  if (loading) return skeleton;
   return empty ? (
     <div className="grid justify-items-center gap-4 px-5 py-10 text-center">
       <span
@@ -264,6 +259,7 @@ export function ConfirmSignOut({
     <Confirm
       title="Sign out of Omari?"
       confirmLabel="Sign out"
+      destructive
       onClose={onClose}
       onConfirm={async () => {
         await onSignOut();

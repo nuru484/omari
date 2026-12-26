@@ -14,6 +14,12 @@ import {
   SMS_DAY_TO,
 } from "@omari/core";
 import {
+  FactsSkeleton,
+  ListSkeleton,
+  Loading,
+  RecordSkeleton,
+} from "@/components/skeletons";
+import {
   BackTo,
   FactList,
   Part,
@@ -132,6 +138,7 @@ export function CampaignList({ me }: { me: MembershipView }) {
               : "No message yet."
             : undefined
         }
+        skeleton={<ListSkeleton rows={5} end="badge" />}
       />
       {rows.length > 0 ? (
         <ul className="grid gap-3">
@@ -462,6 +469,11 @@ export function NewCampaign({ me }: { me: MembershipView }) {
             error={preview.error}
             loading={preview.isLoading || (preview.isFetching && !view)}
             onRetry={() => void preview.refetch()}
+            skeleton={
+              <Loading>
+                <FactsSkeleton rows={4} />
+              </Loading>
+            }
           />
         )}
         {view ? (
@@ -625,6 +637,7 @@ export function CampaignRecord({ me }: { me: MembershipView }) {
           error={found.error}
           loading={found.isLoading}
           onRetry={() => void found.refetch()}
+          skeleton={<RecordSkeleton facts={5} parts={2} rows={2} />}
         />
       </section>
     );

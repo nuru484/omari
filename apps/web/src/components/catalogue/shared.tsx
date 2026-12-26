@@ -28,7 +28,7 @@ export function Thumb({
   imageUrl: null | string;
   name: string;
 }) {
-  const box = cn("size-10 shrink-0 overflow-hidden rounded-full", className);
+  const box = cn("size-10 shrink-0 overflow-hidden rounded-control", className);
   return imageUrl ? (
     // A picture kept by the API under its own address; nothing for next/image to resize.
     // eslint-disable-next-line @next/next/no-img-element

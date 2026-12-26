@@ -22,6 +22,7 @@ import {
   type StaffRow,
 } from "@omari/core";
 import Link from "next/link";
+import { ReportSkeleton } from "@/components/skeletons";
 import { PeriodChip } from "@/components/ui/period-chip";
 import { dayWord } from "@/lib/day";
 import { useParams } from "next/navigation";
@@ -37,7 +38,6 @@ import {
 import { movementWord } from "@/components/stock/movements";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { columns } from "@/lib/chart";
 import { cn } from "@/lib/utils";
 import {
@@ -1177,16 +1177,13 @@ export function ReportPage({ me }: { me: MembershipView }) {
       </div>
 
       {!ordered ? null : found.isLoading ? (
-        <div role="status" aria-label="Loading" className="grid gap-5">
-          <Skeleton className="h-24 w-full rounded-surface" />
-          <Skeleton className="h-64 w-full rounded-surface" />
-          <Skeleton className="h-40 w-full rounded-surface" />
-        </div>
+        <ReportSkeleton figures={3} />
       ) : (
         <ListState
           error={found.error}
           loading={false}
           onRetry={() => void found.refetch()}
+          skeleton={null}
         />
       )}
       {ordered ? null : (

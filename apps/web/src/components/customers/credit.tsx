@@ -13,6 +13,12 @@ import {
   termsWord,
 } from "@omari/core";
 import Link from "next/link";
+import {
+  FactsSkeleton,
+  ListSkeleton,
+  Loading,
+  TableSkeleton,
+} from "@/components/skeletons";
 import { DateField } from "@/components/ui/date-field";
 import { type SubmitEvent, useId, useState } from "react";
 
@@ -462,6 +468,11 @@ function Remind({
           error={found.error}
           loading={found.isLoading}
           onRetry={() => void found.refetch()}
+          skeleton={
+            <Loading>
+              <FactsSkeleton rows={2} />
+            </Loading>
+          }
         />
         <ChangeError error={state.error} />
         {view ? (
@@ -539,6 +550,7 @@ function RemindAll({
           error={found.error}
           loading={found.isLoading}
           onRetry={() => void found.refetch()}
+          skeleton={<ListSkeleton bare rows={3} end="money" />}
         />
         <ChangeError error={state.error} />
         {sent !== null ? (
@@ -639,6 +651,7 @@ export function CreditSection({
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
+        skeleton={<ListSkeleton bare rows={4} end="money" />}
       />
       {account ? (
         <>
@@ -869,6 +882,12 @@ export function CreditBookPage({ me }: { me: MembershipView }) {
               ? "Nobody owes you anything."
               : "You owe no customer anything."
             : undefined
+        }
+        skeleton={
+          <TableSkeleton
+            columns={["Customer", "Owes", "How long", "Limit and due date"]}
+            right={["Owes"]}
+          />
         }
       />
       {found.data && rows.length > 0 ? (

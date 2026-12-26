@@ -13,6 +13,7 @@ import {
 import Link from "next/link";
 import { dayWord } from "@/lib/day";
 import { PackageCheck } from "lucide-react";
+import { ListSkeleton, RecordSkeleton } from "@/components/skeletons";
 import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import { DateField } from "@/components/ui/date-field";
 import { type SubmitEvent, useId, useState } from "react";
@@ -102,6 +103,7 @@ export function Receipts({ me }: { me: MembershipView }) {
             ? "No stock has been received yet."
             : undefined
         }
+        skeleton={<ListSkeleton rows={6} end="money" />}
       />
       <ul className="grid gap-3">
         {rows.map((row) => (
@@ -249,6 +251,7 @@ export function ReceiptRecord({
           error={found.error}
           loading={found.isLoading}
           onRetry={() => void found.refetch()}
+          skeleton={<RecordSkeleton buttons={0} facts={4} parts={1} />}
         />
       )}
     </section>
@@ -324,6 +327,7 @@ function Picker({
               error={product.error}
               loading={product.isLoading}
               onRetry={() => void product.refetch()}
+              skeleton={<ListSkeleton bare rows={2} end="money" />}
             />
             <ul className="grid max-h-[50dvh] gap-2 overflow-y-auto">
               {(product.data?.variants ?? []).flatMap((variant) =>
@@ -403,6 +407,7 @@ function Picker({
                   ? "No counted product matches."
                   : undefined
               }
+              skeleton={<ListSkeleton bare rows={5} end="money" />}
             />
             <ul className="grid max-h-[45dvh] gap-2 overflow-y-auto">
               {rows.map((row) => (

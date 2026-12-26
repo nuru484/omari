@@ -10,6 +10,7 @@ import {
   Money,
   resolutionWord,
 } from "@omari/core";
+import { RecordSkeleton, TableSkeleton } from "@/components/skeletons";
 import {
   BackTo,
   FactList,
@@ -148,6 +149,12 @@ export function ExceptionQueue() {
               : "Nothing closed matches."
             : undefined
         }
+        skeleton={
+          <TableSkeleton
+            columns={["Kind", "Business", "Amount", "Waiting", "Whose to act"]}
+            right={["Amount"]}
+          />
+        }
       />
       {rows.length > 0 ? (
         <>
@@ -280,6 +287,7 @@ export function ExceptionCase() {
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
+        skeleton={<RecordSkeleton facts={5} parts={3} />}
       />
       {item ? (
         <RecordPage

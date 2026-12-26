@@ -18,6 +18,7 @@ import { useParams } from "next/navigation";
 import { type SubmitEvent, useId, useState } from "react";
 
 import { Truck } from "lucide-react";
+import { RecordSkeleton, TableSkeleton } from "@/components/skeletons";
 import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import {
   ChangeError,
@@ -139,6 +140,13 @@ export function Transfers({ me }: { me: MembershipView }) {
               ? "No older transfers."
               : "No transfers here yet."
             : undefined
+        }
+        skeleton={
+          <TableSkeleton
+            columns={["Transfer", "From and to", "Items", "Sent", "Status"]}
+            right={["Items"]}
+            end="badge"
+          />
         }
       />
       {rows.length > 0 ? (
@@ -502,6 +510,7 @@ export function TransferRecord({ me }: { me: MembershipView }) {
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
+        skeleton={<RecordSkeleton facts={5} parts={1} rows={5} />}
       />
       {transfer ? (
         <RecordPage

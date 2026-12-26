@@ -3,6 +3,7 @@
 import { Money, type SmsPackRow } from "@omari/core";
 import { type SubmitEvent, useId, useState } from "react";
 
+import { ListSkeleton } from "@/components/skeletons";
 import { ChangeError, ListState } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
 import { Badge } from "@/components/ui/badge";
@@ -241,6 +242,7 @@ export function SmsPacks() {
             ? "No pack yet. Businesses cannot buy credits until there is one."
             : undefined
         }
+        skeleton={<ListSkeleton rows={4} lines={3} end="button" />}
       />
       {rows.length > 0 ? (
         <ul className="grid gap-3">

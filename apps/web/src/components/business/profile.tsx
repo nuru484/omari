@@ -1,31 +1,39 @@
 "use client";
 
-import { localPhone, type MembershipView, zPassword } from "@omari/core";
+import { can, localPhone, type MembershipView, zPassword } from "@omari/core";
 import { type SubmitEvent, useState } from "react";
 
+import { EditActions, EditPart, saved } from "@/components/edit-part";
 import {
   Browsers,
+  DetailsForm,
   Facts,
-  NameForm,
   PasswordField,
-  ProfileCard,
   ProfilePage,
 } from "@/components/profile";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import {
   useBrowsersQuery,
   useChangePasswordMutation,
   useMeQuery,
   useSignOutOtherBrowsersMutation,
 } from "@/redux/auth-api";
-import { useRenameMyselfMutation } from "@/redux/business-api";
+import {
+  useRemovePhotoMutation,
+  useSaveMyProfileMutation,
+  useSetPhotoMutation,
+} from "@/redux/business-api";
 
 import { SignInSecurity } from "./security";
-import { ChangeError, roleWord, StepUp } from "./shared";
+import { roleWord, StepUp } from "./shared";
 
 /** A new password, once a code texted to their own phone comes back. */
-function Password({ onChanged }: { onChanged: () => void }) {
+function PasswordForm({
+  onChanged,
+  onDone,
+}: {
+  onChanged: () => void;
+  onDone: () => void;
+}) {
   const [change, state] = useChangePasswordMutation();
   const [typed, setTyped] = useState("");
   const [again, setAgain] = useState("");
@@ -46,17 +54,8 @@ function Password({ onChanged }: { onChanged: () => void }) {
     if (Object.keys(found).length === 0) setConfirming(true);
   };
   return (
-    <ProfileCard
-      title="Password"
-      help="We text a code to your phone first. Every other phone and browser is signed out."
-    >
+    <>
       <form noValidate onSubmit={submit} className="grid gap-4">
-        <ChangeError error={state.error} />
-        {state.isSuccess ? (
-          <Alert variant="success">
-            <AlertDescription>Your password is changed.</AlertDescription>
-          </Alert>
-        ) : null}
         <PasswordField
           label="New password"
           help="At least 8 characters, with letters and a number. Not your mobile money PIN."
@@ -70,11 +69,13 @@ function Password({ onChanged }: { onChanged: () => void }) {
           problem={problem.again}
           onChange={setAgain}
         />
-        <div>
-          <Button type="submit" disabled={state.isLoading || typed === ""}>
-            {state.isLoading ? "Saving" : "Change password"}
-          </Button>
-        </div>
+        <EditActions
+          busy={state.isLoading}
+          disabled={typed === ""}
+          error={state.error}
+          save="Change password"
+          onCancel={onDone}
+        />
       </form>
       {confirming ? (
         <StepUp
@@ -85,53 +86,98 @@ function Password({ onChanged }: { onChanged: () => void }) {
             setConfirming(false);
             void change(typed).then((result) => {
               if (result.error) return;
-              setTyped("");
-              setAgain("");
+              saved("Your password is changed");
               onChanged();
+              onDone();
             });
           }}
         />
       ) : null}
-    </ProfileCard>
+    </>
   );
 }
 
 /** The signed-in person's own record, in this business and on Omari. */
 export function Profile({ me }: { me: MembershipView }) {
+  const { businessId } = me;
   const person = useMeQuery().data?.person;
   const browsers = useBrowsersQuery(undefined, {
     refetchOnMountOrArgChange: true,
   });
-  const [rename, renaming] = useRenameMyselfMutation();
+  const [save, saving] = useSaveMyProfileMutation();
+  const [setPhoto] = useSetPhotoMutation();
+  const [removePhoto] = useRemovePhotoMutation();
   const [signOutOthers, signingOut] = useSignOutOtherBrowsersMutation();
   const phone = person ? localPhone(person.phone) : "";
   const refresh = () => void browsers.refetch();
+  // Everyone else is named and pictured by whoever manages them.
+  const mine = can(me.role, "profile.edit");
   return (
     <ProfilePage
       name={me.myName ?? phone}
       note={`${roleWord(me.role)} at ${me.name}`}
-    >
-      <ProfileCard title="Your details" help="Who you are in this business.">
-        <NameForm
-          key={me.myName}
-          name={me.myName ?? ""}
-          help="What your colleagues see beside your sales and in the staff list."
-          error={renaming.error}
-          saving={renaming.isLoading}
-          onSave={(name) => void rename({ businessId: me.businessId, name })}
-        />
-        <Facts
-          rows={[
-            { label: "Phone number you sign in with", value: phone },
-            { label: "Role", value: roleWord(me.role) },
-            {
-              label: "PIN for shared phones",
-              value: me.hasPin ? "Set" : "Set it in the Omari app",
+      photoUrl={me.myPhotoUrl}
+      {...(mine
+        ? {
+            photo: {
+              onRemove: async () => (await removePhoto({ businessId })).error,
+              onSend: async (file: File) =>
+                (await setPhoto({ businessId, file })).error,
             },
-          ]}
-        />
-      </ProfileCard>
-      <Password onChanged={refresh} />
+          }
+        : {})}
+    >
+      <EditPart
+        title="Your details"
+        help={
+          mine
+            ? "Who you are in this business."
+            : "Your name and photo are set by the owner or a manager."
+        }
+        editable={mine}
+        view={
+          <Facts
+            rows={[
+              { label: "Name", value: me.myName ?? "Not set" },
+              ...(mine
+                ? [{ label: "Email", value: me.myEmail ?? "Not added" }]
+                : []),
+              { label: "Phone number you sign in with", value: phone },
+              { label: "Role", value: roleWord(me.role) },
+              {
+                label: "PIN that locks the app",
+                value: me.hasPin ? "Set" : "Set it in the Omari app",
+              },
+            ]}
+          />
+        }
+      >
+        {(done) => (
+          <DetailsForm
+            name={me.myName ?? ""}
+            email={me.myEmail ?? null}
+            help="What your colleagues see beside your sales and in the staff list."
+            error={saving.error}
+            saving={saving.isLoading}
+            onCancel={done}
+            onSave={(details) => {
+              void save({ businessId, ...details }).then((result) => {
+                if (result.error) return;
+                saved("Your details are saved");
+                done();
+              });
+            }}
+          />
+        )}
+      </EditPart>
+      <EditPart
+        action="Change"
+        title="Password"
+        help="We text a code to your phone first. Every other phone and browser is signed out."
+        view={<Facts rows={[{ label: "Password", value: "••••••••" }]} />}
+      >
+        {(done) => <PasswordForm onChanged={refresh} onDone={done} />}
+      </EditPart>
       <SignInSecurity />
       <Browsers
         browsers={browsers.data}

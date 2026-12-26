@@ -10,6 +10,7 @@ import {
   type TenderMethod,
 } from "@omari/core";
 import Link from "next/link";
+import { TableSkeleton } from "@/components/skeletons";
 import { PeriodChip } from "@/components/ui/period-chip";
 import { shiftPeriod } from "@/lib/day";
 import { useSearchParams } from "next/navigation";
@@ -232,6 +233,20 @@ export function SalesRegister({ me }: { me: MembershipView }) {
                 ? "No sales yet today."
                 : "No sales match."
               : undefined
+          }
+          skeleton={
+            <TableSkeleton
+              columns={[
+                "Sale",
+                "When",
+                "Sold by",
+                "Customer",
+                "Paid by",
+                "Total",
+                "State",
+              ]}
+              right={["Total"]}
+            />
           }
         />
         {rows.length > 0 ? (

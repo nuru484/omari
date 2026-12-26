@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest";
 
 import { currentPage } from "@/components/app-shell";
 
-import { menuFor, standingNotice, tabsFor } from "./business-shell";
+import {
+  menuFor,
+  settingsFor,
+  standingNotice,
+  tabsFor,
+} from "./business-shell";
 
 const member = (role: MemberRole): MembershipView => ({
   businessId: "b1",
@@ -38,35 +43,33 @@ describe("the menu of a business", () => {
         "Expiry",
         "Movements",
       ],
-      ["Customers", "Customers", "Credit book", "Messages", "Buy texts"],
+      ["Customers", "Customers", "Credit book", "Messages", "SMS balance"],
       ["Money", "Expenses", "Payouts", "Payment issues", "Payout wallet"],
       ["Team and branches", "Staff", "Branches", "Phones"],
-      [
-        "Settings",
-        "Plan and billing",
-        "Branding",
-        "Tax",
-        "Phone app",
-        "Audit trail",
-        "Profile",
-      ],
       ["Support", "Support"],
     ]);
   });
 
-  it("keeps the wallet, the plan, tax and the audit trail from a Manager", () => {
-    const shown = labels("MANAGER");
-    for (const kept of [
-      "Payout wallet",
-      "Plan and billing",
+  it("opens the settings from the person's own menu, by what they may change", () => {
+    const settings = (role: MemberRole) =>
+      settingsFor(member(role)).map((page) => page.label);
+    expect(settings("OWNER")).toEqual([
       "Branding",
+      "Text messages",
       "Tax",
       "Phone app",
+      "Plan and billing",
       "Audit trail",
-    ])
-      expect(shown).not.toContain(kept);
+    ]);
+    expect(settings("MANAGER")).toEqual(["Text messages"]);
+    expect(settings("CASHIER")).toEqual([]);
+  });
+
+  it("keeps the payout wallet from a Manager", () => {
+    const shown = labels("MANAGER");
+    expect(shown).not.toContain("Payout wallet");
     expect(shown).toEqual(
-      expect.arrayContaining(["Staff", "Phones", "Payouts", "Profile"]),
+      expect.arrayContaining(["Staff", "Phones", "Payouts"]),
     );
   });
 
@@ -86,7 +89,6 @@ describe("the menu of a business", () => {
       "Customers",
       "Credit book",
       "Branches",
-      "Profile",
       "Support",
     ]);
     const keeper = labels("STOCK_KEEPER");

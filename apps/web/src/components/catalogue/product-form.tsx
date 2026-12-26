@@ -1,5 +1,6 @@
 "use client";
 
+import { PictureField } from "@/components/picture-field";
 import {
   draftOf,
   emptyDraft,
@@ -16,8 +17,10 @@ import {
   type VariantDraft,
 } from "@omari/core";
 import { useRouter } from "next/navigation";
-import { type SubmitEvent, useId, useState } from "react";
+import { type SubmitEvent, useId, useEffect, useState } from "react";
+import { toast } from "sonner";
 
+import { FormSkeleton } from "@/components/skeletons";
 import {
   ChangeError,
   errorCode,
@@ -38,10 +41,12 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   useCategoriesQuery,
   useProductQuery,
+  useRemoveProductImageMutation,
   useSaveProductMutation,
+  useSetProductImageMutation,
 } from "@/redux/catalogue-api";
 
-import { KIND_WORDS } from "./shared";
+import { KIND_WORDS, Thumb } from "./shared";
 import { SelectField } from "@/components/ui/select-field";
 
 const KIND_MEANS = {
@@ -300,6 +305,19 @@ function Form({
   const base = `/app/b/${businessId}/products`;
   const categories = useCategoriesQuery(businessId);
   const [save, state] = useSaveProductMutation();
+  const [setImage, sending] = useSetProductImageMutation();
+  const [removeImage] = useRemoveProductImageMutation();
+  // A new product has nowhere to keep a photo yet: it waits for the save.
+  const [photo, setPhoto] = useState<{ file: File; url: string }>();
+  useEffect(
+    () =>
+      photo
+        ? () => {
+            URL.revokeObjectURL(photo.url);
+          }
+        : undefined,
+    [photo],
+  );
   const [draft, setDraft] = useState<ProductDraft>(() =>
     product ? draftOf(product) : emptyDraft(),
   );
@@ -321,8 +339,21 @@ function Form({
       businessId,
       product: read.body,
       ...(product ? { productId: product.id, version: product.version } : {}),
-    }).then((result) => {
-      if (result.data) router.push(`${base}/${result.data.id}`);
+    }).then(async (result) => {
+      if (!result.data) return;
+      const { id: productId } = result.data;
+      if (photo) {
+        const sent = await setImage({
+          businessId,
+          file: photo.file,
+          productId,
+        });
+        if (sent.error)
+          toast.error("The product is saved, but its photo did not go", {
+            description: "Add the photo again from the product's page.",
+          });
+      }
+      router.push(`${base}/${productId}`);
     });
   };
   const count = Object.keys(problems).length;
@@ -368,6 +399,47 @@ function Form({
       ) : (
         <ChangeError error={state.error} />
       )}
+
+      <PictureField
+        noun="photo"
+        quiet={!product}
+        has={product ? product.imageUrl !== null : photo !== undefined}
+        src={
+          photo?.url ??
+          (product?.imageUrl ? `/api/v1${product.imageUrl}` : null)
+        }
+        help="Shown on the counter, here and on the phone."
+        removeAsk="The product shows its initials in its place."
+        onSend={async (file) => {
+          if (product)
+            return (await setImage({ businessId, file, productId: product.id }))
+              .error;
+          setPhoto({ file, url: URL.createObjectURL(file) });
+          return undefined;
+        }}
+        onRemove={async () => {
+          if (product)
+            return (await removeImage({ businessId, productId: product.id }))
+              .error;
+          setPhoto(undefined);
+          return undefined;
+        }}
+      >
+        {photo ? (
+          // eslint-disable-next-line @next/next/no-img-element -- a file on this device
+          <img
+            src={photo.url}
+            alt=""
+            className="size-24 rounded-control object-cover"
+          />
+        ) : (
+          <Thumb
+            imageUrl={product?.imageUrl ?? null}
+            name={draft.name}
+            className="size-24 text-2xl"
+          />
+        )}
+      </PictureField>
 
       <section className="grid gap-4 sm:grid-cols-2">
         <Typed
@@ -506,8 +578,12 @@ function Form({
       ) : null}
 
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={state.isLoading}>
-          {product ? "Save changes" : "Add product"}
+        <Button type="submit" disabled={state.isLoading || sending.isLoading}>
+          {state.isLoading || sending.isLoading
+            ? "Saving"
+            : product
+              ? "Save changes"
+              : "Add product"}
         </Button>
         <ButtonLink
           variant="outline"
@@ -542,6 +618,7 @@ export function EditProduct({
       error={found.error}
       loading={found.isLoading}
       onRetry={() => void found.refetch()}
+      skeleton={<FormSkeleton fields={6} className="panel" />}
     />
   );
 }

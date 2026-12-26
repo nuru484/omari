@@ -11,8 +11,8 @@ describe("the console's sections", () => {
   it("open only what the operator's role allows, in the rail's order", () => {
     expect(labels("audit.read", "verification.review")).toEqual([
       "Verification",
-      "Profile",
       "Audit",
+      "Profile",
     ]);
     expect(labels("operator.manage")).toEqual([
       "Operators",
@@ -34,18 +34,23 @@ describe("the console's sections", () => {
       "Reports",
       "Reconciliation",
       "Revenue",
-      "Profile",
       "Audit",
+      "Profile",
     ]);
     // The queues come first: what waits for a person.
     expect(
       labels("payment.resolve", "wallet.review", "verification.review"),
     ).toEqual(["Verification", "Wallet changes", "Exceptions", "Profile"]);
     expect(labels("legal.publish", "settings.manage")).toEqual([
-      "Profile",
-      "Settings",
+      "SMS fees",
+      "Plans and sign-up",
+      "Payments",
+      "Text limits",
+      "Sign-in and safety",
+      "Reconciliation",
       "Website",
       "Legal",
+      "Profile",
     ]);
   });
 
@@ -54,6 +59,7 @@ describe("the console's sections", () => {
     expect(labels("plan.manage")).toEqual([
       "Fees",
       "Plans",
+      "SMS credit and usage",
       "SMS packs",
       "Profile",
     ]);

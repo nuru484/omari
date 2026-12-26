@@ -31,7 +31,7 @@ export function SignedIn({ children }: { children: ReactNode }) {
 
   // A business's pages draw their own frame and hold its places while they
   // wait, so it stands still from the first paint.
-  if (data || (!error && pathname.startsWith("/app/b/"))) return children;
+  if (data || (!error && /^\/app(\/b\/|$)/.test(pathname))) return children;
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-6">

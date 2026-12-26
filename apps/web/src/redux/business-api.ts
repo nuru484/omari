@@ -9,6 +9,7 @@ import type {
   MemberRole,
   MembershipStatus,
   MembershipView,
+  MyProfileInput,
   OtpSent,
   PayCodeView,
   PayerNetwork,
@@ -53,6 +54,9 @@ const tagged = apiSlice.enhanceEndpoints({
     "Subscription",
   ],
 });
+
+const photoOf = (membershipId: string | undefined) =>
+  membershipId ? `staff/${membershipId}/photo` : "my-photo";
 
 // A business has few of each of these, so a list is its first page of 100.
 // `void` is how RTK Query spells "this endpoint takes no argument".
@@ -267,12 +271,38 @@ export const businessApi = tagged.injectEndpoints({
         url: `/businesses/${businessId}/support`,
       }),
     }),
-    renameMyself: build.mutation<null, { businessId: string; name: string }>({
+    saveMyProfile: build.mutation<
+      null,
+      { businessId: string } & MyProfileInput
+    >({
       invalidatesTags: ["Memberships", "Staff"],
-      query: ({ businessId, name }) => ({
-        body: { name },
+      query: ({ businessId, ...body }) => ({
+        body,
         method: "PUT",
         url: `/businesses/${businessId}/my-name`,
+      }),
+    }),
+    /** A member's photo: one's own where nobody is named. The body is the picture itself. */
+    setPhoto: build.mutation<
+      { photoUrl: null | string },
+      { businessId: string; file: File; membershipId?: string }
+    >({
+      invalidatesTags: ["Memberships", "Staff"],
+      query: ({ businessId, file, membershipId }) => ({
+        body: file,
+        headers: { "Content-Type": "application/octet-stream" },
+        method: "PUT",
+        url: `/businesses/${businessId}/${photoOf(membershipId)}`,
+      }),
+    }),
+    removePhoto: build.mutation<
+      { photoUrl: null },
+      { businessId: string; membershipId?: string }
+    >({
+      invalidatesTags: ["Memberships", "Staff"],
+      query: ({ businessId, membershipId }) => ({
+        method: "POST",
+        url: `/businesses/${businessId}/${photoOf(membershipId)}/remove`,
       }),
     }),
     renameDevice: build.mutation<
@@ -384,7 +414,9 @@ export const {
   useRenameDeviceMutation,
   useAppSettingsQuery,
   useAskSupportMutation,
-  useRenameMyselfMutation,
+  useRemovePhotoMutation,
+  useSaveMyProfileMutation,
+  useSetPhotoMutation,
   useRemoveLogoMutation,
   useSaveAppSettingsMutation,
   useSaveBrandingMutation,

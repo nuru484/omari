@@ -5,6 +5,7 @@ import {
   LogOut,
   type LucideIcon,
   Menu,
+  Settings,
   UserRound,
 } from "lucide-react";
 import Link from "next/link";
@@ -18,6 +19,7 @@ import {
 
 import { BrandLogo, BrandMark } from "@/components/brand-mark";
 import { ConfirmSignOut } from "@/components/business/shared";
+import { Face } from "@/components/face";
 import { type NoticeSide, NotificationsBell } from "@/components/notifications";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
@@ -192,6 +194,58 @@ function MenuList({
   );
 }
 
+const intoView = (link: HTMLAnchorElement | null) => {
+  link?.scrollIntoView({ block: "nearest", inline: "center" });
+};
+
+/**
+ * The settings, side by side with what each holds: their names down the
+ * left at the desk, and along the top on a phone.
+ */
+function SettingsTabs({
+  children,
+  items,
+  pathname,
+}: {
+  children: ReactNode;
+  items: readonly ShellItem[];
+  pathname: string;
+}) {
+  return (
+    <div className="grid min-w-0 items-start gap-4 @[52rem]/main:grid-cols-[13.5rem_minmax(0,1fr)]">
+      <nav
+        aria-label="Settings"
+        className="panel no-scrollbar min-w-0 overflow-x-auto !p-1.5 @[52rem]/main:sticky @[52rem]/main:top-21 print:hidden"
+      >
+        <ul className="flex gap-1 @[52rem]/main:grid">
+          {items.map((item) => (
+            <li key={item.href} className="flex-none">
+              <Link
+                href={item.href}
+                // On a phone the row scrolls: the one open is brought into it.
+                ref={isAt(pathname, item.href) ? intoView : undefined}
+                aria-current={isAt(pathname, item.href) ? "page" : undefined}
+                className="flex min-h-10 items-center rounded-control px-3 text-sm whitespace-nowrap text-muted-foreground transition-surface outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-[current]:bg-primary-tint aria-[current]:font-medium aria-[current]:text-foreground"
+              >
+                {item.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      {/* Its own container: what is inside is laid out by the room it has. */}
+      <div className="@container/main min-w-0">
+        <div
+          key={pathname}
+          className="page-enter grid min-w-0 content-start gap-4"
+        >
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** The foot of every signed-in page: whose it is, and Omari's own words. */
 function AppFooter({ owner }: { owner?: string }) {
   return (
@@ -245,6 +299,7 @@ export function AppShell({
   account,
   children,
   context,
+  face,
   groups,
   home,
   loading = false,
@@ -253,6 +308,7 @@ export function AppShell({
   notices,
   onSignOut,
   owner,
+  settings = [],
   side,
   signingOut,
   who,
@@ -262,6 +318,8 @@ export function AppShell({
   children: ReactNode;
   /** What the pages are about, over the menu: a business and how to leave it. */
   context?: ReactNode;
+  /** The person signed in, for the button that opens their menu. */
+  face?: { name: string; photoUrl: null | string | undefined };
   groups: readonly ShellGroup[];
   home: string;
   /** The pages are not known yet: their places are held. */
@@ -274,6 +332,8 @@ export function AppShell({
   onSignOut: () => Promise<unknown>;
   /** Whose pages these are, named at the foot; Omari's own when absent. */
   owner?: string;
+  /** The settings this person may open: in their menu, and as tabs. */
+  settings?: readonly ShellItem[];
   /** Which side of Omari this is, after its name. */
   side?: string;
   signingOut: boolean;
@@ -287,6 +347,8 @@ export function AppShell({
   // The heading opened by hand; until then, the one the page is under. "" is all shut.
   const [chosen, setChosen] = useState<string>();
   const current = currentPage(groups, pathname);
+  const [firstSetting] = settings;
+  const inSettings = settings.some((item) => isAt(pathname, item.href));
   const heading = chosen ?? current?.group.label;
   const list = (onChoose?: () => void) => (
     <nav aria-label={navLabel}>
@@ -348,7 +410,11 @@ export function AppShell({
         <p className="min-w-0 flex-1 truncate px-1.5 text-lg font-semibold tracking-tight">
           {pathname === notices?.list
             ? "Notifications"
-            : (current?.item.label ?? navLabel)}
+            : inSettings
+              ? "Settings"
+              : (current?.item.label ??
+                account?.find((item) => isAt(pathname, item.href))?.label ??
+                navLabel)}
           {side ? (
             <span className="ml-3 align-middle text-xs font-normal text-foreground/75 max-sm:hidden">
               {side}
@@ -364,9 +430,13 @@ export function AppShell({
             aria-label="Your account"
             className={cn(BAR_BUTTON, "cursor-pointer")}
           >
-            <span className="grid size-9 place-items-center rounded-full bg-muted text-foreground">
-              <UserRound aria-hidden className="size-4.5" />
-            </span>
+            {face?.photoUrl ? (
+              <Face {...face} className="size-9" />
+            ) : (
+              <span className="grid size-9 place-items-center rounded-full bg-muted text-foreground">
+                <UserRound aria-hidden className="size-4.5" />
+              </span>
+            )}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-64">
             <div className="type-help px-3 py-2 [overflow-wrap:anywhere]">
@@ -378,10 +448,19 @@ export function AppShell({
                 key={item.href}
                 render={<Link href={item.href} />}
               >
+                <UserRound aria-hidden />
                 {item.label}
               </DropdownMenuItem>
             ))}
+            {firstSetting ? (
+              <DropdownMenuItem render={<Link href={firstSetting.href} />}>
+                <Settings aria-hidden />
+                Settings
+              </DropdownMenuItem>
+            ) : null}
+            <DropdownMenuSeparator />
             <DropdownMenuItem
+              variant="destructive"
               disabled={signingOut}
               onClick={() => {
                 setLeaving(true);
@@ -511,12 +590,20 @@ export function AppShell({
         >
           {notice}
           {/* Keyed by the page, so each one arrives rather than appears. */}
-          <div
-            key={pathname}
-            className="app-page page-enter grid min-w-0 content-start gap-4"
-          >
-            {children}
-          </div>
+          {inSettings ? (
+            <div className="app-page min-w-0">
+              <SettingsTabs items={settings} pathname={pathname}>
+                {children}
+              </SettingsTabs>
+            </div>
+          ) : (
+            <div
+              key={pathname}
+              className="app-page page-enter grid min-w-0 content-start gap-4"
+            >
+              {children}
+            </div>
+          )}
         </main>
         <AppFooter {...(owner ? { owner } : {})} />
       </div>

@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useId, useState } from "react";
 
+import { TableSkeleton } from "@/components/skeletons";
 import { ListState, Pager, when } from "@/components/business/shared";
 import { SelectField } from "@/components/ui/select-field";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -127,6 +128,18 @@ export function Movements({ me }: { me: MembershipView }) {
         onRetry={() => void found.refetch()}
         empty={
           found.data && rows.length === 0 ? "No stock has moved." : undefined
+        }
+        skeleton={
+          <TableSkeleton
+            columns={[
+              "When",
+              "Item",
+              "Change",
+              "What happened",
+              "Branch",
+              "From",
+            ]}
+          />
         }
       />
       {rows.length > 0 ? (

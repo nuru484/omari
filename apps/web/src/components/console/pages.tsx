@@ -1,5 +1,7 @@
 "use client";
 
+import { useParams } from "next/navigation";
+
 import { AuditBrowser, PlatformSettings } from "./platform";
 import { BusinessList, BusinessRecordPage } from "./businesses";
 import { ExceptionCase, ExceptionQueue } from "./exceptions";
@@ -12,6 +14,7 @@ import { ConsoleGate } from "./shell";
 import { VerificationCase, VerificationQueue } from "./verification";
 import { ReconciliationRunRecord, ReconciliationRuns } from "./reconciliation";
 import { SenderIdQueue } from "./sender-ids";
+import { SmsUsage } from "./sms-usage";
 import { NotificationsList } from "@/components/notifications";
 import { Pricing } from "./pricing";
 import { Plans } from "./plans";
@@ -30,6 +33,9 @@ export const QueuePage = () => (
 );
 export const CasePage = () => (
   <ConsoleGate>{() => <VerificationCase />}</ConsoleGate>
+);
+export const SmsUsagePage = () => (
+  <ConsoleGate>{(session) => <SmsUsage session={session} />}</ConsoleGate>
 );
 export const SenderIdQueuePage = () => (
   <ConsoleGate>{() => <SenderIdQueue />}</ConsoleGate>
@@ -86,16 +92,10 @@ export const BusinessesPage = () => (
 export const BusinessPage = () => (
   <ConsoleGate>{() => <BusinessRecordPage />}</ConsoleGate>
 );
-export const SettingsPage = () => (
-  <ConsoleGate>
-    {() => (
-      <div className="grid gap-6">
-        <h1 className="sr-only">Settings</h1>
-        <PlatformSettings />
-      </div>
-    )}
-  </ConsoleGate>
-);
+export function SettingsPage() {
+  const { group } = useParams<{ group: string }>();
+  return <ConsoleGate>{() => <PlatformSettings slug={group} />}</ConsoleGate>;
+}
 export const SupportPage = () => (
   <ConsoleGate>{() => <SupportQueue />}</ConsoleGate>
 );

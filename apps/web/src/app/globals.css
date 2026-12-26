@@ -297,6 +297,20 @@ body:has(.site) .app-topbar {
     font-size: 0.875rem;
     line-height: 1.5;
   }
+  /*
+   * A picture with a name beside it, in a table's cell. The line of nothing
+   * before them gives the cell its first line where the name stands; a name
+   * with something under it sets that itself (self-baseline).
+   */
+  .cell-media {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .cell-media::before {
+    content: "\200b";
+    margin-right: -0.75rem;
+  }
   .type-table-header {
     font-size: 0.6875rem;
     font-weight: 500;

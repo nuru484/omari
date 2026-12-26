@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { ProfileCard } from "@/components/profile";
+import { ListSkeleton } from "@/components/skeletons";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -30,6 +31,7 @@ export function SignInSecurity() {
         error={security.error}
         loading={security.isLoading}
         onRetry={() => void security.refetch()}
+        skeleton={<ListSkeleton bare rows={1} lines={2} end="switch" />}
       />
       <ChangeError error={state.error} />
       {on === undefined ? null : (

@@ -4,6 +4,7 @@ import type { BranchView, DeviceView, MembershipView } from "@omari/core";
 
 import { type SubmitEvent, useId, useState } from "react";
 
+import { TableSkeleton } from "@/components/skeletons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -159,6 +160,8 @@ export function DeviceRegister({ me }: { me: MembershipView }) {
       {DEVICE_WORDS[device.status]}
     </Badge>
   );
+  // No column for actions when every phone here has been removed.
+  const acts = ordered.some((device) => device.status !== "REVOKED");
   const actions = (device: DeviceView) =>
     device.status === "REVOKED" ? null : (
       <div className="flex flex-wrap gap-1">
@@ -211,6 +214,20 @@ export function DeviceRegister({ me }: { me: MembershipView }) {
             ? "No phone is set up for this business yet."
             : undefined
         }
+        skeleton={
+          <TableSkeleton
+            columns={[
+              "Phone",
+              "Code",
+              "Branch",
+              "Status",
+              "Last seen",
+              "Actions",
+            ]}
+            end="badge"
+            rows={4}
+          />
+        }
       />
       {ordered.length > 0 ? (
         <>
@@ -240,9 +257,7 @@ export function DeviceRegister({ me }: { me: MembershipView }) {
                 <TableHead>Branch</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Last seen</TableHead>
-                <TableHead>
-                  <span className="sr-only">Actions</span>
-                </TableHead>
+                {acts ? <TableHead>Actions</TableHead> : null}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -271,7 +286,11 @@ export function DeviceRegister({ me }: { me: MembershipView }) {
                   <TableCell className="whitespace-nowrap">
                     {seen(device.lastSeenAt)}
                   </TableCell>
-                  <TableCell>{actions(device)}</TableCell>
+                  {acts ? (
+                    <TableCell>
+                      <div className="-ml-2.5">{actions(device)}</div>
+                    </TableCell>
+                  ) : null}
                 </TableRow>
               ))}
             </TableBody>

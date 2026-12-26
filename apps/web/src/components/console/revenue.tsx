@@ -2,6 +2,7 @@
 
 import type { RevenueMonth } from "@omari/core";
 
+import { FactsSkeleton, Loading, PanelSkeleton } from "@/components/skeletons";
 import { ListState } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
 import { useRevenueQuery } from "@/redux/console-api";
@@ -104,6 +105,16 @@ export function Revenue() {
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
+        skeleton={
+          <Loading>
+            <PanelSkeleton>
+              <FactsSkeleton rows={5} />
+            </PanelSkeleton>
+            <PanelSkeleton>
+              <FactsSkeleton rows={5} />
+            </PanelSkeleton>
+          </Loading>
+        }
       />
       {view ? (
         <div className="grid gap-3">

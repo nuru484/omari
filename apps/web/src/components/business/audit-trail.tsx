@@ -4,6 +4,7 @@ import type { AuditActorKind, AuditEntryView } from "@omari/core";
 
 import { useState } from "react";
 
+import { ListSkeleton } from "@/components/skeletons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAuditTrailQuery } from "@/redux/business-api";
@@ -62,6 +63,14 @@ const WORDS: Record<string, string> = {
   "staff.pin_reset": "PIN reset",
   "staff.pin_set": "PIN chosen",
   "staff.removed": "Staff member removed",
+  "own_sms.purchase_started": "Own SMS account asked for",
+  "own_sms.removed": "Own SMS account removed",
+  "own_sms.saved": "Own SMS account added or changed",
+  "own_sms.switched": "Own SMS account turned on or off",
+  "sender_id.purchase_started": "Sender name to be paid for",
+  "sender_id.requested": "Sender name asked for",
+  "staff.photo_removed": "Staff photo removed",
+  "staff.photo_set": "Staff photo changed",
   "staff.renamed_self": "Staff member changed their own name",
   "staff.suspended": "Staff member suspended",
   "verification.case_viewed": "Application opened",
@@ -295,6 +304,7 @@ export function AuditTrail({ businessId }: { businessId: string }) {
               : "Nothing has been recorded yet."
             : undefined
         }
+        skeleton={<ListSkeleton rows={8} />}
       />
       <ul className="grid gap-3">
         {entries.map((entry) => (

@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { type SubmitEvent, useId, useState } from "react";
 
+import { ListSkeleton, RecordSkeleton } from "@/components/skeletons";
 import {
   ChangeError,
   ListState,
@@ -72,6 +73,7 @@ export function Recipes({ me }: { me: MembershipView }) {
               : "Nothing is made to order yet. To sell something made from ingredients, like a plate of food, add a product and keep it as Made to order."
             : undefined
         }
+        skeleton={<ListSkeleton end="badge" />}
       />
       {rows.length > 0 ? (
         <ul className="grid gap-3">
@@ -470,6 +472,7 @@ export function RecipeRecord({ me }: { me: MembershipView }) {
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
+        skeleton={<RecordSkeleton buttons={1} facts={3} parts={1} />}
       />
       {recipe ? (
         editing ? (

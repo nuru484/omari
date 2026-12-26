@@ -4,6 +4,8 @@ import type {
   CampaignRow,
   CampaignStart,
   CampaignView,
+  OwnSmsInput,
+  OwnSmsView,
   ReceiptSettings,
   SenderIdView,
   SmsCreditsView,
@@ -13,7 +15,13 @@ import type {
 import { apiSlice } from "./api-slice";
 
 const tagged = apiSlice.enhanceEndpoints({
-  addTagTypes: ["SmsCredits", "SenderId", "ReceiptSettings", "Campaigns"],
+  addTagTypes: [
+    "OwnSms",
+    "SmsCredits",
+    "SenderId",
+    "ReceiptSettings",
+    "Campaigns",
+  ],
 });
 
 export const messagesApi = tagged.injectEndpoints({
@@ -107,6 +115,47 @@ export const messagesApi = tagged.injectEndpoints({
         url: `/businesses/${businessId}/sender-id`,
       }),
     }),
+    /** Sending through the business's own account at a provider. */
+    ownSms: build.query<OwnSmsView, string>({
+      providesTags: ["OwnSms"],
+      query: (businessId) => `/businesses/${businessId}/own-sms`,
+    }),
+    buyOwnSms: build.mutation<OwnSmsView, string>({
+      invalidatesTags: ["OwnSms"],
+      query: (businessId) => ({
+        method: "POST",
+        url: `/businesses/${businessId}/own-sms/purchase`,
+      }),
+    }),
+    saveOwnSms: build.mutation<
+      OwnSmsView,
+      { businessId: string; input: OwnSmsInput }
+    >({
+      invalidatesTags: ["OwnSms"],
+      query: ({ businessId, input }) => ({
+        body: input,
+        method: "PUT",
+        url: `/businesses/${businessId}/own-sms`,
+      }),
+    }),
+    switchOwnSms: build.mutation<
+      OwnSmsView,
+      { businessId: string; enabled: boolean }
+    >({
+      invalidatesTags: ["OwnSms"],
+      query: ({ businessId, enabled }) => ({
+        body: { enabled },
+        method: "PUT",
+        url: `/businesses/${businessId}/own-sms/enabled`,
+      }),
+    }),
+    removeOwnSms: build.mutation<OwnSmsView, string>({
+      invalidatesTags: ["OwnSms"],
+      query: (businessId) => ({
+        method: "POST",
+        url: `/businesses/${businessId}/own-sms/remove`,
+      }),
+    }),
     senderId: build.query<SenderIdView, string>({
       providesTags: ["SenderId"],
       query: (businessId) => `/businesses/${businessId}/sender-id`,
@@ -123,7 +172,12 @@ export const messagesApi = tagged.injectEndpoints({
 });
 
 export const {
+  useBuyOwnSmsMutation,
   useBuySmsCreditsMutation,
+  useOwnSmsQuery,
+  useRemoveOwnSmsMutation,
+  useSaveOwnSmsMutation,
+  useSwitchOwnSmsMutation,
   useCampaignPreviewQuery,
   useCampaignQuery,
   useCampaignsQuery,

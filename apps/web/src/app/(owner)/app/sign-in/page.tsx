@@ -4,11 +4,13 @@ import { SignInForm } from "@/components/sign-in-form";
 import { SignedOutOnly } from "@/components/signed-in";
 import { Cover, SiteShell } from "@/components/site/site-shell";
 import { readContact } from "@/lib/offers-api";
+import { sendOnSignedIn } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Sign in" };
 
 /** Signing in. Someone with no account yet has Start free, in the header. */
 export default async function SignInPage() {
+  await sendOnSignedIn("owner", "/app");
   return (
     <SiteShell contact={await readContact()}>
       <Cover title="My account" />

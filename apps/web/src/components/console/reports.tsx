@@ -1,6 +1,7 @@
 "use client";
 
 import type { BusinessStatus } from "@omari/core";
+import { ReportSkeleton } from "@/components/skeletons";
 import { PeriodChip } from "@/components/ui/period-chip";
 import { Banknote, Receipt, Smartphone, Store } from "lucide-react";
 import Link from "next/link";
@@ -18,7 +19,6 @@ import {
 import { presets } from "@/components/reports/reports";
 import { todayInGhana } from "@/components/stock/shared";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Skeleton } from "@/components/ui/skeleton";
 import { columns } from "@/lib/chart";
 import { cn } from "@/lib/utils";
 import { usePlatformReportQuery } from "@/redux/console-api";
@@ -101,6 +101,7 @@ export function PlatformReports() {
           error={found.error}
           loading={false}
           onRetry={() => void found.refetch()}
+          skeleton={null}
         />
       ) : (
         <Alert variant="destructive">
@@ -111,14 +112,7 @@ export function PlatformReports() {
       )}
 
       {!ordered || found.error ? null : !r ? (
-        <div role="status" aria-label="Loading" className="grid gap-5">
-          <div className="grid gap-3 @md/main:grid-cols-2 @5xl/main:grid-cols-4">
-            {[0, 1, 2, 3].map((at) => (
-              <Skeleton key={at} className="h-28 rounded-surface" />
-            ))}
-          </div>
-          <Skeleton className="h-80 rounded-surface" />
-        </div>
+        <ReportSkeleton />
       ) : (
         <div
           className={cn(

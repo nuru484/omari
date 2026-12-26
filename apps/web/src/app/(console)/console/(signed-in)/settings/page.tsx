@@ -1,9 +1,6 @@
-import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
-import { SettingsPage } from "@/components/console/pages";
-
-export const metadata: Metadata = { title: "Settings" };
-
+/** The settings open on their first part. */
 export default function Page() {
-  return <SettingsPage />;
+  redirect("/console/settings/fees");
 }

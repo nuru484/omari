@@ -10,6 +10,7 @@ import {
   newId,
   Quantity,
 } from "@omari/core";
+import { ListSkeleton, TableSkeleton } from "@/components/skeletons";
 import { BackTo } from "@/components/business/detail";
 import Link from "next/link";
 import { dayWord } from "@/lib/day";
@@ -391,7 +392,7 @@ export function Expiry({ me }: { me: MembershipView }) {
       </div>
       <ListState
         error={found.error}
-        loading={found.isLoading}
+        loading={found.isLoading || found.isUninitialized}
         onRetry={() => void found.refetch()}
         empty={
           found.data && rows.length === 0
@@ -401,6 +402,13 @@ export function Expiry({ me }: { me: MembershipView }) {
                 ? "Nothing here is past its date."
                 : `Nothing here expires within ${show} days.`
             : undefined
+        }
+        skeleton={
+          <TableSkeleton
+            columns={["Item", "Batch", "Last day", "On hand", "Actions"]}
+            right={["On hand"]}
+            end="badge"
+          />
         }
       />
       {rows.length > 0 ? (
@@ -433,9 +441,7 @@ export function Expiry({ me }: { me: MembershipView }) {
                 {costs ? (
                   <TableHead className="text-right">Value</TableHead>
                 ) : null}
-                <TableHead>
-                  <span className="sr-only">Actions</span>
-                </TableHead>
+                <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -468,7 +474,9 @@ export function Expiry({ me }: { me: MembershipView }) {
                       {value(row)}
                     </TableCell>
                   ) : null}
-                  <TableCell>{actions(row)}</TableCell>
+                  <TableCell>
+                    <div className="-ml-2.5">{actions(row)}</div>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -545,6 +553,7 @@ export function BatchBuyers({ me }: { me: MembershipView }) {
               : "Nothing has been sold from this batch yet."
             : undefined
         }
+        skeleton={<ListSkeleton bare rows={4} />}
       />
       {rows.length > 0 ? (
         <ul className="grid gap-3 sm:max-w-2xl">

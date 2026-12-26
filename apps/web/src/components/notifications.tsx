@@ -21,6 +21,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { ListSkeleton } from "@/components/skeletons";
 import { ListState, Pager } from "@/components/business/shared";
 import { Button, ButtonLink } from "@/components/ui/button";
 import {
@@ -240,6 +241,7 @@ export function NotificationsBell({ side }: { side: NoticeSide }) {
               loading={found.isLoading}
               onRetry={() => void found.refetch()}
               empty={found.data ? "Nothing new." : undefined}
+              skeleton={<ListSkeleton bare rows={5} />}
             />
           )}
         </div>
@@ -299,6 +301,7 @@ export function NotificationsList({ side }: { side: NoticeSide }) {
         empty={
           found.data && rows.length === 0 ? "No notifications." : undefined
         }
+        skeleton={<ListSkeleton rows={8} />}
       />
       {rows.length > 0 ? (
         <div className="overflow-hidden rounded-control border bg-card">

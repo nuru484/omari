@@ -14,6 +14,11 @@ import {
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import {
+  FactsSkeleton,
+  FiguresSkeleton,
+  Loading,
+} from "@/components/skeletons";
 import { ListState } from "@/components/business/shared";
 import { Panel, Trend } from "@/components/reports/charts";
 import { Figures, State } from "@/components/reports/reports";
@@ -79,6 +84,11 @@ function Card({
           error={read.error}
           loading={read.loading}
           onRetry={read.retry}
+          skeleton={
+            <Loading>
+              <FactsSkeleton rows={5} />
+            </Loading>
+          }
         />
       ) : (
         children
@@ -231,6 +241,11 @@ export function Home({ me }: { me: MembershipView }) {
             error={day.error}
             loading={day.loading}
             onRetry={day.retry}
+            skeleton={
+              <Loading>
+                <FiguresSkeleton count={6} />
+              </Loading>
+            }
           />
         )
       ) : null}

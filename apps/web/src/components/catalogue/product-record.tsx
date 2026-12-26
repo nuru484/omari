@@ -1,5 +1,6 @@
 "use client";
 
+import { PictureField } from "@/components/picture-field";
 import {
   can,
   type MembershipView,
@@ -9,11 +10,11 @@ import {
   unitExample,
 } from "@omari/core";
 import Link from "next/link";
-import { type SubmitEvent, useId, useRef, useState } from "react";
+import { type SubmitEvent, useId, useState } from "react";
 
+import { ListSkeleton, RecordSkeleton } from "@/components/skeletons";
 import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import {
-  ConfirmButton,
   ChangeError,
   Confirm,
   ListState,
@@ -194,61 +195,31 @@ function Picture({
   manages: boolean;
   product: ProductView;
 }) {
-  const input = useRef<HTMLInputElement>(null);
-  const [setImage, setting] = useSetProductImageMutation();
-  const [removeImage, removing] = useRemoveProductImageMutation();
+  const [setImage] = useSetProductImageMutation();
+  const [removeImage] = useRemoveProductImageMutation();
   const at = { businessId, productId: product.id };
-  return (
-    <div className="grid justify-items-center gap-2">
-      <Thumb
-        imageUrl={product.imageUrl}
-        name={product.name}
-        className="size-28 text-2xl"
-      />
-      {manages ? (
-        <div className="flex flex-wrap justify-center gap-2">
-          <input
-            ref={input}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            className="sr-only"
-            aria-label="Choose a picture"
-            tabIndex={-1}
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (file) void setImage({ ...at, file });
-            }}
-          />
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={setting.isLoading}
-            onClick={() => input.current?.click()}
-          >
-            {setting.isLoading
-              ? "Sending"
-              : product.imageUrl
-                ? "Change picture"
-                : "Add a picture"}
-          </Button>
-          {product.imageUrl ? (
-            <ConfirmButton
-              variant="ghost"
-              size="sm"
-              disabled={removing.isLoading}
-              title="Remove this picture?"
-              ask="The product keeps everything else. To have a picture again you will need to add one."
-              confirmLabel="Remove picture"
-              onConfirm={async () => (await removeImage(at)).error}
-            >
-              Remove picture
-            </ConfirmButton>
-          ) : null}
-        </div>
-      ) : null}
-      <ChangeError error={setting.error ?? removing.error} />
-    </div>
+  const thumb = (
+    <Thumb
+      imageUrl={product.imageUrl}
+      name={product.name}
+      className="size-36 rounded-control text-3xl"
+    />
+  );
+  return manages ? (
+    <PictureField
+      align="center"
+      noun="photo"
+      has={product.imageUrl !== null}
+      src={product.imageUrl ? `/api/v1${product.imageUrl}` : null}
+      help="Shown on the counter, here and on the phone."
+      removeAsk="The product keeps everything else, and shows its initials again."
+      onSend={async (file) => (await setImage({ ...at, file })).error}
+      onRemove={async () => (await removeImage(at)).error}
+    >
+      {thumb}
+    </PictureField>
+  ) : (
+    thumb
   );
 }
 
@@ -269,6 +240,7 @@ function PriceHistory({
         error={history.error}
         loading={history.isLoading}
         onRetry={() => void history.refetch()}
+        skeleton={<ListSkeleton bare rows={3} />}
       />
       {history.data?.length === 0 ? (
         <p className="type-help">The price has not changed.</p>
@@ -329,6 +301,9 @@ export function ProductRecord({
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
+        skeleton={
+          <RecordSkeleton picture="square" facts={2} parts={2} rows={2} />
+        }
       />
     );
   const archived = product.status === "ARCHIVED";

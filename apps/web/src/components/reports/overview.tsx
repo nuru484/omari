@@ -25,6 +25,7 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
+import { ReportSkeleton } from "@/components/skeletons";
 import { type Period, PeriodChip } from "@/components/ui/period-chip";
 import { useState } from "react";
 
@@ -136,18 +137,12 @@ function Overview({ me }: { me: MembershipView }) {
         error={sales.error}
         loading={false}
         onRetry={() => void sales.refetch()}
+        skeleton={null}
       />
 
       {!t ? (
         sales.error ? null : (
-          <div role="status" aria-label="Loading" className="grid gap-5">
-            <div className="grid gap-3 @md/main:grid-cols-2 @5xl/main:grid-cols-4">
-              {[0, 1, 2, 3].map((at) => (
-                <Skeleton key={at} className="h-28 rounded-surface" />
-              ))}
-            </div>
-            <Skeleton className="h-80 rounded-surface" />
-          </div>
+          <ReportSkeleton />
         )
       ) : (
         <div

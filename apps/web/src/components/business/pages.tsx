@@ -38,6 +38,7 @@ import { CampaignRecord, NewCampaign } from "@/components/messages/campaigns";
 import { Texts } from "@/components/messages/texts";
 import { NotificationsList } from "@/components/notifications";
 import { Messages } from "@/components/messages/messages";
+import { TextSettings } from "@/components/messages/sender";
 import { ReportsHub } from "@/components/reports/overview";
 import { ReportPage as Report } from "@/components/reports/reports";
 import { TaxSettings } from "@/components/tax/tax";
@@ -262,6 +263,14 @@ export function MessagesPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <Messages me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function SmsPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <TextSettings me={me} />}
     </BusinessShell>
   );
 }

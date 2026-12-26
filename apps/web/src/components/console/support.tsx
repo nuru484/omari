@@ -8,6 +8,7 @@ import {
 import Link from "next/link";
 import { type SubmitEvent, useId, useState } from "react";
 
+import { CardsSkeleton } from "@/components/skeletons";
 import { ChangeError, ListState, when } from "@/components/business/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -120,6 +121,7 @@ export function SupportQueue() {
               : "Nobody is waiting."
             : undefined
         }
+        skeleton={<CardsSkeleton className="" count={3} />}
       />
       <ul className="grid gap-3">
         {rows.map((row) => (
