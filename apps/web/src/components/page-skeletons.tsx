@@ -1308,6 +1308,16 @@ export const ProviderCardsSkeleton = () => (
   </div>
 );
 
+const PILOT_COLUMNS = [
+  "Week of",
+  "Payments on time",
+  "Not recorded",
+  "Paid twice",
+  "Stock matched",
+  "Selling 5 days",
+  "Texts delivered",
+];
+
 const CONSOLE: Record<string, Shape> = {
   audit: {
     bar: (
@@ -1486,9 +1496,46 @@ const CONSOLE: Record<string, Shape> = {
       />
     ),
   },
-  pilot: months(6),
+  pilot: {
+    body: (
+      <Loading className="gap-6">
+        <div className="grid gap-4">
+          <Row end={<Filter width="w-52" />}>
+            <div className="grid gap-2">
+              <Skeleton className="h-7 w-44" />
+              <Skeleton className="h-3 w-64" />
+            </div>
+          </Row>
+          <div className="grid gap-4 @[36rem]/main:grid-cols-2 @[60rem]/main:grid-cols-3">
+            {[true, false, false, true, true, true].map((bar, at) => (
+              <div key={at} className="panel flex flex-col gap-3">
+                <div className="flex justify-between gap-3">
+                  <Skeleton className="h-4 w-36" />
+                  <Skeleton className="h-6 w-22 rounded-full" />
+                </div>
+                <Skeleton className="h-8 w-24" />
+                {bar ? <Skeleton className="h-2 w-full rounded-full" /> : null}
+                <div className="mt-auto flex justify-between gap-3">
+                  <Skeleton className="h-3 w-28" />
+                  <Skeleton className="h-3 w-16" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <Skeleton className="h-5 w-32" />
+        <TableSkeleton columns={PILOT_COLUMNS} right={PILOT_COLUMNS.slice(1)} />
+      </Loading>
+    ),
+  },
   "pilot/phones": {
-    bar: <Words />,
+    bar: (
+      <>
+        <Back />
+        <Skeleton className="h-7 w-48" />
+        <Words />
+      </>
+    ),
     body: (
       <TableSkeleton
         columns={["Business", "Phone", "Branch", "Waiting", "Last seen"]}
