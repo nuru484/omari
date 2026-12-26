@@ -16,6 +16,7 @@ import { opsDb, type Tx } from "../../platform/db";
 import { reportError } from "../../platform/logging";
 import { setting } from "../../platform/settings";
 import { type Sms, sendSms } from "../../platform/sms";
+import { appendEvent } from "../../platform/outbox";
 
 /*
  * Subscriptions (design 4.6, 7.25, build plan 8.2): a trial from sign-up,
@@ -118,6 +119,22 @@ async function ownerOf(tx: Tx, businessId: string) {
     where: { businessId, role: "OWNER", status: "ACTIVE" },
   });
   return owner && { business: owner.business.name, phone: owner.person.phone };
+}
+
+/** An event of the subscription, which the owner is told about. */
+async function tell(
+  tx: Tx,
+  businessId: string,
+  aggregateId: string,
+  what: "invoiced" | "past_due" | "suspended",
+): Promise<void> {
+  await tx.$executeRaw`SELECT set_config('app.business_id', ${businessId}, true)`;
+  await appendEvent(tx, {
+    aggregateId,
+    aggregateType: "subscription",
+    payload: { businessId },
+    type: `subscription.${what}`,
+  });
 }
 
 /** Raises the next month's invoice at the plan's price as it stands now. */
@@ -224,6 +241,7 @@ async function step(
     paidThrough.getTime() - terms.invoiceDays * DAY_MS <= now.getTime()
   ) {
     invoice = await raiseInvoice(tx, businessId, plan, now);
+    await tell(tx, businessId, invoice.id, "invoiced");
     if (owner)
       sms.push({
         text: `Omari: ${owner.business}'s ${plan.name} plan ${paidThrough > now ? `is due on ${dayWords(paidThrough)}` : "is due"}: ${Money.format(Money.of(plan.price))}. Pay at ${payLink(invoice.payToken)}`,
@@ -240,6 +258,7 @@ async function step(
       "past_due",
     );
     status = "PAST_DUE";
+    await tell(tx, businessId, businessId, "past_due");
   }
   if (
     status === "PAST_DUE" &&
@@ -252,6 +271,7 @@ async function step(
       { paidThrough, status: "SUSPENDED" },
       "suspended",
     );
+    await tell(tx, businessId, businessId, "suspended");
     if (owner && invoice)
       sms.push({
         text: `Omari: mobile money and messages to customers are off for ${owner.business} until its plan is paid at ${payLink(invoice.payToken)}. Cash and credit still work.`,

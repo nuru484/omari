@@ -45,6 +45,19 @@ export const zReportExport = z.strictObject({
   to: z.iso.date(),
 });
 
+/** The sales history as an Excel file: any stretch of days, years included. */
+export const zHistoryPeriod = z
+  .strictObject({
+    branchId: zId.optional(),
+    from: z.iso.date(),
+    to: z.iso.date(),
+  })
+  .refine((period) => period.from <= period.to, {
+    message: "A period ends on or after the day it starts",
+    path: ["to"],
+  });
+export type HistoryPeriod = z.infer<typeof zHistoryPeriod>;
+
 /** Where a report's figures stand. */
 export interface ReportState {
   /** Phones that hold sales of the period they have not sent yet. */

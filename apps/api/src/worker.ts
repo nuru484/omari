@@ -18,6 +18,11 @@ import {
   recomputeRollups,
   ROLLUP_EVENTS,
 } from "./modules/reports";
+import {
+  NOTIFY_EVENTS,
+  notifyFromEvent,
+  sweepNotifications,
+} from "./modules/notifications";
 import { cycleSubscriptions, grantAllowances } from "./modules/plans";
 import { checkLedger } from "./modules/stock";
 import { dispatchUssdCharges } from "./modules/ussd";
@@ -83,6 +88,14 @@ const workers = [
         job.data as Parameters<typeof dirtyFromEvent>[0],
       ),
     }),
+    notify: async (job) => ({
+      made: await notifyFromEvent(
+        job.data as Parameters<typeof notifyFromEvent>[0],
+      ),
+    }),
+    "notification-sweep": async () => ({
+      deleted: await sweepNotifications(),
+    }),
     "rollup-recompute": () => recomputeRollups(),
     "rollup-check": () => checkRollups(),
     // Asks providers about payments that are not final, and tries again
@@ -137,6 +150,7 @@ await writeSchedules([
   at("idempotency-sweep", HOURLY),
   at("identity-sweep", HOURLY),
   // A new month, or a newly approved business, within the hour.
+  at("notification-sweep", HOURLY),
   at("sms-allowance", HOURLY),
   at("subscription-cycle", HOURLY),
   at("credit-check", NIGHTLY),
@@ -148,6 +162,9 @@ await writeSchedules([
 // The events that change a day's figures go to the job that marks the day.
 for (const type of ROLLUP_EVENTS)
   routeEvent(type, "maintenance", "rollup-dirty");
+
+// The events someone is told about go to the job that tells them.
+for (const type of NOTIFY_EVENTS) routeEvent(type, "maintenance", "notify");
 
 logger.info("worker started");
 

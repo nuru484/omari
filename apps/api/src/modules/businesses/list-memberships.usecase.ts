@@ -1,5 +1,6 @@
 import { businessStanding, type MembershipView } from "@omari/core";
 
+import { BRAND, toBrand } from "../../platform/brand";
 import { withPerson } from "../../platform/db";
 
 /**
@@ -16,6 +17,7 @@ export async function listMemberships(
       select: {
         business: {
           select: {
+            ...BRAND,
             id: true,
             name: true,
             status: true,
@@ -34,6 +36,7 @@ export async function listMemberships(
     }),
   );
   return rows.map(({ business, id, name, pinVerifier, role }) => ({
+    brand: toBrand(business),
     businessId: business.id,
     hasPin: pinVerifier !== null,
     membershipId: id,

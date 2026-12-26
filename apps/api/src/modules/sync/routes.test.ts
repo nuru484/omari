@@ -586,15 +586,24 @@ describe("GET /v1/sync/pull", () => {
         discountLimitBp: 500,
         offlineWindowDays: 7,
         providerPaused: false,
+        stockTools: false,
         subscriptionSuspended: false,
         tax: { categories: [], enabled: false, inclusive: true },
       },
-      // Nobody has set a PIN yet, so nobody can be switched to.
-      staff: [],
+      // Nobody has a PIN: only whoever is signed in, who sells on it.
+      staff: [
+        {
+          id: got.me,
+          name: expect.any(String) as string,
+          pinSalt: "",
+          pinVerifier: "",
+          role: "OWNER",
+        },
+      ],
     });
   });
 
-  it("sends the branch's staff who have a PIN, with what checks it, and nobody else", async () => {
+  it("sends whoever is signed in, and for older apps the staff who have a PIN, and nobody else", async () => {
     const shop = await createDemoShop(opsDb);
     const member = (
       role: "CASHIER" | "MANAGER" | "STOCK_KEEPER",
@@ -618,7 +627,8 @@ describe("GET /v1/sync/pull", () => {
     // Limited to branches, and this is not one of them.
     await member("MANAGER", { allBranches: false });
 
-    expect((await page(shop)).staff).toEqual([
+    const { me, staff } = await page(shop);
+    expect(staff.filter((one) => one.id !== me)).toEqual([
       {
         id: cashier,
         name: "cashier",

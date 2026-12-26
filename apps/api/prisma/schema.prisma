@@ -495,6 +495,12 @@ model Business {
   /// When a business that has sent no verification details stops trading
   /// (design 7.2). Past it, a DRAFT business reads and changes nothing.
   verificationDueAt DateTime             @map("verification_due_at") @db.Timestamptz(6)
+  /// Its own logo, a PNG among the public pictures.
+  logoKey           String?              @map("logo_key") @db.VarChar(80)
+  /// The number customers call, E.164: not the owner's own unless they say so.
+  contactPhone      String?              @map("contact_phone") @db.VarChar(16)
+  /// A few words about it, under its name.
+  tagline           String?              @db.VarChar(80)
 
   branches           Branch[]
   memberships        Membership[]
@@ -539,11 +545,33 @@ model Membership {
   attached SaleDetailAttachment[] @relation("DetailAttacher")
   syncOps  SyncOp[]               @relation("SyncOpMember")
   reviewed SyncOp[]               @relation("SyncOpReviewer")
+  support  SupportRequest[]
 
   @@id([businessId, id])
   @@unique([businessId, personId])
   @@index([personId])
   @@map("membership")
+}
+
+/// Something a member wrote to Omari, and what Omari answered.
+model SupportRequest {
+  businessId   String    @map("business_id") @db.Uuid
+  id           String    @db.Uuid
+  membershipId String    @map("membership_id") @db.Uuid
+  topic        String    @db.VarChar(20)
+  message      String    @db.VarChar(1000)
+  reply        String?   @db.VarChar(1000)
+  repliedAt    DateTime? @map("replied_at") @db.Timestamptz(6)
+  /// The operator who answered.
+  repliedBy    String?   @map("replied_by") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  membership Membership @relation(fields: [businessId, membershipId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, membershipId])
+  @@index([repliedAt, createdAt])
+  @@map("support_request")
 }
 
 /// A branch a member is limited to, when their membership is not for all.
@@ -703,6 +731,9 @@ model BusinessSettings {
   taxEnabled        Boolean   @default(false) @map("tax_enabled")
   /// True when prices already hold the tax; false when it is added on top.
   taxInclusive      Boolean   @default(true) @map("tax_inclusive")
+  /// Whether the phone app shows the finer stock work: receiving,
+  /// adjusting, transfers, stocktakes and expiry.
+  appStockTools     Boolean   @default(false) @map("app_stock_tools")
   updatedAt         DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
@@ -2961,4 +2992,48 @@ model PlatformPayout {
   @@unique([provider, providerBatchId])
   @@index([paidAt])
   @@map("platform_payout")
+}
+
+/// Something the people of a business, or of Omari, should know.
+model Notification {
+  businessId   String   @map("business_id") @db.Uuid
+  id           String   @db.Uuid
+  /// BUSINESS for the business's own people, CONSOLE for Omari's.
+  realm        String   @db.VarChar(8)
+  kind         String   @db.VarChar(40)
+  /// Whoever holds it may read this.
+  permission   String   @db.VarChar(40)
+  /// One member alone, when it answers something they asked.
+  membershipId String?  @map("membership_id") @db.Uuid
+  /// Only for those who work at this branch.
+  branchId     String?  @map("branch_id") @db.Uuid
+  title        String   @db.VarChar(160)
+  body         String   @db.VarChar(300)
+  /// The page it opens: under the business's own on the web, or a console address.
+  link         String?  @db.VarChar(200)
+  /// The same thing said twice is said once.
+  key          String   @db.VarChar(160)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt    DateTime @map("expires_at") @db.Timestamptz(6)
+
+  reads NotificationRead[]
+
+  @@id([businessId, id])
+  @@unique([businessId, realm, key])
+  @@index([realm, createdAt])
+  @@index([expiresAt])
+  @@map("notification")
+}
+
+/// Who has read a notification: a member, or an operator.
+model NotificationRead {
+  businessId     String   @map("business_id") @db.Uuid
+  notificationId String   @map("notification_id") @db.Uuid
+  readerId       String   @map("reader_id") @db.Uuid
+  readAt         DateTime @default(now()) @map("read_at") @db.Timestamptz(6)
+
+  notification Notification @relation(fields: [businessId, notificationId], references: [businessId, id], onDelete: Cascade)
+
+  @@id([businessId, notificationId, readerId])
+  @@map("notification_read")
 }

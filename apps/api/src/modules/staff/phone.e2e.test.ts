@@ -7,7 +7,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { searchLocal } from "../../../../mobile/src/lib/catalogue-local";
 import {
   addItem,
-  askOverride,
   changeLine,
   completeSale,
   draftTotals,
@@ -24,12 +23,7 @@ import {
 } from "../../../../mobile/src/lib/returns";
 import { placeFor } from "../../../../mobile/src/lib/onboarding";
 import { queuedOps, recordCashSale } from "../../../../mobile/src/lib/sales";
-import {
-  activeStaff,
-  listLocalStaff,
-  type Sha256,
-  unlockWithPin,
-} from "../../../../mobile/src/lib/staff";
+import { activeStaff, tryPin } from "../../../../mobile/src/lib/staff";
 import { readShop, syncNow } from "../../../../mobile/src/lib/sync";
 import { newPhone } from "../../../test/person";
 import { approvedShop, phoneAt } from "../../../test/phones";
@@ -57,9 +51,6 @@ afterAll(async () => {
   await Promise.all([opsDb.$disconnect(), appDb.$disconnect()]);
 });
 
-const sha256: Sha256 = (text) =>
-  Promise.resolve(createHash("sha256").update(text).digest("hex"));
-
 const phone = (number?: string) => phoneAt(baseUrl, number);
 
 const sellers = (businessId: string) =>
@@ -70,9 +61,12 @@ const sellers = (businessId: string) =>
     }),
   );
 
+const sha256 = (text: string) =>
+  Promise.resolve(createHash("sha256").update(text).digest("hex"));
+
 describe("an owner and a cashier on their phones", () => {
-  it("the owner sets up a phone, the cashier activates a second one, and staff switch by PIN", async () => {
-    // The owner, already approved, opens the app: PIN first, then this phone.
+  it("each signs in on their own phone, locks it with their own PIN, and sells under their own name", async () => {
+    // The owner, already approved, opens the app: a PIN first, then this phone.
     const owner = await phone();
     const shop = await approvedShop(owner.personId);
     const basket = [{ quantity: "1000", variantId: shop.variantId }];
@@ -98,7 +92,6 @@ describe("an owner and a cashier on their phones", () => {
       branchId: shop.branchId,
       name: "Counter phone",
     });
-    // The owner's own phone needs nobody's approval.
     expect(registered.status).toBe("ACTIVE");
     expect(
       setupStep((await mine()).membership, await owner.manage.device()),
@@ -113,14 +106,11 @@ describe("an owner and a cashier on their phones", () => {
       business: "Adwoa's Provisions",
       deviceCode: registered.code,
     });
-    expect(await listLocalStaff(owner.db)).toEqual([
-      {
-        id: first.membership.membershipId,
-        locked: false,
-        name: "Adwoa",
-        role: "OWNER",
-      },
-    ]);
+    expect(await activeStaff(owner.db)).toEqual({
+      id: first.membership.membershipId,
+      name: "Adwoa",
+      role: "OWNER",
+    });
 
     // The owner invites a cashier, who signs up on a second phone.
     const cashierNumber = newPhone();
@@ -150,78 +140,38 @@ describe("an owner and a cashier on their phones", () => {
     expect(placeFor([joined]).place).toBe("HOME");
     expect(setupStep(joined, null)).toBe("PIN");
     await cashier.manage.setPin(shop.businessId, "719203");
-    const waiting = await cashier.manage.registerDevice(shop.businessId, {
+    const second = await cashier.manage.registerDevice(shop.businessId, {
       branchId: shop.branchId,
       name: "Kofi's phone",
     });
-    expect(waiting.status).toBe("PENDING");
+    expect(second.status).toBe("ACTIVE");
     expect(
       setupStep({ ...joined, hasPin: true }, await cashier.manage.device()),
-    ).toBe("WAITING");
-    // Until it is approved, the second phone gets nothing.
-    expect((await syncNow(cashier.db, cashier.api)).error).toBe(
-      "DEVICE_PENDING",
-    );
-
-    // The owner sees it waiting in Phones, and approves it.
-    const phones = await owner.manage.devices(shop.businessId);
-    expect(phones.map((device) => [device.name, device.status])).toEqual([
-      ["Kofi's phone", "PENDING"],
-      ["Counter phone", "ACTIVE"],
-    ]);
-    await owner.manage.approveDevice(shop.businessId, waiting.id);
+    ).toBe("READY");
 
     expect(await syncNow(cashier.db, cashier.api)).toMatchObject({
       error: null,
       waiting: 0,
     });
-    // The cashier's phone holds the cashier, and not the owner above them.
-    expect(
-      (await listLocalStaff(cashier.db)).map((member) => member.name),
-    ).toEqual(["Kofi"]);
-
-    // Each sells on their own phone, with their own PIN and no network needed.
-    expect(
-      await unlockWithPin(cashier.db, joined.membershipId, "719203", sha256),
-    ).toBe("OK");
-    await recordCashSale(cashier.db, waiting.code, basket);
-    expect(
-      await unlockWithPin(
-        owner.db,
-        first.membership.membershipId,
-        "482915",
-        sha256,
-      ),
-    ).toBe("OK");
-    await recordCashSale(owner.db, registered.code, basket);
-
-    // On the owner's shared phone, the cashier takes over by PIN.
-    await syncNow(owner.db, owner.api);
-    expect(
-      (await listLocalStaff(owner.db)).map((member) => member.name),
-    ).toEqual(["Adwoa", "Kofi"]);
-    expect(
-      await unlockWithPin(owner.db, joined.membershipId, "482915", sha256),
-    ).toBe("WRONG");
-    expect((await activeStaff(owner.db))?.name).toBe("Adwoa");
-    expect(
-      await unlockWithPin(owner.db, joined.membershipId, "719203", sha256),
-    ).toBe("OK");
+    // Each phone sells as whoever is signed in on it, with no network needed.
+    expect((await activeStaff(cashier.db))?.name).toBe("Kofi");
+    expect(await tryPin(cashier.db, "482915", sha256)).toBe("WRONG");
+    expect(await tryPin(cashier.db, "719203", sha256)).toBe("OK");
+    await recordCashSale(cashier.db, second.code, basket);
     await recordCashSale(owner.db, registered.code, basket);
     expect(await queuedOps(owner.db)).toHaveLength(1);
 
     await syncNow(owner.db, owner.api);
     await syncNow(cashier.db, cashier.api);
 
-    // Every sale carries the name of whoever was active when it was made.
+    // Every sale carries the name of whoever made it.
     const made = await sellers(shop.businessId);
     expect(
       made.map((sale) => [sale.number.slice(0, 2), sale.seller?.name]).sort(),
     ).toEqual(
       [
-        [waiting.code, "Kofi"],
+        [second.code, "Kofi"],
         [registered.code, "Adwoa"],
-        [registered.code, "Kofi"],
       ].sort(),
     );
 
@@ -253,7 +203,7 @@ describe("an owner and a cashier on their phones", () => {
     expect(everything).not.toContain("3800000");
 
     // A revoked phone stops working at its next contact.
-    await owner.manage.revokeDevice(shop.businessId, waiting.id);
+    await owner.manage.revokeDevice(shop.businessId, second.id);
     expect((await syncNow(cashier.db, cashier.api)).error).toBe(
       "DEVICE_REVOKED",
     );
@@ -263,7 +213,6 @@ describe("an owner and a cashier on their phones", () => {
   it("sells at the counter with no network: a discount, part on credit, and a receipt to share", async () => {
     const owner = await phone();
     const shop = await approvedShop(owner.personId);
-    await owner.manage.setPin(shop.businessId, "482915");
     const device = await owner.manage.registerDevice(shop.businessId, {
       branchId: shop.branchId,
       name: "Counter phone",
@@ -402,11 +351,5 @@ describe("an owner and a cashier on their phones", () => {
     );
     await syncNow(owner.db, owner.api);
     expect((await searchLocal(owner.db, "milo"))[0]?.onHand).toBe("16000");
-
-    // A manager's PIN approves a discount while online; a wrong one does not.
-    expect(await askOverride(owner.db, owner.api, "482915")).toMatchObject({
-      by: "Adwoa",
-    });
-    await expect(askOverride(owner.db, owner.api, "000000")).rejects.toThrow();
   });
 });

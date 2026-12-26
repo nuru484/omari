@@ -10,6 +10,10 @@ import { env } from "./config";
  */
 export const AUDIENCES = {
   CONSOLE: "omari:console",
+  /** One download of a business's own records, for a few minutes. */
+  EXPORT: "omari:export",
+  /** One download of a business's sales history, for a few minutes. */
+  HISTORY: "omari:history",
   MERCHANT: "omari:merchant",
 } as const;
 export type Audience = (typeof AUDIENCES)[keyof typeof AUDIENCES];

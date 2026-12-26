@@ -14,6 +14,7 @@ import { setting } from "../../platform/settings";
 import { sendSms } from "../../platform/sms";
 import { requireRoom } from "../plans";
 import { requireScope, type Session } from "./staff.usecase";
+import { appendEvent } from "../../platform/outbox";
 
 const DAY = 24 * 3_600_000;
 
@@ -249,6 +250,12 @@ export function acceptInvitation(
     });
     await tx.membershipBranch.createMany({
       data: open.map(({ id }) => ({ branchId: id, businessId, membershipId })),
+    });
+    await appendEvent(tx, {
+      aggregateId: membershipId,
+      aggregateType: "membership",
+      payload: { businessId },
+      type: "staff.joined",
     });
     await writeAudit(tx, {
       action: "staff.joined",

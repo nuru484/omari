@@ -104,6 +104,9 @@ export async function sweepAttempts(
         where: { id, status: { in: ["PENDING", "UNKNOWN"] } },
       });
       if ((await statusOf(tx)) !== was) moved++;
+    }).catch((error: unknown) => {
+      // One that cannot be settled must not hold up everyone else's.
+      reportError(error, { attemptId: id }, "payment not settled");
     });
   }
   return { asked: due.length, moved, stale: stale.length };

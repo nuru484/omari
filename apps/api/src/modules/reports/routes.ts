@@ -1,9 +1,16 @@
-import { REPORTS, zId, zReportExport, zReportPeriod } from "@omari/core";
+import {
+  REPORTS,
+  zHistoryPeriod,
+  zId,
+  zReportExport,
+  zReportPeriod,
+} from "@omari/core";
 import { Router } from "express";
 import { z } from "zod";
 
 import { access } from "../../platform/access";
 import { personOf, requirePerson } from "../identity";
+import { historyFile, historyLink } from "./history.usecase";
 import { readReport, recordExport } from "./reports.usecase";
 
 const zReport = z.strictObject({ businessId: zId, name: z.enum(REPORTS) });
@@ -28,6 +35,39 @@ export function reportRoutes(): Router {
       );
     },
   );
+  router.post(
+    "/businesses/:businessId/sales-history",
+    access("report.view_financial"),
+    requirePerson,
+    async (req, res) => {
+      const { businessId } = z
+        .strictObject({ businessId: zId })
+        .parse(req.params);
+      const { branchId, ...days } = zHistoryPeriod.parse(req.body);
+      res.json(
+        await historyLink(personOf(res), businessId, {
+          ...days,
+          ...(branchId ? { branchId } : {}),
+        }),
+      );
+    },
+  );
+  // Fetched by the phone or a browser with no session: the link is the
+  // proof, and it ends in ten minutes.
+  router.get("/sales-history/:token", access("public"), async (req, res) => {
+    const { token } = z
+      .strictObject({ token: z.string().max(600) })
+      .parse(req.params);
+    const { file, period } = await historyFile(token);
+    res
+      .type("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+      .set(
+        "Content-Disposition",
+        `attachment; filename="sales-history-${period.from}-to-${period.to}.xlsx"`,
+      )
+      .set("Cache-Control", "no-store")
+      .send(file);
+  });
   // Taking a report out is said first, so it is on record (design 7.24).
   router.post(
     "/businesses/:businessId/reports/:name/exports",

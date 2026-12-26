@@ -51,7 +51,6 @@ describe("an owner's phone and the business's reports", () => {
   it("reads the day, sales, stock and credit, and puts a printed report on record", async () => {
     const owner = await phoneAt(baseUrl);
     const { branchId, businessId } = await approvedShop(owner.personId);
-    await owner.manage.setPin(businessId, "482915");
     const device = await owner.manage.registerDevice(businessId, {
       branchId,
       name: "Counter phone",
@@ -144,9 +143,8 @@ describe("an owner's phone and the business's reports", () => {
       attention: [],
       rows: [
         ["Sold today, 1 sale", "GHS 135.00"],
-        ["Confirmed by the provider", "GHS 0.00"],
-        ["Recorded by you", "GHS 135.00"],
-        ["Mobile money waiting, 0 payments", "GHS 0.00"],
+        ["Mobile money", "GHS 0.00"],
+        ["Cash and transfers", "GHS 135.00"],
       ],
     });
 

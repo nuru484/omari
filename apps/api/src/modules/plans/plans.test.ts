@@ -111,7 +111,7 @@ describe("a plan's limits", () => {
     );
   });
 
-  it("phones approved to work, the owner's own too", async () => {
+  it("phones at work, the owner's own too", async () => {
     const shop = await shopWithOwner(app);
     await onPlan(shop.businessId, { maxDevices: 1 });
     const cashier = await shop.join("CASHIER");
@@ -119,20 +119,13 @@ describe("a plan's limits", () => {
     await shop.owner.as
       .post(`${shop.path}/devices`, { branchId: shop.branchId, name: "Owner" })
       .expect(201);
-    const waiting = (
-      await cashier.as
-        .post(`${shop.path}/devices`, {
-          branchId: shop.branchId,
-          name: "Counter",
-        })
-        .expect(201)
-    ).body as { id: string; status: string };
-    // A phone may wait; it cannot start working.
-    expect(waiting.status).toBe("PENDING");
     expect(
       code(
-        await shop.owner.as
-          .post(`${shop.path}/devices/${waiting.id}/approve`)
+        await cashier.as
+          .post(`${shop.path}/devices`, {
+            branchId: shop.branchId,
+            name: "Counter",
+          })
           .expect(403),
       ),
     ).toBe("PLAN_LIMIT_PHONES");

@@ -49,7 +49,6 @@ describe("a phone charging tax at the counter", () => {
     async ({ inclusive, tax, total }) => {
       const owner = await phoneAt(baseUrl);
       const shop = await approvedShop(owner.personId);
-      await owner.manage.setPin(shop.businessId, "482915");
       const device = await owner.manage.registerDevice(shop.businessId, {
         branchId: shop.branchId,
         name: "Counter phone",

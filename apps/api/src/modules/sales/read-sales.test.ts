@@ -76,14 +76,6 @@ async function counter() {
     await who.as
       .post(`${shop.path}/devices`, { branchId: shop.branchId, name: "Phone" })
       .expect(201);
-  const waiting = (
-    (await shop.owner.as.get(`${shop.path}/devices`).expect(200)).body as {
-      devices: { id: string; status: string }[];
-    }
-  ).devices.find((device) => device.status === "PENDING");
-  await shop.owner.as
-    .post(`${shop.path}/devices/${waiting?.id ?? ""}/approve`)
-    .expect(200);
   return { cashier, shop, unitId, variantId };
 }
 type Counter = Awaited<ReturnType<typeof counter>>;
@@ -317,6 +309,7 @@ describe("a sale's receipt", () => {
     const opened = await caller(app).get(`/receipts/${token}`).expect(200);
     expect(opened.body as SaleReceiptView).toEqual({
       branch: "Main shop",
+      brand: { contactPhone: null, logoUrl: null, tagline: null },
       business: "Adwoa's Provisions",
       footer: null,
       lines: [{ count: "2000", lineTotal: "9000", name: "Milo 400g, piece" }],

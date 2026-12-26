@@ -1,3 +1,4 @@
+import type { BrandingView } from "./branding";
 import { z } from "zod";
 
 import {
@@ -53,6 +54,8 @@ export interface SaleRow {
   /** What a person should look at: "NEGATIVE_STOCK", "DISCOUNT_UNAPPROVED", "CLOCK_AHEAD", "CLOCK_BEHIND". */
   flags: string[];
   id: string;
+  /** The first thing on it, and how many more there are; null for an amount alone. Absent from an older server. */
+  items?: { first: string; more: number } | null;
   kind: "AMOUNT_ONLY" | "BASKET";
   methods: TenderMethod[];
   /** An amount alone, with no products attached yet and nothing returned. */
@@ -176,6 +179,8 @@ export type ReceiptSettings = z.infer<typeof zReceiptSettings>;
 /** What anyone holding a receipt's link sees (design 7.19): the sale, and nothing of who bought beyond part of their number. */
 export interface SaleReceiptView {
   branch: string;
+  /** The business's logo, number and line, as it has set them. */
+  brand: BrandingView;
   business: string;
   /** The line the business adds at the foot of its receipts. */
   footer: null | string;

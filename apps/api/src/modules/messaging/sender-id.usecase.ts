@@ -4,6 +4,7 @@ import { writeAudit } from "../../platform/audit";
 import { requireTrading, withActor } from "../../platform/authz";
 import { env } from "../../platform/config";
 import { isUniqueViolation, type Tx } from "../../platform/db";
+import { appendEvent } from "../../platform/outbox";
 
 /*
  * The name a business's messages come from (design 7.20, D17). Until a
@@ -83,6 +84,12 @@ export async function requestSenderId(
         const id = newId();
         await tx.senderId.create({
           data: { businessId, id, name, requestedBy: actor.membershipId },
+        });
+        await appendEvent(tx, {
+          aggregateId: id,
+          aggregateType: "sender_id",
+          payload: { businessId },
+          type: "sender_id.requested",
         });
         await writeAudit(tx, {
           action: "sender_id.requested",

@@ -20,6 +20,7 @@ import {
   zSiteContact,
   zMessagesPause,
   zSmsComplaint,
+  zSupportReply,
   zPlanChange,
   zPlanInput,
   zSubscriptionPayment,
@@ -28,6 +29,7 @@ import {
   zSmsCreditGrant,
   zSmsPackInput,
   zWalletDecision,
+  zNotificationsRead,
   zWithReason,
   zExceptionFilter,
   zExceptionResolve,
@@ -91,6 +93,12 @@ import {
   renameOperator,
   signOutOtherOperatorBrowsers,
 } from "./profile.usecase";
+import {
+  markConsoleNotifications,
+  readConsoleNotifications,
+  zNotificationsPage,
+} from "../notifications";
+import { answerSupport, supportQueue } from "./support.usecase";
 import { readSiteContact, saveSiteContact } from "./site-contact.usecase";
 import { platformReport } from "./reports.usecase";
 import { revenue } from "./revenue.usecase";
@@ -272,6 +280,46 @@ export function consoleRoutes(): Router {
     requireOperator,
     async (_req, res) => {
       await signOutOtherOperatorBrowsers(operatorOf(res));
+      res.status(204).end();
+    },
+  );
+
+  // What businesses have written to Omari.
+  router.get(
+    "/console/notifications",
+    OPERATOR,
+    requireOperator,
+    async (req, res) => {
+      const { after } = zNotificationsPage.parse(req.query);
+      res.json(await readConsoleNotifications(operatorOf(res), after));
+    },
+  );
+  router.post(
+    "/console/notifications/read",
+    OPERATOR,
+    requireOperator,
+    async (req, res) => {
+      const { ids } = zNotificationsRead.parse(req.body);
+      await markConsoleNotifications(operatorOf(res), ids);
+      res.status(204).end();
+    },
+  );
+
+  const READ = access("merchant.read");
+  router.get("/console/support", READ, requireOperator, async (req, res) => {
+    const { answered } = z
+      .strictObject({ answered: z.literal("1").optional() })
+      .parse(req.query);
+    res.json(await supportQueue(operatorOf(res), answered === "1"));
+  });
+  router.post(
+    "/console/support/:businessId/:id/reply",
+    READ,
+    requireOperator,
+    async (req, res) => {
+      const { businessId, id } = zException.parse(req.params);
+      const { reply } = zSupportReply.parse(req.body);
+      await answerSupport(operatorOf(res), businessId, id, reply);
       res.status(204).end();
     },
   );
@@ -662,7 +710,6 @@ export function consoleRoutes(): Router {
     res.status(204).end();
   });
 
-  const READ = access("merchant.read");
   router.get("/console/businesses", READ, requireOperator, async (req, res) => {
     const filter = zBusinessFilter.parse(req.query);
     res.json(await listBusinesses(operatorOf(res), present(filter)));

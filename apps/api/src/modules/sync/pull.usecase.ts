@@ -227,8 +227,9 @@ function place(
 }
 
 /**
- * Only who has a PIN can be switched to, and never anyone above the member
- * signed in on the phone: a PIN can be guessed from what checks it, so a
+ * The member signed in, who sells on this phone. An older app also switched
+ * between staff by PIN, so it is still sent those who have one, and never
+ * anyone above the member signed in: a PIN can be guessed from what checks it, so a
  * Cashier's phone must not hold a Manager's or the Owner's. A branch has a
  * handful of staff, so they are sent whole each time.
  */
@@ -255,11 +256,16 @@ async function staffFor(
     take: 200,
     where: {
       OR: [
-        { allBranches: true },
-        { role: "OWNER" },
-        { branches: { some: { branchId: device.branchId } } },
+        { id: device.membershipId },
+        {
+          OR: [
+            { allBranches: true },
+            { role: "OWNER" },
+            { branches: { some: { branchId: device.branchId } } },
+          ],
+          pinVerifier: { not: null },
+        },
       ],
-      pinVerifier: { not: null },
       status: "ACTIVE",
     },
   });
@@ -309,7 +315,11 @@ export async function pull(
     ];
     const { role, staff } = await staffFor(tx, device);
     const settings = await tx.businessSettings.findUnique({
-      select: { discountLimitBp: true, offlineWindowDays: true },
+      select: {
+        appStockTools: true,
+        discountLimitBp: true,
+        offlineWindowDays: true,
+      },
       where: { businessId: device.businessId },
     });
     const allowed: Access = {
@@ -398,6 +408,7 @@ export async function pull(
         discountLimitBp: settings?.discountLimitBp ?? 500,
         offlineWindowDays: settings?.offlineWindowDays ?? 7,
         providerPaused: (await setting("pay.provider_paused")) === 1,
+        stockTools: settings?.appStockTools ?? false,
         subscriptionSuspended:
           (
             await tx.subscription.findUnique({

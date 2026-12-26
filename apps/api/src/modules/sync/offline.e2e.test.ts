@@ -45,7 +45,6 @@ afterAll(async () => {
 async function twoPhones(onHand: bigint) {
   const owner = await phoneAt(baseUrl);
   const shop = await approvedShop(owner.personId, onHand);
-  await owner.manage.setPin(shop.businessId, "482915");
   const first = await owner.manage.registerDevice(shop.businessId, {
     branchId: shop.branchId,
     name: "Counter phone",
@@ -62,12 +61,10 @@ async function twoPhones(onHand: bigint) {
   const [offer] = await cashier.manage.myInvitations();
   if (!offer) throw new Error("no invitation");
   await cashier.manage.acceptInvitation(offer);
-  await cashier.manage.setPin(shop.businessId, "719203");
   const second = await cashier.manage.registerDevice(shop.businessId, {
     branchId: shop.branchId,
     name: "Kofi's phone",
   });
-  await owner.manage.approveDevice(shop.businessId, second.id);
   await syncNow(owner.db, owner.api);
   await syncNow(cashier.db, cashier.api);
   return {

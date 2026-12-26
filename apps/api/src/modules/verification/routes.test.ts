@@ -171,6 +171,7 @@ describe("POST /v1/businesses", () => {
     expect(mine.body).toEqual({
       businesses: [
         {
+          brand: { contactPhone: null, logoUrl: null, tagline: null },
           businessId: who.businessId,
           hasPin: false,
           membershipId: business.memberships[0]?.id,

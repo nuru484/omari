@@ -99,30 +99,27 @@ describe("registering a phone", () => {
     ).toBe(1);
   });
 
-  it("keeps anyone else's phone waiting until an Owner or Manager approves it", async () => {
+  it("puts any member's phone to work at once, and one that still waited from before", async () => {
     const shop = await shopWithOwner(app);
     const cashier = await shop.join("CASHIER");
 
-    const waiting = await device(register(cashier, shop.branchId).expect(201));
-
-    expect(waiting.status).toBe("PENDING");
-    expect(code(await pull(cashier).expect(403))).toBe("DEVICE_PENDING");
-    expect((await cashier.as.get("/me/device")).body).toMatchObject({
-      device: { status: "PENDING" },
-    });
-
-    const approved = await device(
-      shop.owner.as
-        .post(`${shop.path}/devices/${waiting.id}/approve`)
-        .expect(200),
-    );
-
-    expect(approved).toMatchObject({ status: "ACTIVE", thisPhone: false });
+    const mine = await device(register(cashier, shop.branchId).expect(201));
+    expect(mine).toMatchObject({ status: "ACTIVE", thisPhone: true });
     await pull(cashier).expect(200);
-    // Approving again finds nothing waiting.
-    await shop.owner.as
-      .post(`${shop.path}/devices/${waiting.id}/approve`)
-      .expect(409);
+
+    await ownerDb.$transaction([
+      ownerDb.$executeRaw`SELECT set_config('app.business_id', ${shop.businessId}, true)`,
+      ownerDb.device.updateMany({
+        data: { status: "PENDING" },
+        where: { id: mine.id },
+      }),
+    ]);
+    expect(code(await pull(cashier).expect(403))).toBe("DEVICE_PENDING");
+    expect(await device(register(cashier, shop.branchId))).toMatchObject({
+      id: mine.id,
+      status: "ACTIVE",
+    });
+    await pull(cashier).expect(200);
   });
 
   it("gives each phone of a business its own code", async () => {
@@ -214,13 +211,10 @@ describe("registering a phone", () => {
 });
 
 describe("managing phones", () => {
-  it("lists, renames and revokes; a revoked phone stops at its next contact and may be registered afresh", async () => {
+  it("lists, renames and revokes; a revoked phone stops at its next contact, and comes back only when it is approved", async () => {
     const shop = await shopWithOwner(app);
     const cashier = await shop.join("CASHIER");
     const waiting = await device(register(cashier, shop.branchId));
-    await shop.owner.as
-      .post(`${shop.path}/devices/${waiting.id}/approve`)
-      .expect(200);
     await pull(cashier).expect(200);
 
     const renamed = await device(
@@ -251,14 +245,22 @@ describe("managing phones", () => {
     });
     expect(events.map((event) => event.kind)).toEqual([
       "REGISTERED",
-      "APPROVED",
       "RENAMED",
       "REVOKED",
     ]);
 
     const afresh = await device(register(cashier, shop.branchId).expect(201));
     expect(afresh.id).not.toBe(waiting.id);
+    // It may be a lost phone still signed in: asking again changes nothing.
     expect(afresh.status).toBe("PENDING");
+    expect((await device(register(cashier, shop.branchId))).status).toBe(
+      "PENDING",
+    );
+    await pull(cashier).expect(403);
+    await shop.owner.as
+      .post(`${shop.path}/devices/${afresh.id}/approve`)
+      .expect(200);
+    await pull(cashier).expect(200);
   });
 
   it("is for Owners and Managers, and a Manager only in their own branches", async () => {
@@ -270,8 +272,7 @@ describe("managing phones", () => {
     const at = `${shop.path}/devices/${waiting.id}`;
 
     await cashier.as.get(`${shop.path}/devices`).expect(403);
-    await cashier.as.post(`${at}/approve`).expect(403);
-    // The Manager of the second branch neither sees nor approves the first's phone.
+    // The Manager of the second branch neither sees nor removes the first's phone.
     expect(
       (
         (await manager.as.get(`${shop.path}/devices`).expect(200)).body as {
@@ -279,9 +280,9 @@ describe("managing phones", () => {
         }
       ).devices,
     ).toEqual([]);
-    await manager.as.post(`${at}/approve`).expect(403);
     await manager.as.post(`${at}/revoke`).expect(403);
-    expect(code(await pull(cashier))).toBe("DEVICE_PENDING");
+    await cashier.as.post(`${at}/revoke`).expect(403);
+    await pull(cashier).expect(200);
   });
 
   it("answers not found to another business, and changes nothing", async () => {
@@ -331,10 +332,7 @@ describe("the phone at the sync gate", () => {
   it("stops a member who was suspended or removed, though the phone is still registered", async () => {
     const shop = await shopWithOwner(app);
     const cashier = await shop.join("CASHIER");
-    const waiting = await device(register(cashier, shop.branchId));
-    await shop.owner.as
-      .post(`${shop.path}/devices/${waiting.id}/approve`)
-      .expect(200);
+    await device(register(cashier, shop.branchId));
     const standing = (status: string) =>
       shop.owner.as
         .put(`${shop.path}/staff/${cashier.membershipId}/standing`, { status })
@@ -357,11 +355,7 @@ describe("the phone at the sync gate", () => {
     const people = [shop.owner, manager, cashier, keeper];
     for (const [index, who] of people.entries()) {
       await who.as.put(`${shop.path}/pin`, { pin: pins[index] }).expect(204);
-      const registered = await device(register(who, shop.branchId));
-      if (registered.status === "PENDING")
-        await shop.owner.as
-          .post(`${shop.path}/devices/${registered.id}/approve`)
-          .expect(200);
+      await device(register(who, shop.branchId));
     }
     const staffOn = async (who: TestMember) =>
       (

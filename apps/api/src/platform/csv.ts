@@ -44,3 +44,7 @@ export const csvLine = (fields: readonly string[]): string =>
       /[",\r\n]/.test(field) ? `"${field.replaceAll('"', '""')}"` : field,
     )
     .join(",");
+
+/** A field as a spreadsheet may safely open it: nothing it would run as a formula. */
+export const plainCell = (text: string): string =>
+  /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;

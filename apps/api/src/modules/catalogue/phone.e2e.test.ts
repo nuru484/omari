@@ -107,7 +107,7 @@ describe("a phone managing the catalogue", () => {
 
     const listed = await catalogue.products(id, { search: "milo" });
     expect(listed.products.map((row) => priceLine(row))).toEqual([
-      "GHS 45.50 to GHS 1,050.00",
+      "From GHS 45.50",
     ]);
 
     const changed = await catalogue.save(

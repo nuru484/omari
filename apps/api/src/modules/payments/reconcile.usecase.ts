@@ -17,6 +17,7 @@ import { setting } from "../../platform/settings";
 import { applySignal, raiseException } from "./apply-signal.usecase";
 import { collectionProvider } from "./infra/providers";
 import { PLATFORM_PAYEE } from "./platform-charge";
+import { appendEvent } from "../../platform/outbox";
 
 /*
  * Reconciliation (design 7.15): Omari's payments against the provider's
@@ -433,6 +434,12 @@ class Run {
           providerBatchId: payout.id,
           settlementAccountId: holder.id,
         },
+      });
+      await appendEvent(tx, {
+        aggregateId: batchId,
+        aggregateType: "settlement_batch",
+        payload: { businessId },
+        type: "payout.received",
       });
       await tx.settlementItem.createMany({
         data: covered.map((attempt) => ({

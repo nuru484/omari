@@ -5,6 +5,7 @@ import {
 } from "@omari/core";
 
 import { auditAs, type OperatorContext, withOperatorScope } from "./operator";
+import { appendEvent } from "../../platform/outbox";
 
 /**
  * The sender names businesses have asked for, oldest first, 50 at a time
@@ -90,6 +91,12 @@ export const decideSenderId = (
       const row = await tx.senderId.findUniqueOrThrow({
         select: { name: true },
         where: { businessId_id: { businessId, id } },
+      });
+      await appendEvent(tx, {
+        aggregateId: id,
+        aggregateType: "sender_id",
+        payload: { businessId },
+        type: decision.approve ? "sender_id.approved" : "sender_id.rejected",
       });
       await auditAs(tx, operator, {
         action: decision.approve ? "sender_id.approved" : "sender_id.rejected",

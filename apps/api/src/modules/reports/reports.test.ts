@@ -20,6 +20,10 @@ import {
   type TaxReport,
   type TaxSettingsView,
 } from "@omari/core";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import request from "supertest";
 import { afterAll, describe, expect, it } from "vitest";
 
@@ -276,7 +280,102 @@ async function seeded() {
   return { cost, costed, shop };
 }
 
+/** A workbook's cells by sheet, read by a program that is not ours. */
+function readWorkbook(file: Buffer): Record<string, string[][]> {
+  const at = join(mkdtempSync(join(tmpdir(), "omari-")), "history.xlsx");
+  writeFileSync(at, file);
+  const script = `
+import json, sys, zipfile, xml.etree.ElementTree as X
+z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None
+for n in z.namelist(): X.fromstring(z.read(n))
+N = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+names = [s.get("name") for s in X.fromstring(z.read("xl/workbook.xml")).iter(N + "sheet")]
+print(json.dumps({name: [["".join(c.itertext()) for c in row] for row in X.fromstring(z.read(f"xl/worksheets/sheet{i + 1}.xml")).iter(N + "row")] for i, name in enumerate(names)}))`;
+  return JSON.parse(
+    execFileSync("python3", ["-I", "-c", script, at], { encoding: "utf8" }),
+  ) as Record<string, string[][]>;
+}
+
 describe("the reports of a seeded two days", () => {
+  it("come out as an Excel file with every sale and payment, which another program reads", async () => {
+    const { shop } = await seeded();
+    const owner = asOwner(shop);
+    const days = { from: yesterday(), to: today() };
+    const { path: link } = (
+      await owner.post("/sales-history", days).expect(200)
+    ).body as { path: string };
+    const file = await request(app)
+      .get(`/v1${link}`)
+      .buffer(true)
+      .parse((res, done) => {
+        const parts: Buffer[] = [];
+        res.on("data", (part: Buffer) => parts.push(part));
+        res.on("end", () => {
+          done(null, Buffer.concat(parts));
+        });
+      })
+      .expect(200);
+    expect(file.headers["content-disposition"]).toContain(".xlsx");
+    const sheets = readWorkbook(file.body as Buffer);
+
+    expect(Object.keys(sheets)).toEqual([
+      "Summary",
+      "Sales",
+      "Items sold",
+      "Money received",
+    ]);
+    // Sold 290.00: 190.00 in cash and 100.00 on credit, of which 40.00 came
+    // back; 45.00 was given back. So 185.00 was received.
+    expect(sheets.Summary?.at(-1)).toEqual([
+      "Total",
+      "4",
+      "290.00",
+      "190.00",
+      "0.00",
+      "0.00",
+      "100.00",
+      "40.00",
+      "45.00",
+      "185.00",
+    ]);
+    expect(sheets.Sales).toHaveLength(5);
+    expect(sheets.Sales?.map((row) => row[2])).toContain("Paid at the door");
+    // Customers' numbers leave only by the owner's own export.
+    expect(JSON.stringify(sheets)).toContain("Ama Mensah");
+    // The seller, who has set no name, is the one number in the file.
+    const sellers = new Set(sheets.Sales?.slice(1).map((row) => row[4]));
+    expect(sellers.size).toBe(1);
+    expect(
+      Object.values(sheets)
+        .flat(2)
+        .filter((text) => /^(\+233|0)[\d ]{9,}$/.test(text))
+        .filter((text) => !sellers.has(text)),
+    ).toEqual([]);
+    expect(sheets["Items sold"]).toHaveLength(4);
+    const received = sheets["Money received"] ?? [];
+    expect(
+      received
+        .slice(1)
+        .map((row) => row[6])
+        .sort(),
+    ).toEqual(["-45.00", "25.00", "30.00", "40.00", "45.00", "90.00"].sort());
+    expect(new Set(received.slice(1).map((row) => row[5]))).toEqual(
+      new Set(["Recorded by the shop"]),
+    );
+
+    // The link is one business's and ends; a cashier gets none.
+    await request(app)
+      .get(`/v1${link.slice(0, -4)}aaaa`)
+      .expect(404);
+    const other = await shopWithOwner(app);
+    const cashier = await other.join("CASHIER");
+    await cashier.as.post(`${other.path}/sales-history`).send(days).expect(403);
+    await other.owner.as
+      .post(`${other.path}/sales-history`)
+      .send({ from: today(), to: yesterday() })
+      .expect(400);
+  });
+
   it("equal what the sales, returns, expenses and credit come to", async () => {
     const { cost, costed, shop } = await seeded();
     const fresh = { unsynced: [], updating: false };

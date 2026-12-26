@@ -71,19 +71,17 @@ async function counter() {
       supplier: null,
     })
     .expect(201);
-  for (const who of [shop.owner, cashier])
-    await who.as
-      .post(`${shop.path}/devices`, { branchId: shop.branchId, name: "Phone" })
-      .expect(201);
-  const waiting = (
-    (await shop.owner.as.get(`${shop.path}/devices`).expect(200)).body as {
-      devices: { id: string; status: string }[];
-    }
-  ).devices.find((device) => device.status === "PENDING");
-  const cashierPhone = waiting?.id ?? "";
-  await shop.owner.as
-    .post(`${shop.path}/devices/${cashierPhone}/approve`)
-    .expect(200);
+  const phoneOf = async (who: TestMember) =>
+    (
+      await who.as
+        .post(`${shop.path}/devices`, {
+          branchId: shop.branchId,
+          name: "Phone",
+        })
+        .expect(201)
+    ).body as { id: string };
+  await phoneOf(shop.owner);
+  const cashierPhone = (await phoneOf(cashier)).id;
   return { cashier, cashierPhone, shop, unitId, variantId };
 }
 type Counter = Awaited<ReturnType<typeof counter>>;

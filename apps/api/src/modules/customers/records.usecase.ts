@@ -15,7 +15,7 @@ import {
 
 import { writeAudit } from "../../platform/audit";
 import { type Actor, requireTrading, withActor } from "../../platform/authz";
-import { csvLine, parseCsv } from "../../platform/csv";
+import { csvLine, plainCell, parseCsv } from "../../platform/csv";
 import { isUniqueViolation, type Tx } from "../../platform/db";
 import { consentOf } from "./consent.usecase";
 import { resolveCustomer } from "./customers.usecase";
@@ -211,9 +211,6 @@ export const noteCustomer = (
     return readCustomer(tx, actor, customer.id);
   });
 
-/** A field as a spreadsheet may safely open it: nothing it would run as a formula. */
-const inert = (text: string) => (/^[=+\-@\t\r]/.test(text) ? `'${text}` : text);
-
 /**
  * The business's customers as a sheet: name, number, what each owes. Only
  * the owner takes the list out, after confirming a fresh code, and the
@@ -239,7 +236,7 @@ export const exportCustomers = (
     return `${[
       ["name", "phone", "owes"],
       ...rows.map((row) => [
-        inert(row.name),
+        plainCell(row.name),
         // With its spaces a spreadsheet keeps it as text, leading zero and all.
         localPhone(row.phone),
         Money.format(Money.of(row.balance)).replace(/^GHS\s*/, ""),

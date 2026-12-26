@@ -13,6 +13,7 @@ import { setting } from "../../platform/settings";
 import { addCredits } from "../messaging";
 import { paySubscription } from "../plans";
 import { type AttemptStatus, payState } from "./domain/pay-state";
+import { appendEvent } from "../../platform/outbox";
 
 /*
  * What a business pays Omari itself for (design 7.21, 7.25): SMS credits
@@ -127,6 +128,14 @@ export async function completeCharge(
   if (claimed.count === 0) return false;
   const charge = await tx.platformCharge.findFirstOrThrow({
     where: { id: platformChargeId },
+  });
+  // Said with the business named: a payment is confirmed across businesses.
+  await tx.$executeRaw`SELECT set_config('app.business_id', ${charge.businessId}, true)`;
+  await appendEvent(tx, {
+    aggregateId: charge.id,
+    aggregateType: "platform_charge",
+    payload: { businessId: charge.businessId },
+    type: "charge.paid",
   });
   if (charge.kind === "SUBSCRIPTION") {
     await paySubscription(tx, charge.businessId, now);

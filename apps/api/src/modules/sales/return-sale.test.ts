@@ -86,14 +86,6 @@ async function counter() {
     await who.as
       .post(`${shop.path}/devices`, { branchId: shop.branchId, name: "Phone" })
       .expect(201);
-  const waiting = (
-    (await shop.owner.as.get(`${shop.path}/devices`).expect(200)).body as {
-      devices: { id: string; status: string }[];
-    }
-  ).devices.find((device) => device.status === "PENDING");
-  await shop.owner.as
-    .post(`${shop.path}/devices/${waiting?.id ?? ""}/approve`)
-    .expect(200);
   const customer = (
     await shop.owner.as
       .post(`${shop.path}/customers`, {

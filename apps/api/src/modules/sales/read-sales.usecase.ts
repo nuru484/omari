@@ -19,6 +19,7 @@ import type { Prisma } from "../../../generated/prisma/client";
 import type { DeviceContext } from "../devices";
 
 import { type Actor, authorize, withActor } from "../../platform/authz";
+import { BRAND, toBrand } from "../../platform/brand";
 import { opsDb, type Tx, withTenant } from "../../platform/db";
 import { businessDate } from "./domain/business-date";
 import { refundRoom, returnsOf } from "./return-sale.usecase";
@@ -35,6 +36,12 @@ const ROW = {
   flags: true,
   id: true,
   kind: true,
+  lines: {
+    orderBy: { id: "asc" },
+    select: { nameSnapshot: true },
+    take: 1,
+  },
+  note: true,
   number: true,
   occurredAt: true,
   seller: { select: { name: true, person: { select: { phone: true } } } },
@@ -59,6 +66,12 @@ const toRow = (sale: Kept): SaleRow => ({
   customer: sale.customer?.name ?? null,
   flags: sale.flags,
   id: sale.id,
+  items: sale.lines[0]
+    ? { first: sale.lines[0].nameSnapshot, more: sale._count.lines - 1 }
+    : // A quick sale has no items, only what the seller typed it was for.
+      sale.note
+      ? { first: sale.note, more: 0 }
+      : null,
   kind: sale.kind,
   methods: [...new Set(sale.tenders.map((tender) => tender.method))],
   needsDetails:
@@ -431,6 +444,7 @@ export async function receiptByToken(token: string): Promise<SaleReceiptView> {
     });
     const business = await tx.business.findFirstOrThrow({
       select: {
+        ...BRAND,
         name: true,
         settings: { select: { receiptFooter: true } },
         tin: true,
@@ -439,6 +453,7 @@ export async function receiptByToken(token: string): Promise<SaleReceiptView> {
     const tax = taxView(sale);
     return {
       branch: sale.branch.name,
+      brand: toBrand(business),
       business: business.name,
       footer: business.settings?.receiptFooter ?? null,
       lines: sale.lines.map((line) => ({

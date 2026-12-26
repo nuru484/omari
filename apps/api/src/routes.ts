@@ -19,6 +19,8 @@ import { releaseRoutes } from "./modules/release/routes";
 import { salesRoutes } from "./modules/sales";
 import { staffRoutes } from "./modules/staff";
 import { stockRoutes } from "./modules/stock";
+import { notificationRoutes } from "./modules/notifications";
+import { supportRoutes } from "./modules/support";
 import { syncRoutes } from "./modules/sync/routes";
 import { ussdRoutes } from "./modules/ussd";
 import { verificationRoutes } from "./modules/verification";
@@ -51,6 +53,8 @@ export function mountRoutes(app: Express): void {
   v1.use(reportRoutes());
   v1.use(verificationRoutes());
   v1.use(staffRoutes());
+  v1.use(supportRoutes());
+  v1.use(notificationRoutes());
   v1.use(deviceRoutes());
   v1.use(consoleRoutes());
   v1.use(syncRoutes());

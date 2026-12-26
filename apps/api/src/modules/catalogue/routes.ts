@@ -46,7 +46,7 @@ const zProduct = z.strictObject({ businessId: zId, productId: zId });
 const zRecipe = z.strictObject({ businessId: zId, variantId: zId });
 const zImage = z.strictObject({
   businessId: zId,
-  file: z.string().regex(/^[0-9A-Za-z]{22}\.webp$/),
+  file: z.string().regex(/^[0-9A-Za-z]{22}\.(png|webp)$/),
 });
 /** Two megabytes holds a sheet of 5,000 products with room to spare. */
 const MAX_SHEET_BYTES = 2 * 1024 * 1024;
@@ -212,7 +212,7 @@ export function catalogueRoutes(): Router {
       if (!bytes) throw new AppError("NOT_FOUND", "no such picture");
       res
         .set("Cache-Control", "public, max-age=31536000, immutable")
-        .type("image/webp")
+        .type(file.endsWith(".png") ? "image/png" : "image/webp")
         .send(bytes);
     },
   );

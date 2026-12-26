@@ -1,3 +1,4 @@
+import type { BrandingView } from "./branding";
 import { z } from "zod";
 
 import { GHANA_POST_DISTRICTS } from "./ghana-post-districts";
@@ -371,6 +372,8 @@ export const maskGhanaCard = (number: string): string =>
 
 /** A business a person belongs to, for choosing one and for the app's gate. */
 export interface MembershipView {
+  /** Absent from what a phone remembered before businesses had their own look. */
+  brand?: BrandingView;
   businessId: string;
   /** Whether the person has set the PIN that switches staff on a phone. */
   hasPin: boolean;

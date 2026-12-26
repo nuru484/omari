@@ -93,8 +93,10 @@ const activated = (tx: Tx, businessId: string, deviceId: string) =>
 
 /**
  * Puts the phone the member is signed in on forward for a branch (design
- * 7.3). It gets a short code for its sale numbers. The Owner's own phone is
- * active at once; anyone else's waits for an Owner or Manager. Asking again
+ * 7.3). It gets a short code for its sale numbers and works at once:
+ * signing in on it already took the member's password and a code sent to
+ * their own number. One that was removed waits for an Owner or Manager: it
+ * may be a lost phone that is still signed in. Asking again
  * from the same phone answers with the registration it already has. A phone
  * holds one business's records, so one registered elsewhere is refused
  * until it is removed there.
@@ -122,7 +124,20 @@ export async function registerDevice(
           select: VIEW,
           where: { businessId, installationHash, status: { not: "REVOKED" } },
         });
-        if (existing) return toView(existing, session);
+        if (existing?.status === "ACTIVE") return toView(existing, session);
+        const removed =
+          actor.role !== "OWNER" &&
+          (await tx.device.count({
+            where: { businessId, installationHash, status: "REVOKED" },
+          })) > 0;
+        if (existing && removed) return toView(existing, session);
+        // Put forward while every phone still waited for a manager.
+        if (existing) {
+          await requireRoom(tx, businessId, "phone");
+          await setStatus(tx, actor, existing.id, ["PENDING"], "ACTIVE");
+          await activated(tx, businessId, existing.id);
+          return toView({ ...existing, status: "ACTIVE" }, session);
+        }
         const branch = await tx.branch.findUnique({
           select: { status: true },
           where: { businessId_id: { businessId, id: input.branchId } },
@@ -135,7 +150,7 @@ export async function registerDevice(
         });
         const code = freeDeviceCode(new Set(codes.map((row) => row.code)));
         if (!code) throw new AppError("CONFLICT", "no device code is free");
-        const status = actor.role === "OWNER" ? "ACTIVE" : "PENDING";
+        const status = removed ? "PENDING" : "ACTIVE";
         if (status === "ACTIVE") await requireRoom(tx, businessId, "phone");
         const created = await tx.device.create({
           data: {
@@ -154,6 +169,14 @@ export async function registerDevice(
           after: { branchId: input.branchId, code, status },
         });
         if (status === "ACTIVE") await activated(tx, businessId, created.id);
+        else
+          await appendEvent(tx, {
+            aggregateId: created.id,
+            aggregateType: "device",
+            payload: { businessId, deviceId: created.id },
+            type: "device.waiting",
+          });
+
         return toView(created, session);
       },
     );

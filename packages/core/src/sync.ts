@@ -242,6 +242,8 @@ export const zPullPage = z.object({
      * not send it yet.
      */
     subscriptionSuspended: z.boolean().default(false),
+    /** The owner shows the finer stock work in the app. Absent from an older server: not shown. */
+    stockTools: z.boolean().default(false),
     /** The tax the counter charges with no network. Absent from a server that does not send it yet: none. */
     tax: zPhoneTax.default(NO_PHONE_TAX),
   }),
