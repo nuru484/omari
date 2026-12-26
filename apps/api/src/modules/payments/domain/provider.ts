@@ -1,4 +1,4 @@
-import type { PayerNetwork } from "@omari/core";
+import type { PayerNetwork, PaymentProviderName } from "@omari/core";
 
 /*
  * What Omari asks of a payment provider (design 8.1). An adapter speaks a
@@ -10,7 +10,7 @@ import type { PayerNetwork } from "@omari/core";
  * (INV-8).
  */
 
-export type ProviderKey = "memory";
+export type ProviderKey = "memory" | PaymentProviderName;
 
 export interface ChargeInput {
   amountMinor: bigint;
@@ -33,11 +33,12 @@ export interface ChargeResult {
   nextStep?: string;
   providerReference: null | string;
   /**
-   * pending: the prompt went out, which is not payment. refused: nothing
+   * pending: the prompt went out, which is not payment. code: the network
+   * texted the customer a code, which `submitCode` takes. refused: nothing
    * will happen. unknown: no answer, so money may or may not move; never
    * followed by a second charge.
    */
-  status: "pending" | "refused" | "unknown";
+  status: "code" | "pending" | "refused" | "unknown";
 }
 
 /** What the provider says of a charge when asked. */
@@ -93,6 +94,8 @@ export interface ProviderSettlement {
 
 export interface CollectionProvider {
   charge(input: ChargeInput): Promise<ChargeResult>;
+  /** Throws, saying why, unless the account can be used with these keys. */
+  checkCredential?(): Promise<void>;
   /** Makes the payee a wallet's payouts go to: one a wallet, never edited. */
   createPayee(input: {
     businessName: string;
@@ -106,7 +109,11 @@ export interface CollectionProvider {
   readonly ephemeral?: true;
   fetchStatus(reference: string): Promise<StatusResult>;
   readonly key: ProviderKey;
-  listSettlements(range: DateRange): AsyncIterable<ProviderSettlement>;
+  /** What was paid out to these payees. */
+  listSettlements(
+    range: DateRange,
+    payees: readonly string[],
+  ): AsyncIterable<ProviderSettlement>;
   listTransactions(range: DateRange): AsyncIterable<ProviderTransaction>;
   /** The event in a body, or null when it is not one this adapter reads. */
   parseEvent(rawBody: Buffer): InboundEvent | null;
@@ -130,6 +137,10 @@ export interface CollectionProvider {
     msisdn: string;
     network: PayerNetwork;
   }): Promise<{ accountName: null | string }>;
+  /** Sends the code a customer was texted for a charge. */
+  submitCode?(reference: string, code: string): Promise<ChargeResult>;
+  /** Set where it signs nothing: a success it reports is asked for again before it counts. */
+  readonly unsigned?: true;
   /** Whether the provider signed these bytes, by its own scheme. */
   verifyEvent(
     rawBody: Buffer,

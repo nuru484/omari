@@ -7,16 +7,27 @@ import {
   percentOf,
 } from "@omari/core";
 
-import type { ChargeResult } from "./domain/provider";
+import type { ChargeResult, CollectionProvider } from "./domain/provider";
 
-import { isUniqueViolation, opsDb, withTenant } from "../../platform/db";
+import {
+  isUniqueViolation,
+  opsDb,
+  type Tx,
+  withTenant,
+} from "../../platform/db";
 import { currentContext, reportError } from "../../platform/logging";
 import { type Claim, claim } from "../../platform/rate-limit";
 import { setting } from "../../platform/settings";
 import { tradingOf } from "../businesses";
 import { planOf, refuseWhileSuspended } from "../plans";
 import { waitForPayment } from "../sales";
-import { collectionProvider, notifyUrl } from "./infra/providers";
+import {
+  collectionProvider,
+  notifyUrl,
+  ownAccountOf,
+  ownNotifyUrl,
+  providerByKey,
+} from "./infra/providers";
 import { readPayable, scopeOfToken } from "./pay-view.usecase";
 import { PLATFORM_PAYEE } from "./platform-charge";
 import { activeDestination } from "./settlement.usecase";
@@ -123,6 +134,55 @@ async function claimPrompt(msisdn: string, ip: null | string) {
   };
 }
 
+interface Collector {
+  notifyUrl: string;
+  own: boolean;
+  payeeCode: string;
+  provider: CollectionProvider;
+  settlementAccountId: null | string;
+}
+
+/** What a payment through a shop's own account names as its payee: there is no other. */
+const OWN_PAYEE = "own_account";
+
+/** Whose account takes a payment now, and where the money goes from it. */
+async function collectorOf(
+  tx: Tx,
+  businessId: string,
+  toOmari: boolean,
+): Promise<Collector> {
+  if (!toOmari) {
+    const own = await ownAccountOf(tx, businessId);
+    if (own)
+      return {
+        notifyUrl: ownNotifyUrl(own.webhookToken),
+        own: true,
+        payeeCode: OWN_PAYEE,
+        provider: own.provider,
+        settlementAccountId: null,
+      };
+    const wallet = await activeDestination(tx, businessId);
+    const provider = providerByKey(wallet.provider);
+    if (!provider)
+      throw new AppError("PROVIDER_UNAVAILABLE", `no ${wallet.provider}`);
+    return {
+      notifyUrl: notifyUrl(provider.key),
+      own: false,
+      payeeCode: wallet.providerPayeeCode,
+      provider,
+      settlementAccountId: wallet.id,
+    };
+  }
+  const provider = collectionProvider();
+  return {
+    notifyUrl: notifyUrl(provider.key),
+    own: false,
+    payeeCode: PLATFORM_PAYEE,
+    provider,
+    settlementAccountId: null,
+  };
+}
+
 /**
  * Starts one payment for a sale (design 7.11). The attempt is committed
  * first, so there is a record before any money can move. The provider is
@@ -139,7 +199,6 @@ export async function startAttempt(
   channel: "QR_DYNAMIC" | "QR_STATIC" | "USSD" = "QR_DYNAMIC",
 ): Promise<PayView> {
   await refuseWhilePaused();
-  const provider = collectionProvider();
   const target = await scopeOfToken(payToken);
   const { businessId } = target;
   const saleId = "saleId" in target ? target.saleId : null;
@@ -173,11 +232,10 @@ export async function startAttempt(
     // Omari's fee is the business's plan's, worked out now and kept on the
     // attempt: a later change of rate or plan does not reach back (D16).
     const feeRate = (await planOf(tx, businessId)).feeBasisPoints;
-    // Where this money goes is fixed here, for good (INV-8): the business's
-    // wallet, or for what it pays Omari, Omari's own account.
-    const destination = platformChargeId
-      ? { id: null, providerPayeeCode: PLATFORM_PAYEE }
-      : await activeDestination(tx, businessId);
+    // Who takes this money and where it goes is fixed here, for good
+    // (INV-8): the business's own account at a provider, or Omari's, to
+    // the business's wallet or, for what it pays Omari, to Omari.
+    const by = await collectorOf(tx, businessId, platformChargeId !== null);
     const id = newId();
     const { amount, tenderId } = payment;
     if (!business.verified && !platformChargeId)
@@ -194,7 +252,7 @@ export async function startAttempt(
       amount,
       business: business.name,
       number: payment.number,
-      payeeCode: destination.providerPayeeCode,
+      by,
       purpose: payment.view.purpose,
       // Omari takes no fee from what is paid to Omari.
       platformFee: platformChargeId
@@ -219,13 +277,14 @@ export async function startAttempt(
         payerMsisdn: payer.msisdn,
         payerNetwork: payer.network,
         platformFee: created.platformFee,
-        provider: provider.key,
-        providerPayeeCode: destination.providerPayeeCode,
+        ownAccount: by.own,
+        provider: by.provider.key,
+        providerPayeeCode: by.payeeCode,
         requestReference: created.reference,
         platformChargeId,
         purpose: payment.view.purpose,
         repaymentId,
-        settlementAccountId: destination.id,
+        settlementAccountId: by.settlementAccountId,
         tenderId,
       },
     });
@@ -238,14 +297,14 @@ export async function startAttempt(
     throw error;
   });
 
-  const answer = await provider
+  const answer = await attempt.by.provider
     .charge({
       amountMinor: attempt.amount,
       description: `${attempt.business.slice(0, 40)}, ${attempt.purpose === "SALE" ? "sale" : attempt.purpose === "PLATFORM" ? "SMS credits" : "credit"} ${attempt.number}`,
       msisdn: payer.msisdn,
       network: payer.network,
-      notifyUrl: notifyUrl(provider.key),
-      payeeCode: attempt.payeeCode,
+      notifyUrl: attempt.by.notifyUrl,
+      payeeCode: attempt.by.payeeCode,
       platformFeeMinor: attempt.platformFee,
       reference: attempt.reference,
     })
@@ -260,7 +319,7 @@ export async function startAttempt(
     await tx.paymentAttempt.updateMany({
       data: {
         status:
-          answer.status === "pending"
+          answer.status === "pending" || answer.status === "code"
             ? "PENDING"
             : answer.status === "refused"
               ? "FAILED"
@@ -270,6 +329,7 @@ export async function startAttempt(
           ? { providerReference: answer.providerReference }
           : {}),
         ...(answer.status === "refused" ? { failureCode: "REFUSED" } : {}),
+        ...(answer.status === "code" ? { awaitingCode: true } : {}),
       },
       where: { id: attempt.id, status: "CREATED" },
     });

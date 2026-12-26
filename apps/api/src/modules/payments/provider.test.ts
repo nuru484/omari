@@ -187,7 +187,7 @@ describe("the memory provider, as any provider is asked", () => {
       references: ["omr_a", "omr_b"],
     });
     expect(
-      (await all(provider.listSettlements(today()))).filter(
+      (await all(provider.listSettlements(today(), []))).filter(
         (row) => row.payeeCode === payeeCode,
       ),
     ).toEqual([paid]);

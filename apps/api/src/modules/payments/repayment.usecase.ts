@@ -1,6 +1,7 @@
 import { AppError, newId, newToken, type RepaymentView } from "@omari/core";
 import { randomInt } from "node:crypto";
 
+import { takesMobileMoney } from "../../platform/collection";
 import { writeAudit } from "../../platform/audit";
 import { type Actor, requireTrading, withActor } from "../../platform/authz";
 import type { Tx } from "../../platform/db";
@@ -111,10 +112,7 @@ export const askRepayment = (
     const asked = amount ?? customer.balance;
     if (asked <= 0n || asked > customer.balance)
       throw new AppError("VALIDATION_FAILED", "more than the customer owes");
-    const wallet = await tx.settlementAccount.count({
-      where: { businessId, status: "ACTIVE" },
-    });
-    if (wallet === 0)
+    if (!(await takesMobileMoney(tx, businessId)))
       throw new AppError("NO_ACTIVE_SETTLEMENT_ACCOUNT", `shop ${businessId}`);
 
     await makeLink(tx, actor, customerId, asked, now);
@@ -172,15 +170,6 @@ export async function linkInUse(
   });
   return open && open.amount <= balance ? open.payToken : null;
 }
-
-/** Whether the business has a wallet for a link's money to go to. */
-export const takesMobileMoney = async (
-  tx: Tx,
-  businessId: string,
-): Promise<boolean> =>
-  (await tx.settlementAccount.count({
-    where: { businessId, status: "ACTIVE" },
-  })) > 0;
 
 /**
  * The pay token a reminder carries: the link in use where it still fits

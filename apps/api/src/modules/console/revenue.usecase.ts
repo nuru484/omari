@@ -1,4 +1,8 @@
-import type { RevenueMonth, RevenueView } from "@omari/core";
+import type {
+  PaymentProviderName,
+  RevenueMonth,
+  RevenueView,
+} from "@omari/core";
 
 import { setting } from "../../platform/settings";
 import { type OperatorContext, withOperatorScope } from "./operator";
@@ -48,6 +52,18 @@ export const revenue = (operator: OperatorContext): Promise<RevenueView> =>
       WHERE status = 'SUCCEEDED' AND platform_charge_id IS NULL
         AND confirmed_at >= ${since}
       GROUP BY 1`;
+      const own = await tx.$queryRaw<
+        (Row & {
+          amount: bigint;
+          count: bigint;
+          provider: PaymentProviderName;
+        })[]
+      >`
+      SELECT to_char(confirmed_at, 'YYYY-MM') AS month, provider,
+        sum(platform_fee) AS amount, count(*) AS count
+      FROM payment_attempt
+      WHERE status = 'SUCCEEDED' AND own_account AND confirmed_at >= ${since}
+      GROUP BY 1, 2 ORDER BY 2`;
       const parts = await tx.$queryRaw<(Row & { parts: bigint })[]>`
       SELECT to_char(created_at, 'YYYY-MM') AS month,
         sum(CASE WHEN type = 'CONSUME' THEN credits ELSE -credits END) AS parts
@@ -81,6 +97,13 @@ export const revenue = (operator: OperatorContext): Promise<RevenueView> =>
             payments: Number(fee?.count ?? 0n),
           },
           month,
+          ownFees: own
+            .filter((row) => row.month === month)
+            .map((row) => ({
+              amount: row.amount.toString(),
+              payments: Number(row.count),
+              provider: row.provider,
+            })),
           paidToOmari: {
             amount: (paid?.amount ?? 0n).toString(),
             expected: (paid?.expected ?? 0n).toString(),

@@ -261,7 +261,8 @@ These come from the owner's standing rules on Docavra and apply here.
 - Search appears when a list passes 8 entries. Filters never appear on an empty list.
 - Long content wraps or scales. Money and actions are never cut off. Test with the longest business name and largest amount on the smallest phone.
 - Empty lists keep their main action.
-- Skeletons follow the shape of the content.
+- Skeletons follow the shape of the content. Every page of the dashboard and the console has its own, in `components/page-skeletons.tsx`: the frame draws the whole page while it finds out who is asking, and the page takes its records' shape from the same place. A new page adds its shape there.
+- The shop's QR and link stand on Home, for the branch picked, and under Shop QR in the menu.
 - No optimistic updates on money. Stock and customer edits in the app are local-first, and marked until synced.
 - Figure tiles carry no decorative icons.
 

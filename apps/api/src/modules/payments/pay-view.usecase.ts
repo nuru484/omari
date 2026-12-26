@@ -23,7 +23,7 @@ export async function readPayment(
   if (!sale) return null;
   const last = await tx.paymentAttempt.findFirst({
     orderBy: { initiatedAt: "desc" },
-    select: { id: true, status: true },
+    select: { awaitingCode: true, id: true, status: true },
     where: { tenderId: sale.tender.id },
   });
   // Money that came for a sale that could not complete, and has since
@@ -44,6 +44,7 @@ export async function readPayment(
         lineTotal: line.lineTotal.toString(),
         name: line.name,
       })),
+      ...(last?.awaitingCode ? { needsCode: true as const } : {}),
       number: sale.number,
       paused: (await setting("pay.provider_paused")) === 1,
       purpose: "SALE",

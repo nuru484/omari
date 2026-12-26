@@ -36,6 +36,8 @@ import {
   zExceptionFilter,
   zExceptionResolve,
   zProviderRefund,
+  zCollectionFilter,
+  zSetCollection,
 } from "@omari/core";
 import express, { type CookieOptions, type Request, Router } from "express";
 import { z } from "zod";
@@ -64,6 +66,7 @@ import {
   saveRole,
   setUpOperator,
 } from "./operators.usecase";
+import { listCollection, setCollection } from "./collection.usecase";
 import { listLegal, publishLegal, readLegal } from "./legal.usecase";
 import { browseAudit, changeSetting, listSettings } from "./platform.usecase";
 import {
@@ -364,8 +367,33 @@ export function consoleRoutes(): Router {
     },
   );
 
-  // How the public site says to reach Omari.
   const SETTINGS = access("settings.manage");
+
+  // Whose account takes each business's mobile money.
+  router.get(
+    "/console/collection",
+    SETTINGS,
+    requireOperator,
+    async (req, res) => {
+      const filter = zCollectionFilter.parse(req.query);
+      res.json(await listCollection(operatorOf(res), filter));
+    },
+  );
+  router.put(
+    "/console/collection/:businessId",
+    SETTINGS,
+    requireOperator,
+    async (req, res) => {
+      const { businessId } = z
+        .strictObject({ businessId: zId })
+        .parse(req.params);
+      const { mode, reason } = zSetCollection.parse(req.body);
+      await setCollection(operatorOf(res), businessId, mode, reason);
+      res.status(204).end();
+    },
+  );
+
+  // How the public site says to reach Omari.
   router.get(
     "/console/site-contact",
     SETTINGS,

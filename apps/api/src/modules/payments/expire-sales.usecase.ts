@@ -2,7 +2,7 @@ import { opsDb, withTenant } from "../../platform/db";
 import { reportError } from "../../platform/logging";
 import { endUnpaidSale } from "../sales";
 import { applySignal } from "./apply-signal.usecase";
-import { providerByKey } from "./infra/providers";
+import { providerOf } from "./infra/providers";
 
 /**
  * Ends the sales whose time to be paid has run out (design 7.9): stock
@@ -30,6 +30,7 @@ export async function expireSales(
           attempts: {
             select: {
               id: true,
+              ownAccount: true,
               provider: true,
               requestReference: true,
             },
@@ -52,7 +53,9 @@ export async function expireSales(
     try {
       for (const attempt of sale.tenders.flatMap((tender) => tender.attempts)) {
         // Outside any transaction, like every call to a provider.
-        const said = await providerByKey(attempt.provider)
+        const said = await (
+          await providerOf({ ...attempt, businessId })
+        )
           ?.fetchStatus(attempt.requestReference)
           .catch((error: unknown) => {
             reportError(error, { attemptId: attempt.id }, "last status query");

@@ -302,6 +302,19 @@ const MAKERS: Record<string, Maker> = {
       },
     };
   },
+  "payment_account.asked": ({ payload }) =>
+    say({
+      business: {
+        body:
+          payload.mode === "OWN"
+            ? "Add your Paystack or Hubtel account to take mobile money. Cash still works."
+            : "Omari asks you to add your own Paystack or Hubtel account. Payments go on as before until you do.",
+        days: 60,
+        link: "payment-account",
+        permission: "settlement.manage",
+        title: "Add your payment account",
+      },
+    }),
   "stock.transfer_sent": async ({ businessId, id, payload }, db) => {
     const [from, to] = [payload.fromBranchId ?? "", payload.toBranchId ?? ""];
     return {

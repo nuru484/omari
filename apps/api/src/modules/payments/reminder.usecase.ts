@@ -12,16 +12,13 @@ import {
   tidySms,
 } from "@omari/core";
 
+import { takesMobileMoney } from "../../platform/collection";
 import { writeAudit } from "../../platform/audit";
 import { type Actor, requireTrading, withActor } from "../../platform/authz";
 import { env } from "../../platform/config";
 import type { Tx } from "../../platform/db";
 import { queueSms } from "../messaging";
-import {
-  linkForReminder,
-  linkInUse,
-  takesMobileMoney,
-} from "./repayment.usecase";
+import { linkForReminder, linkInUse } from "./repayment.usecase";
 
 /*
  * Reminders of what is owed (design 7.17). The shop chooses to send one,

@@ -42,6 +42,7 @@ export async function startBusiness(
   const { personId, phone } = session;
   const { network, termsVersion, ...business } = details;
   const graceDays = await setting("verification.grace_days");
+  const ownAccount = (await setting("pay.new_business_own_account")) === 1;
   const businessId = await create();
   // Outside any transaction, like every call to a provider, and never in
   // the way of signing up: the worker starts the wallet if this cannot, and
@@ -85,6 +86,7 @@ export async function startBusiness(
           await tx.business.create({
             data: {
               ...business,
+              collectionMode: ownAccount ? "OWN" : "OMARI",
               id,
               merchantCode: merchantCode(),
               verificationDueAt: new Date(now.getTime() + grace),

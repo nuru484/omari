@@ -15,6 +15,7 @@ import { randomInt } from "node:crypto";
 
 import type { DeviceContext } from "../devices";
 
+import { takesMobileMoney } from "../../platform/collection";
 import { writeAudit } from "../../platform/audit";
 import { isUniqueViolation, withTenant } from "../../platform/db";
 import { setting } from "../../platform/settings";
@@ -104,12 +105,9 @@ export async function createDigitalSale(
       // A subscription suspended for want of paying takes no mobile money;
       // cash still works.
       await refuseWhileSuspended(tx, businessId);
-      // No wallet in use, no digital sale: there is nowhere for the money
-      // to go (design 7.12). Cash still works.
-      const wallet = await tx.settlementAccount.count({
-        where: { businessId, status: "ACTIVE" },
-      });
-      if (wallet === 0)
+      // Nowhere for the money to go, no digital sale (design 7.12). Cash
+      // still works.
+      if (!(await takesMobileMoney(tx, businessId)))
         throw new AppError(
           "NO_ACTIVE_SETTLEMENT_ACCOUNT",
           `sale ${record.saleId}`,

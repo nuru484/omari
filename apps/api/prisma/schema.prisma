@@ -496,6 +496,8 @@ model Business {
   /// What the owner changed roles to allow here: { "CASHIER": [...] }. A role
   /// left out, or null, keeps its usual permissions.
   rolePermissions   Json?                @map("role_permissions")
+  /// Whose account at a payment provider takes its mobile money.
+  collectionMode    CollectionMode       @default(OMARI) @map("collection_mode")
   version           Int                  @default(1)
   createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
   /// When a business that has sent no verification details stops trading
@@ -519,6 +521,7 @@ model Business {
   ownSmsAccount      OwnSmsAccount?
   subscription       Subscription?
 
+  ownPaymentAccounts OwnPaymentAccount[]
   @@map("business")
 }
 
@@ -1697,6 +1700,39 @@ model SettlementAccountCheck {
 
 /// One try at collecting a digital tender. A partial unique index in the
 /// migration allows one live attempt per tender (INV-6).
+enum CollectionMode {
+  /// Through Omari's account, which pays the shop's wallet.
+  OMARI
+  /// The same until the shop has added its own, which it was asked for.
+  ASKED
+  /// Only the shop's own account.
+  OWN
+}
+
+/// A business's own account at a payment provider: its customers' mobile
+/// money goes straight there. One a provider, and one in use at a time (a
+/// partial unique index in the migration).
+model OwnPaymentAccount {
+  businessId     String   @map("business_id") @db.Uuid
+  /// "paystack" or "hubtel".
+  provider       String   @db.VarChar(12)
+  /// Its keys, sealed for this business and never shown again.
+  credentialsEnc String   @map("credentials_enc") @db.VarChar(1200)
+  keyHint        String   @map("key_hint") @db.VarChar(8)
+  /// False for a provider's test keys.
+  live           Boolean
+  inUse          Boolean  @default(false) @map("in_use")
+  /// In the address its provider sends events to.
+  webhookToken   String   @unique @map("webhook_token") @db.VarChar(22)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  @@id([businessId, provider])
+  @@map("own_payment_account")
+}
+
 model PaymentAttempt {
   businessId       String               @map("business_id") @db.Uuid
   id               String               @db.Uuid
@@ -1731,6 +1767,10 @@ model PaymentAttempt {
   /// how often it has been asked: the wait grows with each (design 7.11).
   nextCheckAt         DateTime? @map("next_check_at") @db.Timestamptz(6)
   checks              Int       @default(0)
+  /// Taken by the business's own account at the provider, not Omari's.
+  ownAccount          Boolean   @default(false) @map("own_account")
+  /// Waiting for a code the customer's network texted them.
+  awaitingCode        Boolean   @default(false) @map("awaiting_code")
   /// The provider's own reference for the charge, once it gives one.
   providerReference   String?   @map("provider_reference") @db.VarChar(80)
   /// Omari's fee in pesewas, worked out when the attempt is made and sent

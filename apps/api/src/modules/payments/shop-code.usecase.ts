@@ -12,6 +12,7 @@ import { randomInt } from "node:crypto";
 
 import type { DeviceContext } from "../devices";
 
+import { takesMobileMoney } from "../../platform/collection";
 import { writeAudit } from "../../platform/audit";
 import { pictureUrl } from "../../platform/brand";
 import { authorize, requireTrading, withActor } from "../../platform/authz";
@@ -246,16 +247,13 @@ export async function openCustomerSale(
       },
       where: { businessId, id: branchId },
     });
-    const wallet = await tx.settlementAccount.count({
-      where: { businessId, status: "ACTIVE" },
-    });
     if (
       branch?.status !== "OPEN" ||
       businessStanding(
         branch.business.status,
         branch.business.verificationDueAt,
       ) !== "OPEN" ||
-      wallet === 0
+      !(await takesMobileMoney(tx, businessId))
     )
       throw new AppError("NO_ACTIVE_SETTLEMENT_ACCOUNT", `shop ${businessId}`);
     // Before a sale is made that nothing could then pay.

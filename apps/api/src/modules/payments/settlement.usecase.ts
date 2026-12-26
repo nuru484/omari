@@ -20,7 +20,11 @@ import { reportError } from "../../platform/logging";
 import { appendEvent } from "../../platform/outbox";
 import { sendSms } from "../../platform/sms";
 import { checkOtp, issueOtp, otpError } from "../identity";
-import { collectionProvider, DEFAULT_PROVIDER } from "./infra/providers";
+import {
+  collectionProvider,
+  defaultProvider,
+  providerByKey,
+} from "./infra/providers";
 
 /*
  * Settlement accounts (design 7.12): where a business is paid out. A
@@ -97,24 +101,33 @@ export const walletView = (
   withActor(session, businessId, OWNER, (tx) => readWallet(tx, businessId));
 
 /**
- * The account a new payment goes to, with its payee: fixed on the attempt
- * when the attempt is made. A business with no wallet in use takes no
- * digital payment.
+ * The wallet a new payment through Omari's account goes to, with its payee
+ * and who made it: fixed on the attempt when the attempt is made. A
+ * business with no wallet in use, or meant to use only an account of its
+ * own, takes no digital payment this way.
  */
 export async function activeDestination(
   tx: Tx,
   businessId: string,
-): Promise<{ id: string; providerPayeeCode: string }> {
+): Promise<{ id: string; provider: string; providerPayeeCode: string }> {
   const account = await tx.settlementAccount.findFirst({
-    select: { id: true, providerPayeeCode: true },
-    where: { businessId, status: "ACTIVE" },
+    select: { id: true, provider: true, providerPayeeCode: true },
+    where: {
+      business: { collectionMode: { not: "OWN" } },
+      businessId,
+      status: "ACTIVE",
+    },
   });
   if (!account?.providerPayeeCode)
     throw new AppError(
       "NO_ACTIVE_SETTLEMENT_ACCOUNT",
       `business ${businessId}`,
     );
-  return { id: account.id, providerPayeeCode: account.providerPayeeCode };
+  return {
+    id: account.id,
+    provider: account.provider,
+    providerPayeeCode: account.providerPayeeCode,
+  };
 }
 
 /**
@@ -169,7 +182,7 @@ export async function openFirstAccount(
       id,
       msisdn: application.walletMsisdn,
       network: application.walletNetwork,
-      provider: DEFAULT_PROVIDER,
+      provider: defaultProvider(),
       status: "COOLING",
     },
   });
@@ -236,7 +249,7 @@ export async function requestWalletChange(
           id,
           msisdn: wallet.msisdn,
           network: wallet.network,
-          provider: DEFAULT_PROVIDER,
+          provider: defaultProvider(),
           requestedBy: actor.membershipId,
           status: "PENDING_CODE",
         },
@@ -427,10 +440,13 @@ export async function activateDue(
       id: true,
       msisdn: true,
       network: true,
+      provider: true,
       providerPayeeCode: true,
     },
     take: 100,
     where: {
+      // A shop meant to use its own account needs no payee at Omari's.
+      business: { collectionMode: { not: "OWN" } },
       activatesAt: { lte: now },
       status: "COOLING",
       ...(only ? { businessId: only.businessId } : {}),
@@ -444,7 +460,9 @@ export async function activateDue(
     if (!TAKES_PAYOUTS.has(account.business.status)) continue;
     try {
       if (!account.providerPayeeCode) {
-        const { payeeCode } = await collectionProvider().createPayee({
+        const provider = providerByKey(account.provider);
+        if (!provider) throw new Error(`no ${account.provider} to pay it`);
+        const { payeeCode } = await provider.createPayee({
           businessName: account.business.name,
           msisdn: account.msisdn,
           network: account.network,

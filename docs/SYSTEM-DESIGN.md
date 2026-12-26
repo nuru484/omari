@@ -921,6 +921,24 @@ Sub-recipes and production batches are deferred.
 
 **Failure modes:** account takeover aimed at the wallet is the highest-value attack in the product. Step-up, cooling period, notice to the old number and operator review are all there for it.
 
+### 7.12.1 Whose account takes the money
+
+Owner's decision, 26 December 2026: there are two routes, and Omari's operators choose for each business (`business.collection_mode`, set at Console, Payment accounts; the setting `pay.new_business_own_account` decides for a new one).
+
+| Mode | Who takes mobile money |
+| --- | --- |
+| `OMARI` | Omari's own provider account, split to the merchant's payout wallet (D3) |
+| `ASKED` | As `OMARI`, and the business is asked to add its own Paystack or Hubtel account; once one is in use it takes the money |
+| `OWN` | Only the business's own account. Without one, no mobile money: cash and credit go on |
+
+- The Owner adds the keys at Money, Payment account, after a step-up check. They are tried against the provider first, sealed in `own_payment_account`, and never shown again. One account is in use at a time.
+- A payment keeps the account it started on (`payment_attempt.own_account`): a switch never loses one in flight.
+- Money taken on a business's own account is paid out by its provider, not by Omari: it is left out of payouts due, and Omari cannot refund it.
+- **Omari's fee on that route is not taken by Omari.** It is passed on by Paystack or Hubtel under the agreement the client is to make; until then Revenue only counts what is owed.
+- Each account has its own webhook address, `/v1/webhooks/pay/<token>`. Paystack's events are signed. Hubtel's are not, so one only makes Omari ask Hubtel, and only that answer completes a sale. Hubtel answers only addresses it has been told of (`OUTBOUND_IP`).
+- Some networks text the customer a code. The attempt is then `awaiting_code`, and the pay page asks for it.
+- **VERIFY:** neither adapter has met a real account yet.
+
 ## 7.13 Payment page and QR
 
 **Data:** `pay_token`, `static_pay_code`.

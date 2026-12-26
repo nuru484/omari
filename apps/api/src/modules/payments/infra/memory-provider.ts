@@ -34,6 +34,7 @@ import { logger } from "../../../platform/logging";
  *   06  it confirms the wrong amount, GHS 10.00 short (S6)
  *   07  the customer does not approve in time: nothing follows by itself,
  *       and a test delivers the success late (S5)
+ *   08  the network texts the customer a code first, which is 123456
  *   any other: the customer approves, and a success event follows
  *
  * A wallet ending 03 scripts a provider that does not answer about payees
@@ -114,6 +115,8 @@ interface Held {
 const charges = new Map<string, Held>();
 const settlements: ProviderSettlement[] = [];
 const refunds = new Set<string>();
+/** What happens once a charge's code comes back right. */
+const codes = new Map<string, () => void>();
 
 /** Whether this provider was asked for a refund under a reference, for tests. */
 export const refundSent = (reference: string): boolean =>
@@ -200,7 +203,9 @@ export function memoryProvider(secret: string): CollectionProvider {
         return Promise.resolve({ providerReference: null, status: "unknown" });
       // Locally the customer "decides" after a moment; a test plays the
       // customer itself with `settleCharge`.
-      if (env.MEMORY_PROVIDER_CONFIRM_MS !== undefined && script !== "07")
+      const decide = () => {
+        if (env.MEMORY_PROVIDER_CONFIRM_MS === undefined || script === "07")
+          return;
         setTimeout(() => {
           void send(
             input.notifyUrl,
@@ -212,6 +217,15 @@ export function memoryProvider(secret: string): CollectionProvider {
             ),
           );
         }, env.MEMORY_PROVIDER_CONFIRM_MS).unref();
+      };
+      if (script === "08") {
+        codes.set(input.reference, decide);
+        return Promise.resolve({
+          providerReference: `mem_${input.reference}`,
+          status: "code",
+        });
+      }
+      decide();
       return Promise.resolve({
         nextStep: "Approve the payment on your phone.",
         providerReference: `mem_${input.reference}`,
@@ -314,6 +328,20 @@ export function memoryProvider(secret: string): CollectionProvider {
         accountName: input.msisdn.endsWith("04")
           ? null
           : `MEMORY WALLET ${input.msisdn.slice(-4)}`,
+      });
+    },
+
+    submitCode(reference, code) {
+      const decide = codes.get(reference);
+      if (!decide)
+        return Promise.resolve({ providerReference: null, status: "refused" });
+      if (code !== "123456")
+        return Promise.resolve({ providerReference: null, status: "code" });
+      codes.delete(reference);
+      decide();
+      return Promise.resolve({
+        providerReference: `mem_${reference}`,
+        status: "pending",
       });
     },
 

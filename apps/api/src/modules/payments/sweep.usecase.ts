@@ -4,7 +4,7 @@ import { opsDb, type Tx, withTenant } from "../../platform/db";
 import { reportError } from "../../platform/logging";
 import { applySignal, type Reported } from "./apply-signal.usecase";
 import { nextCheckAt } from "./domain/attempt-machine";
-import { providerByKey } from "./infra/providers";
+import { providerOf } from "./infra/providers";
 
 /** An attempt made this long ago with no answer from the provider is unknown, not new. */
 const STALE_AFTER_MS = 60_000;
@@ -47,6 +47,7 @@ export async function sweepAttempts(
       businessId: true,
       checks: true,
       id: true,
+      ownAccount: true,
       provider: true,
       requestReference: true,
     },
@@ -61,7 +62,9 @@ export async function sweepAttempts(
   for (const attempt of due) {
     const { businessId, id } = attempt;
     // Outside any transaction, like every call to a provider.
-    const said = await providerByKey(attempt.provider)
+    const said = await (
+      await providerOf(attempt)
+    )
       ?.fetchStatus(attempt.requestReference)
       .catch((error: unknown) => {
         reportError(error, { attemptId: id }, "status query not answered");

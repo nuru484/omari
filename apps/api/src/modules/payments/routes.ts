@@ -1,6 +1,9 @@
 import {
   AppError,
   zId,
+  zPayCode,
+  zPaymentCredentials,
+  zPaymentProvider,
   zSmsCreditPurchase,
   zIssueFilter,
   zLateChoice,
@@ -10,7 +13,7 @@ import {
   zWalletEntry,
   zWalletVerify,
 } from "@omari/core";
-import { Router } from "express";
+import { type Request, Router } from "express";
 import { requireHumanWhenBusy } from "../../platform/human";
 import { access } from "../../platform/access";
 import { z } from "zod";
@@ -20,6 +23,12 @@ import { deviceOf, requireDevice } from "../devices";
 import { personOf, requirePerson, requireStepUp } from "../identity";
 import { chooseLate, listIssues, readIssue } from "./exceptions.usecase";
 import { viewByToken, viewForBusiness } from "./pay-view.usecase";
+import {
+  chooseOwnAccount,
+  collectionView,
+  removeOwnAccount,
+  saveOwnAccount,
+} from "./own-accounts.usecase";
 import { listPayouts, readPayout } from "./payouts.usecase";
 import { buySmsCredits, smsPurchase } from "./platform-charge";
 import {
@@ -33,7 +42,7 @@ import {
   sendReminder,
   sendReminders,
 } from "./reminder.usecase";
-import { receiveEvent } from "./receive-event.usecase";
+import { receiveEvent, receiveOwnEvent } from "./receive-event.usecase";
 import {
   cancelWalletChange,
   confirmWalletChange,
@@ -48,6 +57,7 @@ import {
   shopView,
 } from "./shop-code.usecase";
 import { startAttempt } from "./start-attempt.usecase";
+import { submitPayCode } from "./submit-code.usecase";
 
 const zBusiness = z.strictObject({ businessId: zId });
 const zBranch = z.strictObject({ branchId: zId, businessId: zId });
@@ -61,6 +71,14 @@ const token = (value: unknown): string => {
   if (!parsed.success) throw new AppError("NOT_FOUND", "not a pay token");
   return parsed.data;
 };
+
+const headersOf = (req: Request) =>
+  Object.fromEntries(
+    Object.entries(req.headers).map(([name, value]) => [
+      name,
+      Array.isArray(value) ? value[0] : value,
+    ]),
+  );
 
 export function paymentRoutes(): Router {
   const router = Router();
@@ -134,15 +152,26 @@ export function paymentRoutes(): Router {
     },
   );
 
+  // The code a customer's network texted them, typed on the payment page.
+  router.post("/pay/:token/code", access("public"), async (req, res) => {
+    const { code } = zPayCode.parse(req.body);
+    res.json(await submitPayCode(token(req.params.token), code));
+  });
+
+  // A shop's own account at a provider: the address names it.
+  router.post("/webhooks/pay/:token", access("public"), async (req, res) => {
+    const { rawBody } = req as RawBodyRequest;
+    const taken =
+      rawBody !== undefined &&
+      (await receiveOwnEvent(token(req.params.token), rawBody, headersOf(req)));
+    if (!taken) throw new AppError("UNAUTHENTICATED", "bad event signature");
+    res.json({ received: true });
+  });
+
   // One route a provider. Each checks its own signature scheme.
   router.post("/webhooks/:provider", access("public"), async (req, res) => {
     const { rawBody } = req as RawBodyRequest;
-    const headers = Object.fromEntries(
-      Object.entries(req.headers).map(([name, value]) => [
-        name,
-        Array.isArray(value) ? value[0] : value,
-      ]),
-    );
+    const headers = headersOf(req);
     const signed =
       rawBody !== undefined &&
       (await receiveEvent(String(req.params.provider), rawBody, headers));
@@ -225,6 +254,47 @@ export function paymentRoutes(): Router {
     const { businessId, id } = zOne.parse(req.params);
     res.json(await readPayout(personOf(res), businessId, id));
   });
+
+  // The business's own account at a provider: its owner's alone, and a
+  // fresh code first for anything that moves where the money goes.
+  const accounts = "/businesses/:businessId/payment-accounts";
+  const ACCOUNTS = access("settlement.manage");
+  router.get(accounts, ACCOUNTS, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    res.json(await collectionView(personOf(res), businessId));
+  });
+  router.put(
+    accounts,
+    ACCOUNTS,
+    requirePerson,
+    requireStepUp,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      const keys = zPaymentCredentials.parse(req.body);
+      res.json(await saveOwnAccount(personOf(res), businessId, keys));
+    },
+  );
+  const zAccount = zBusiness.extend({ provider: zPaymentProvider });
+  router.post(
+    `${accounts}/:provider/use`,
+    ACCOUNTS,
+    requirePerson,
+    requireStepUp,
+    async (req, res) => {
+      const { businessId, provider } = zAccount.parse(req.params);
+      res.json(await chooseOwnAccount(personOf(res), businessId, provider));
+    },
+  );
+  router.post(
+    `${accounts}/:provider/remove`,
+    ACCOUNTS,
+    requirePerson,
+    requireStepUp,
+    async (req, res) => {
+      const { businessId, provider } = zAccount.parse(req.params);
+      res.json(await removeOwnAccount(personOf(res), businessId, provider));
+    },
+  );
 
   // Where the business is paid out (design 7.12): the owner's alone.
   const wallet = "/businesses/:businessId/wallet";

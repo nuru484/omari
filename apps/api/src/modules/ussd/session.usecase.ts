@@ -3,6 +3,7 @@ import { AppError, businessStanding, isMerchantCode, newId } from "@omari/core";
 import type { UssdSession } from "../../../generated/prisma/client";
 import type { UssdCallback, UssdReply } from "./domain/gateway";
 
+import { takesMobileMoney } from "../../platform/collection";
 import { isUniqueViolation, opsDb, withTenant } from "../../platform/db";
 import { setting } from "../../platform/settings";
 import {
@@ -266,15 +267,13 @@ async function step(
           SCREEN.wrongShopEnd,
         );
       const wallet = await withTenant(shop.id, (tx) =>
-        tx.settlementAccount.count({
-          where: { businessId: shop.id, status: "ACTIVE" },
-        }),
+        takesMobileMoney(tx, shop.id),
       );
       // INV-15: only a business that may trade, with a wallet in use, is
       // paid, and nobody is while mobile money is paused.
       if (
         businessStanding(shop.status, shop.verificationDueAt) !== "OPEN" ||
-        wallet === 0 ||
+        !wallet ||
         (await providerPaused())
       )
         return end(session, "SHOP_NOT_PAYABLE", SCREEN.cannotPay);

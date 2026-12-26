@@ -56,6 +56,16 @@ const Env = z.object({
   MEMORY_PROVIDER_CONFIRM_MS: optional(z.coerce.number().int().min(0)),
   /** Signs the memory provider's events. Set only where no real money moves. */
   MEMORY_PROVIDER_SECRET: optional(z.string().min(16)),
+  /**
+   * This server's own public address, for a provider that answers only the
+   * addresses it was told of (Hubtel). Shown to an owner adding their keys.
+   */
+  OUTBOUND_IP: optional(z.ipv4()),
+  /**
+   * Omari's own Paystack account: set, it takes mobile money for every shop
+   * without an account of its own, in place of the memory provider.
+   */
+  PAYSTACK_SECRET_KEY: optional(z.string().regex(/^sk_(test|live)_\S{10,}$/)),
   /** The oldest app version still served; raised when a release must be left behind. */
   MIN_APP_VERSION: zAppVersion.default("0.0.0"),
   NODE_ENV: z
@@ -134,6 +144,12 @@ export const zEnv = Env.refine(
       (value.AUTH_SECRET !== EXAMPLE_AUTH_SECRET &&
         value.FIELD_ENCRYPTION_KEY !== EXAMPLE_FIELD_KEY),
     "AUTH_SECRET or FIELD_ENCRYPTION_KEY is the example from .env.example, which anyone can read: make your own",
+  )
+  .refine(
+    (value) =>
+      value.NODE_ENV !== "production" ||
+      !value.PAYSTACK_SECRET_KEY?.startsWith("sk_test_"),
+    "PAYSTACK_SECRET_KEY is a test key: it confirms payments nobody made",
   )
   .refine(
     (value) => value.NODE_ENV !== "production" || value.SMS_PROVIDER !== "log",

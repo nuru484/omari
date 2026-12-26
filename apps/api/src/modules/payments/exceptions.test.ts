@@ -417,6 +417,7 @@ describe("payouts", () => {
     expect(await payoutsOf(shop)).toEqual({
       checking: { amount: "0", payments: 0 },
       next: null,
+      own: null,
       payouts: [],
       pending: { amount: (net * 3n).toString(), payments: 3 },
     });

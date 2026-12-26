@@ -104,7 +104,7 @@ export async function readCharge(
   if (!charge) return null;
   const last = await tx.paymentAttempt.findFirst({
     orderBy: { initiatedAt: "desc" },
-    select: { status: true },
+    select: { awaitingCode: true, status: true },
     where: { platformChargeId },
   });
   return {
@@ -121,6 +121,7 @@ export async function readCharge(
           name: wordOf(charge),
         },
       ],
+      ...(last?.awaitingCode ? { needsCode: true as const } : {}),
       number: charge.number,
       paused: (await setting("pay.provider_paused")) === 1,
       purpose: "PLATFORM",

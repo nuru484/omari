@@ -97,6 +97,13 @@ export const SETTINGS = {
     max: 1,
     min: 0,
   },
+  "pay.new_business_own_account": {
+    default: 0,
+    description:
+      "1 has new businesses take mobile money only through their own Paystack or Hubtel account; 0 starts them on Omari's.",
+    max: 1,
+    min: 0,
+  },
   "pay.prompts_per_10_minutes.address": {
     default: 10,
     description:

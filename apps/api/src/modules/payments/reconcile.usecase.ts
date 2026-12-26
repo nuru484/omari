@@ -87,6 +87,23 @@ async function holderOf(payeeCode: string) {
   return holders.length === 1 ? holders[0] : undefined;
 }
 
+/** Every payee a payout may be for: Omari itself, and each wallet that may still be owed. */
+async function payeesOf(provider: string): Promise<string[]> {
+  const accounts = await opsDb.settlementAccount.findMany({
+    distinct: ["providerPayeeCode"],
+    select: { providerPayeeCode: true },
+    where: {
+      provider,
+      providerPayeeCode: { not: null },
+      status: { in: ["ACTIVE", "RETIRING"] },
+    },
+  });
+  return [
+    PLATFORM_PAYEE,
+    ...accounts.flatMap(({ providerPayeeCode }) => providerPayeeCode ?? []),
+  ];
+}
+
 class Run {
   readonly counts: ReconciliationCounts = {
     applied: 0,
@@ -257,7 +274,8 @@ class Run {
       where: {
         exceptions: { none: { kind: "UNRESOLVED_PENDING" } },
         initiatedAt: { lt: new Date(this.now.getTime() - hours * HOUR_MS) },
-        provider: this.provider.key,
+        // Those of shops' own accounts too: nobody else would say it.
+        OR: [{ ownAccount: true }, { provider: this.provider.key }],
         status: { in: [...OPEN] },
         ...(this.only ? { businessId: this.only.businessId } : {}),
       },
@@ -557,6 +575,8 @@ class Run {
       take: PER_RUN,
       where: {
         confirmedAt: { lt: new Date(this.now.getTime() - days * DAY_MS) },
+        // Paid out by the shop's own provider: not Omari's to follow.
+        ownAccount: false,
         provider: this.provider.key,
         // A payment to Omari itself is never paid out to the business.
         purpose: { not: "PLATFORM" },
@@ -635,7 +655,10 @@ export async function reconcile(
       await run.transaction(txn);
     }
     await run.unresolved();
-    for await (const payout of provider.listSettlements(window)) {
+    for await (const payout of provider.listSettlements(
+      window,
+      await payeesOf(provider.key),
+    )) {
       run.counts.settlements++;
       await run.payout(payout);
     }

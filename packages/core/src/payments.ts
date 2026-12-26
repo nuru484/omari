@@ -109,6 +109,8 @@ export interface PayView {
   items: { count: string; lineTotal: string; name: string }[];
   /** The shop's own logo, under the API's address; null while it has none. */
   logoUrl: null | string;
+  /** The payment waits for a code the customer's network texted them, to be typed here. */
+  needsCode?: true;
   number: string;
   /**
    * Mobile money is paused across Omari (design 7.11): nothing new can be

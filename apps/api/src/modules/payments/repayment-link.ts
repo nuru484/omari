@@ -27,7 +27,7 @@ export async function repaymentByToken(
 export const lastAttemptOf = (tx: Tx, repaymentId: string) =>
   tx.paymentAttempt.findFirst({
     orderBy: { initiatedAt: "desc" },
-    select: { status: true },
+    select: { awaitingCode: true, status: true },
     where: { repaymentId },
   });
 
@@ -83,6 +83,7 @@ export async function readRepayment(
       business: business.name,
       logoUrl: pictureUrl(business.logoKey),
       items: [],
+      ...(last?.awaitingCode ? { needsCode: true as const } : {}),
       number: link.number,
       paused: (await setting("pay.provider_paused")) === 1,
       purpose: "CREDIT_REPAYMENT",

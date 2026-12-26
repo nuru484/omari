@@ -535,12 +535,15 @@ describe("INV-7: only the payments module marks an attempt succeeded", () => {
       "modules/payments/reconcile.usecase.ts",
       // Makes the attempt, then records the provider's first answer.
       "modules/payments/start-attempt.usecase.ts",
+      // Only says the customer's code was taken.
+      "modules/payments/submit-code.usecase.ts",
       // Only schedules the next status query.
       "modules/payments/sweep.usecase.ts",
     ]);
     // Of those, only applying a signal can name the status at all.
     for (const file of [
       "modules/payments/start-attempt.usecase.ts",
+      "modules/payments/submit-code.usecase.ts",
       "modules/payments/sweep.usecase.ts",
     ])
       expect(readFileSync(join(SRC, file), "utf8")).not.toContain("SUCCEEDED");

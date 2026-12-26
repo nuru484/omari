@@ -2,11 +2,11 @@ import { AppError, newId } from "@omari/core";
 
 import type { CollectionProvider, InboundEvent } from "./domain/provider";
 
-import { appDb, isUniqueViolation, withTenant } from "../../platform/db";
+import { appDb, isUniqueViolation, opsDb, withTenant } from "../../platform/db";
 import { alert, logger, reportError } from "../../platform/logging";
 import { applySignal } from "./apply-signal.usecase";
 import { attemptByReference } from "./infra/attempt-lookup";
-import { providerByKey } from "./infra/providers";
+import { ownAccountOf, providerByKey } from "./infra/providers";
 
 /**
  * Takes a provider's event (design 7.11): checks the signature on the bytes
@@ -104,6 +104,77 @@ async function process(event: InboundEvent): Promise<string | null> {
       { feeMinor: event.feeMinor, providerReference: event.providerReference },
     ),
   );
+}
+
+/**
+ * Takes an event for a shop's own account, at the address made for it. That
+ * account may serve the shop's other sales too: what does not name a
+ * payment Omari started is neither kept nor acted on. A provider that
+ * signs nothing (Hubtel) is asked again before a success counts.
+ *
+ * Nothing is tried again here: the sweep asks about every payment that is
+ * still open, so a lost event only delays the news.
+ */
+export async function receiveOwnEvent(
+  webhookToken: string,
+  rawBody: Buffer,
+  headers: Record<string, string | undefined>,
+): Promise<boolean> {
+  const account = await opsDb.ownPaymentAccount.findUnique({
+    select: { businessId: true, provider: true },
+    where: { webhookToken },
+  });
+  if (!account) throw new AppError("NOT_FOUND", "no such account");
+  const { businessId } = account;
+  const own = await withTenant(businessId, (tx) =>
+    ownAccountOf(tx, businessId, account.provider),
+  );
+  if (!own) throw new AppError("NOT_FOUND", "no such account");
+  const { provider } = own;
+  if (!provider.verifyEvent(rawBody, headers)) return false;
+  const event = provider.parseEvent(rawBody);
+  if (!event) return true;
+  const found = await attemptByReference(event.reference);
+  if (found?.businessId !== businessId) return true;
+  const made = await withTenant(businessId, (tx) =>
+    tx.paymentAttempt.count({
+      where: { id: found.attemptId, ownAccount: true, provider: provider.key },
+    }),
+  );
+  if (made === 0) return true;
+  try {
+    await appDb.providerEvent.create({
+      data: {
+        eventId: event.eventId.slice(0, 120),
+        id: newId(),
+        kind: event.kind,
+        processedAt: new Date(),
+        provider: `own_${provider.key}`,
+        rawBody: rawBody.toString("utf8").slice(0, FORGED_KEPT),
+        reference: event.reference,
+        signatureValid: !provider.unsigned,
+      },
+    });
+  } catch (error) {
+    // Said before; a success not yet confirmed is still worth asking about.
+    if (!isUniqueViolation(error)) throw error;
+  }
+  if (!provider.unsigned || event.kind === "charge.failed") {
+    await process(event);
+    return true;
+  }
+  const said = await provider.fetchStatus(event.reference);
+  if (said.status === "succeeded")
+    await withTenant(businessId, (tx) =>
+      applySignal(
+        tx,
+        found.attemptId,
+        { amountMinor: said.amountMinor, currency: "GHS", kind: "succeeded" },
+        "STATUS_QUERY",
+        { feeMinor: said.feeMinor, providerReference: said.providerReference },
+      ),
+    );
+  return true;
 }
 
 /** How often an event that keeps failing is tried before it is left for a person. */

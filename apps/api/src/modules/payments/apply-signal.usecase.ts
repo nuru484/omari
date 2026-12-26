@@ -144,7 +144,7 @@ export async function applySignal(
       version: { increment: 1 },
       ...(decision.failureCode ? { failureCode: decision.failureCode } : {}),
       // Nothing more to ask once it is final; a stale one is asked at once.
-      ...(final ? { nextCheckAt: null } : {}),
+      ...(final ? { awaitingCode: false, nextCheckAt: null } : {}),
       ...(signal.kind === "stale" ? { nextCheckAt: now } : {}),
       ...(paid ? { confirmedAt: now, confirmedVia: via } : {}),
       // What the merchant is paid out: the amount less both fees (D16).

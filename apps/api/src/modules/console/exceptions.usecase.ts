@@ -147,6 +147,8 @@ export const exceptionCase = (
           initiatedAt: attempt.initiatedAt.toISOString(),
           net: attempt.netAmount?.toString() ?? null,
           network: attempt.payerNetwork,
+          ownAccount: attempt.ownAccount,
+          provider: attempt.provider,
           payer: attempt.payerMsisdn,
           platformFee: attempt.platformFee.toString(),
           providerFee: attempt.providerFee?.toString() ?? null,

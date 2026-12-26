@@ -1,6 +1,7 @@
 import {
   AppError,
   maskWallet,
+  type PaymentProviderName,
   type PayoutPayment,
   type PayoutRow,
   type PayoutsPending,
@@ -84,6 +85,8 @@ async function pendingOf(
     orderBy: { settlementStatus: "asc" },
     where: {
       businessId,
+      // Its own provider pays out what its own account took.
+      ownAccount: false,
       // What the business paid Omari is not on its way to the business.
       purpose: { not: "PLATFORM" },
       settlementStatus: { not: "SETTLED" },
@@ -110,7 +113,14 @@ export const listPayouts = (
   session: Session,
   businessId: string,
   after?: string,
-): Promise<{ next: null | string; payouts: PayoutRow[] } & PayoutsPending> =>
+): Promise<
+  {
+    next: null | string;
+    /** The provider paying it out through its own account, when that is in use. */
+    own: null | PaymentProviderName;
+    payouts: PayoutRow[];
+  } & PayoutsPending
+> =>
   withActor(session, businessId, "report.view_financial", async (tx, actor) => {
     wholeBusiness(actor);
     const rows = await tx.settlementBatch.findMany({
@@ -125,9 +135,14 @@ export const listPayouts = (
       },
     });
     const page = rows.slice(0, pageSize());
+    const own = await tx.ownPaymentAccount.findFirst({
+      select: { provider: true },
+      where: { businessId, inUse: true },
+    });
     return {
       ...(await pendingOf(tx, businessId)),
       next: rows.length > pageSize() ? (page.at(-1)?.id ?? null) : null,
+      own: (own?.provider ?? null) as null | PaymentProviderName,
       payouts: page.map(toRow),
     };
   });

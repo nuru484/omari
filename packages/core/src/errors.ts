@@ -200,6 +200,31 @@ export const ERRORS = {
       "You own a business that is still open. Close it or hand it to a new owner first.",
     status: 409,
   },
+  PAYMENT_ACCOUNT_NOT_CEDIS: {
+    message:
+      "This account does not hold cedis. Use one opened for a business in Ghana.",
+    status: 422,
+  },
+  PAYMENT_KEYS_TEST: {
+    message:
+      "This is a test key, which moves no money. Copy the live secret key, which starts with sk_live_.",
+    status: 422,
+  },
+  PAYMENT_SERVER_NOT_ALLOWED: {
+    message:
+      "Hubtel would not answer Omari's server. Ask Hubtel to allow Omari's server address, then try again.",
+    status: 422,
+  },
+  PAYMENT_KEYS_REFUSED: {
+    message:
+      "The provider did not accept these keys. Copy them again and try once more.",
+    status: 422,
+  },
+  PAYMENTS_STILL_WAITING: {
+    message:
+      "A payment on this account is still waiting for an answer. Try again in a few minutes.",
+    status: 409,
+  },
   PAYMENT_RATE_LIMITED: {
     message: "Too many tries. Wait a few minutes and try again.",
     status: 429,

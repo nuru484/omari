@@ -218,9 +218,12 @@ export interface ExceptionCaseView extends ExceptionQueueRow {
     initiatedAt: string;
     net: null | string;
     network: string;
+    /** Taken by the shop's own account: only the shop can send it back. */
+    ownAccount: boolean;
     /** The payer's whole number: the case is opened against a reason. */
     payer: string;
     platformFee: string;
+    provider: string;
     providerFee: null | string;
     providerReference: null | string;
     reference: string;

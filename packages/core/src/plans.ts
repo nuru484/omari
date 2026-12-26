@@ -1,3 +1,4 @@
+import type { PaymentProviderName } from "./payment-accounts";
 import { z } from "zod";
 
 import { zId, zMoney, zPhone } from "./schemas";
@@ -157,6 +158,15 @@ export interface RevenueMonth {
   fees: { amount: string; payments: number };
   /** "2026-11". */
   month: string;
+  /**
+   * Of those fees, what shops' own accounts took: Paystack or Hubtel passes
+   * it on under its agreement with Omari, so it is checked against theirs.
+   */
+  ownFees: {
+    amount: string;
+    payments: number;
+    provider: PaymentProviderName;
+  }[];
   /** What the provider paid into Omari's own account, against what it named. */
   paidToOmari: { amount: string; expected: string; payouts: number };
   /** Parts of messages sent for businesses: what SMS credits cost Omari. */

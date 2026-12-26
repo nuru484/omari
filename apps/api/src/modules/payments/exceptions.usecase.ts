@@ -15,7 +15,7 @@ import { pageSize } from "../../platform/page-size";
 import { authorize, requireTrading, withActor } from "../../platform/authz";
 import { type Tx, withTenant } from "../../platform/db";
 import { completeLateSale, lateSaleCanComplete } from "../sales";
-import { collectionProvider } from "./infra/providers";
+import { providerByKey } from "./infra/providers";
 
 /*
  * Payments a person must put right (design 7.15). The business sees its
@@ -329,9 +329,6 @@ export async function refundThroughProvider(
   operator: { id: string },
   reason: string,
 ): Promise<void> {
-  const provider = collectionProvider();
-  if (!provider.refund)
-    throw new AppError("PROVIDER_UNAVAILABLE", "provider sends no refunds");
   const found = await withTenant(businessId, async (tx) => {
     const exception = await tx.paymentException.findFirst({
       where: { businessId, id: exceptionId },
@@ -342,6 +339,8 @@ export async function refundThroughProvider(
           select: {
             amount: true,
             id: true,
+            ownAccount: true,
+            provider: true,
             requestReference: true,
             status: true,
           },
@@ -350,6 +349,9 @@ export async function refundThroughProvider(
       : null;
     if (exception.status !== "OPEN" || attempt?.status !== "SUCCEEDED")
       throw new AppError("CONFLICT", "no confirmed payment to refund");
+    // The money is in the shop's own account: only the shop sends it back.
+    if (attempt.ownAccount)
+      throw new AppError("CONFLICT", "taken by the shop's own account");
     const refunded = await tx.paymentRefund.count({
       where: { attemptId: attempt.id, businessId },
     });
@@ -366,6 +368,9 @@ export async function refundThroughProvider(
     };
   });
 
+  const provider = providerByKey(found.attempt.provider);
+  if (!provider?.refund)
+    throw new AppError("PROVIDER_UNAVAILABLE", "provider sends no refunds");
   const reference = `rfd_${exceptionId}`;
   const answer = await provider.refund({
     amountMinor: found.amount,
