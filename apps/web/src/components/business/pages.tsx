@@ -47,7 +47,7 @@ import { AuditTrail } from "./audit-trail";
 import { BranchRegister } from "./branch-register";
 import { BusinessShell, tabsFor } from "./business-shell";
 import { ShopQr } from "./shop-qr";
-import { SignInSecurity } from "./security";
+import { Profile } from "./profile";
 import { WalletSettings } from "./wallet";
 import { DeviceRegister } from "./device-register";
 import { Help } from "./help";
@@ -180,10 +180,10 @@ export function PaymentIssuePage() {
   );
 }
 
-export function SecurityPage() {
+export function ProfilePage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
-      {() => <SignInSecurity />}
+      {(me) => <Profile me={me} />}
     </BusinessShell>
   );
 }

@@ -5,7 +5,7 @@ import { useEffect } from "react";
 
 /** What arrives as it is scrolled to: headings, cards, pictures and rows. */
 const PARTS =
-  "main section :is(.site-title, .site-lead, .site-service, .site-card, .site-plan, .site-box, .site-post, .site-faq, .site-reach, img, form, blockquote, li), footer .site-foot";
+  "main section :is(.site-slides, .site-title, .site-lead, .site-service, .site-card, .site-plan, .site-box, .site-post, .site-faq, .site-reach, img, form, blockquote, li), footer .site-foot";
 
 /**
  * Lets what is below the fold rise into place as it is reached. The page is

@@ -1,5 +1,6 @@
 import type { SiteOffers } from "@omari/core";
 
+import { STAND_IN_CONTACT } from "./site";
 import { API } from "./upstream";
 
 /**
@@ -18,6 +19,10 @@ export async function readOffers(): Promise<null | SiteOffers> {
     return null;
   }
 }
+
+/** How to reach Omari: as the console has it, or the stand-ins until then. */
+export const readContact = async () =>
+  (await readOffers())?.contact ?? STAND_IN_CONTACT;
 
 /** Pesewas as cedis: "GHS 149.50", and "GHS 20" when there are no pesewas. */
 export function cedis(pesewas: string): string {

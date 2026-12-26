@@ -8,9 +8,14 @@ import "../globals.css";
 import { SiteJsonLd } from "@/components/site/json-ld";
 import { SiteShell } from "@/components/site/site-shell";
 import { fontVariables } from "@/lib/fonts";
-import { siteMetadata } from "@/lib/page-metadata";
+import { readOffers } from "@/lib/offers-api";
+import { siteMetadata, siteRobots } from "@/lib/page-metadata";
+import { STAND_IN_CONTACT } from "@/lib/site";
 
-export const metadata: Metadata = siteMetadata;
+export const generateMetadata = async (): Promise<Metadata> => ({
+  ...siteMetadata,
+  robots: await siteRobots(),
+});
 
 export const viewport: Viewport = {
   colorScheme: "light",
@@ -25,11 +30,12 @@ export default async function SiteLayout({
   children: ReactNode;
 }) {
   await connection();
+  const contact = (await readOffers())?.contact ?? null;
   return (
     <html lang="en-GH" className={fontVariables}>
       <body className="min-h-dvh">
-        <SiteShell>{children}</SiteShell>
-        <SiteJsonLd />
+        <SiteShell contact={contact ?? STAND_IN_CONTACT}>{children}</SiteShell>
+        <SiteJsonLd contact={contact} />
       </body>
     </html>
   );

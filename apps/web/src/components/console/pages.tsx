@@ -1,11 +1,12 @@
 "use client";
 
-import { Authenticator } from "./authenticator";
 import { AuditBrowser, PlatformSettings } from "./platform";
 import { BusinessList, BusinessRecordPage } from "./businesses";
 import { ExceptionCase, ExceptionQueue } from "./exceptions";
 import { LegalVersions } from "./legal";
 import { Operators, Roles } from "./operators";
+import { OperatorProfile } from "./profile";
+import { Website } from "./website";
 import { ConsoleGate } from "./shell";
 import { VerificationCase, VerificationQueue } from "./verification";
 import { ReconciliationRunRecord, ReconciliationRuns } from "./reconciliation";
@@ -70,15 +71,18 @@ export const BusinessPage = () => (
 );
 export const SettingsPage = () => (
   <ConsoleGate>
-    {({ operator }) => (
+    {() => (
       <div className="grid gap-6">
         <h1 className="sr-only">Settings</h1>
-        <Authenticator on={operator.twoFactor} />
-        {operator.permissions.includes("settings.manage") ? (
-          <PlatformSettings />
-        ) : null}
+        <PlatformSettings />
       </div>
     )}
+  </ConsoleGate>
+);
+export const WebsitePage = () => <ConsoleGate>{() => <Website />}</ConsoleGate>;
+export const ProfilePage = () => (
+  <ConsoleGate>
+    {({ operator }) => <OperatorProfile operator={operator} />}
   </ConsoleGate>
 );
 export const LegalVersionsPage = () => (

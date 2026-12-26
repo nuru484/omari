@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { readOffers } from "./offers-api";
 import { PAGES, site, type SitePath, siteUrl } from "./site";
 
 /** What every public page shares: where the site is, and how it is shown. */
@@ -21,16 +22,21 @@ export const siteMetadata: Metadata = {
   ],
   metadataBase: new URL(siteUrl),
   publisher: site.name,
-  // Kept out of search while the contact details are stand-ins: a shop owner
-  // who finds the site must find a number that answers.
-  robots: site.contact.placeholder
-    ? { follow: true, index: false }
-    : {
+};
+
+/**
+ * Kept out of search while the contact details are stand-ins: a shop owner
+ * who finds the site must find a number that answers. Setting them in the
+ * console lets search engines in.
+ */
+export const siteRobots = async (): Promise<Metadata["robots"]> =>
+  (await readOffers())?.contact
+    ? {
         follow: true,
         googleBot: { follow: true, index: true, "max-image-preview": "large" },
         index: true,
-      },
-};
+      }
+    : { follow: true, index: false };
 
 /** One page's own title, words, address and share text. Its card is drawn beside it. */
 export function pageMetadata(path: SitePath): Metadata {

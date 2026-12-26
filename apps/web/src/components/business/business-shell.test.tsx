@@ -9,6 +9,7 @@ const member = (role: MemberRole): MembershipView => ({
   businessId: "b1",
   hasPin: true,
   membershipId: "m1",
+  myName: null,
   name: "Adwoa's Provisions",
   role,
   standing: "OPEN",
@@ -40,7 +41,7 @@ describe("the menu of a business", () => {
       ["Customers", "Customers", "Credit book", "Messages"],
       ["Money", "Expenses", "Payouts", "Payment issues", "Payout wallet"],
       ["Team and branches", "Staff", "Branches", "Phones"],
-      ["Settings", "Plan and billing", "Tax", "Audit trail", "Security"],
+      ["Settings", "Plan and billing", "Tax", "Audit trail", "Profile"],
       ["Help", "Help"],
     ]);
   });
@@ -55,7 +56,7 @@ describe("the menu of a business", () => {
     ])
       expect(shown).not.toContain(kept);
     expect(shown).toEqual(
-      expect.arrayContaining(["Staff", "Phones", "Payouts", "Security"]),
+      expect.arrayContaining(["Staff", "Phones", "Payouts", "Profile"]),
     );
   });
 
@@ -75,7 +76,7 @@ describe("the menu of a business", () => {
       "Customers",
       "Credit book",
       "Branches",
-      "Security",
+      "Profile",
       "Help",
     ]);
     const keeper = labels("STOCK_KEEPER");

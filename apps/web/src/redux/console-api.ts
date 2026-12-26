@@ -30,6 +30,8 @@ import type {
   SubscriptionStatus,
   SmsPackRow,
   WalletQueueRow,
+  SignedInBrowser,
+  SiteContact,
 } from "@omari/core";
 
 import { apiSlice } from "./api-slice";
@@ -103,6 +105,7 @@ export interface BusinessProfile extends BusinessRow {
   phones: number;
   plan: { id: string; name: string };
   registration: BusinessRegistration;
+  sms: { allowance: number; left: number; own: boolean };
   subscription: { paidThrough: null | string; status: SubscriptionStatus };
   staff: number;
 }
@@ -301,6 +304,38 @@ export const consoleApi = tagged.injectEndpoints({
     }),
     consoleMe: build.query<ConsoleSession, void>({
       query: () => "/console/auth/me",
+    }),
+    changeOperatorPassword: build.mutation<
+      null,
+      { code?: string; newPassword: string; password: string }
+    >({
+      query: (body) => ({ body, method: "PUT", url: "/console/auth/password" }),
+    }),
+    operatorBrowsers: build.query<SignedInBrowser[], void>({
+      query: () => "/console/auth/browsers",
+      transformResponse: (body: { browsers: SignedInBrowser[] }) =>
+        body.browsers,
+    }),
+    renameOperator: build.mutation<null, string>({
+      invalidatesTags: ["Operators"],
+      query: (name) => ({
+        body: { name },
+        method: "PUT",
+        url: "/console/auth/profile",
+      }),
+    }),
+    saveSiteContact: build.mutation<null, SiteContact>({
+      invalidatesTags: ["Settings"],
+      query: (body) => ({ body, method: "PUT", url: "/console/site-contact" }),
+    }),
+    signOutOtherOperatorBrowsers: build.mutation<null, void>({
+      query: () => post("/console/auth/browsers/sign-out-others"),
+    }),
+    siteContact: build.query<null | SiteContact, void>({
+      providesTags: ["Settings"],
+      query: () => "/console/site-contact",
+      transformResponse: (body: { contact: null | SiteContact }) =>
+        body.contact,
     }),
     consoleSetup: build.mutation<null, { password: string; token: string }>({
       query: (body) => post("/console/auth/setup", body),
@@ -582,6 +617,17 @@ export const consoleApi = tagged.injectEndpoints({
         url: `/console/businesses/${businessId}/plan`,
       }),
     }),
+    setSmsAllowance: build.mutation<
+      null,
+      { allowance: null | number; businessId: string; reason: string }
+    >({
+      invalidatesTags: ["ConsoleBusiness"],
+      query: ({ businessId, ...body }) => ({
+        body,
+        method: "PUT",
+        url: `/console/businesses/${businessId}/sms-allowance`,
+      }),
+    }),
     giveSubscriptionTime: build.mutation<
       null,
       { businessId: string; days: number; reason: string }
@@ -666,6 +712,12 @@ export const consoleApi = tagged.injectEndpoints({
 /* eslint-enable @typescript-eslint/no-invalid-void-type */
 
 export const {
+  useChangeOperatorPasswordMutation,
+  useOperatorBrowsersQuery,
+  useRenameOperatorMutation,
+  useSaveSiteContactMutation,
+  useSignOutOtherOperatorBrowsersMutation,
+  useSiteContactQuery,
   useConfirmAuthenticatorMutation,
   useRemoveAuthenticatorMutation,
   useStartAuthenticatorMutation,
@@ -686,6 +738,7 @@ export const {
   useSaveSmsPackMutation,
   useSmsPacksQuery,
   useMoveToPlanMutation,
+  useSetSmsAllowanceMutation,
   useGiveSubscriptionTimeMutation,
   useRecordSubscriptionPaymentMutation,
   usePlansQuery,

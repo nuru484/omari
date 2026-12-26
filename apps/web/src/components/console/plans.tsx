@@ -258,17 +258,11 @@ function PlanForm({
               ),
             )}
           </div>
-          {textField(
-            "allowance",
-            "SMS credits a month",
-            allowance,
-            setAllowance,
-            {
-              help: "Given at the start of each month. 0 for none.",
-              placeholder: "200",
-              inputMode: "numeric",
-            },
-          )}
+          {textField("allowance", "Texts a month", allowance, setAllowance, {
+            help: "It starts again on the 1st, and a change counts at once. 0 for none.",
+            placeholder: "200",
+            inputMode: "numeric",
+          })}
           <div className="grid gap-3">
             <div className="flex items-start gap-2">
               <Checkbox
@@ -381,8 +375,8 @@ export function Plans() {
                   {limitWords(row.maxDevices, "phone", "phones")}
                   {" · "}
                   {row.smsAllowance === 0
-                    ? "No SMS credits"
-                    : `${count(row.smsAllowance)} SMS credits a month`}
+                    ? "No texts included"
+                    : `${count(row.smsAllowance)} texts a month`}
                 </p>
                 <p className="type-help">
                   {row.businesses === 0

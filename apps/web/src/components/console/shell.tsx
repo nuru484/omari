@@ -26,11 +26,12 @@ import {
 } from "@/redux/console-api";
 
 const SIGN_IN = "/console/sign-in";
+const PROFILE = "/console/profile";
 
 interface Section {
   href: string;
   label: string;
-  /** None: every operator has it, for their own sign-in. */
+  /** None: every operator has it, for their own record. */
   permission: null | OperatorPermission;
 }
 
@@ -134,7 +135,17 @@ const MENU: {
     icon: Settings,
     label: "Settings",
     pages: [
-      { href: "/console/settings", label: "Settings", permission: null },
+      { href: PROFILE, label: "Profile", permission: null },
+      {
+        href: "/console/settings",
+        label: "Settings",
+        permission: "settings.manage",
+      },
+      {
+        href: "/console/website",
+        label: "Website",
+        permission: "settings.manage",
+      },
       { href: "/console/legal", label: "Legal", permission: "legal.publish" },
       { href: "/console/audit", label: "Audit", permission: "audit.read" },
     ],
@@ -173,6 +184,7 @@ export function ConsoleFrame({ children }: { children: ReactNode }) {
       groups={(data ? consoleMenuFor(data.operator.permissions) : []).map(
         ({ pages, ...group }) => ({ ...group, items: pages }),
       )}
+      account={[{ href: PROFILE, label: "Profile" }]}
       who={data ? `${data.operator.name}, ${data.operator.role}` : null}
       signingOut={signingOut.isLoading}
       onSignOut={() => {

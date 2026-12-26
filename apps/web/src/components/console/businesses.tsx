@@ -50,7 +50,7 @@ import {
   when,
 } from "./shared";
 import { GiveDays, MoveToPlan } from "./plans";
-import { GrantSmsCredits } from "./sms-packs";
+import { GrantSmsCredits, MonthlyTexts } from "./sms-packs";
 
 /** UI-SPEC 4.1 item 49: every business, by status and by a search of name or merchant code. */
 export function BusinessList() {
@@ -386,6 +386,7 @@ type Action =
   | "reinstate"
   | "stop"
   | "suspend"
+  | "texts"
   | "turn-away";
 
 /**
@@ -438,6 +439,10 @@ export function BusinessRecordPage() {
     ["Phones", String(business.phones)],
     ["Plan", business.plan.name],
     ["Billing", billingWords(business.subscription)],
+    [
+      "Monthly texts",
+      `${business.sms.allowance.toLocaleString("en-GH")}${business.sms.own ? ", agreed for this business" : ", from its plan"}${business.sms.allowance > 0 ? `. ${business.sms.left.toLocaleString("en-GH")} left this month` : ""}`,
+    ],
     [
       "Messages to customers",
       business.messages.stopped
@@ -534,6 +539,16 @@ export function BusinessRecordPage() {
             }}
           >
             Give SMS credits
+          </Button>
+        ) : null}
+        {givesCredits ? (
+          <Button
+            variant="outline"
+            onClick={() => {
+              setAction("texts");
+            }}
+          >
+            Change monthly texts
           </Button>
         ) : null}
         {givesCredits ? (
@@ -650,6 +665,15 @@ export function BusinessRecordPage() {
           businessId={businessId}
           businessName={business.name}
           current={business.plan.id}
+          onClose={close}
+        />
+      ) : null}
+      {action === "texts" ? (
+        <MonthlyTexts
+          businessId={businessId}
+          businessName={business.name}
+          own={business.sms.own}
+          texts={business.sms.allowance}
           onClose={close}
         />
       ) : null}

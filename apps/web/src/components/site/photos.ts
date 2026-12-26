@@ -1,9 +1,9 @@
 import cutClothes from "@/assets/site/cut-clothes.webp";
-import cutMarket from "@/assets/site/cut-market.webp";
 import cutOwner from "@/assets/site/cut-owner.webp";
 import cutShop from "@/assets/site/cut-shop.webp";
 import cutStreet from "@/assets/site/cut-street.webp";
 import clothes from "@/assets/site/seller-clothes.jpg";
+import fruit from "@/assets/site/seller-fruit.jpg";
 import market from "@/assets/site/seller-market.jpg";
 import shop from "@/assets/site/seller-shop.jpg";
 import street from "@/assets/site/seller-street.jpg";
@@ -21,6 +21,11 @@ export const PHOTOS = {
     alt: "A trader carrying clothes to sell, smiling on a phone call",
     from: "https://www.pexels.com/photo/smiling-man-holds-clothing-while-talking-on-phone-33715085/",
     src: clothes,
+  },
+  fruit: {
+    alt: "A trader smiling at her fruit stall",
+    from: "https://www.pexels.com/photo/young-woman-selling-fresh-fruits-in-nigeria-market-37323281/",
+    src: fruit,
   },
   market: {
     alt: "A trader at her fruit stall, looking at her phone",
@@ -49,10 +54,6 @@ export type Photo = (typeof PHOTOS)[keyof typeof PHOTOS];
 /** The same photographs with the background taken away, to stand on colour. */
 export const CUTOUTS = {
   clothes: { alt: PHOTOS.clothes.alt, src: cutClothes },
-  market: {
-    alt: "A trader in an orange dress using her phone",
-    src: cutMarket,
-  },
   /* Drawn by an image generator for Omari: nobody real is pictured. */
   owner: {
     alt: "A business owner in glasses smiling at her tablet",

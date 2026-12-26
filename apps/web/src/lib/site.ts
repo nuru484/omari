@@ -1,10 +1,7 @@
-/*
- * What the public site says about Omari that is not read from the API.
- *
- * PLACEHOLDERS (owner, 19 December 2026): every value under `contact` is a
- * stand-in until the client gives the real ones. This is the only place
- * they live; the contact page marks them while `placeholder` is true.
- */
+import type { SiteContact } from "@omari/core";
+
+/* What the public site says about Omari that is not read from the API. */
+
 /**
  * The public origin: canonical links, the sitemap and share cards are all
  * absolute. Vercel names the production domain by itself; `SITE_URL` says
@@ -17,21 +14,25 @@ export const siteUrl = (
     : "http://localhost:3000")
 ).replace(/\/+$/, "");
 
+/**
+ * How to reach Omari until someone sets it in the console (Settings,
+ * Website). Stand-ins: the site stays out of search while it shows them.
+ */
+export const STAND_IN_CONTACT: SiteContact = {
+  address: "Accra, Ghana",
+  email: "hello@omari.example",
+  hours: "Mon to Sat: 8am to 6pm",
+  mapPoint: "5.58, -0.19",
+  phone: "+233 00 000 0000",
+  whatsapp: "+233000000000",
+};
+
 export const site = {
   /**
    * Where the Android app is downloaded, when the deployment names it
    * (`APP_DOWNLOAD_URL`). With none, the site offers no download.
    */
   appDownloadUrl: process.env.APP_DOWNLOAD_URL ?? null,
-  contact: {
-    address: "Accra, Ghana",
-    email: "hello@omari.example",
-    hours: "Mon to Sat: 8am to 6pm",
-    phone: "+233 00 000 0000",
-    placeholder: true as boolean,
-    /** Digits only, as wa.me takes them. */
-    whatsapp: "233000000000",
-  },
   description:
     "Omari is the sales, stock and mobile money app for shops in Ghana. Sell on your phone, with or without internet, and get paid by MTN, Telecel and AT money.",
   name: "Omari",

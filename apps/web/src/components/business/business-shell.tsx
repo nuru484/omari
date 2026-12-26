@@ -267,7 +267,7 @@ const MENU: {
       },
       { href: "tax", label: "Tax", permission: "settings.business" },
       { href: "audit", label: "Audit trail", permission: "audit.view" },
-      { href: "security", label: "Security", permission: "business.view" },
+      { href: "profile", label: "Profile", permission: "business.view" },
     ],
   },
   {
@@ -314,6 +314,7 @@ export function BusinessFrame({
     <AppShell
       home={me ? base : "/app"}
       navLabel={me?.name ?? "Omari"}
+      {...(me ? { owner: me.name } : {})}
       loading={memberships.isLoading}
       groups={(me ? menuFor(me) : []).map(({ pages, ...group }) => ({
         ...group,
@@ -325,7 +326,7 @@ export function BusinessFrame({
       account={
         me
           ? [
-              { href: `${base}/security`, label: "Security" },
+              { href: `${base}/profile`, label: "Profile" },
               { href: "/app", label: "Your businesses" },
             ]
           : []
@@ -355,7 +356,9 @@ export function BusinessFrame({
           </Alert>
         ) : undefined
       }
-      who={person ? `Signed in as ${localPhone(person.phone)}` : null}
+      who={
+        person ? `Signed in as ${me?.myName ?? localPhone(person.phone)}` : null
+      }
       signingOut={signingOut.isLoading}
       onSignOut={() => {
         void signOut().then(() => {

@@ -115,7 +115,7 @@ export function PlanAndBilling({ me }: { me: MembershipView }) {
         ["Staff besides you", upTo(view.plan.maxStaff, "person", "people")],
         ["Phones", upTo(view.plan.maxDevices, "phone", "phones")],
         [
-          "SMS credits",
+          "Texts to customers",
           view.plan.smsAllowance === 0
             ? "None included"
             : `${count(view.plan.smsAllowance)} each month`,

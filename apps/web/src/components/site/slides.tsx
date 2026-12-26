@@ -60,12 +60,14 @@ export function Slides({
   }, [read]);
 
   return (
-    <div role="group" aria-label={label}>
+    // Arrives whole: a card still waiting below its place would let the row
+    // be dragged up and down, and jump as it was reached.
+    <div role="group" aria-label={label} className="site-slides">
       <ul
         ref={row}
         tabIndex={0}
         onScroll={read}
-        className={`no-scrollbar flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain motion-safe:scroll-smooth ${className}`}
+        className={`no-scrollbar flex snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain motion-safe:scroll-smooth ${className}`}
       >
         {items.map((item, index) => (
           <li key={index} className={`shrink-0 snap-start ${itemClassName}`}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { dayWord } from "@/lib/day";
 import {
   can,
   type MembershipView,
@@ -8,6 +9,8 @@ import {
   type SmsCreditEntryView,
   smsCreditMoved,
   smsCreditWord,
+  type SmsMonthView,
+  smsMonthWord,
   type SmsPackView,
   zSenderName,
 } from "@omari/core";
@@ -126,6 +129,7 @@ function Credits({ me }: { me: MembershipView }) {
       />
       {view ? (
         <>
+          {view.month ? <Month month={view.month} /> : null}
           <div className="grid gap-0.5">
             <p className="text-3xl font-semibold tabular-nums">
               {count(view.available)}
@@ -133,6 +137,9 @@ function Credits({ me }: { me: MembershipView }) {
             <p className="type-body">
               {Number(view.available) === 1 ? "credit" : "credits"} you can use
               now
+              {view.month
+                ? `: this month's, and ${count(String(Number(view.available) + Number(view.held) - view.month.left))} that do not end`
+                : ""}
             </p>
             {view.held === "0" ? null : (
               <p className="type-help">
@@ -203,6 +210,36 @@ function Credits({ me }: { me: MembershipView }) {
         </>
       ) : null}
     </section>
+  );
+}
+
+/** This month's texts from the plan: how many are left, and when the next come. */
+function Month({ month }: { month: SmsMonthView }) {
+  return (
+    <div className="grid gap-2 sm:max-w-md">
+      <p className="type-body font-semibold">{smsMonthWord(month)}</p>
+      <div
+        role="meter"
+        aria-label="Texts left this month"
+        aria-valuemin={0}
+        aria-valuemax={month.allowance}
+        aria-valuenow={month.left}
+        className="h-2.5 overflow-hidden rounded-full bg-muted"
+      >
+        <div
+          className="bar-stretch h-full rounded-full bg-primary"
+          style={{
+            width: `${String((month.left / month.allowance) * 100)}%`,
+          }}
+        />
+      </div>
+      <p className="type-help">
+        They come with your plan and are used first.{" "}
+        {count(String(month.allowance))} new ones arrive on{" "}
+        {dayWord(month.renewsOn)}; what is left of these ends then. A long
+        message counts as two or more.
+      </p>
+    </div>
   );
 }
 

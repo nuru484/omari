@@ -200,6 +200,14 @@ export const businessApi = tagged.injectEndpoints({
       transformResponse: (body: { businesses: MembershipView[] }) =>
         body.businesses,
     }),
+    renameMyself: build.mutation<null, { businessId: string; name: string }>({
+      invalidatesTags: ["Memberships", "Staff"],
+      query: ({ businessId, name }) => ({
+        body: { name },
+        method: "PUT",
+        url: `/businesses/${businessId}/my-name`,
+      }),
+    }),
     renameDevice: build.mutation<
       DeviceView,
       { businessId: string; deviceId: string; name: string }
@@ -307,6 +315,7 @@ export const {
   useMembershipsQuery,
   usePayCodeQuery,
   useRenameDeviceMutation,
+  useRenameMyselfMutation,
   useRequestStepUpMutation,
   useResetPinMutation,
   useRevokeDeviceMutation,

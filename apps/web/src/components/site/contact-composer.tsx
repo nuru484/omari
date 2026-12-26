@@ -127,7 +127,7 @@ export function ContactComposer({
         </Labelled>
       </div>
       <div
-        className={`flex flex-wrap items-center gap-3 ${narrow ? "" : "max-sm:justify-center sm:col-span-2"}`}
+        className={`flex flex-wrap items-center gap-3 ${narrow ? "" : "sm:col-span-2"}`}
       >
         {links.map(({ href, label }) => (
           <a

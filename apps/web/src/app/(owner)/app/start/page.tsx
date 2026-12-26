@@ -3,10 +3,13 @@ import { BadgeCheck, Smartphone, Wallet } from "lucide-react";
 import { Cover, SiteShell } from "@/components/site/site-shell";
 import { StartForm } from "@/components/start-form";
 import { readOffers } from "@/lib/offers-api";
-import { site } from "@/lib/site";
-import { pageMetadata } from "@/lib/page-metadata";
+import { site, STAND_IN_CONTACT } from "@/lib/site";
+import { pageMetadata, siteRobots } from "@/lib/page-metadata";
 
-export const metadata = pageMetadata("/app/start");
+export const generateMetadata = async () => ({
+  ...pageMetadata("/app/start"),
+  robots: await siteRobots(),
+});
 
 /** Signing up on the web (design 7.2): the form, and what it leads to. */
 export default async function StartPage({
@@ -37,7 +40,7 @@ export default async function StartPage({
     },
   ];
   return (
-    <SiteShell>
+    <SiteShell contact={offers?.contact ?? STAND_IN_CONTACT}>
       <Cover title="Start free" />
       <section className="site-wrap pt-12 lg:pt-20">
         <div className="site-box grid gap-x-16 gap-y-14 px-5 py-10 sm:px-10 lg:grid-cols-[1.15fr_1fr] lg:px-15 lg:py-16">

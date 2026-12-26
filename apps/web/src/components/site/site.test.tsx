@@ -10,6 +10,7 @@ import { AboutPage, PricingPage } from "./pages";
 import { cheapest } from "./plans";
 import { SiteNav } from "./site-nav";
 import { SiteShell } from "./site-shell";
+import { STAND_IN_CONTACT } from "@/lib/site";
 
 // The test runner imports a picture as its address, with no size to it.
 vi.mock("next/image", () => ({
@@ -18,6 +19,7 @@ vi.mock("next/image", () => ({
 vi.mock("next/navigation", () => ({ usePathname: () => "/pricing" }));
 
 const OFFERS: SiteOffers = {
+  contact: null,
   plans: [
     {
       feeBasisPoints: 150,
@@ -55,7 +57,7 @@ describe("the pricing page", () => {
     expect(screen.getByText("1 branch")).toBeTruthy();
     expect(screen.getByText("For an owner working alone")).toBeTruthy();
     expect(screen.getByText("Unlimited phones at the counter")).toBeTruthy();
-    expect(screen.getByText("100 SMS credits every month")).toBeTruthy();
+    expect(screen.getByText("100 texts to customers every month")).toBeTruthy();
     expect(
       screen.getByText("1.5% Omari fee on each mobile money payment"),
     ).toBeTruthy();
@@ -137,7 +139,7 @@ describe("the site's frame", () => {
 
   it("wraps a page with a way to skip to it, sign in, and the legal pages", () => {
     render(
-      <SiteShell>
+      <SiteShell contact={STAND_IN_CONTACT}>
         <p>Inside</p>
       </SiteShell>,
     );

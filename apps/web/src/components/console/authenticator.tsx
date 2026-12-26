@@ -169,7 +169,7 @@ export function Authenticator({ on }: { on: boolean }) {
   }
 
   return (
-    <section className="panel grid max-w-2xl gap-4">
+    <section className="panel grid min-w-0 content-start gap-4">
       <div className="grid gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="type-section-title">Two-step sign-in</h2>

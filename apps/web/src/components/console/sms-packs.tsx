@@ -28,6 +28,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   useGrantSmsCreditsMutation,
+  useSetSmsAllowanceMutation,
   useSaveSmsPackMutation,
   useSmsPacksQuery,
 } from "@/redux/console-api";
@@ -386,6 +387,130 @@ export function GrantSmsCredits({
             </DialogClose>
             <Button type="submit" disabled={state.isLoading}>
               {state.isLoading ? "Giving" : "Give the credits"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** How many texts a month one business has, whatever its plan says. */
+export function MonthlyTexts({
+  businessId,
+  businessName,
+  onClose,
+  own,
+  texts,
+}: {
+  businessId: string;
+  businessName: string;
+  onClose: () => void;
+  /** It has a number of its own now, so it can go back to the plan's. */
+  own: boolean;
+  texts: number;
+}) {
+  const id = useId();
+  const [save, state] = useSetSmsAllowanceMutation();
+  const [typed, setTyped] = useState(String(texts));
+  const [reason, setReason] = useState("");
+  const [problems, setProblems] = useState<{ reason?: string; texts?: string }>(
+    {},
+  );
+  const send = (followPlan: boolean) => {
+    const digits = typed.replaceAll(",", "").trim();
+    const many = /^\d{1,7}$/.test(digits) ? Number(digits) : null;
+    const wrong = !followPlan && (many === null || many > 1_000_000);
+    const why = reason.trim();
+    setProblems({
+      ...(wrong ? { texts: "Enter a whole number, up to 1,000,000." } : {}),
+      ...(why.length < 3 ? { reason: "Say why, in a few words." } : {}),
+    });
+    if (wrong || why.length < 3) return;
+    void save({
+      allowance: followPlan ? null : many,
+      businessId,
+      reason: why,
+    }).then((result) => {
+      if (!result.error) onClose();
+    });
+  };
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !state.isLoading) onClose();
+      }}
+    >
+      <DialogContent>
+        <form
+          noValidate
+          className="grid gap-5"
+          onSubmit={(event: SubmitEvent<HTMLFormElement>) => {
+            event.preventDefault();
+            send(false);
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle className="[overflow-wrap:anywhere]">
+              Monthly texts for {businessName}
+            </DialogTitle>
+            <DialogDescription>
+              It counts from now, for this business only, and starts again on
+              the 1st of each month. Texts it has bought are not touched. The
+              business sees the change, with your reason.
+            </DialogDescription>
+          </DialogHeader>
+          <ChangeError error={state.error} />
+          <Field {...(problems.texts ? { "data-invalid": true } : {})}>
+            <FieldLabel htmlFor={`${id}-texts`}>Texts a month</FieldLabel>
+            <Input
+              placeholder="500"
+              id={`${id}-texts`}
+              value={typed}
+              inputMode="numeric"
+              maxLength={9}
+              autoComplete="off"
+              className="sm:max-w-40"
+              aria-invalid={problems.texts ? true : undefined}
+              onChange={(event) => {
+                setTyped(event.target.value);
+              }}
+            />
+            {problems.texts ? <FieldError>{problems.texts}</FieldError> : null}
+          </Field>
+          <Field {...(problems.reason ? { "data-invalid": true } : {})}>
+            <FieldLabel htmlFor={`${id}-reason`}>Reason</FieldLabel>
+            <Textarea
+              placeholder="Agreed with the owner for the festive season"
+              id={`${id}-reason`}
+              value={reason}
+              rows={3}
+              maxLength={300}
+              aria-invalid={problems.reason ? true : undefined}
+              onChange={(event) => {
+                setReason(event.target.value);
+              }}
+            />
+            {problems.reason ? (
+              <FieldError>{problems.reason}</FieldError>
+            ) : null}
+          </Field>
+          <DialogFooter>
+            {own ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={state.isLoading}
+                onClick={() => {
+                  send(true);
+                }}
+              >
+                Use the plan&apos;s number
+              </Button>
+            ) : null}
+            <Button type="submit" disabled={state.isLoading}>
+              {state.isLoading ? "Saving" : "Save"}
             </Button>
           </DialogFooter>
         </form>

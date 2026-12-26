@@ -193,6 +193,50 @@ function MenuList({
   );
 }
 
+/** The foot of every signed-in page: whose it is, and Omari's own words. */
+function AppFooter({ owner }: { owner?: string }) {
+  return (
+    <footer className="border-t bg-card print:hidden">
+      <div className="mx-auto flex w-full max-w-7xl flex-col items-center gap-3 px-4 py-4 lg:flex-row lg:justify-between lg:px-6">
+        <div className="grid min-w-0 gap-0.5 leading-tight max-lg:hidden">
+          {owner ? (
+            <span
+              title={owner}
+              className="line-clamp-1 max-w-80 text-sm font-semibold [overflow-wrap:anywhere]"
+            >
+              {owner}
+            </span>
+          ) : (
+            <BrandLogo className="h-5 w-auto" />
+          )}
+          <span className="text-xs text-muted-foreground">
+            {owner ? "On Omari" : "Sales, stock and mobile money"}
+          </span>
+        </div>
+        <div className="flex flex-col items-center gap-1 text-xs text-muted-foreground lg:flex-row lg:gap-4">
+          <p>© {new Date().getFullYear()} Omari. All rights reserved.</p>
+          <nav aria-label="Footer" className="flex gap-x-4">
+            {[
+              { href: "/terms", label: "Terms" },
+              { href: "/privacy", label: "Privacy" },
+              { href: "/contact", label: "Contact" },
+            ].map(({ href, label }) => (
+              // Another root layout, so a whole page load either way.
+              <a
+                key={href}
+                href={href}
+                className="flex min-h-11 items-center underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring lg:min-h-0"
+              >
+                {label}
+              </a>
+            ))}
+          </nav>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
 const BAR_BUTTON =
   "grid size-11 flex-none place-items-center rounded-full transition-surface outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -214,6 +258,7 @@ export function AppShell({
   navLabel,
   notice,
   onSignOut,
+  owner,
   side,
   signingOut,
   who,
@@ -231,6 +276,8 @@ export function AppShell({
   /** Said above every page, such as a suspension. */
   notice?: ReactNode;
   onSignOut: () => void;
+  /** Whose pages these are, named at the foot; Omari's own when absent. */
+  owner?: string;
   /** Which side of Omari this is, after its name. */
   side?: string;
   signingOut: boolean;
@@ -439,14 +486,14 @@ export function AppShell({
 
       <div
         className={cn(
-          "min-w-0 pt-14 transition-[padding] duration-200 print:p-0",
+          "flex min-h-dvh min-w-0 flex-col pt-14 transition-[padding] duration-200 print:p-0",
           docked ? "md:pl-64 lg:pl-68" : "md:pl-18",
         )}
       >
         <main
           id="content"
           tabIndex={-1}
-          className="@container/main mx-auto grid w-full max-w-7xl min-w-0 content-start gap-4 p-3 pb-12 outline-none sm:p-5 lg:p-6"
+          className="@container/main mx-auto grid w-full max-w-7xl min-w-0 flex-1 content-start gap-4 p-3 pb-12 outline-none sm:p-5 lg:p-6"
         >
           {notice}
           {/* Keyed by the page, so each one arrives rather than appears. */}
@@ -457,6 +504,7 @@ export function AppShell({
             {children}
           </div>
         </main>
+        <AppFooter {...(owner ? { owner } : {})} />
       </div>
     </div>
   );

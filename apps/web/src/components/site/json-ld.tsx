@@ -1,4 +1,4 @@
-import type { SiteOffers } from "@omari/core";
+import type { SiteContact, SiteOffers } from "@omari/core";
 
 import { PAGES, site, type SitePath, siteUrl } from "@/lib/site";
 
@@ -26,8 +26,7 @@ function JsonLd({ data }: { data: object }) {
   );
 }
 
-export function siteGraph() {
-  const { email, phone, placeholder } = site.contact;
+export function siteGraph(contact: null | SiteContact) {
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -35,16 +34,16 @@ export function siteGraph() {
         "@id": ORGANIZATION,
         "@type": "Organization",
         areaServed: { "@type": "Country", name: "Ghana" },
-        ...(placeholder
-          ? {}
-          : {
+        ...(contact
+          ? {
               contactPoint: {
                 "@type": "ContactPoint",
                 contactType: "customer support",
-                email,
-                telephone: phone,
+                email: contact.email,
+                telephone: contact.phone,
               },
-            }),
+            }
+          : {}),
         logo: `${siteUrl}/icons/icon-512.png`,
         name: site.name,
         url: siteUrl,
@@ -126,7 +125,9 @@ export function trailGraph(path: SitePath) {
   };
 }
 
-export const SiteJsonLd = () => <JsonLd data={siteGraph()} />;
+export const SiteJsonLd = ({ contact }: { contact: null | SiteContact }) => (
+  <JsonLd data={siteGraph(contact)} />
+);
 export const FaqJsonLd = ({ offers }: { offers: null | SiteOffers }) => (
   <JsonLd data={faqGraph(offers)} />
 );

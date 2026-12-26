@@ -7,8 +7,8 @@ import { faqGraph, siteGraph, trailGraph } from "@/components/site/json-ld";
 
 import robots from "../app/robots";
 import sitemap from "../app/sitemap";
-import { pageMetadata } from "./page-metadata";
-import { PAGES, site, type SitePath, siteUrl } from "./site";
+import { pageMetadata, siteRobots } from "./page-metadata";
+import { PAGES, type SitePath, siteUrl, STAND_IN_CONTACT } from "./site";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
 
@@ -49,11 +49,19 @@ describe("what search engines are told", () => {
       expect(JSON.stringify(rules)).toContain(`"${kept}"`);
   });
 
-  it("keeps the site out of search while its contact details are stand-ins", () => {
-    const { robots: said } = pageMetadata("/");
-    expect(said).toMatchObject({ index: !site.contact.placeholder });
-    expect(JSON.stringify(siteGraph()).includes(site.contact.phone)).toBe(
-      !site.contact.placeholder,
+  it("keeps the site out of search while its contact details are stand-ins", async () => {
+    const answer = (contact: null | object) =>
+      vi.stubGlobal("fetch", () =>
+        Promise.resolve(Response.json({ contact, plans: [] })),
+      );
+    answer(null);
+    expect(await siteRobots()).toMatchObject({ index: false });
+    answer(STAND_IN_CONTACT);
+    expect(await siteRobots()).toMatchObject({ index: true });
+    vi.unstubAllGlobals();
+    expect(JSON.stringify(siteGraph(null))).not.toContain("ContactPoint");
+    expect(JSON.stringify(siteGraph(STAND_IN_CONTACT))).toContain(
+      STAND_IN_CONTACT.phone,
     );
   });
 

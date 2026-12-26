@@ -34,8 +34,8 @@ function Plan({ plan, trialDays }: { plan: PlanOffer; trialDays: number }) {
       : `${limit(plan.maxStaff, "member of staff", "members of staff")} besides you`,
     limit(plan.maxDevices, "phone at the counter", "phones at the counter"),
     plan.smsAllowance > 0
-      ? `${plan.smsAllowance.toLocaleString("en-GH")} SMS credits every month`
-      : "SMS credits bought as you need them",
+      ? `${plan.smsAllowance.toLocaleString("en-GH")} texts to customers every month`
+      : "Texts bought as you need them",
     plan.feeBasisPoints > 0
       ? `${percent(plan.feeBasisPoints)} Omari fee on each mobile money payment`
       : "No Omari fee on mobile money payments",

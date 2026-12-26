@@ -1,9 +1,9 @@
+import type { SiteContact } from "@omari/core";
 import type { ReactNode } from "react";
 
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 import {
   faArrowRight,
-  faBars,
   faChevronRight,
   faClock,
   faEnvelope,
@@ -23,7 +23,8 @@ import { site, type SitePath } from "@/lib/site";
 
 import { Fa, Mark } from "./icons";
 import { TrailJsonLd } from "./json-ld";
-import { CUTOUTS, PHOTOS } from "./photos";
+import { PHOTOS } from "./photos";
+import { MobileMenu } from "./mobile-menu";
 import { SiteMotion } from "./site-motion";
 import { SiteNav } from "./site-nav";
 
@@ -65,12 +66,10 @@ function InfoTile({
   );
 }
 
-const { email, hours, phone, whatsapp } = site.contact;
-
-const CHANNELS = [
+const channelsOf = ({ email, phone, whatsapp }: SiteContact) => [
   {
     color: "#128c4b",
-    href: `https://wa.me/${whatsapp}`,
+    href: `https://wa.me/${whatsapp.slice(1)}`,
     icon: faWhatsapp,
     label: "WhatsApp",
   },
@@ -89,10 +88,16 @@ const CHANNELS = [
 ];
 
 /** The ways to reach Omari, each a small tile that takes its own colour. */
-function Channels({ solid = false }: { solid?: boolean }) {
+function Channels({
+  contact,
+  solid = false,
+}: {
+  contact: SiteContact;
+  solid?: boolean;
+}) {
   return (
     <ul className={`flex ${solid ? "gap-2.5" : "gap-1.5"}`}>
-      {CHANNELS.map(({ color, href, icon, label }) => (
+      {channelsOf(contact).map(({ color, href, icon, label }) => (
         <li key={label}>
           <a
             href={href}
@@ -113,7 +118,7 @@ function Channels({ solid = false }: { solid?: boolean }) {
   );
 }
 
-function Header() {
+function Header({ contact }: { contact: SiteContact }) {
   return (
     <>
       <header className="site-anchor-top sticky top-0 z-40 bg-white shadow-[0_10px_30px_rgb(26_26_26/0.08)] lg:static lg:bg-transparent lg:shadow-none">
@@ -131,24 +136,12 @@ function Header() {
               value="Keep on selling"
             />
           </div>
-          {/* No script: the menu opens and closes as a disclosure does. */}
-          <details className="relative lg:hidden">
-            <summary
-              aria-label="Menu"
-              className="site-tile site-tile-solid size-13 cursor-pointer list-none text-xl [&::-webkit-details-marker]:hidden"
-            >
-              <Fa icon={faBars} />
-            </summary>
-            <nav
-              aria-label="Site"
-              className="page-enter absolute top-16 right-0 grid w-64 gap-1 rounded-[10px_10px_40px_10px] bg-white p-5 shadow-[0_20px_50px_rgb(26_26_26/0.25)]"
-            >
-              <SiteNav />
-              <Link href={site.start} className="site-btn site-btn-sm mt-3">
-                Start free
-              </Link>
-            </nav>
-          </details>
+          <MobileMenu>
+            <SiteNav />
+            <Link href={site.start} className="site-btn mt-3">
+              Start free
+            </Link>
+          </MobileMenu>
         </div>
       </header>
       {/* The way around, half over whatever begins the page. */}
@@ -159,7 +152,7 @@ function Header() {
               <SiteNav />
             </nav>
             <div className="mr-8 ml-auto hidden items-center xl:flex">
-              <Channels />
+              <Channels contact={contact} />
             </div>
             <Link href={site.start} className="site-navcta max-xl:ml-auto">
               Start free
@@ -180,14 +173,14 @@ const USEFUL = [
   { href: "/site-map", label: "Site map" },
 ];
 
-const REACH = [
+const reachOf = ({ address, email, hours, phone }: SiteContact) => [
   { icon: faPhone, label: "Phone", value: phone },
   { icon: faEnvelope, label: "Email", value: email },
   { icon: faClock, label: "Hours", value: hours },
-  { icon: faLocationDot, label: "Where", value: "All over Ghana" },
+  { icon: faLocationDot, label: "Where", value: address },
 ];
 
-function Footer() {
+function Footer({ contact }: { contact: SiteContact }) {
   return (
     <footer className="mt-28 lg:mt-32">
       <div className="rounded-[20px_20px_50px_20px] bg-[var(--site-soft)]">
@@ -199,7 +192,7 @@ function Footer() {
               already have, with or without internet. Omari will never ask for
               your mobile money PIN.
             </p>
-            <Channels solid />
+            <Channels contact={contact} solid />
           </div>
           <nav
             aria-label="Useful links"
@@ -222,7 +215,7 @@ function Footer() {
           <div className="site-foot md:max-lg:col-span-2 lg:mt-12.5 lg:mb-12.5">
             <h2 className="site-bar">Talk to us</h2>
             <dl className="mt-7 px-3 sm:px-7.5">
-              {REACH.map(({ icon, label, value }) => (
+              {reachOf(contact).map(({ icon, label, value }) => (
                 <div
                   key={label}
                   className="flex items-center justify-between gap-4 border-b border-[#1a1a1a1a] py-2.5"
@@ -237,42 +230,24 @@ function Footer() {
                 </div>
               ))}
             </dl>
-            {site.contact.placeholder ? (
-              <p className="mt-4 px-3 text-sm opacity-70 sm:px-7.5">
-                Placeholder details until launch.
-              </p>
-            ) : null}
           </div>
         </div>
       </div>
-      <div className="site-wrap flex items-end justify-between gap-6 lg:px-8">
-        <p className="py-10 text-sm text-[rgb(26_26_26/0.7)] lg:pb-12">
-          Copyright © {new Date().getFullYear()} Omari. Made for shops in Ghana.
-        </p>
-        <div aria-hidden className="hidden items-end gap-6 pt-7 md:flex">
-          {[CUTOUTS.clothes, CUTOUTS.street, CUTOUTS.shop, CUTOUTS.market].map(
-            (cut) => (
-              <span
-                key={cut.alt}
-                className="relative block h-31 w-26 overflow-hidden"
-              >
-                <Image
-                  src={cut.src}
-                  alt=""
-                  sizes="8rem"
-                  className="absolute top-0 left-1/2 h-auto w-26 max-w-none -translate-x-1/2"
-                />
-              </span>
-            ),
-          )}
-        </div>
-      </div>
+      <p className="site-wrap py-10 text-center text-sm text-[rgb(26_26_26/0.7)]">
+        Copyright © {new Date().getFullYear()} Omari. Made for shops in Ghana.
+      </p>
     </footer>
   );
 }
 
 /** The frame of every public page: the way around above, the rest below. */
-export function SiteShell({ children }: { children: ReactNode }) {
+export function SiteShell({
+  children,
+  contact,
+}: {
+  children: ReactNode;
+  contact: SiteContact;
+}) {
   return (
     <div className="site flex min-h-dvh flex-col overflow-x-clip">
       <a
@@ -281,11 +256,11 @@ export function SiteShell({ children }: { children: ReactNode }) {
       >
         Skip to the page
       </a>
-      <Header />
+      <Header contact={contact} />
       <main id="main" className="flex-1">
         {children}
       </main>
-      <Footer />
+      <Footer contact={contact} />
       <SiteMotion />
     </div>
   );

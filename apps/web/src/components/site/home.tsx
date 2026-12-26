@@ -50,7 +50,7 @@ function Figure({
 /** Starting from the home page: the number goes with the visitor. */
 function QuickStart() {
   return (
-    <div className="relative bg-white px-5 py-15 max-lg:text-center lg:rounded-br-[40px] lg:min-h-162 lg:py-25 lg:pr-40 lg:pl-0">
+    <div className="relative bg-white px-5 py-15 lg:rounded-br-[40px] lg:min-h-162 lg:py-25 lg:pr-40 lg:pl-0">
       {/* The box runs to the left edge of the screen, whatever its width. */}
       <div
         aria-hidden
@@ -69,7 +69,7 @@ function QuickStart() {
       <form
         action={site.start}
         method="get"
-        className="mx-auto mt-8 grid max-w-130 gap-6.5 max-lg:justify-items-center lg:mx-0"
+        className="mx-auto mt-8 grid max-w-130 gap-6.5 lg:mx-0"
       >
         <input
           name="phone"
@@ -81,7 +81,7 @@ function QuickStart() {
         />
         <button
           type="submit"
-          className="site-btn site-btn-sm justify-self-center lg:justify-self-start"
+          className="site-btn site-btn-sm justify-self-start"
         >
           Open my shop
         </button>
@@ -123,7 +123,7 @@ function Hero({ offers }: { offers: null | SiteOffers }) {
             </p>
           ) : null}
         </div>
-        <div className="site-dark site-accents row-span-2 grid content-start px-5 text-white pt-14 pb-12 max-lg:justify-items-center max-lg:text-center lg:pt-123.5 lg:pr-0 lg:pl-17.5">
+        <div className="site-dark site-accents row-span-2 grid content-start px-5 text-white pt-14 pb-12 lg:pt-123.5 lg:pr-0 lg:pl-17.5">
           <h1 className="site-hero-title">
             Sell, count stock and take{" "}
             <span className="site-accent">mobile money</span>
@@ -200,13 +200,13 @@ function About() {
   ];
   return (
     <section className="site-wrap grid gap-5 max-lg:pt-3 lg:grid-cols-3 lg:grid-rows-[auto_auto]">
-      <div className="max-lg:mb-10 max-lg:grid max-lg:justify-items-center max-lg:text-center lg:col-span-2 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:pt-26.5 lg:pl-2.5">
+      <div className="max-lg:mb-10 max-lg:grid lg:col-span-2 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:pt-26.5 lg:pl-2.5">
         <Mark />
         <p className="site-kicker mt-4">What Omari does</p>
         <h2 className="site-title mt-5 max-w-215">
           Everything Your Shop Does In A Day, In One App.
         </h2>
-        <div className="mt-5 grid justify-items-center gap-12 lg:max-w-105 lg:justify-items-start">
+        <div className="mt-5 grid justify-items-start gap-12 lg:max-w-105">
           <p className="site-lead">
             No exercise books, no calculator, and no guessing what is left on
             the shelf.
@@ -220,7 +220,7 @@ function About() {
           <Link
             key={feature.title}
             href="/features"
-            className={`site-service lg:min-h-98 max-lg:justify-items-center max-lg:text-center max-sm:!px-8 ${at}`}
+            className={`site-service lg:min-h-98 max-sm:!px-8 ${at}`}
           >
             <span className="site-spot">
               <feature.icon aria-hidden strokeWidth={1.2} />
@@ -349,7 +349,7 @@ const STEPS = [
 function Start({ offers }: { offers: null | SiteOffers }) {
   return (
     <section className="site-wrap grid pt-24 lg:grid-cols-[minmax(0,1.38fr)_minmax(0,1fr)] lg:pt-47 lg:pr-0">
-      <h2 className="site-title max-lg:text-center lg:col-start-1 lg:row-start-1 lg:pl-10 lg:!leading-[1.75]">
+      <h2 className="site-title lg:col-start-1 lg:row-start-1 lg:pl-10 lg:!leading-[1.75]">
         Open Your Shop In{" "}
         <span className="site-accent text-[1.8em] leading-none">2</span> Minutes
         And Sell Today
@@ -362,7 +362,7 @@ function Start({ offers }: { offers: null | SiteOffers }) {
         />
       </div>
       <div className="lg:col-start-2 lg:row-start-1">
-        <div className="grid justify-items-center rounded-[0_0_50px_10px] bg-white px-7 py-12 max-lg:text-center lg:justify-items-start lg:rounded-[10px_10px_50px_0] lg:p-20">
+        <div className="grid justify-items-start rounded-[0_0_50px_10px] bg-white px-7 py-12 lg:rounded-[10px_10px_50px_0] lg:p-20">
           <h3 className="font-display text-[2rem] leading-[1.4] font-bold">
             <span className="site-accent block">No Waiting</span>
             For Approval
@@ -372,7 +372,7 @@ function Start({ offers }: { offers: null | SiteOffers }) {
               ? `Sell first. Within ${String(offers.verificationDays)} days, send your Ghana Card from the app so Omari can verify your business.`
               : "Sell first, and send your Ghana Card from the app afterwards, so Omari can verify your business."}
           </p>
-          <div className="mt-8">
+          <div className="mt-8 w-full">
             <NextLink>Start free</NextLink>
           </div>
         </div>
@@ -443,7 +443,7 @@ function Facts({ offers }: { offers: null | SiteOffers }) {
       />
       <div className="site-wrap mt-12 grid gap-x-9 gap-y-14 lg:mt-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] xl:grid-cols-[34rem_1fr]">
         <div className="lg:pl-2.5">
-          <h3 className="font-display text-[2rem] leading-[1.4] font-bold max-lg:text-center">
+          <h3 className="font-display text-[2rem] leading-[1.4] font-bold">
             What Your Shop
             <span className="block">Gets From Omari</span>
           </h3>
@@ -530,7 +530,7 @@ function Shops() {
         className="absolute top-34 right-0 bottom-71 left-[max(30.5rem,calc(50%-14.5rem))] hidden rounded-[10px_0_0_50px] bg-[var(--site-soft)] lg:block"
       />
       <div className="site-wrap relative grid gap-12 max-lg:!mr-0 max-lg:!w-auto max-lg:!ml-5 lg:grid-cols-[33.5rem_minmax(0,1fr)] lg:gap-0">
-        <div className="max-lg:mr-5 max-lg:grid max-lg:justify-items-center max-lg:text-center lg:pl-2.5">
+        <div className="max-lg:mr-5 max-lg:grid lg:pl-2.5">
           <Mark />
           <p className="site-kicker mt-4">Who it is for</p>
           <h2 className="site-title relative z-10 mt-4 lg:w-140">

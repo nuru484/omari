@@ -1,6 +1,7 @@
 import type {
   LegalDocumentView,
   OtpSent,
+  SignedInBrowser,
   SignInResult,
   SignInSecurity,
   WebSession,
@@ -65,6 +66,23 @@ export const authApi = apiSlice.injectEndpoints({
           );
       },
     }),
+    /** The browsers this person is signed in on. */
+    browsers: build.query<SignedInBrowser[], void>({
+      query: () => "/auth/browsers",
+      transformResponse: (body: { browsers: SignedInBrowser[] }) =>
+        body.browsers,
+    }),
+    /** After a fresh code. Signs every other phone and browser out. */
+    changePassword: build.mutation<null, string>({
+      query: (password) => ({
+        body: { password },
+        method: "PUT",
+        url: "/auth/password",
+      }),
+    }),
+    signOutOtherBrowsers: build.mutation<null, void>({
+      query: () => ({ method: "POST", url: "/auth/browsers/sign-out-others" }),
+    }),
     /** The terms in force, whose version starting a business accepts. */
     terms: build.query<LegalDocumentView, void>({
       query: () => "/legal/terms",
@@ -83,6 +101,9 @@ export const authApi = apiSlice.injectEndpoints({
 /* eslint-enable @typescript-eslint/no-invalid-void-type */
 
 export const {
+  useBrowsersQuery,
+  useChangePasswordMutation,
+  useSignOutOtherBrowsersMutation,
   useChangeSignInSecurityMutation,
   useSignInSecurityQuery,
   useMeQuery,

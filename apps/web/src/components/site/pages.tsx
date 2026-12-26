@@ -1,4 +1,4 @@
-import type { SiteOffers } from "@omari/core";
+import type { SiteContact, SiteOffers } from "@omari/core";
 
 import {
   faCheck,
@@ -20,7 +20,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 
-import { PAGES, site } from "@/lib/site";
+import { PAGES } from "@/lib/site";
 
 import { ContactComposer } from "./contact-composer";
 import { Faq } from "./faq";
@@ -29,8 +29,6 @@ import { Fa } from "./icons";
 import { PHOTOS } from "./photos";
 import { Plans } from "./plans";
 import { Cover, FinalCta, NextLink, SectionHead } from "./site-shell";
-
-const { address, email, hours, phone, placeholder, whatsapp } = site.contact;
 
 const DOES = [
   "Sells offline",
@@ -167,10 +165,10 @@ export function AboutPage({ offers }: { offers: null | SiteOffers }) {
       <section className="site-wrap grid items-center gap-x-20 gap-y-14 pt-14 pb-24 lg:grid-cols-2 lg:px-2.5 lg:pt-25 lg:pb-43">
         <div className="relative">
           <Image
-            src={PHOTOS.street.src}
-            alt={PHOTOS.street.alt}
+            src={PHOTOS.fruit.src}
+            alt={PHOTOS.fruit.alt}
             sizes="(min-width: 1024px) 42rem, 90vw"
-            className="aspect-square w-full rounded-[10px_10px_50px_10px] object-cover object-[50%_60%]"
+            className="aspect-square w-full rounded-[10px_10px_50px_10px] object-cover"
           />
           <p className="absolute bottom-6 left-4 flex items-center sm:bottom-9 sm:left-9">
             <span className="z-10 grid size-22 place-items-center rounded-[10px_10px_40px_10px] bg-[var(--site-accent)] text-[2.25rem] sm:size-28">
@@ -448,7 +446,13 @@ function TileHead({
 }
 
 /** What shop owners ask, and a way to ask something else. */
-export function FaqPage({ offers }: { offers: null | SiteOffers }) {
+export function FaqPage({
+  contact: { email, whatsapp },
+  offers,
+}: {
+  contact: SiteContact;
+  offers: null | SiteOffers;
+}) {
   return (
     <>
       <Cover path="/faq" title="FAQ" />
@@ -464,7 +468,11 @@ export function FaqPage({ offers }: { offers: null | SiteOffers }) {
               Write it here and send it from your own WhatsApp or email, so the
               answer comes straight back to you.
             </p>
-            <ContactComposer email={email} narrow whatsapp={whatsapp} />
+            <ContactComposer
+              email={email}
+              narrow
+              whatsapp={whatsapp.slice(1)}
+            />
           </div>
         </div>
         <div className="order-1 lg:order-2">
@@ -491,7 +499,20 @@ export function FaqPage({ offers }: { offers: null | SiteOffers }) {
 }
 
 /** The ways to reach Omari, a message started for the visitor, and a map. */
-export function ContactPage() {
+export function ContactPage({
+  contact: { address, email, hours, mapPoint, phone, whatsapp },
+}: {
+  contact: SiteContact;
+}) {
+  const [latitude = 0, longitude = 0] = mapPoint.split(",").map(Number);
+  const box = [
+    longitude - 0.045,
+    latitude - 0.05,
+    longitude + 0.045,
+    latitude + 0.05,
+  ]
+    .map((edge) => edge.toFixed(4))
+    .join("%2C");
   const ways = [
     {
       detail: email,
@@ -531,24 +552,18 @@ export function ContactPage() {
             </li>
           ))}
         </ul>
-        {placeholder ? (
-          <p className="mt-8 text-center text-sm text-[#5f5b53]">
-            These details are placeholders until launch. {hours}.
-          </p>
-        ) : (
-          <p className="mt-8 text-center text-[#5f5b53]">{hours}</p>
-        )}
+        <p className="mt-8 text-center text-[#5f5b53]">{hours}</p>
         <div className="relative mt-18 lg:mt-19 lg:min-h-179">
           <div className="rounded-[20px_20px_60px_20px] bg-[rgb(240_163_10/0.14)] px-5 py-8 shadow-[0_13px_30px_rgb(26_26_26/0.06)] sm:px-10 lg:w-[64.7%] lg:pt-17.5 lg:pr-30 lg:pb-12 lg:pl-15">
-            <h2 className="site-title mb-10 max-lg:text-center lg:mb-9 lg:!text-[2.875rem]">
+            <h2 className="site-title mb-10 lg:mb-9 lg:!text-[2.875rem]">
               <span className="site-accent">Get in touch</span> with us
             </h2>
-            <ContactComposer email={email} whatsapp={whatsapp} />
+            <ContactComposer email={email} whatsapp={whatsapp.slice(1)} />
           </div>
           <div className="relative mt-10 h-100 overflow-hidden rounded-[20px_20px_60px_20px] bg-[#e4e3df] shadow-[1px_11px_33px_rgb(26_26_26/0.1)] lg:absolute lg:top-16 lg:right-2.5 lg:mt-0 lg:h-150 lg:w-[39.7%]">
             <iframe
               title={`Map of ${address}`}
-              src="https://www.openstreetmap.org/export/embed.html?bbox=-0.235%2C5.53%2C-0.145%2C5.63&layer=mapnik"
+              src={`https://www.openstreetmap.org/export/embed.html?bbox=${box}&layer=mapnik`}
               loading="lazy"
               className="size-full border-0 opacity-80 grayscale"
             />
