@@ -724,6 +724,44 @@ body:has(.site) .app-topbar {
     width: 3.75rem;
     height: 3.75rem;
   }
+  /* The app's next steps on the phone in her hand, four seconds each. */
+  .site-step {
+    opacity: 0;
+  }
+  .site-step-2 {
+    animation: site-step-2 13s 2s infinite;
+  }
+  .site-step-3 {
+    animation: site-step-3 13s 2s infinite;
+  }
+  @keyframes site-step-2 {
+    0%,
+    28% {
+      opacity: 0;
+    }
+    33%,
+    92% {
+      opacity: 1;
+    }
+    97%,
+    100% {
+      opacity: 0;
+    }
+  }
+  @keyframes site-step-3 {
+    0%,
+    61% {
+      opacity: 0;
+    }
+    66%,
+    92% {
+      opacity: 1;
+    }
+    97%,
+    100% {
+      opacity: 0;
+    }
+  }
   @keyframes site-zoom {
     50% {
       transform: scale(1.12);

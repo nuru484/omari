@@ -1,7 +1,7 @@
 import cutApp from "@/assets/site/cut-app.webp";
-import cutClothes from "@/assets/site/cut-clothes.webp";
-import cutMan from "@/assets/site/cut-man.webp";
 import cutOwner from "@/assets/site/cut-owner.webp";
+import cutSteps from "@/assets/site/cut-steps.webp";
+import cutTrust from "@/assets/site/cut-trust.webp";
 import clothes from "@/assets/site/seller-clothes.jpg";
 import fruit from "@/assets/site/seller-fruit.jpg";
 import market from "@/assets/site/seller-market.jpg";
@@ -9,6 +9,8 @@ import pair from "@/assets/site/seller-pair.jpg";
 import shop from "@/assets/site/seller-shop.jpg";
 import street from "@/assets/site/seller-street.jpg";
 import tomatoes from "@/assets/site/seller-tomatoes.jpg";
+import stepSell from "@/assets/site/step-sell.webp";
+import stepShop from "@/assets/site/step-shop.webp";
 
 /*
  * STOCK PHOTOGRAPHS (19 December 2026). The people pictured are not Omari
@@ -64,16 +66,23 @@ export const CUTOUTS = {
     alt: "A hand holding a phone with the Omari app open: today's sales, mobile money, cash, and what is running low",
     src: cutApp,
   },
-  clothes: { alt: PHOTOS.clothes.alt, src: cutClothes },
-  man: {
-    alt: "A man in a grey polo shirt smiling, his chin on his hand",
-    src: cutMan,
-  },
   /* Drawn by an image generator for Omari: nobody real is pictured. */
   owner: {
     alt: "A business owner in glasses smiling at her tablet",
     src: cutOwner,
   },
+  /* Mirrored. Her phone holds the app's own first screen; the next two are laid over it. */
+  steps: {
+    alt: "A woman smiling and pointing at her phone, which shows the steps of opening a shop in the Omari app",
+    src: cutSteps,
+  },
+  trust: {
+    alt: "A man in a checked shirt and a tie giving a thumbs up",
+    src: cutTrust,
+  },
 } as const;
+
+/** The app's second and third steps, cut to the screen of the phone in `steps`. */
+export const STEP_SCREENS = [stepShop, stepSell] as const;
 
 export type Cutout = (typeof CUTOUTS)[keyof typeof CUTOUTS];

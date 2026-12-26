@@ -19,7 +19,7 @@ import { site } from "@/lib/site";
 
 import { FEATURES } from "./features-data";
 import { Fa } from "./icons";
-import { type Cutout, CUTOUTS, PHOTOS } from "./photos";
+import { type Cutout, CUTOUTS, PHOTOS, STEP_SCREENS } from "./photos";
 import { cheapest } from "./plans";
 import { ArrowLink, NextLink, SectionHead } from "./site-shell";
 import { Slides } from "./slides";
@@ -306,13 +306,16 @@ function Day() {
             ))}
           </Slides>
         </div>
-        <div className="relative mt-24 h-90 rounded-[10px_50px_10px_10px] bg-[var(--site-accent)] lg:mt-19 lg:mb-25 lg:h-141.5 lg:rounded-[10px_50px_0_10px]">
-          <Figure
-            cut={CUTOUTS.man}
-            sizes="(min-width: 1024px) 40rem, 20rem"
-            // His sleeve runs to the edge of the photograph: so does he here.
-            className="right-0 bottom-0 h-[122%] w-auto max-w-none"
-          />
+        <div className="relative mt-24 h-90 rounded-[10px_50px_10px_10px] bg-[var(--site-accent)] max-lg:mx-auto max-lg:w-full max-lg:max-w-lg sm:h-115 lg:mt-19 lg:mb-25 lg:h-141.5 xl:mb-8 xl:h-160 lg:rounded-[10px_50px_0_10px]">
+          {/* The photograph stops at his shoulders, so he fills the panel from side to side. */}
+          <div className="absolute inset-x-0 -top-[24%] bottom-0 overflow-hidden rounded-b-[10px] lg:rounded-br-none">
+            <Image
+              src={CUTOUTS.trust.src}
+              alt={CUTOUTS.trust.alt}
+              sizes="(min-width: 1024px) 42rem, 32rem"
+              className="size-full object-cover object-top"
+            />
+          </div>
         </div>
         {/* On the seam between the two. */}
         <span
@@ -354,12 +357,29 @@ function Start({ offers }: { offers: null | SiteOffers }) {
         <span className="site-accent text-[1.8em] leading-none">2</span> Minutes
         And Sell Today
       </h2>
-      <div className="relative mt-28 h-90 rounded-[50px_10px_0_10px] bg-[var(--site-soft)] max-lg:ml-6 lg:col-start-1 lg:row-start-1 lg:mt-76.5 lg:ml-13.5 lg:h-223 lg:rounded-[50px_0_10px_10px]">
-        <Figure
-          cut={CUTOUTS.clothes}
-          sizes="(min-width: 1024px) 48rem, 24rem"
-          className="bottom-0 left-1/2 h-[112%] w-auto max-w-[108%] -translate-x-1/2"
-        />
+      <div className="relative mt-28 h-90 rounded-[50px_10px_0_10px] bg-[var(--site-soft)] max-lg:ml-6 lg:col-start-1 lg:row-start-1 lg:mt-76.5 lg:ml-13.5 lg:h-160 xl:h-223 lg:rounded-[50px_0_10px_10px]">
+        {/* The phone in her hand goes through the steps the list beside her gives. */}
+        <div className="absolute bottom-0 left-1/2 aspect-[1460/2046] h-[108%] -translate-x-1/2 lg:h-auto lg:w-full xl:h-[112%] xl:w-auto">
+          <Image
+            src={CUTOUTS.steps.src}
+            alt={CUTOUTS.steps.alt}
+            sizes="(min-width: 1024px) 45rem, 18rem"
+            className="size-full"
+          />
+          {STEP_SCREENS.map((screen, at) => (
+            <span
+              key={screen.src}
+              className={`site-step site-step-${String(at + 2)} absolute top-[35.924%] left-[81.918%] w-[16.096%]`}
+            >
+              <Image
+                src={screen}
+                alt=""
+                unoptimized
+                className="h-auto w-full"
+              />
+            </span>
+          ))}
+        </div>
       </div>
       <div className="lg:col-start-2 lg:row-start-1">
         <div className="grid justify-items-start rounded-[0_0_50px_10px] bg-white px-7 py-12 lg:rounded-[10px_10px_50px_0] lg:p-20">
