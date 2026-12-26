@@ -74,9 +74,20 @@ export const listBusinesses = (
   });
 
 export interface BusinessProfile extends BusinessRow {
+  /** What Omari's operators did here, newest first; looking is not doing. */
+  activity: {
+    action: string;
+    at: string;
+    /** Null when a script did it. */
+    by: null | string;
+    id: string;
+    reason: null | string;
+  }[];
   branches: number;
   /** Its messages to customers: complaints kept, and whether Omari has stopped them. */
   messages: {
+    /** The last few, for whoever may record one: they can name a customer. */
+    complaintNotes: { at: string; id: string; note: string }[];
     complaints: number;
     stopped: null | { at: string; reason: string };
   };
@@ -142,11 +153,61 @@ export const businessProfile = (
       const account = await tx.smsCreditAccount.findUnique({
         where: { businessId },
       });
+      const done = await tx.auditEvent.findMany({
+        orderBy: { occurredAt: "desc" },
+        select: {
+          action: true,
+          actorId: true,
+          id: true,
+          occurredAt: true,
+          reason: true,
+        },
+        take: 8,
+        where: {
+          NOT: [
+            { action: { endsWith: "_viewed" } },
+            { action: { endsWith: "_read" } },
+            { action: "verification.check_recorded" },
+          ],
+          actorType: "OPERATOR",
+          businessId,
+        },
+      });
+      const names = new Map(
+        (
+          await tx.operator.findMany({
+            select: { id: true, name: true },
+            where: {
+              id: { in: done.flatMap(({ actorId }) => actorId ?? []) },
+            },
+          })
+        ).map(({ id, name }) => [id, name]),
+      );
+      const complaintNotes = operator.permissions.has("merchant.suspend")
+        ? await tx.smsComplaint.findMany({
+            orderBy: { createdAt: "desc" },
+            select: { createdAt: true, id: true, note: true },
+            take: 3,
+            where: { businessId },
+          })
+        : [];
       return {
         ...rest,
+        activity: done.map((entry) => ({
+          action: entry.action,
+          at: entry.occurredAt.toISOString(),
+          by: names.get(entry.actorId ?? "") ?? null,
+          id: entry.id,
+          reason: entry.reason,
+        })),
         branches: _count.branches,
         createdAt: createdAt.toISOString(),
         messages: {
+          complaintNotes: complaintNotes.map((one) => ({
+            at: one.createdAt.toISOString(),
+            id: one.id,
+            note: one.note,
+          })),
           complaints: await tx.smsComplaint.count({ where: { businessId } }),
           stopped: settings?.smsPausedAt
             ? {

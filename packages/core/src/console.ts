@@ -152,3 +152,11 @@ export interface ConsoleSession {
   csrfToken: string;
   operator: OperatorView;
 }
+
+/** What waits on Omari, by queue; a queue the operator may not open is absent. */
+export type ConsoleWaiting = Partial<
+  Record<
+    "exceptions" | "sender-ids" | "support" | "verification" | "wallets",
+    number
+  >
+>;

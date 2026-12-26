@@ -532,6 +532,7 @@ describe("INVARIANT: the console and the merchant realms cannot cross", () => {
     for (const path of [
       "/auth/me",
       "/verification",
+      "/waiting",
       `/verification/${id}`,
       "/businesses",
       `/businesses/${id}`,
@@ -785,6 +786,18 @@ describe("the verification queue", () => {
     await admin.as.post(`${at(approved)}/approve`).expect(409);
     for (const shop of [approved, asked, declined])
       await admin.as.post(`${at(shop)}/start`).expect(204);
+    // Nor before every check has passed: one of them was, so far.
+    const early = await admin.as.post(`${at(approved)}/approve`).expect(409);
+    expect(early.body).toMatchObject({ code: "APPLICATION_NOT_CHECKED" });
+    for (const kind of [
+      "GHANA_CARD_READABLE",
+      "NAME_MATCHES_WALLET",
+      "BUSINESS_DOCUMENT_VALID",
+      "TRADING_PLACE_PLAUSIBLE",
+    ])
+      await admin.as
+        .post(`${at(approved)}/checks`, { kind, passed: true })
+        .expect(204);
     await admin.as.post(`${at(approved)}/approve`).expect(204);
     await admin.as
       .post(`${at(asked)}/request-information`, {
@@ -805,9 +818,12 @@ describe("the verification queue", () => {
     const view = (await admin.as.get(at(approved)).expect(200)).body as {
       checks: { by: null | string; kind: string; passed: boolean }[];
     };
-    expect(view.checks).toMatchObject([
-      { by: admin.id, kind: "SELFIE_MATCHES_CARD", passed: true },
-    ]);
+    expect(view.checks).toHaveLength(5);
+    expect(view.checks[0]).toMatchObject({
+      by: admin.id,
+      kind: "SELFIE_MATCHES_CARD",
+      passed: true,
+    });
     // The decision is in the operator's own name.
     expect((await auditsOf(admin, "business.approved"))[0]).toMatchObject({
       actorType: "OPERATOR",
@@ -849,7 +865,42 @@ describe("the verification queue", () => {
   });
 });
 
+describe("what waits on Omari", () => {
+  it("is counted for the queues an operator may open, and no other", async () => {
+    await application();
+    const reviewer = await signedInOperator(
+      app,
+      await roleWith(["verification.review"]),
+    );
+    const { body } = await reviewer.as.get("/waiting").expect(200);
+    const queue = (await reviewer.as.get("/verification").expect(200)).body as {
+      queue: unknown[];
+    };
+    expect(Object.keys(body as object)).toEqual(["verification"]);
+    expect(
+      (body as { verification: number }).verification,
+    ).toBeGreaterThanOrEqual(Math.min(queue.queue.length, 1));
+  });
+});
+
 describe("businesses in the console", () => {
+  it("shows what operators did to a business, by whom and why, but not who looked", async () => {
+    const admin = await signedInOperator(app);
+    const shop = await shopWithOwner(app);
+    const at = `/businesses/${shop.businessId}`;
+    await admin.as.get(at).expect(200);
+    await admin.as
+      .post(`${at}/suspend`, { reason: "Reported by the police." })
+      .expect(204);
+    const { activity } = (await admin.as.get(at).expect(200)).body as {
+      activity: { action: string; by: string; reason: string }[];
+    };
+    expect(activity).toMatchObject([
+      { action: "business.suspended", reason: "Reported by the police." },
+    ]);
+    expect(activity[0]?.by).toEqual(expect.any(String));
+  });
+
   it("finds a business by status and by name or merchant code", async () => {
     const admin = await signedInOperator(app);
     const unique = `Zebra ${randomBytes(4).toString("hex")}`;

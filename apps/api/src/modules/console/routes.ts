@@ -81,6 +81,7 @@ import {
   runReconciliation,
 } from "./reconciliation.usecase";
 import { decideWalletChange, walletCase, walletQueue } from "./wallets.usecase";
+import { waitingCounts } from "./waiting.usecase";
 import { changeSmsRoute, smsOverview, smsUsage } from "./sms.usecase";
 import { decideSenderId, senderIdQueue } from "./sender-ids.usecase";
 import { pauseMessages, recordComplaint } from "./messages.usecase";
@@ -349,6 +350,14 @@ export function consoleRoutes(): Router {
   );
 
   const READ = access("merchant.read");
+  router.get(
+    "/console/waiting",
+    OPERATOR,
+    requireOperator,
+    async (_req, res) => {
+      res.json(await waitingCounts(operatorOf(res)));
+    },
+  );
   router.get("/console/support", READ, requireOperator, async (req, res) => {
     const { answered } = z
       .strictObject({ answered: z.literal("1").optional() })

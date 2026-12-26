@@ -262,6 +262,7 @@ These come from the owner's standing rules on Docavra and apply here.
 - Long content wraps or scales. Money and actions are never cut off. Test with the longest business name and largest amount on the smallest phone.
 - Empty lists keep their main action.
 - Skeletons follow the shape of the content. Every page of the dashboard and the console has its own, in `components/page-skeletons.tsx`: the frame draws the whole page while it finds out who is asking, and the page takes its records' shape from the same place. A new page adds its shape there.
+- A record's actions sit on the part they change: one "Manage" menu a card, each line with what it does. The one that stops a business stands alone, last. An approval is shut until its checks pass, and says what is left.
 - The shop's QR and link stand on Home, for the branch picked, and under Shop QR in the menu.
 - No optimistic updates on money. Stock and customer edits in the app are local-first, and marked until synced.
 - Figure tiles carry no decorative icons.

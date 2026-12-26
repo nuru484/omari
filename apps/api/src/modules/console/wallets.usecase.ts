@@ -109,7 +109,7 @@ export const walletCase = (
           },
         }),
         await tx.membership.findFirst({
-          select: { person: { select: { phone: true } } },
+          select: { name: true, person: { select: { phone: true } } },
           where: { businessId, role: "OWNER" },
         }),
       ];
@@ -135,6 +135,7 @@ export const walletCase = (
         history: { accounts, recentChanges },
         msisdn: account.msisdn,
         network: account.network,
+        ownerName: owner?.name ?? null,
         ownerPhone: owner?.person.phone ?? "",
         since: (account.codeConfirmedAt ?? account.createdAt).toISOString(),
         status: account.status,

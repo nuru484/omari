@@ -119,6 +119,8 @@ export interface WalletCaseView extends WalletQueueRow {
   /** How many wallets the business has had, and how many changes it asked for in the last 90 days. */
   history: { accounts: number; recentChanges: number };
   msisdn: string;
+  /** As the owner gave it, to hold against the name on the wallet. */
+  ownerName: null | string;
   ownerPhone: string;
   status: SettlementStatus;
 }

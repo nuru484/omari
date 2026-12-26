@@ -33,6 +33,10 @@ export const ERRORS = {
     message: "A manager must approve this with their PIN.",
     status: 403,
   },
+  APPLICATION_NOT_CHECKED: {
+    message: "Pass every check before you approve this business.",
+    status: 409,
+  },
   APPLICATION_INCOMPLETE: {
     message: "Finish every step before you send your application.",
     status: 422,

@@ -9,6 +9,7 @@ import {
   newId,
   type OnboardingStep,
   type PayerNetwork,
+  reviewChecks,
   type VerificationCheckKind,
 } from "@omari/core";
 
@@ -133,6 +134,8 @@ export interface CaseView {
   }[];
   /** Masked. The full number is a separate, audited read. */
   ghanaCard: null | string;
+  /** As the owner gave it, to hold against the card and the wallet. */
+  ownerName: null | string;
   ownerPhone: null | string;
   reopenedSteps: string[];
   reviewNote: null | string;
@@ -180,7 +183,7 @@ export const openCase = (
           category: true,
           id: true,
           memberships: {
-            select: { person: { select: { phone: true } } },
+            select: { name: true, person: { select: { phone: true } } },
             where: { role: "OWNER" },
           },
           merchantCode: true,
@@ -235,6 +238,7 @@ export const openCase = (
         ghanaCard: record.ghanaCardEnc
           ? maskGhanaCard(openField(record.ghanaCardEnc, businessId))
           : null,
+        ownerName: business.memberships[0]?.name ?? null,
         ownerPhone: business.memberships[0]?.person.phone ?? null,
         reopenedSteps: record.reopenedSteps,
         reviewNote: record.reviewNote,
@@ -364,10 +368,58 @@ export const beginReview = (
   businessId: string,
 ): Promise<void> => startReview(reviewer(operator), businessId);
 
-export const approve = (
+/** Approves once every check the application needs has passed (design 7.2). */
+export async function approve(
   operator: OperatorContext,
   businessId: string,
-): Promise<void> => approveApplication(reviewer(operator), businessId);
+): Promise<void> {
+  const by = reviewer(operator);
+  await withOperatorScope(
+    operator,
+    { businessId, permission: "verification.review" },
+    async (tx) => {
+      const found = await tx.business.findUnique({
+        select: {
+          registration: true,
+          status: true,
+          verificationCase: {
+            select: {
+              checks: { select: { checkedAt: true, kind: true, passed: true } },
+              documents: {
+                select: { kind: true, uploadedAt: true },
+                where: { replacedAt: null },
+              },
+            },
+          },
+        },
+        where: { id: businessId },
+      });
+      // Anything not in review is refused by the decision itself.
+      if (found?.status !== "IN_REVIEW") return;
+      const waiting = reviewChecks({
+        checks: (found.verificationCase?.checks ?? []).map((check) => ({
+          at: check.checkedAt.toISOString(),
+          kind: check.kind,
+          passed: check.passed,
+        })),
+        documents: (found.verificationCase?.documents ?? []).map(
+          (document) => ({
+            current: true,
+            kind: document.kind,
+            uploadedAt: document.uploadedAt.toISOString(),
+          }),
+        ),
+        registration: found.registration,
+      }).filter(({ standing }) => standing !== "PASSED");
+      if (waiting.length > 0)
+        throw new AppError(
+          "APPLICATION_NOT_CHECKED",
+          waiting.map(({ kind }) => kind).join(", "),
+        );
+    },
+  );
+  await approveApplication(by, businessId);
+}
 
 export const askForMore = (
   operator: OperatorContext,
