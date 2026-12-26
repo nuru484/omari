@@ -37,3 +37,19 @@ export const apiSlice = createApi({
   refetchOnReconnect: true,
   endpoints: () => ({}),
 });
+
+/** What narrows a list, as the end of its address, with what is not set left out. */
+export const queryText = (
+  values: Readonly<Record<string, number | string | undefined>>,
+): string =>
+  new URLSearchParams(
+    Object.entries(values).flatMap(([key, value]) =>
+      value === undefined ? [] : [[key, String(value)]],
+    ),
+  ).toString();
+
+/** A list's address from where its page begins and how many rows it holds. */
+export function paged(after?: string, limit?: number): string {
+  const text = queryText({ after, limit });
+  return text ? `?${text}` : "";
+}

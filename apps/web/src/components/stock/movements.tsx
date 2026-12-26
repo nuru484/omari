@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageSize } from "@/hooks/use-page-size";
 import {
   type MembershipView,
   MOVEMENT_TYPES,
@@ -58,12 +59,14 @@ export function Movements({ me }: { me: MembershipView }) {
   const { name, open } = useBranch(me, picked);
   const [type, setType] = useState<"" | MovementType>("");
   const [after, setAfter] = useState<string>();
+  const limit = usePageSize();
   const found = useMovementsQuery({
     businessId,
     ...(picked ? { branchId: picked } : {}),
     ...(type ? { type } : {}),
     ...(variantId ? { variantId } : {}),
     ...(after ? { after } : {}),
+    limit,
   });
   const rows = found.data?.movements ?? [];
   const costs = rows.some((row) => "unitCost" in row);
@@ -203,6 +206,7 @@ export function Movements({ me }: { me: MembershipView }) {
         </>
       ) : null}
       <Pager
+        shown={rows.length}
         after={after}
         busy={found.isFetching}
         next={found.data?.next}

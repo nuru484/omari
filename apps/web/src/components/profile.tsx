@@ -2,7 +2,13 @@
 
 import type { SignedInBrowser } from "@omari/core";
 
-import { type ReactNode, type SubmitEvent, useId, useState } from "react";
+import {
+  Children,
+  type ReactNode,
+  type SubmitEvent,
+  useId,
+  useState,
+} from "react";
 
 import { FactList } from "@/components/business/detail";
 import {
@@ -36,7 +42,10 @@ export interface PhotoCalls {
   onSend: (file: File) => Promise<CallError>;
 }
 
-/** Who it is, over the cards, then the cards in two columns at the desk. */
+/**
+ * Who it is, over the cards. At the desk the cards stand in two stacks of
+ * their own, so one that opens for a change moves only what is under it.
+ */
 export function ProfilePage({
   children,
   name,
@@ -51,6 +60,8 @@ export function ProfilePage({
   photo?: PhotoCalls;
   photoUrl: null | string | undefined;
 }) {
+  const cards = Children.toArray(children);
+  const half = Math.ceil(cards.length / 2);
   const face = (
     <Face name={name} photoUrl={photoUrl} className="size-24 text-3xl" />
   );
@@ -78,8 +89,9 @@ export function ProfilePage({
           <p className="type-help [overflow-wrap:anywhere]">{note}</p>
         </div>
       </header>
-      <div className="grid gap-4 lg:block lg:columns-2 lg:gap-4 lg:*:mb-4 lg:*:break-inside-avoid">
-        {children}
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="grid min-w-0 gap-4">{cards.slice(0, half)}</div>
+        <div className="grid min-w-0 gap-4">{cards.slice(half)}</div>
       </div>
     </div>
   );

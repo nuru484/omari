@@ -3,7 +3,7 @@
 import { Money, type SmsPackRow } from "@omari/core";
 import { type SubmitEvent, useId, useState } from "react";
 
-import { ListSkeleton } from "@/components/skeletons";
+import { TableSkeleton } from "@/components/skeletons";
 import { ChangeError, ListState } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +26,14 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import {
   useGrantSmsCreditsMutation,
@@ -207,6 +215,19 @@ function PackForm({
   );
 }
 
+const COLUMNS = [
+  "Pack",
+  "Texts",
+  "Price",
+  "Price of a text",
+  "Status",
+  "Actions",
+] as const;
+const AT_RIGHT: readonly string[] = COLUMNS.slice(1, 4);
+/** What one text comes to, to a tenth of a pesewa. */
+const each = (row: SmsPackRow) =>
+  `GHS ${(Number(row.price) / 100 / row.credits).toFixed(3)}`;
+
 /**
  * The bundles of SMS credits Omari sells (design 7.21). Packs are data:
  * a price changes here, not in a release.
@@ -215,16 +236,31 @@ export function SmsPacks() {
   const packs = useSmsPacksQuery();
   const [editing, setEditing] = useState<"new" | null | SmsPackRow>(null);
   const rows = packs.data?.packs ?? [];
+  const status = (row: SmsPackRow) => (
+    <Badge variant={row.active ? "success" : "secondary"}>
+      {row.active ? "On sale" : "Not sold"}
+    </Badge>
+  );
+  const change = (row: SmsPackRow) => (
+    <Button
+      variant="outline"
+      size="sm"
+      aria-label={`Edit ${row.name}`}
+      onClick={() => {
+        setEditing(row);
+      }}
+    >
+      Edit
+    </Button>
+  );
   return (
     <section className="grid gap-4">
-      <div className="grid gap-1">
-        <h1 className="sr-only">SMS packs</h1>
-        <p className="type-help max-w-prose">
-          What a business can buy to send text messages. One credit sends one
-          part of one message. A business pays by mobile money, to Omari.
+      <h1 className="sr-only">SMS packs</h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="type-help max-w-prose min-w-0 flex-1 basis-64">
+          What a business can buy to send text messages, by mobile money, to
+          Omari. One credit sends one part of one message.
         </p>
-      </div>
-      <div>
         <Button
           onClick={() => {
             setEditing("new");
@@ -242,41 +278,71 @@ export function SmsPacks() {
             ? "No pack yet. Businesses cannot buy credits until there is one."
             : undefined
         }
-        skeleton={<ListSkeleton rows={4} lines={3} end="button" />}
+        skeleton={
+          <TableSkeleton
+            columns={COLUMNS}
+            right={AT_RIGHT}
+            rows={4}
+            end="button"
+          />
+        }
       />
       {rows.length > 0 ? (
-        <ul className="grid gap-3">
-          {rows.map((row) => (
-            <li
-              key={row.id}
-              className="list-line grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
-            >
-              <div className="grid min-w-0 gap-1">
-                <p className="type-body font-semibold [overflow-wrap:anywhere]">
-                  {row.name}
-                </p>
-                <p className="type-body">
-                  {count(row.credits)}{" "}
-                  {row.credits === 1 ? "credit" : "credits"} for{" "}
-                  {money(row.price)}
-                </p>
-                <div>
-                  <Badge variant={row.active ? "success" : "secondary"}>
-                    {row.active ? "On sale" : "Not sold"}
-                  </Badge>
-                </div>
-              </div>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setEditing(row);
-                }}
+        <>
+          <ul className="grid gap-3 @[50rem]/main:hidden">
+            {rows.map((row) => (
+              <li
+                key={row.id}
+                className="list-line flex items-start justify-between gap-3"
               >
-                Change
-              </Button>
-            </li>
-          ))}
-        </ul>
+                <div className="grid min-w-0 gap-1">
+                  <p className="type-body font-semibold [overflow-wrap:anywhere]">
+                    {row.name}
+                  </p>
+                  <p className="type-body">
+                    {count(row.credits)} {row.credits === 1 ? "text" : "texts"}{" "}
+                    for {money(row.price)}
+                  </p>
+                  <p className="type-help">{each(row)} a text</p>
+                  <div>{status(row)}</div>
+                </div>
+                {change(row)}
+              </li>
+            ))}
+          </ul>
+          <Table className="hidden @[50rem]/main:table">
+            <TableHeader>
+              <TableRow>
+                {COLUMNS.map((column) => (
+                  <TableHead
+                    key={column}
+                    className={AT_RIGHT.includes(column) ? "text-right" : ""}
+                  >
+                    {column}
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.id}>
+                  <TableCell className="font-medium whitespace-normal [overflow-wrap:anywhere]">
+                    {row.name}
+                  </TableCell>
+                  {[count(row.credits), money(row.price), each(row)].map(
+                    (value, at) => (
+                      <TableCell key={at} className="text-right tabular-nums">
+                        {value}
+                      </TableCell>
+                    ),
+                  )}
+                  <TableCell>{status(row)}</TableCell>
+                  <TableCell>{change(row)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </>
       ) : null}
       {editing ? (
         <PackForm

@@ -3,6 +3,7 @@
 import type { MembershipView, PayoutRow } from "@omari/core";
 
 import Link from "next/link";
+import { usePageSize } from "@/hooks/use-page-size";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
@@ -66,7 +67,12 @@ function Figure({
 export function Payouts({ me }: { me: MembershipView }) {
   const businessId = me.businessId;
   const [after, setAfter] = useState<string>();
-  const payouts = usePayoutsQuery({ businessId, ...(after ? { after } : {}) });
+  const limit = usePageSize();
+  const payouts = usePayoutsQuery({
+    businessId,
+    ...(after ? { after } : {}),
+    limit,
+  });
   const data = payouts.data;
   const rows = data?.payouts ?? [];
   const base = `/app/b/${businessId}/payouts`;
@@ -196,6 +202,7 @@ export function Payouts({ me }: { me: MembershipView }) {
             </>
           )}
           <Pager
+            shown={rows.length}
             after={after}
             busy={payouts.isFetching}
             next={data.next}

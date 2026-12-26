@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageSize } from "@/hooks/use-page-size";
 import {
   type AttentionRow,
   can,
@@ -165,7 +166,12 @@ export function NeedsAttention({ me }: { me: MembershipView }) {
   const { businessId } = me;
   const base = `/app/b/${businessId}/sales`;
   const [after, setAfter] = useState<string>();
-  const found = useAttentionQuery({ businessId, ...(after ? { after } : {}) });
+  const limit = usePageSize();
+  const found = useAttentionQuery({
+    businessId,
+    ...(after ? { after } : {}),
+    limit,
+  });
   const [review] = useReviewOpMutation();
   const [asking, setAsking] = useState<{
     kind: "accept" | "reject";
@@ -281,6 +287,7 @@ export function NeedsAttention({ me }: { me: MembershipView }) {
         ))}
       </ul>
       <Pager
+        shown={rows.length}
         after={after}
         busy={found.isFetching}
         next={found.data?.next}

@@ -24,7 +24,7 @@ import type {
   SupportRequestView,
 } from "@omari/core";
 
-import { apiSlice } from "./api-slice";
+import { apiSlice, queryText } from "./api-slice";
 
 export interface BranchInput {
   digitalAddress: null | string;
@@ -72,12 +72,13 @@ export const businessApi = tagged.injectEndpoints({
       {
         action?: string;
         after?: string;
+        limit?: number;
         businessId: string;
         who?: AuditActorKind;
       }
     >({
       query: ({ businessId, ...filter }) => {
-        const params = new URLSearchParams(filter).toString();
+        const params = queryText(filter);
         return `/businesses/${businessId}/audit${params ? `?${params}` : ""}`;
       },
     }),

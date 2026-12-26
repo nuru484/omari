@@ -1,6 +1,7 @@
 "use client";
 
 import type { NotificationView } from "@omari/core";
+import { usePageSize } from "@/hooks/use-page-size";
 import {
   Banknote,
   Bell,
@@ -267,9 +268,11 @@ export function NotificationsBell({ side }: { side: NoticeSide }) {
 /** Every notification still in date, a page at a time. */
 export function NotificationsList({ side }: { side: NoticeSide }) {
   const [after, setAfter] = useState<string>();
+  const limit = usePageSize();
   const found = useNotificationsQuery({
     base: side.api,
     ...(after ? { after } : {}),
+    limit,
   });
   const [markAll, marking] = useMarkNotificationsReadMutation();
   const rows = found.data?.notifications ?? [];
@@ -309,6 +312,7 @@ export function NotificationsList({ side }: { side: NoticeSide }) {
         </div>
       ) : null}
       <Pager
+        shown={(found.data?.notifications ?? []).length}
         after={after}
         busy={found.isFetching}
         next={found.data?.next ?? null}

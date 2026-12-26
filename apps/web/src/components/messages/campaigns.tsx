@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageSize } from "@/hooks/use-page-size";
 import { MessageSquare } from "lucide-react";
 import {
   type Audience,
@@ -110,7 +111,12 @@ function useSettled<T>(value: T, ms = 500): T {
 export function CampaignList({ me }: { me: MembershipView }) {
   const { businessId } = me;
   const [after, setAfter] = useState<string>();
-  const found = useCampaignsQuery({ businessId, ...(after ? { after } : {}) });
+  const limit = usePageSize();
+  const found = useCampaignsQuery({
+    businessId,
+    ...(after ? { after } : {}),
+    limit,
+  });
   const rows = found.data?.campaigns ?? [];
   const base = `/app/b/${businessId}/messages`;
   return (
@@ -162,6 +168,7 @@ export function CampaignList({ me }: { me: MembershipView }) {
         </ul>
       ) : null}
       <Pager
+        shown={rows.length}
         after={after}
         busy={found.isFetching}
         next={found.data?.next}

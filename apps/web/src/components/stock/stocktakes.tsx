@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageSize } from "@/hooks/use-page-size";
 import {
   can,
   type MembershipView,
@@ -87,11 +88,13 @@ export function Stocktakes({ me }: { me: MembershipView }) {
   const [branchId, setBranchId] = useState("");
   const [status, setStatus] = useState("");
   const [after, setAfter] = useState<string>();
+  const limit = usePageSize();
   const found = useStocktakesQuery({
     businessId,
     ...(branchId ? { branchId } : {}),
     ...(status ? { status } : {}),
     ...(after ? { after } : {}),
+    limit,
   });
   const rows = found.data?.stocktakes ?? [];
   const pick = (set: (value: string) => void) => (value: string) => {
@@ -226,6 +229,7 @@ export function Stocktakes({ me }: { me: MembershipView }) {
         </>
       ) : null}
       <Pager
+        shown={rows.length}
         after={after}
         busy={found.isFetching}
         next={found.data?.next}

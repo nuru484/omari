@@ -86,7 +86,6 @@ function DetailsForm({
           maxLength={20}
           placeholder="024 123 4567"
           autoComplete="off"
-          className="sm:max-w-xs"
           aria-invalid={problems.phone ? true : undefined}
           onChange={(event) => {
             setPhone(event.target.value);

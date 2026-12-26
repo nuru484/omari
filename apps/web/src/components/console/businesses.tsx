@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageSize } from "@/hooks/use-page-size";
 import { BUSINESS_STATUSES, localPhone } from "@omari/core";
 import { RecordSkeleton, TableSkeleton } from "@/components/skeletons";
 import { BackTo, Part, RecordPage } from "@/components/business/detail";
@@ -63,7 +64,8 @@ export function BusinessList() {
     search?: string;
     status?: string;
   }>({});
-  const found = useConsoleBusinessesQuery(filter);
+  const limit = usePageSize();
+  const found = useConsoleBusinessesQuery({ ...filter, limit });
   const rows = found.data?.businesses ?? [];
 
   const search = (event: SubmitEvent<HTMLFormElement>) => {
@@ -194,6 +196,7 @@ export function BusinessList() {
         </>
       ) : null}
       <Pager
+        shown={rows.length}
         after={filter.after}
         busy={found.isFetching}
         next={found.data?.next}

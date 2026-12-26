@@ -1,6 +1,8 @@
+import { OPERATOR_PERMISSIONS } from "@omari/core";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { PERMISSION_GROUPS } from "./operators";
 import { age, Pager } from "./shared";
 import { sectionsFor } from "./shell";
 
@@ -83,13 +85,18 @@ describe("how long an application has waited", () => {
 
 describe("the way through a paged list", () => {
   const words = { first: "Back to the first", more: "More" };
-  const pager = (after: string | undefined, next: null | string) => {
+  const pager = (
+    after: string | undefined,
+    next: null | string,
+    shown = 10,
+  ) => {
     const onPage = vi.fn();
     const view = render(
       <Pager
         after={after}
         busy={false}
         next={next}
+        shown={shown}
         words={words}
         onPage={onPage}
       />,
@@ -107,5 +114,23 @@ describe("the way through a paged list", () => {
     expect(onPage).toHaveBeenLastCalledWith("page-3");
     fireEvent.click(screen.getByRole("button", { name: "Back to the first" }));
     expect(onPage).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it("lets a long page be made shorter, and says how long it is", () => {
+    pager(undefined, null, 11);
+    expect(screen.getByLabelText("Rows a page").textContent).toContain("25");
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "More" }).disabled,
+    ).toBe(true);
+  });
+});
+
+describe("what a role opens", () => {
+  it("names every permission once", () => {
+    expect(
+      PERMISSION_GROUPS.flatMap((group) =>
+        group.permissions.map(([permission]) => permission),
+      ).sort(),
+    ).toEqual([...OPERATOR_PERMISSIONS].sort());
   });
 });

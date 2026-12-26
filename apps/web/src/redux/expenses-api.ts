@@ -4,7 +4,7 @@ import type {
   ExpenseView,
 } from "@omari/core";
 
-import { apiSlice } from "./api-slice";
+import { apiSlice, queryText } from "./api-slice";
 
 const tagged = apiSlice.enhanceEndpoints({
   addTagTypes: ["Expenses", "ExpenseCategories"],
@@ -26,6 +26,7 @@ export interface ExpenseFields {
 
 export interface ExpenseQuery {
   after?: string;
+  limit?: number;
   branchId?: string;
   categoryId?: string;
   deleted?: "1";
@@ -83,7 +84,7 @@ export const expensesApi = tagged.injectEndpoints({
     expenses: build.query<ExpenseList, ExpenseQuery & { businessId: string }>({
       providesTags: ["Expenses"],
       query: ({ businessId, ...filter }) => {
-        const params = new URLSearchParams(filter).toString();
+        const params = queryText(filter);
         return at(businessId, params ? `?${params}` : "");
       },
     }),

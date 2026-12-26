@@ -105,7 +105,6 @@ function AskForName({
           maxLength={11}
           autoComplete="off"
           autoCapitalize="words"
-          className="sm:max-w-xs"
           aria-invalid={problem ? true : undefined}
           onChange={(event) => {
             setTyped(event.target.value);

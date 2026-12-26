@@ -1,18 +1,20 @@
 "use client";
 
+import { usePageSize } from "@/hooks/use-page-size";
 import { OPERATOR_PERMISSIONS, type OperatorPermission } from "@omari/core";
+import { Check, Lock, Minus } from "lucide-react";
 import { type SubmitEvent, useId, useState } from "react";
 
-import { ListSkeleton } from "@/components/skeletons";
+import { Face } from "@/components/face";
+import { TableSkeleton } from "@/components/skeletons";
 import {
   type CallError,
   ChangeError,
   Confirm,
   ListState,
 } from "@/components/business/shared";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -27,6 +29,14 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   type OperatorRow,
   type RoleRow,
@@ -43,26 +53,48 @@ import { Pager } from "./shared";
 const STATUS_WORDS: Record<OperatorRow["status"], string> = {
   ACTIVE: "Active",
   DEACTIVATED: "Deactivated",
-  INVITED: "Has not set a password",
+  INVITED: "Invited",
 };
 
-/** What each permission lets an operator do, in the words of the matrix (UI-SPEC item 56). */
-const PERMISSION_WORDS: Record<OperatorPermission, string> = {
-  "audit.read": "Read the audit trail across businesses",
-  "legal.publish": "Publish the terms and the privacy notice",
-  "merchant.read": "Open a business's record",
-  "merchant.suspend": "Suspend and reinstate a business",
-  "operator.manage": "Manage operators and roles",
-  "payment.reconcile": "Run reconciliation and read its findings",
-  "payment.resolve": "Resolve payment exceptions",
-  "plan.manage": "Change plans and prices",
-  "refund.initiate": "Start a provider refund",
-  "sender.review": "Approve or refuse a business's SMS sender name",
-  "settings.manage": "Change platform settings",
-  "verification.review":
-    "Work the verification queue and confirm owner changes",
-  "wallet.review": "Review payout wallet changes",
-};
+/** What each permission lets an operator do, by the part of Omari it opens (UI-SPEC item 56). */
+export const PERMISSION_GROUPS: readonly {
+  permissions: readonly (readonly [OperatorPermission, string])[];
+  title: string;
+}[] = [
+  {
+    permissions: [
+      ["merchant.read", "Open a business's record"],
+      ["merchant.suspend", "Suspend and reinstate a business"],
+      ["verification.review", "Check new businesses and owner changes"],
+      ["wallet.review", "Review payout wallet changes"],
+      ["sender.review", "Approve or refuse SMS sender names"],
+    ],
+    title: "Businesses",
+  },
+  {
+    permissions: [
+      ["payment.reconcile", "Run reconciliation and read its findings"],
+      ["payment.resolve", "Resolve payment exceptions"],
+      ["refund.initiate", "Start a provider refund"],
+    ],
+    title: "Payments",
+  },
+  {
+    permissions: [
+      ["plan.manage", "Change plans and prices"],
+      ["settings.manage", "Change platform settings"],
+      ["legal.publish", "Publish the terms and privacy notice"],
+    ],
+    title: "Omari itself",
+  },
+  {
+    permissions: [
+      ["operator.manage", "Manage operators and roles"],
+      ["audit.read", "Read the audit trail"],
+    ],
+    title: "Team and records",
+  },
+];
 
 function RoleChoice({
   onChange,
@@ -257,13 +289,16 @@ function ChangeRole({
   );
 }
 
+const COLUMNS = ["Name", "Role", "Status", "Signs in with", "Actions"] as const;
+
 type OperatorAction =
   { kind: "create" } | { kind: "role" | "toggle"; operator: OperatorRow };
 
 /** UI-SPEC 4.1 item 55: who works the console. Nobody changes themselves. */
 export function Operators({ me }: { me: string }) {
   const [after, setAfter] = useState<string>();
-  const operators = useOperatorsQuery(after ? { after } : {});
+  const limit = usePageSize();
+  const operators = useOperatorsQuery({ ...(after ? { after } : {}), limit });
   const roles = useRolesQuery();
   const [change] = useChangeOperatorMutation();
   const [action, setAction] = useState<OperatorAction | null>(null);
@@ -271,11 +306,64 @@ export function Operators({ me }: { me: string }) {
     setAction(null);
   };
   const failed = (result: { error?: CallError }) => result.error;
+  const rows = operators.data?.operators ?? [];
+  const nameOf = (operator: OperatorRow) =>
+    `${operator.name}${operator.id === me ? " (you)" : ""}`;
+  const signsIn = (operator: OperatorRow) =>
+    operator.twoFactor ? "Password and authenticator" : "Password only";
+  const standing = (operator: OperatorRow) => (
+    <Badge
+      variant={
+        operator.status === "ACTIVE"
+          ? "success"
+          : operator.status === "INVITED"
+            ? "warning"
+            : "secondary"
+      }
+    >
+      {STATUS_WORDS[operator.status]}
+    </Badge>
+  );
+  const actions = (operator: OperatorRow) =>
+    operator.id === me ? (
+      // Nobody changes their own role: their own record is elsewhere.
+      <ButtonLink variant="ghost" size="sm" href="/console/profile">
+        Your profile
+      </ButtonLink>
+    ) : (
+      <div className="flex flex-wrap gap-1">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            setAction({ kind: "role", operator });
+          }}
+        >
+          Change role
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className={
+            operator.status === "DEACTIVATED" ? "" : "text-destructive"
+          }
+          onClick={() => {
+            setAction({ kind: "toggle", operator });
+          }}
+        >
+          {operator.status === "DEACTIVATED" ? "Reactivate" : "Deactivate"}
+        </Button>
+      </div>
+    );
 
   return (
     <section className="grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="sr-only">Operators</h1>
+      <h1 className="sr-only">Operators</h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="type-help max-w-prose min-w-0 flex-1 basis-64">
+          The people who work the console. What each may do comes from their
+          role.
+        </p>
         <Button
           onClick={() => {
             setAction({ kind: "create" });
@@ -288,71 +376,85 @@ export function Operators({ me }: { me: string }) {
         error={operators.error}
         loading={operators.isLoading}
         onRetry={() => void operators.refetch()}
-        skeleton={<ListSkeleton rows={4} end="badge" />}
+        skeleton={
+          <TableSkeleton columns={COLUMNS} rows={5} end="badge" thumb="round" />
+        }
       />
-      <ul className="grid gap-3">
-        {(operators.data?.operators ?? []).map((operator) => (
-          <li
-            key={operator.id}
-            className="list-line flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
-          >
-            <div className="grid min-w-0 gap-1">
-              <p className="type-body font-semibold [overflow-wrap:anywhere]">
-                {operator.name}
-                {operator.id === me ? " (you)" : ""}
-              </p>
-              <p className="type-help [overflow-wrap:anywhere]">
-                {operator.email}
-              </p>
-              <div className="flex flex-wrap gap-1">
-                <Badge variant="outline">{operator.roleName}</Badge>
-                <Badge
-                  variant={
-                    operator.status === "ACTIVE"
-                      ? "success"
-                      : operator.status === "INVITED"
-                        ? "warning"
-                        : "secondary"
-                  }
-                >
-                  {STATUS_WORDS[operator.status]}
-                </Badge>
-                {operator.twoFactor ? (
-                  <Badge variant="outline">Authenticator on</Badge>
-                ) : null}
-              </div>
-            </div>
-            {operator.id === me ? null : (
-              <div className="flex flex-wrap gap-1">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setAction({ kind: "role", operator });
-                  }}
-                >
-                  Change role
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className={
-                    operator.status === "DEACTIVATED" ? "" : "text-destructive"
-                  }
-                  onClick={() => {
-                    setAction({ kind: "toggle", operator });
-                  }}
-                >
-                  {operator.status === "DEACTIVATED"
-                    ? "Reactivate"
-                    : "Deactivate"}
-                </Button>
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
+      {rows.length > 0 ? (
+        <>
+          <ul className="grid gap-3 @[50rem]/main:hidden">
+            {rows.map((operator) => (
+              <li key={operator.id} className="list-line grid gap-3">
+                <div className="flex items-center gap-3">
+                  <Face name={operator.name} photoUrl={operator.photoUrl} />
+                  <div className="grid min-w-0">
+                    <p className="type-body font-semibold [overflow-wrap:anywhere]">
+                      {nameOf(operator)}
+                    </p>
+                    <p className="type-help [overflow-wrap:anywhere]">
+                      {operator.email}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  {standing(operator)}
+                  <span className="type-body">{operator.roleName}</span>
+                  <span className="type-help">{signsIn(operator)}</span>
+                </div>
+                <div className="-ml-2.5">{actions(operator)}</div>
+              </li>
+            ))}
+          </ul>
+          <Table className="hidden @[50rem]/main:table">
+            <TableHeader>
+              <TableRow>
+                {COLUMNS.map((column) => (
+                  <TableHead key={column}>{column}</TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((operator) => (
+                <TableRow key={operator.id}>
+                  <TableCell className="max-w-[40%]">
+                    <div className="cell-media">
+                      <Face
+                        name={operator.name}
+                        photoUrl={operator.photoUrl}
+                        className="size-9 text-sm"
+                      />
+                      <div className="min-w-0">
+                        <p
+                          title={operator.name}
+                          className="line-clamp-1 font-medium whitespace-normal [overflow-wrap:anywhere]"
+                        >
+                          {nameOf(operator)}
+                        </p>
+                        <p
+                          title={operator.email}
+                          className="type-help line-clamp-1 whitespace-normal [overflow-wrap:anywhere]"
+                        >
+                          {operator.email}
+                        </p>
+                      </div>
+                    </div>
+                  </TableCell>
+                  <TableCell className="whitespace-normal [overflow-wrap:anywhere]">
+                    {operator.roleName}
+                  </TableCell>
+                  <TableCell>{standing(operator)}</TableCell>
+                  <TableCell>{signsIn(operator)}</TableCell>
+                  <TableCell>
+                    <div className="-ml-2.5">{actions(operator)}</div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </>
+      ) : null}
       <Pager
+        shown={rows.length}
         after={after}
         busy={operators.isFetching}
         next={operators.data?.next}
@@ -437,10 +539,12 @@ function RoleDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent>
+      <DialogContent size="lg">
         <form onSubmit={submit} noValidate className="grid gap-5">
           <DialogHeader>
-            <DialogTitle>{role ? "Change role" : "Add a role"}</DialogTitle>
+            <DialogTitle>
+              {role ? `Edit ${role.name}` : "Add a role"}
+            </DialogTitle>
             <DialogDescription>
               A role opens only what is ticked. Operators holding it get the
               change at their next request.
@@ -450,7 +554,7 @@ function RoleDialog({
           <Field>
             <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
             <Input
-              placeholder="Kwame Mensah"
+              placeholder="Support team"
               id={`${id}-name`}
               value={name}
               maxLength={60}
@@ -460,28 +564,66 @@ function RoleDialog({
               }}
             />
           </Field>
-          <fieldset className="grid gap-2">
-            <legend className="type-field-label mb-2">Can</legend>
-            {OPERATOR_PERMISSIONS.map((permission) => (
-              <div key={permission} className="flex items-start gap-2">
-                <Checkbox
-                  id={`${id}-${permission}`}
-                  className="mt-0.5"
-                  checked={permissions.includes(permission)}
-                  onCheckedChange={(on) => {
-                    setPermissions((now) =>
-                      on
-                        ? [...now, permission]
-                        : now.filter((kept) => kept !== permission),
-                    );
-                  }}
-                />
-                <Label htmlFor={`${id}-${permission}`} className="min-w-0">
-                  {PERMISSION_WORDS[permission]}
-                </Label>
-              </div>
-            ))}
-          </fieldset>
+          <p className="type-help" aria-live="polite">
+            {permissions.length} of {OPERATOR_PERMISSIONS.length} permissions
+            chosen
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {PERMISSION_GROUPS.map((group) => {
+              const all = group.permissions.map(([permission]) => permission);
+              const held = all.filter((one) => permissions.includes(one));
+              const full = held.length === all.length;
+              return (
+                <fieldset
+                  key={group.title}
+                  className="grid content-start gap-3 rounded-control border p-4"
+                >
+                  <legend className="sr-only">{group.title}</legend>
+                  <div className="flex items-center justify-between gap-3">
+                    <p aria-hidden className="type-field-label">
+                      {group.title}
+                    </p>
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className="h-auto p-0"
+                      aria-label={`${full ? "Clear" : "Choose"} all: ${group.title}`}
+                      onClick={() => {
+                        setPermissions((now) => [
+                          ...now.filter((one) => !all.includes(one)),
+                          ...(full ? [] : all),
+                        ]);
+                      }}
+                    >
+                      {full ? "Clear all" : "Choose all"}
+                    </Button>
+                  </div>
+                  {group.permissions.map(([permission, words]) => (
+                    <div key={permission} className="flex items-start gap-2">
+                      <Checkbox
+                        id={`${id}-${permission}`}
+                        className="mt-0.5"
+                        checked={permissions.includes(permission)}
+                        onCheckedChange={(on) => {
+                          setPermissions((now) =>
+                            on
+                              ? [...now, permission]
+                              : now.filter((kept) => kept !== permission),
+                          );
+                        }}
+                      />
+                      <Label
+                        htmlFor={`${id}-${permission}`}
+                        className="min-w-0 font-normal"
+                      >
+                        {words}
+                      </Label>
+                    </div>
+                  ))}
+                </fieldset>
+              );
+            })}
+          </div>
           {problem ? <FieldError>{problem}</FieldError> : null}
           <DialogFooter>
             <DialogClose render={<Button variant="outline" />}>
@@ -500,18 +642,81 @@ function RoleDialog({
 type RoleAction =
   { kind: "delete"; role: RoleRow } | { kind: "edit"; role: null | RoleRow };
 
-/** UI-SPEC 4.1 item 56: each role and what it opens. */
+const people = (role: RoleRow) =>
+  `${String(role.operators)} ${role.operators === 1 ? "operator" : "operators"}`;
+
+/** Whether a role holds a permission, said as well as drawn. */
+function Holds({ yes }: { yes: boolean }) {
+  return yes ? (
+    <span className="mx-auto grid size-6 place-items-center rounded-full bg-success-tint text-success">
+      <Check aria-hidden className="size-4" strokeWidth={2.5} />
+      <span className="sr-only">Yes</span>
+    </span>
+  ) : (
+    <span className="mx-auto grid size-6 place-items-center text-faint-foreground">
+      <Minus aria-hidden className="size-4" />
+      <span className="sr-only">No</span>
+    </span>
+  );
+}
+
+/**
+ * UI-SPEC 4.1 item 56: every permission against every role, so what one
+ * role has and another lacks is read across a line. Where there is no room
+ * for the grid, each role says what it opens.
+ */
 export function Roles() {
-  const roles = useRolesQuery();
+  const found = useRolesQuery();
   const [remove] = useDeleteRoleMutation();
   const [action, setAction] = useState<null | RoleAction>(null);
   const close = () => {
     setAction(null);
   };
+  const roles = found.data ?? [];
+  const holds = (role: RoleRow, permission: OperatorPermission) =>
+    role.system || role.permissions.includes(permission);
+  const actions = (role: RoleRow) =>
+    role.system ? (
+      <span className="type-help inline-flex items-center gap-1.5">
+        <Lock aria-hidden className="size-3.5" />
+        Built in
+      </span>
+    ) : (
+      <div className="flex flex-wrap gap-1">
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={`Edit ${role.name}`}
+          onClick={() => {
+            setAction({ kind: "edit", role });
+          }}
+        >
+          Edit
+        </Button>
+        {role.operators === 0 ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-destructive"
+            aria-label={`Remove ${role.name}`}
+            onClick={() => {
+              setAction({ kind: "delete", role });
+            }}
+          >
+            Remove
+          </Button>
+        ) : null}
+      </div>
+    );
   return (
     <section className="grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="sr-only">Roles</h1>
+      <h1 className="sr-only">Roles</h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="type-help max-w-prose min-w-0 flex-1 basis-64">
+          What each role opens in the console. The built-in role holds
+          everything and cannot be changed, so there is always someone who can
+          manage the rest.
+        </p>
         <Button
           onClick={() => {
             setAction({ kind: "edit", role: null });
@@ -521,71 +726,123 @@ export function Roles() {
         </Button>
       </div>
       <ListState
-        error={roles.error}
-        loading={roles.isLoading}
-        onRetry={() => void roles.refetch()}
-        skeleton={<ListSkeleton rows={4} lines={3} end="button" />}
+        error={found.error}
+        loading={found.isLoading}
+        onRetry={() => void found.refetch()}
+        skeleton={
+          <TableSkeleton
+            columns={["Permission", "Role one", "Role two", "Role three"]}
+            rows={10}
+            end="button"
+          />
+        }
       />
-      <ul className="grid gap-4">
-        {(roles.data ?? []).map((role) => (
-          <li key={role.id} className="list-line grid gap-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <h2 className="type-section-title [overflow-wrap:anywhere]">
-                  {role.name}
-                </h2>
-                <Badge variant="outline">
-                  {role.operators}{" "}
-                  {role.operators === 1 ? "operator" : "operators"}
-                </Badge>
-              </div>
-              {role.system ? null : (
-                <div className="flex flex-wrap gap-1">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setAction({ kind: "edit", role });
-                    }}
-                  >
-                    Change
-                  </Button>
-                  {role.operators === 0 ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-destructive"
-                      onClick={() => {
-                        setAction({ kind: "delete", role });
-                      }}
-                    >
-                      Remove
-                    </Button>
-                  ) : null}
+      {roles.length > 0 ? (
+        <>
+          <ul className="grid gap-3 @[50rem]/main:hidden">
+            {roles.map((role) => (
+              <li key={role.id} className="list-line grid gap-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="grid min-w-0 gap-0.5">
+                    <h2 className="type-section-title [overflow-wrap:anywhere]">
+                      {role.name}
+                    </h2>
+                    <p className="type-help">{people(role)}</p>
+                  </div>
+                  {actions(role)}
                 </div>
-              )}
-            </div>
-            {role.system ? (
-              <Alert>
-                <AlertTitle>Built in</AlertTitle>
-                <AlertDescription>
-                  Holds every permission, including new ones, and cannot be
-                  changed: the console can never be left with nobody able to
-                  manage it.
-                </AlertDescription>
-              </Alert>
-            ) : role.permissions.length === 0 ? (
-              <p className="type-help">Opens nothing yet.</p>
-            ) : (
-              <ul className="type-body grid list-disc gap-1 pl-5">
-                {role.permissions.map((permission) => (
-                  <li key={permission}>{PERMISSION_WORDS[permission]}</li>
+                {role.system ? (
+                  <p className="type-body">Holds every permission.</p>
+                ) : role.permissions.length === 0 ? (
+                  <p className="type-help">Opens nothing yet.</p>
+                ) : (
+                  PERMISSION_GROUPS.map((group) => {
+                    const held = group.permissions.filter(([permission]) =>
+                      holds(role, permission),
+                    );
+                    return held.length === 0 ? null : (
+                      <div key={group.title} className="grid gap-1.5">
+                        <h3 className="type-help">{group.title}</h3>
+                        <ul className="type-body grid gap-1.5">
+                          {held.map(([permission, words]) => (
+                            <li key={permission} className="flex gap-2">
+                              <Check
+                                aria-hidden
+                                className="mt-0.5 size-4 flex-none text-success"
+                              />
+                              {words}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    );
+                  })
+                )}
+              </li>
+            ))}
+          </ul>
+          <Table className="hidden @[50rem]/main:table">
+            <TableHeader>
+              <TableRow>
+                <TableHead className="sticky left-0 z-10 min-w-72 bg-card py-4 align-bottom">
+                  Permission
+                </TableHead>
+                {roles.map((role) => (
+                  <TableHead
+                    key={role.id}
+                    className="min-w-36 px-2 py-4 text-center align-top tracking-normal whitespace-normal normal-case"
+                  >
+                    <div className="grid h-full content-start justify-items-center gap-1">
+                      <span className="text-sm font-semibold text-foreground [overflow-wrap:anywhere]">
+                        {role.name}
+                      </span>
+                      <span className="type-help font-normal">
+                        {people(role)}
+                      </span>
+                      <div className="mt-1.5 flex min-h-8 items-center">
+                        {actions(role)}
+                      </div>
+                    </div>
+                  </TableHead>
                 ))}
-              </ul>
-            )}
-          </li>
-        ))}
-      </ul>
+              </TableRow>
+            </TableHeader>
+            {PERMISSION_GROUPS.map((group) => (
+              <TableBody key={group.title}>
+                <TableRow className="h-auto border-0 bg-muted hover:bg-muted">
+                  <th
+                    scope="rowgroup"
+                    colSpan={roles.length + 1}
+                    className="p-0 text-left"
+                  >
+                    <span className="type-help sticky left-0 inline-block px-4 py-2 font-semibold">
+                      {group.title}
+                    </span>
+                  </th>
+                </TableRow>
+                {group.permissions.map(([permission, words]) => (
+                  <TableRow key={permission} className="group/line">
+                    <th
+                      scope="row"
+                      className="sticky left-0 z-10 bg-card px-4 py-2.5 text-left font-normal transition-colors group-hover/line:bg-surface-raised"
+                    >
+                      {words}
+                    </th>
+                    {roles.map((role) => (
+                      <TableCell
+                        key={role.id}
+                        className="py-2.5 text-center align-middle"
+                      >
+                        <Holds yes={holds(role, permission)} />
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableBody>
+            ))}
+          </Table>
+        </>
+      ) : null}
       {action?.kind === "edit" ? (
         <RoleDialog role={action.role} onClose={close} />
       ) : null}

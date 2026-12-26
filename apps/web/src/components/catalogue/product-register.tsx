@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageSize } from "@/hooks/use-page-size";
 import {
   can,
   type CatalogueStatus,
@@ -54,7 +55,8 @@ export function ProductRegister({ me }: { me: MembershipView }) {
   const [filter, setFilter] = useState<ProductFilter>({});
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
-  const found = useProductsQuery({ businessId, ...filter });
+  const limit = usePageSize();
+  const found = useProductsQuery({ businessId, ...filter, limit });
   const categories = useCategoriesQuery(businessId);
   // Recipes are offered only once something is made to order: a shop that
   // makes nothing never sees them.
@@ -304,6 +306,7 @@ export function ProductRegister({ me }: { me: MembershipView }) {
         </>
       ) : null}
       <Pager
+        shown={rows.length}
         after={filter.after}
         busy={found.isFetching}
         next={found.data?.next}

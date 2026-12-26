@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageSize } from "@/hooks/use-page-size";
 import {
   can,
   type MembershipView,
@@ -147,9 +148,11 @@ function Buy({
 export function Texts({ me }: { me: MembershipView }) {
   const { businessId } = me;
   const [after, setAfter] = useState<string>();
+  const limit = usePageSize();
   const found = useSmsCreditsQuery({
     businessId,
     ...(after ? { after } : {}),
+    limit,
   });
   const view = found.data;
   const buys = me.status === "APPROVED" && can(me.role, "sms_credits.buy");
@@ -242,6 +245,7 @@ export function Texts({ me }: { me: MembershipView }) {
               </ul>
             )}
             <Pager
+              shown={view.entries.length}
               after={after}
               busy={found.isFetching}
               next={view.next}

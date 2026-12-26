@@ -1,6 +1,6 @@
 import type { NotificationPage } from "@omari/core";
 
-import { apiSlice } from "./api-slice";
+import { apiSlice, paged } from "./api-slice";
 
 const tagged = apiSlice.enhanceEndpoints({ addTagTypes: ["Notifications"] });
 
@@ -20,11 +20,11 @@ export const notificationsApi = tagged.injectEndpoints({
     }),
     notifications: build.query<
       NotificationPage,
-      { after?: string; base: string }
+      { after?: string; limit?: number; base: string }
     >({
       providesTags: ["Notifications"],
-      query: ({ after, base }) =>
-        `${base}/notifications${after ? `?after=${after}` : ""}`,
+      query: ({ after, limit, base }) =>
+        `${base}/notifications${paged(after, limit)}`,
     }),
   }),
 });

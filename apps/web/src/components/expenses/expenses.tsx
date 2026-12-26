@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageSize } from "@/hooks/use-page-size";
 import {
   type ExpenseCategoryView,
   expenseDayProblem,
@@ -700,11 +701,13 @@ export function Expenses({ me }: { me: MembershipView }) {
   const [categoryId, setCategoryId] = useState("");
   const [deleted, setDeleted] = useState(false);
   const [after, setAfter] = useState<string>();
+  const limit = usePageSize();
   const [doing, setDoing] = useState<Doing>(null);
   const { open } = useBranch(me, "");
   const categories = useExpenseCategoriesQuery(businessId);
   const filter: ExpenseQuery = {
     ...(after ? { after } : {}),
+    limit,
     ...(branchId ? { branchId } : {}),
     ...(categoryId ? { categoryId } : {}),
     ...(deleted ? { deleted: "1" as const } : {}),
@@ -931,6 +934,7 @@ export function Expenses({ me }: { me: MembershipView }) {
           </>
         ) : null}
         <Pager
+          shown={rows.length}
           after={after}
           busy={found.isFetching}
           next={found.data?.next}

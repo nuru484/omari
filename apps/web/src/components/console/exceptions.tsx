@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageSize } from "@/hooks/use-page-size";
 import { TriangleAlert } from "lucide-react";
 import {
   EXCEPTION_KINDS,
@@ -72,11 +73,13 @@ export function ExceptionQueue() {
   const [kind, setKind] = useState("");
   const [owner, setOwner] = useState("");
   const [after, setAfter] = useState<string>();
+  const limit = usePageSize();
   const queue = useExceptionQueueQuery({
     status,
     ...(kind ? { kind } : {}),
     ...(owner ? { owner } : {}),
     ...(after ? { after } : {}),
+    limit,
   });
   const rows = queue.data?.queue ?? [];
   const pick = (set: (value: string) => void) => (value: string) => {
@@ -227,6 +230,7 @@ export function ExceptionQueue() {
         </>
       ) : null}
       <Pager
+        shown={rows.length}
         after={after}
         busy={queue.isFetching}
         next={queue.data?.next}

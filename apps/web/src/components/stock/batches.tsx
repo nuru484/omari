@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageSize } from "@/hooks/use-page-size";
 import {
   type BatchRow,
   batchState,
@@ -519,12 +520,14 @@ export function BatchBuyers({ me }: { me: MembershipView }) {
   const { businessId } = me;
   const { batchId } = useParams<{ batchId: string }>();
   const [after, setAfter] = useState<string>();
+  const limit = usePageSize();
   // The batch's own words come with the link: the list itself is of sales.
   const name = useSearchParams().get("name") ?? "";
   const found = useBatchBuyersQuery({
     batchId,
     businessId,
     ...(after ? { after } : {}),
+    limit,
   });
   const rows = found.data?.buyers ?? [];
   return (
@@ -588,6 +591,7 @@ export function BatchBuyers({ me }: { me: MembershipView }) {
         </ul>
       ) : null}
       <Pager
+        shown={(found.data?.buyers ?? []).length}
         after={after}
         busy={found.isFetching}
         next={found.data?.next}

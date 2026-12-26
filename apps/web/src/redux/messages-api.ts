@@ -12,7 +12,7 @@ import type {
   SmsPurchaseView,
 } from "@omari/core";
 
-import { apiSlice } from "./api-slice";
+import { apiSlice, paged } from "./api-slice";
 
 const tagged = apiSlice.enhanceEndpoints({
   addTagTypes: [
@@ -58,11 +58,11 @@ export const messagesApi = tagged.injectEndpoints({
     }),
     campaigns: build.query<
       { campaigns: CampaignRow[]; next: null | string },
-      { after?: string; businessId: string }
+      { after?: string; limit?: number; businessId: string }
     >({
       providesTags: ["Campaigns"],
-      query: ({ after, businessId }) =>
-        `/businesses/${businessId}/campaigns${after ? `?after=${after}` : ""}`,
+      query: ({ after, limit, businessId }) =>
+        `/businesses/${businessId}/campaigns${paged(after, limit)}`,
     }),
     changeCampaign: build.mutation<
       CampaignView,
@@ -162,11 +162,11 @@ export const messagesApi = tagged.injectEndpoints({
     }),
     smsCredits: build.query<
       SmsCreditsView,
-      { after?: string; businessId: string }
+      { after?: string; limit?: number; businessId: string }
     >({
       providesTags: ["SmsCredits"],
-      query: ({ after, businessId }) =>
-        `/businesses/${businessId}/sms-credits${after ? `?after=${after}` : ""}`,
+      query: ({ after, limit, businessId }) =>
+        `/businesses/${businessId}/sms-credits${paged(after, limit)}`,
     }),
   }),
 });

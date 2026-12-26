@@ -1,5 +1,7 @@
 "use client";
 
+import { Pager } from "@/components/business/shared";
+import { usePageSize } from "@/hooks/use-page-size";
 import {
   type ConsoleSession,
   SMS_PROVIDER_WORDS,
@@ -10,7 +12,6 @@ import {
   type SmsRoute,
   type SmsUsageRow,
 } from "@omari/core";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { type SubmitEvent, useId, useState } from "react";
 
@@ -46,7 +47,6 @@ import {
 } from "@/redux/console-api";
 
 const count = (n: number) => n.toLocaleString("en-GH");
-const PAGE = 20;
 
 const monthWord = (month: string) =>
   new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-GH", {
@@ -287,11 +287,16 @@ const under = (row: SmsUsageRow) =>
 /** Every business's texts this month, the heaviest users first. */
 function Usage() {
   const [page, setPage] = useState(1);
+  const limit = usePageSize();
   const [typed, setTyped] = useState("");
   const [search, setSearch] = useState("");
-  const found = useSmsUsageQuery({ page, ...(search ? { search } : {}) });
+  const found = useSmsUsageQuery({
+    limit,
+    page,
+    ...(search ? { search } : {}),
+  });
   const view = found.data;
-  const last = Math.max(1, Math.ceil((view?.total ?? 0) / PAGE));
+  const last = Math.max(1, Math.ceil((view?.total ?? 0) / limit));
   const name = (row: SmsUsageRow) => (
     <Link
       href={`/console/businesses/${row.businessId}`}
@@ -412,35 +417,16 @@ function Usage() {
               ))}
             </TableBody>
           </Table>
-          {last > 1 ? (
-            <nav aria-label="Pages" className="flex items-center gap-3">
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="The page before"
-                disabled={page === 1 || found.isFetching}
-                onClick={() => {
-                  setPage(page - 1);
-                }}
-              >
-                <ChevronLeft aria-hidden />
-              </Button>
-              <p className="type-help">
-                Page {page} of {last}
-              </p>
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="The page after"
-                disabled={page >= last || found.isFetching}
-                onClick={() => {
-                  setPage(page + 1);
-                }}
-              >
-                <ChevronRight aria-hidden />
-              </Button>
-            </nav>
-          ) : null}
+          <Pager
+            shown={view.rows.length}
+            after={page > 1 ? String(page) : undefined}
+            busy={found.isFetching}
+            next={page < last ? String(page + 1) : null}
+            words={{ first: "Back to the first", more: "More businesses" }}
+            onPage={(at) => {
+              setPage(Number(at ?? 1));
+            }}
+          />
         </>
       ) : null}
     </section>

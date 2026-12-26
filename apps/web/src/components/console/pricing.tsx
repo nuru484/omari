@@ -2,20 +2,22 @@
 
 import { Money, type PlanRow } from "@omari/core";
 import Link from "next/link";
-import { type SubmitEvent, useId, useState } from "react";
+import { useId, useState } from "react";
 
-import { ChangeError, ListState } from "@/components/business/shared";
+import { ListState } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
-import { saved } from "@/components/edit-part";
+import { OneValueForm, saved } from "@/components/edit-part";
 import { ListSkeleton } from "@/components/skeletons";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   usePlansQuery,
   useSavePlanMutation,
   useSmsPacksQuery,
 } from "@/redux/console-api";
+
+import { PlanForm } from "./plans";
 
 const percent = (basisPoints: number) =>
   `${(basisPoints / 100).toLocaleString("en-GH", { maximumFractionDigits: 2 })}%`;
@@ -30,14 +32,12 @@ export const typedPercent = (text: string): null | number => {
 
 /** One plan's fee, changed where it is read. */
 function Fee({ plan }: { plan: PlanRow }) {
-  const id = useId();
   const [save, state] = useSavePlanMutation();
   const [text, setText] = useState(String(plan.feeBasisPoints / 100));
   const [problem, setProblem] = useState<string>();
   const [editing, setEditing] = useState(false);
   const typed = typedPercent(text);
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submit = () => {
     if (typed === null) {
       setProblem("Enter 0 to 10, such as 1 or 1.5.");
       return;
@@ -51,83 +51,57 @@ function Fee({ plan }: { plan: PlanRow }) {
     });
   };
   return (
-    <li className="list-line grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-      <div className="grid min-w-0 gap-0.5">
-        <p className="type-body font-semibold [overflow-wrap:anywhere]">
-          {plan.name}
-        </p>
-        <p className="type-help">
-          {plan.businesses === 1
-            ? "1 business"
-            : `${plan.businesses.toLocaleString("en-GH")} businesses`}
-          .
-        </p>
+    <li className="list-line grid gap-3">
+      <div className="flex items-center justify-between gap-4">
+        <div className="grid min-w-0 gap-0.5">
+          <p className="type-body font-semibold [overflow-wrap:anywhere]">
+            {plan.name}
+          </p>
+          <p className="type-help">
+            {plan.businesses === 1
+              ? "1 business"
+              : `${plan.businesses.toLocaleString("en-GH")} businesses`}
+          </p>
+        </div>
+        {editing ? null : (
+          <div className="flex flex-none items-center gap-4">
+            <p className="text-base font-semibold tabular-nums">
+              {percent(plan.feeBasisPoints)}
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={`Change the fee on ${plan.name}`}
+              onClick={() => {
+                setEditing(true);
+              }}
+            >
+              Change
+            </Button>
+          </div>
+        )}
       </div>
       {editing ? (
-        <form
+        <OneValueForm
+          label="New fee, in %"
+          value={text}
+          inputMode="decimal"
+          maxLength={5}
+          placeholder="1.5"
+          onChange={setText}
+          problem={problem}
+          help="From 0 to 10. It counts from the next payment."
+          busy={state.isLoading}
+          disabled={typed === plan.feeBasisPoints}
+          error={state.error}
+          onCancel={() => {
+            setText(String(plan.feeBasisPoints / 100));
+            setProblem(undefined);
+            setEditing(false);
+          }}
           onSubmit={submit}
-          noValidate
-          className="flex flex-wrap items-end gap-2"
-        >
-          <Field
-            className="w-28"
-            {...(problem ? { "data-invalid": true } : {})}
-          >
-            <FieldLabel htmlFor={id}>Fee, in %</FieldLabel>
-            <Input
-              id={id}
-              value={text}
-              inputMode="decimal"
-              maxLength={5}
-              placeholder="1.5"
-              autoComplete="off"
-              aria-invalid={problem ? true : undefined}
-              onChange={(event) => {
-                setText(event.target.value);
-              }}
-            />
-          </Field>
-          <Button
-            type="submit"
-            variant="outline"
-            disabled={state.isLoading || typed === plan.feeBasisPoints}
-          >
-            {state.isLoading ? "Saving" : "Save"}
-          </Button>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setText(String(plan.feeBasisPoints / 100));
-              setProblem(undefined);
-              setEditing(false);
-            }}
-          >
-            Cancel
-          </Button>
-          {problem ? (
-            <FieldError className="basis-full">{problem}</FieldError>
-          ) : null}
-        </form>
-      ) : (
-        <div className="flex items-center gap-4">
-          <p className="text-xl font-semibold tabular-nums">
-            {percent(plan.feeBasisPoints)}
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label={`Change the fee on ${plan.name}`}
-            onClick={() => {
-              setEditing(true);
-            }}
-          >
-            Change
-          </Button>
-        </div>
-      )}
-      <div className="sm:col-span-2 empty:hidden">
-        <ChangeError error={state.error} />
-      </div>
+        />
+      ) : null}
     </li>
   );
 }
@@ -225,6 +199,7 @@ function Example({ plans }: { plans: readonly PlanRow[] }) {
 export function Pricing() {
   const plans = usePlansQuery();
   const packs = useSmsPacksQuery();
+  const [adding, setAdding] = useState(false);
   const rows = plans.data?.plans ?? [];
   const onSale = (packs.data?.packs ?? []).filter((pack) => pack.active);
   const card = (title: string, said: string, href: string, label: string) => (
@@ -247,19 +222,30 @@ export function Pricing() {
   return (
     <div className="grid gap-5">
       <h1 className="sr-only">Pricing</h1>
-      <section className="grid gap-3">
-        <div className="grid gap-1">
-          <h2 className="type-section-title">Fee on mobile money</h2>
-          <p className="type-help max-w-prose">
-            Taken from each payment a customer makes, beside the provider&apos;s
-            own charge. A change counts from the next payment.
-          </p>
+      <section className="panel grid gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="grid min-w-0 flex-1 basis-64 gap-1">
+            <h2 className="type-section-title">Fee on mobile money</h2>
+            <p className="type-help max-w-prose">
+              One for each plan. Taken from every payment a customer makes,
+              beside the provider&apos;s own charge.
+            </p>
+          </div>
+          {plans.data ? (
+            <Button
+              onClick={() => {
+                setAdding(true);
+              }}
+            >
+              Add a plan
+            </Button>
+          ) : null}
         </div>
         <ListState
           error={plans.error}
           loading={plans.isLoading}
           onRetry={() => void plans.refetch()}
-          skeleton={<ListSkeleton rows={4} end="button" />}
+          skeleton={<ListSkeleton bare rows={4} end="button" />}
         />
         {rows.length > 0 ? (
           <ul className="grid">
@@ -280,7 +266,7 @@ export function Pricing() {
             ? "No bundle is on sale."
             : `${String(onSale.length)} ${onSale.length === 1 ? "bundle" : "bundles"} on sale, from ${money(String(onSale.map((pack) => BigInt(pack.price)).reduce((a, b) => (b < a ? b : a))))}.`,
           "/console/sms-packs",
-          "Change the bundles",
+          "Open SMS packs",
         )}
         {card(
           "Plans",
@@ -288,9 +274,18 @@ export function Pricing() {
             ? "Every plan is free."
             : `${String(paid.length)} paid ${paid.length === 1 ? "plan" : "plans"}, from ${money(String(least))} a month.`,
           "/console/plans",
-          "Change the plans",
+          "Open plans",
         )}
       </div>
+      {adding ? (
+        <PlanForm
+          plan={null}
+          position={rows.length}
+          onClose={() => {
+            setAdding(false);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

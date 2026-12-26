@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageSize } from "@/hooks/use-page-size";
 import {
   ADJUSTMENT_REASONS,
   type AdjustmentReason,
@@ -339,8 +340,9 @@ export function StockOverview({ me }: { me: MembershipView }) {
     search?: string;
   }>({});
   const [dialog, setDialog] = useState<null | Open>(null);
+  const limit = usePageSize();
   const found = useStockQuery(
-    { branchId, businessId, ...filter },
+    { branchId, businessId, ...filter, limit },
     { skip: !branchId },
   );
   const rows = found.data?.stock ?? [];
@@ -560,6 +562,7 @@ export function StockOverview({ me }: { me: MembershipView }) {
         </>
       ) : null}
       <Pager
+        shown={rows.length}
         after={filter.after}
         busy={found.isFetching}
         next={found.data?.next}

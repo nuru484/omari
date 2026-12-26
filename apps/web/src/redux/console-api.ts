@@ -163,6 +163,7 @@ export interface OperatorRow {
   email: string;
   id: string;
   name: string;
+  photoUrl: null | string;
   roleId: string;
   roleName: string;
   status: "ACTIVE" | "DEACTIVATED" | "INVITED";
@@ -189,10 +190,10 @@ export interface LegalVersionRow {
 
 export type ConsoleSignedIn = { step: "DONE" } & ConsoleSession;
 
-const query = (values: Record<string, string | undefined>) => {
+const query = (values: Record<string, number | string | undefined>) => {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(values))
-    if (value) params.set(key, value);
+    if (value) params.set(key, String(value));
   const text = params.toString();
   return text ? `?${text}` : "";
 };
@@ -247,7 +248,13 @@ export const consoleApi = tagged.injectEndpoints({
     }),
     audit: build.query<
       { entries: AuditRow[]; next: null | string },
-      { action?: string; actorId?: string; after?: string; businessId?: string }
+      {
+        action?: string;
+        actorId?: string;
+        after?: string;
+        limit?: number;
+        businessId?: string;
+      }
     >({
       providesTags: ["Audit"],
       query: (filter) => `/console/audit${query(filter)}`,
@@ -282,7 +289,7 @@ export const consoleApi = tagged.injectEndpoints({
     }),
     consoleBusinesses: build.query<
       { businesses: BusinessRow[]; next: null | string },
-      { after?: string; search?: string; status?: string }
+      { after?: string; limit?: number; search?: string; status?: string }
     >({
       providesTags: ["ConsoleBusinesses"],
       query: (filter) => `/console/businesses${query(filter)}`,
@@ -327,10 +334,12 @@ export const consoleApi = tagged.injectEndpoints({
       providesTags: ["Sms"],
       query: () => "/console/sms",
     }),
-    smsUsage: build.query<SmsUsagePage, { page: number; search?: string }>({
+    smsUsage: build.query<
+      SmsUsagePage,
+      { limit: number; page: number; search?: string }
+    >({
       providesTags: ["Sms"],
-      query: ({ page, search }) =>
-        `/console/sms/usage?${new URLSearchParams({ page: String(page), ...(search ? { search } : {}) }).toString()}`,
+      query: (page) => `/console/sms/usage${query(page)}`,
     }),
     changeSmsRoute: build.mutation<null, SmsRoute>({
       invalidatesTags: ["Sms"],
@@ -464,7 +473,7 @@ export const consoleApi = tagged.injectEndpoints({
     }),
     operators: build.query<
       { next: null | string; operators: OperatorRow[] },
-      { after?: string }
+      { after?: string; limit?: number }
     >({
       providesTags: ["Operators"],
       query: (filter) => `/console/operators${query(filter)}`,
@@ -552,7 +561,13 @@ export const consoleApi = tagged.injectEndpoints({
     }),
     exceptionQueue: build.query<
       { next: null | string; queue: ExceptionQueueRow[] },
-      { after?: string; kind?: string; owner?: string; status: string }
+      {
+        after?: string;
+        limit?: number;
+        kind?: string;
+        owner?: string;
+        status: string;
+      }
     >({
       providesTags: ["Exceptions"],
       query: (filter) => `/console/exceptions${query(filter)}`,
@@ -582,10 +597,10 @@ export const consoleApi = tagged.injectEndpoints({
     }),
     reconciliationRuns: build.query<
       { next: null | string; runs: ReconciliationRunView[] },
-      string | undefined
+      { after?: string; limit?: number }
     >({
       providesTags: ["Reconciliation"],
-      query: (after) => `/console/reconciliation${query({ after })}`,
+      query: (page) => `/console/reconciliation${query(page)}`,
     }),
     runReconciliation: build.mutation<ReconciliationRunView, void>({
       invalidatesTags: ["Reconciliation"],

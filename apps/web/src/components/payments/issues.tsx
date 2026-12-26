@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageSize } from "@/hooks/use-page-size";
 import {
   can,
   issueWords,
@@ -78,10 +79,12 @@ export function PaymentIssues({ me }: { me: MembershipView }) {
   const businessId = me.businessId;
   const [status, setStatus] = useState<"OPEN" | "RESOLVED">("OPEN");
   const [after, setAfter] = useState<string>();
+  const limit = usePageSize();
   const issues = useIssuesQuery({
     businessId,
     status,
     ...(after ? { after } : {}),
+    limit,
   });
   const rows = issues.data?.issues ?? [];
   const selectId = useId();
@@ -148,6 +151,7 @@ export function PaymentIssues({ me }: { me: MembershipView }) {
         </ul>
       ) : null}
       <Pager
+        shown={issues.data?.issues.length ?? 0}
         after={after}
         busy={issues.isFetching}
         next={issues.data?.next}

@@ -1,18 +1,14 @@
 "use client";
 
+import { usePageSize } from "@/hooks/use-page-size";
 import { type SubmitEvent, useId, useState } from "react";
 
 import { ListSkeleton, Loading, PanelSkeleton } from "@/components/skeletons";
 import { ListState } from "@/components/business/shared";
-import { EditActions, saved } from "@/components/edit-part";
+import { OneValueForm, saved } from "@/components/edit-part";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from "@/components/ui/field";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   type AuditRow,
@@ -74,13 +70,11 @@ const shown = (setting: SettingRow) =>
     : setting.value.toLocaleString("en-GH");
 
 function Setting({ setting }: { setting: SettingRow }) {
-  const id = useId();
   const [change, state] = useChangeSettingMutation();
   const [editing, setEditing] = useState(false);
   const [typed, setTyped] = useState(String(setting.value));
   const [problem, setProblem] = useState<string>();
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submit = () => {
     const value = Number(typed);
     if (
       typed.trim() === "" ||
@@ -128,47 +122,29 @@ function Setting({ setting }: { setting: SettingRow }) {
         )}
       </div>
       {editing ? (
-        <form noValidate onSubmit={submit} className="grid gap-4">
-          <Field
-            className="sm:max-w-60"
-            {...(problem ? { "data-invalid": true } : {})}
-          >
-            <FieldLabel htmlFor={id}>New value</FieldLabel>
-            <Input
-              id={id}
-              type="number"
-              inputMode="numeric"
-              autoFocus
-              step={1}
-              min={setting.min}
-              max={setting.max}
-              value={typed}
-              aria-invalid={problem ? true : undefined}
-              onChange={(event) => {
-                setTyped(event.target.value);
-              }}
-            />
-            {problem ? (
-              <FieldError>{problem}</FieldError>
-            ) : (
-              <FieldDescription>
-                From {setting.min.toLocaleString("en-GH")} to{" "}
-                {setting.max.toLocaleString("en-GH")}. It started at{" "}
-                {setting.default.toLocaleString("en-GH")}.
-              </FieldDescription>
-            )}
-          </Field>
-          <EditActions
-            busy={state.isLoading}
-            disabled={typed.trim() === String(setting.value)}
-            error={state.error}
-            onCancel={() => {
-              setTyped(String(setting.value));
-              setProblem(undefined);
-              setEditing(false);
-            }}
-          />
-        </form>
+        <OneValueForm
+          label={
+            /_(ghs|cedis)$/.test(setting.key) ? "New amount, GHS" : "New value"
+          }
+          type="number"
+          inputMode="numeric"
+          step={1}
+          min={setting.min}
+          max={setting.max}
+          value={typed}
+          onChange={setTyped}
+          problem={problem}
+          help={`From ${setting.min.toLocaleString("en-GH")} to ${setting.max.toLocaleString("en-GH")}. It started at ${setting.default.toLocaleString("en-GH")}.`}
+          busy={state.isLoading}
+          disabled={typed.trim() === String(setting.value)}
+          error={state.error}
+          onCancel={() => {
+            setTyped(String(setting.value));
+            setProblem(undefined);
+            setEditing(false);
+          }}
+          onSubmit={submit}
+        />
       ) : null}
     </li>
   );
@@ -301,7 +277,8 @@ export function AuditBrowser() {
     businessId?: string;
   }>({});
   const [problem, setProblem] = useState<string>();
-  const found = useAuditQuery(filter);
+  const limit = usePageSize();
+  const found = useAuditQuery({ ...filter, limit });
   const entries = found.data?.entries ?? [];
 
   const apply = (event: SubmitEvent<HTMLFormElement>) => {
@@ -383,6 +360,7 @@ export function AuditBrowser() {
         ))}
       </ul>
       <Pager
+        shown={found.data?.entries.length ?? 0}
         after={filter.after}
         busy={found.isFetching}
         next={found.data?.next}

@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageSize } from "@/hooks/use-page-size";
 import {
   can,
   type MembershipView,
@@ -68,10 +69,12 @@ export function Receipts({ me }: { me: MembershipView }) {
   const [picked, setPicked] = useState("");
   const { name, open } = useBranch(me, picked);
   const [after, setAfter] = useState<string>();
+  const limit = usePageSize();
   const found = useReceiptsQuery({
     businessId,
     ...(picked ? { branchId: picked } : {}),
     ...(after ? { after } : {}),
+    limit,
   });
   const rows = found.data?.receipts ?? [];
   const receives = can(me.role, "stock.receive") && me.status === "APPROVED";
@@ -123,6 +126,7 @@ export function Receipts({ me }: { me: MembershipView }) {
         ))}
       </ul>
       <Pager
+        shown={rows.length}
         after={after}
         busy={found.isFetching}
         next={found.data?.next}

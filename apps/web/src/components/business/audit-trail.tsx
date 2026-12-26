@@ -2,6 +2,7 @@
 
 import type { AuditActorKind, AuditEntryView } from "@omari/core";
 
+import { usePageSize } from "@/hooks/use-page-size";
 import { useState } from "react";
 
 import { ListSkeleton } from "@/components/skeletons";
@@ -251,7 +252,8 @@ export function AuditTrail({ businessId }: { businessId: string }) {
     after?: string;
     who?: AuditActorKind;
   }>({});
-  const found = useAuditTrailQuery({ businessId, ...filter });
+  const limit = usePageSize();
+  const found = useAuditTrailQuery({ businessId, ...filter, limit });
   const entries = found.data?.entries ?? [];
   // A new filter starts again from the newest entry.
   const narrow = (change: { action?: string; who?: AuditActorKind }) => {
@@ -312,6 +314,7 @@ export function AuditTrail({ businessId }: { businessId: string }) {
         ))}
       </ul>
       <Pager
+        shown={found.data?.entries.length ?? 0}
         after={filter.after}
         busy={found.isFetching}
         next={found.data?.next}

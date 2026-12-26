@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageSize } from "@/hooks/use-page-size";
 import {
   can,
   componentLine,
@@ -45,7 +46,12 @@ export function Recipes({ me }: { me: MembershipView }) {
   const { businessId } = me;
   const base = `/app/b/${businessId}`;
   const [after, setAfter] = useState<string>();
-  const found = useRecipesQuery({ businessId, ...(after ? { after } : {}) });
+  const limit = usePageSize();
+  const found = useRecipesQuery({
+    businessId,
+    ...(after ? { after } : {}),
+    limit,
+  });
   const rows = found.data?.recipes ?? [];
   return (
     <section className="grid gap-4">
@@ -101,6 +107,7 @@ export function Recipes({ me }: { me: MembershipView }) {
         </ul>
       ) : null}
       <Pager
+        shown={rows.length}
         after={after}
         busy={found.isFetching}
         next={found.data?.next}

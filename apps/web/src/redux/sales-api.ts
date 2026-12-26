@@ -16,10 +16,10 @@ const tagged = apiSlice.enhanceEndpoints({
 
 const at = (businessId: string, rest: string) =>
   `/businesses/${businessId}/sales${rest}`;
-const query = (values: Record<string, string | undefined>) => {
+const query = (values: Record<string, number | string | undefined>) => {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(values))
-    if (value) params.set(key, value);
+    if (value) params.set(key, String(value));
   const text = params.toString();
   return text ? `?${text}` : "";
 };
@@ -28,11 +28,11 @@ export const salesApi = tagged.injectEndpoints({
   endpoints: (build) => ({
     attention: build.query<
       { next: null | string; ops: AttentionRow[] },
-      { after?: string; businessId: string }
+      { after?: string; limit?: number; businessId: string }
     >({
       providesTags: ["Attention"],
-      query: ({ after, businessId }) =>
-        `/businesses/${businessId}/sync/attention${query({ after })}`,
+      query: ({ after, limit, businessId }) =>
+        `/businesses/${businessId}/sync/attention${query({ after, limit })}`,
     }),
     reviewOp: build.mutation<
       { status: "APPLIED" | "DUPLICATE" | "REJECTED" },
@@ -71,6 +71,7 @@ export const salesApi = tagged.injectEndpoints({
       { next: null | string; sales: SaleRow[] },
       {
         after?: string;
+        limit?: number;
         branchId?: string;
         businessId: string;
         date?: string;

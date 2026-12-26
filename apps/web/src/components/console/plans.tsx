@@ -3,7 +3,7 @@
 import { Money, type PlanRow } from "@omari/core";
 import { type SubmitEvent, useId, useState } from "react";
 
-import { ListSkeleton } from "@/components/skeletons";
+import { TableSkeleton } from "@/components/skeletons";
 import { ChangeError, ListState } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
 import { SelectField } from "@/components/ui/select-field";
@@ -27,6 +27,14 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import {
   useGiveSubscriptionTimeMutation,
@@ -57,10 +65,6 @@ const typedWhole = (text: string, least: number, most: number) => {
   return n >= least && n <= most ? n : null;
 };
 
-/** What a plan bounds, in words. */
-const limitWords = (n: null | number, one: string, many: string) =>
-  n === null ? `Any number of ${many}` : `${count(n)} ${n === 1 ? one : many}`;
-
 const LIMITS = [
   ["maxBranches", "Branches", "Open branches.", 1],
   [
@@ -75,7 +79,7 @@ const LIMITS = [
 type LimitKey = (typeof LIMITS)[number][0];
 
 /** Adds a plan, or changes one. */
-function PlanForm({
+export function PlanForm({
   onClose,
   plan,
   position,
@@ -320,25 +324,58 @@ function PlanForm({
   );
 }
 
+const COLUMNS = [
+  "Plan",
+  "A month",
+  "Mobile money fee",
+  "Branches",
+  "Staff",
+  "Phones",
+  "Texts a month",
+  "Businesses",
+  "Status",
+  "Actions",
+] as const;
+const AT_RIGHT: readonly string[] = COLUMNS.slice(1, 8);
+const most = (n: null | number) => (n === null ? "No limit" : count(n));
+
 /**
  * What a business pays Omari each month and may do (design 7.25). Plans
- * are data: a price or a limit changes here, not in a release.
+ * are data: a price or a limit changes here, not in a release. A plan is
+ * never deleted, since businesses may be on it; it stops being offered.
  */
 export function Plans() {
   const plans = usePlansQuery();
   const [editing, setEditing] = useState<"new" | null | PlanRow>(null);
   const rows = plans.data?.plans ?? [];
+  const price = (row: PlanRow) =>
+    row.price === "0" ? "Free" : money(row.price);
+  const status = (row: PlanRow) => (
+    <Badge variant={row.active ? "success" : "secondary"}>
+      {row.active ? "Offered" : "Not offered"}
+    </Badge>
+  );
+  const change = (row: PlanRow) => (
+    <Button
+      variant="outline"
+      size="sm"
+      aria-label={`Edit ${row.name}`}
+      onClick={() => {
+        setEditing(row);
+      }}
+    >
+      Edit
+    </Button>
+  );
   return (
     <section className="grid gap-4">
-      <div className="grid gap-1">
-        <h1 className="sr-only">Plans</h1>
-        <p className="type-help max-w-prose">
-          What a business pays Omari each month, what it may have, and
-          Omari&apos;s fee on its mobile money payments. A business above a
-          limit keeps what it has and cannot add more.
+      <h1 className="sr-only">Plans</h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="type-help max-w-prose min-w-0 flex-1 basis-64">
+          What a business pays each month, what it may have, and Omari&apos;s
+          fee on its mobile money payments. A business above a limit keeps what
+          it has and cannot add more.
         </p>
-      </div>
-      <div>
         <Button
           onClick={() => {
             setEditing("new");
@@ -351,62 +388,106 @@ export function Plans() {
         error={plans.error}
         loading={plans.isLoading}
         onRetry={() => void plans.refetch()}
-        skeleton={<ListSkeleton rows={4} lines={3} end="button" />}
+        skeleton={
+          <TableSkeleton
+            columns={COLUMNS}
+            right={AT_RIGHT}
+            rows={4}
+            end="button"
+          />
+        }
       />
       {rows.length > 0 ? (
-        <ul className="grid gap-3">
-          {rows.map((row) => (
-            <li
-              key={row.id}
-              className="list-line grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
-            >
-              <div className="grid min-w-0 gap-1">
-                <p className="type-body font-semibold [overflow-wrap:anywhere]">
-                  {row.name}
-                </p>
-                <p className="type-body">
-                  {row.price === "0" ? "Free" : `${money(row.price)} a month`}
-                  {", "}
-                  {percent(row.feeBasisPoints)} on mobile money
-                </p>
-                <p className="type-help">
-                  {limitWords(row.maxBranches, "branch", "branches")}
-                  {" · "}
-                  {limitWords(row.maxStaff, "staff member", "staff")}
-                  {" · "}
-                  {limitWords(row.maxDevices, "phone", "phones")}
-                  {" · "}
-                  {row.smsAllowance === 0
-                    ? "No texts included"
-                    : `${count(row.smsAllowance)} texts a month`}
-                </p>
-                <p className="type-help">
-                  {row.businesses === 0
-                    ? "No business on it"
-                    : row.businesses === 1
-                      ? "1 business on it"
-                      : `${count(row.businesses)} businesses on it`}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <Badge variant={row.active ? "success" : "secondary"}>
-                    {row.active ? "Offered" : "Not offered"}
-                  </Badge>
-                  {row.isDefault ? (
-                    <Badge variant="secondary">For new businesses</Badge>
-                  ) : null}
+        <>
+          <ul className="grid gap-3 @[64rem]/main:hidden">
+            {rows.map((row) => (
+              <li key={row.id} className="list-line grid gap-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="grid min-w-0 gap-1">
+                    <p className="type-body font-semibold [overflow-wrap:anywhere]">
+                      {row.name}
+                    </p>
+                    <p className="type-body">
+                      {price(row)}
+                      {row.price === "0" ? "" : " a month"}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {status(row)}
+                      {row.isDefault ? (
+                        <span className="type-help">
+                          New businesses start here
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                  {change(row)}
                 </div>
-              </div>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setEditing(row);
-                }}
-              >
-                Change
-              </Button>
-            </li>
-          ))}
-        </ul>
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
+                  {(
+                    [
+                      ["Mobile money fee", percent(row.feeBasisPoints)],
+                      ["Branches", most(row.maxBranches)],
+                      ["Staff", most(row.maxStaff)],
+                      ["Phones", most(row.maxDevices)],
+                      ["Texts a month", count(row.smsAllowance)],
+                      ["Businesses", count(row.businesses)],
+                    ] as const
+                  ).map(([label, value]) => (
+                    <div key={label}>
+                      <dt className="type-help">{label}</dt>
+                      <dd className="type-body font-medium tabular-nums">
+                        {value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            ))}
+          </ul>
+          <Table className="hidden @[64rem]/main:table [&_td]:px-3 [&_th]:px-3">
+            <TableHeader>
+              <TableRow>
+                {COLUMNS.map((column) => (
+                  <TableHead
+                    key={column}
+                    className={AT_RIGHT.includes(column) ? "text-right" : ""}
+                  >
+                    {column}
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.id}>
+                  <TableCell className="whitespace-normal">
+                    <p className="font-medium [overflow-wrap:anywhere]">
+                      {row.name}
+                    </p>
+                    {row.isDefault ? (
+                      <p className="type-help">New businesses start here</p>
+                    ) : null}
+                  </TableCell>
+                  {[
+                    price(row),
+                    percent(row.feeBasisPoints),
+                    most(row.maxBranches),
+                    most(row.maxStaff),
+                    most(row.maxDevices),
+                    count(row.smsAllowance),
+                    count(row.businesses),
+                  ].map((value, at) => (
+                    <TableCell key={at} className="text-right tabular-nums">
+                      {value}
+                    </TableCell>
+                  ))}
+                  <TableCell>{status(row)}</TableCell>
+                  <TableCell>{change(row)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </>
       ) : null}
       {editing ? (
         <PlanForm

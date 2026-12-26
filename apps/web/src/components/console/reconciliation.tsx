@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageSize } from "@/hooks/use-page-size";
 import { Scale } from "lucide-react";
 import {
   findingWord,
@@ -80,7 +81,11 @@ const read = (counts: Partial<ReconciliationCounts>) =>
  */
 export function ReconciliationRuns() {
   const [after, setAfter] = useState<string>();
-  const runs = useReconciliationRunsQuery(after);
+  const limit = usePageSize();
+  const runs = useReconciliationRunsQuery({
+    ...(after ? { after } : {}),
+    limit,
+  });
   const [runNow, running] = useRunReconciliationMutation();
   const rows = runs.data?.runs ?? [];
   return (
@@ -182,6 +187,7 @@ export function ReconciliationRuns() {
         </>
       ) : null}
       <Pager
+        shown={rows.length}
         after={after}
         busy={runs.isFetching}
         next={runs.data?.next}

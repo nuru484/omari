@@ -4,11 +4,12 @@ import type { BrandingView, DeviceStatus, MemberRole } from "@omari/core";
 import type { SerializedError } from "@reduxjs/toolkit";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 
-import { ChevronRight, ChevronsLeft, Inbox } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronsLeft, Inbox } from "lucide-react";
 import {
   type ComponentProps,
   type ReactNode,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -30,6 +31,8 @@ import {
   InputOTPGroup,
   InputOTPSlot,
 } from "@/components/ui/input-otp";
+import { SelectField } from "@/components/ui/select-field";
+import { PAGE_SIZES, setPageSize, usePageSize } from "@/hooks/use-page-size";
 import { shownError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 import {
@@ -368,60 +371,105 @@ export function when(iso: null | string): string {
 }
 
 const PAGER =
-  "grid size-11 place-items-center border bg-card transition-surface outline-none hover:bg-muted focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40";
+  "grid size-10 cursor-pointer place-items-center border bg-card first:rounded-l-control last:rounded-r-control transition-surface outline-none hover:bg-muted focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40";
 
 /**
- * The way through a list the API hands over a page at a time: on to the
- * next page, and back to the first once past it.
+ * The way through a list the API hands over a page at a time: back, on,
+ * and how many rows a page holds, which every list then keeps to. Nothing
+ * is drawn under a list too short to need any of it.
  */
 export function Pager({
   after,
   busy,
   next,
   onPage,
+  shown,
   words,
 }: {
   after: string | undefined;
   busy: boolean;
   next: null | string | undefined;
   onPage: (after: string | undefined) => void;
+  /** How many rows are on this page. */
+  shown: number;
   words: { first: string; more: string };
 }) {
-  if (!after && !next) return null;
+  const id = useId();
+  const size = usePageSize();
+  // Where each page before this one began; the first begins at nothing.
+  const [before, setBefore] = useState<(string | undefined)[]>([]);
+  // A filter that changed took the list back to its start.
+  const past = after ? before : [];
+  if (!after && !next && shown <= PAGE_SIZES[0]) return null;
   return (
     <nav
       aria-label={words.more}
-      className="flex flex-wrap items-center gap-x-4 gap-y-2"
+      className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 print:hidden"
     >
-      <div className="flex">
-        <button
-          type="button"
-          aria-label={words.first}
-          title={words.first}
-          disabled={!after}
-          className={PAGER}
-          onClick={() => {
+      <div className="flex items-center gap-2">
+        <label htmlFor={id} className="type-help">
+          Rows a page
+        </label>
+        <SelectField
+          id={id}
+          className="w-20"
+          value={String(size)}
+          onChange={(chosen) => {
+            setPageSize(Number(chosen));
             onPage(undefined);
           }}
         >
-          <ChevronsLeft aria-hidden className="size-5" />
-        </button>
-        <button
-          type="button"
-          aria-label={words.more}
-          title={words.more}
-          disabled={busy || !next}
-          className={cn(PAGER, "-ml-px")}
-          onClick={() => {
-            if (next) onPage(next);
-          }}
-        >
-          <ChevronRight aria-hidden className="size-5" />
-        </button>
+          {PAGE_SIZES.map((one) => (
+            <option key={one} value={String(one)}>
+              {one}
+            </option>
+          ))}
+        </SelectField>
       </div>
-      <p aria-hidden className="type-help">
-        {next ? words.more : words.first}
-      </p>
+      <div className="flex items-center gap-3">
+        <p className="type-help">Page {past.length + 1}</p>
+        <div className="flex">
+          <button
+            type="button"
+            aria-label={words.first}
+            title={words.first}
+            disabled={!after}
+            className={PAGER}
+            onClick={() => {
+              onPage(undefined);
+            }}
+          >
+            <ChevronsLeft aria-hidden className="size-5" />
+          </button>
+          <button
+            type="button"
+            aria-label="The page before"
+            title="The page before"
+            disabled={busy || !after}
+            className={cn(PAGER, "-ml-px")}
+            onClick={() => {
+              setBefore(past.slice(0, -1));
+              onPage(past.at(-1));
+            }}
+          >
+            <ChevronLeft aria-hidden className="size-5" />
+          </button>
+          <button
+            type="button"
+            aria-label={words.more}
+            title={words.more}
+            disabled={busy || !next}
+            className={cn(PAGER, "-ml-px")}
+            onClick={() => {
+              if (!next) return;
+              setBefore([...past, after]);
+              onPage(next);
+            }}
+          >
+            <ChevronRight aria-hidden className="size-5" />
+          </button>
+        </div>
+      </div>
     </nav>
   );
 }

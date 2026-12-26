@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageSize } from "@/hooks/use-page-size";
 import {
   can,
   type CustomerRow,
@@ -283,6 +284,7 @@ export function Customers({ me }: { me: MembershipView }) {
   const [show, setShow] = useState<"all" | "messages" | "owing">("all");
   const owing = show === "owing";
   const [after, setAfter] = useState<string>();
+  const limit = usePageSize();
   const [doing, setDoing] = useState<"add" | "export" | null>(null);
   const found = useCustomersQuery({
     businessId,
@@ -290,6 +292,7 @@ export function Customers({ me }: { me: MembershipView }) {
     ...(owing ? { owing: "1" as const } : {}),
     ...(show === "messages" ? { messages: "1" as const } : {}),
     ...(after ? { after } : {}),
+    limit,
   });
   const rows = found.data?.customers ?? [];
   const adds = can(me.role, "customer.create") && me.status === "APPROVED";
@@ -469,6 +472,7 @@ export function Customers({ me }: { me: MembershipView }) {
         </>
       ) : null}
       <Pager
+        shown={rows.length}
         after={after}
         busy={found.isFetching}
         next={found.data?.next}

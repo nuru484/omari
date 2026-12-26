@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageSize } from "@/hooks/use-page-size";
 import {
   ADJUSTMENT_REASONS,
   type AdjustmentReason,
@@ -85,11 +86,13 @@ export function Transfers({ me }: { me: MembershipView }) {
   const [branchId, setBranchId] = useState("");
   const [status, setStatus] = useState("");
   const [after, setAfter] = useState<string>();
+  const limit = usePageSize();
   const found = useTransfersQuery({
     businessId,
     ...(branchId ? { branchId } : {}),
     ...(status ? { status } : {}),
     ...(after ? { after } : {}),
+    limit,
   });
   const rows = found.data?.transfers ?? [];
   const pick = (set: (value: string) => void) => (value: string) => {
@@ -212,6 +215,7 @@ export function Transfers({ me }: { me: MembershipView }) {
         </>
       ) : null}
       <Pager
+        shown={rows.length}
         after={after}
         busy={found.isFetching}
         next={found.data?.next}

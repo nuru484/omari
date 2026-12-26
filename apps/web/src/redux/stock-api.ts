@@ -28,10 +28,10 @@ const tagged = apiSlice.enhanceEndpoints({
 
 const at = (businessId: string, rest: string) =>
   `/businesses/${businessId}/stock${rest}`;
-const query = (values: Record<string, string | undefined>) => {
+const query = (values: Record<string, number | string | undefined>) => {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(values))
-    if (value) params.set(key, value);
+    if (value) params.set(key, String(value));
   const text = params.toString();
   return text ? `?${text}` : "";
 };
@@ -56,11 +56,11 @@ export const stockApi = tagged.injectEndpoints({
   endpoints: (build) => ({
     batchBuyers: build.query<
       { buyers: BatchBuyerRow[]; next: null | string },
-      { after?: string; batchId: string; businessId: string }
+      { after?: string; limit?: number; batchId: string; businessId: string }
     >({
       providesTags: ["Batches"],
-      query: ({ after, batchId, businessId }) =>
-        at(businessId, `/batches/${batchId}/buyers${query({ after })}`),
+      query: ({ after, limit, batchId, businessId }) =>
+        at(businessId, `/batches/${batchId}/buyers${query({ after, limit })}`),
     }),
     batches: build.query<
       { batches: BatchRow[]; more: boolean },
@@ -145,7 +145,13 @@ export const stockApi = tagged.injectEndpoints({
     }),
     stocktakes: build.query<
       { next: null | string; stocktakes: StocktakeRow[] },
-      { after?: string; branchId?: string; businessId: string; status?: string }
+      {
+        after?: string;
+        limit?: number;
+        branchId?: string;
+        businessId: string;
+        status?: string;
+      }
     >({
       providesTags: ["Stocktakes"],
       query: ({ businessId, ...filter }) =>
@@ -172,7 +178,13 @@ export const stockApi = tagged.injectEndpoints({
     }),
     transfers: build.query<
       { next: null | string; transfers: TransferRow[] },
-      { after?: string; branchId?: string; businessId: string; status?: string }
+      {
+        after?: string;
+        limit?: number;
+        branchId?: string;
+        businessId: string;
+        status?: string;
+      }
     >({
       providesTags: ["Transfers"],
       query: ({ businessId, ...filter }) =>
@@ -223,6 +235,7 @@ export const stockApi = tagged.injectEndpoints({
       { movements: MovementView[]; next: null | string },
       {
         after?: string;
+        limit?: number;
         branchId?: string;
         businessId: string;
         type?: MovementType;
@@ -243,7 +256,7 @@ export const stockApi = tagged.injectEndpoints({
     }),
     receipts: build.query<
       { next: null | string; receipts: ReceiptRow[] },
-      { after?: string; branchId?: string; businessId: string }
+      { after?: string; limit?: number; branchId?: string; businessId: string }
     >({
       providesTags: ["Receipts"],
       query: ({ businessId, ...filter }) =>
@@ -280,6 +293,7 @@ export const stockApi = tagged.injectEndpoints({
       { next: null | string; stock: StockRow[] },
       {
         after?: string;
+        limit?: number;
         branchId: string;
         businessId: string;
         low?: "1";

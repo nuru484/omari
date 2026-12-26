@@ -112,7 +112,7 @@ function SettingsForm({
     });
   };
   return (
-    <form onSubmit={submit} noValidate className="grid gap-5 sm:max-w-xl">
+    <form onSubmit={submit} noValidate className="grid gap-5">
       <Field {...(problem ? { "data-invalid": true } : {})}>
         <FieldLabel htmlFor={`${id}-tin`}>
           Taxpayer identification number (TIN)
@@ -124,7 +124,6 @@ function SettingsForm({
           maxLength={20}
           autoComplete="off"
           autoCapitalize="characters"
-          className="sm:max-w-xs"
           aria-invalid={problem ? true : undefined}
           onChange={(event) => {
             setTin(event.target.value);
@@ -363,7 +362,6 @@ function EndRule({
               id={`${id}-to`}
               value={to}
               min={rule.effectiveFrom}
-              className="sm:max-w-xs"
               aria-invalid={problem ? true : undefined}
               onChange={(next) => {
                 setTo(next);

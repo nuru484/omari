@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageSize } from "@/hooks/use-page-size";
 import {
   flagWord,
   type MembershipView,
@@ -125,6 +126,7 @@ export function SalesRegister({ me }: { me: MembershipView }) {
   const [flagged, setFlagged] = useState(asked);
   const [needsDetails, setNeedsDetails] = useState(false);
   const [after, setAfter] = useState<string>();
+  const limit = usePageSize();
   const found = useSalesQuery({
     businessId,
     ...(picked ? { branchId: picked } : {}),
@@ -133,6 +135,7 @@ export function SalesRegister({ me }: { me: MembershipView }) {
     ...(flagged ? { flagged: "1" as const } : {}),
     ...(needsDetails ? { needsDetails: "1" as const } : {}),
     ...(after ? { after } : {}),
+    limit,
   });
   const rows = found.data?.sales ?? [];
   const first = <T,>(set: (value: T) => void) => {
@@ -364,6 +367,7 @@ export function SalesRegister({ me }: { me: MembershipView }) {
           </>
         ) : null}
         <Pager
+          shown={rows.length}
           after={after}
           busy={found.isFetching}
           next={found.data?.next}

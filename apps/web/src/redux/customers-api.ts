@@ -11,7 +11,7 @@ import type {
   RemindersSent,
 } from "@omari/core";
 
-import { apiSlice } from "./api-slice";
+import { apiSlice, paged, queryText } from "./api-slice";
 
 const tagged = apiSlice.enhanceEndpoints({ addTagTypes: ["Customers"] });
 
@@ -33,14 +33,11 @@ export const customersApi = tagged.injectEndpoints({
     }),
     creditAccount: build.query<
       CreditAccount,
-      { after?: string; businessId: string; customerId: string }
+      { after?: string; limit?: number; businessId: string; customerId: string }
     >({
       providesTags: ["Customers"],
-      query: ({ after, businessId, customerId }) =>
-        at(
-          businessId,
-          `/${customerId}/credit${after ? `?after=${after}` : ""}`,
-        ),
+      query: ({ after, limit, businessId, customerId }) =>
+        at(businessId, `/${customerId}/credit${paged(after, limit)}`),
     }),
     creditBook: build.query<
       CreditBook,
@@ -61,6 +58,7 @@ export const customersApi = tagged.injectEndpoints({
       { customers: CustomerRow[]; next: null | string },
       {
         after?: string;
+        limit?: number;
         businessId: string;
         messages?: "1";
         owing?: "1";
@@ -69,7 +67,7 @@ export const customersApi = tagged.injectEndpoints({
     >({
       providesTags: ["Customers"],
       query: ({ businessId, ...filter }) => {
-        const params = new URLSearchParams(filter).toString();
+        const params = queryText(filter);
         return at(businessId, params ? `?${params}` : "");
       },
     }),

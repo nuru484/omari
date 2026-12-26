@@ -1,11 +1,18 @@
 "use client";
 
 import { Pencil } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ComponentProps, type ReactNode, useId, useState } from "react";
 import { toast } from "sonner";
 
 import { type CallError, ChangeError } from "@/components/business/shared";
 import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 
 /**
  * A part of a page that is read until someone chooses to change it: what
@@ -64,7 +71,7 @@ export function EditPart({
   );
 }
 
-/** The foot of a form in an `EditPart`: save, or leave it as it was. */
+/** The foot of a form in an `EditPart`, at its right: leave it as it was, or save. */
 export function EditActions({
   busy,
   disabled = false,
@@ -81,15 +88,84 @@ export function EditActions({
   return (
     <>
       <ChangeError error={error} />
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={busy || disabled}>
-          {busy ? "Saving" : save}
-        </Button>
+      <div className="flex flex-wrap justify-end gap-2">
         <Button variant="outline" disabled={busy} onClick={onCancel}>
           Cancel
         </Button>
+        <Button type="submit" disabled={busy || disabled}>
+          {busy ? "Saving" : save}
+        </Button>
       </div>
     </>
+  );
+}
+
+/**
+ * One value being changed where it is read: a field as wide as there is
+ * room for, with the way out and the way on at its right. On a phone they
+ * go under it.
+ */
+export function OneValueForm({
+  busy,
+  disabled,
+  error,
+  help,
+  label,
+  onCancel,
+  onChange,
+  onSubmit,
+  problem,
+  ...input
+}: {
+  busy: boolean;
+  disabled: boolean;
+  error: CallError;
+  help?: ReactNode;
+  label: string;
+  onCancel: () => void;
+  onChange: (text: string) => void;
+  onSubmit: () => void;
+  problem: string | undefined;
+} & Omit<ComponentProps<typeof Input>, "id" | "onChange" | "onSubmit">) {
+  const id = useId();
+  return (
+    <form
+      noValidate
+      className="grid gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit();
+      }}
+    >
+      <Field {...(problem ? { "data-invalid": true } : {})}>
+        <FieldLabel htmlFor={id}>{label}</FieldLabel>
+        <div className="flex flex-wrap justify-end gap-2 sm:flex-nowrap">
+          <Input
+            id={id}
+            autoComplete="off"
+            autoFocus
+            className="basis-full sm:flex-1 sm:basis-0"
+            aria-invalid={problem ? true : undefined}
+            onChange={(event) => {
+              onChange(event.target.value);
+            }}
+            {...input}
+          />
+          <Button variant="outline" disabled={busy} onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={busy || disabled}>
+            {busy ? "Saving" : "Save"}
+          </Button>
+        </div>
+        {problem ? (
+          <FieldError>{problem}</FieldError>
+        ) : help ? (
+          <FieldDescription>{help}</FieldDescription>
+        ) : null}
+      </Field>
+      <ChangeError error={error} />
+    </form>
   );
 }
 

@@ -12,10 +12,10 @@ const tagged = apiSlice.enhanceEndpoints({
   addTagTypes: ["Payouts", "Issues", "Sales"],
 });
 
-const query = (values: Record<string, string | undefined>) => {
+const query = (values: Record<string, number | string | undefined>) => {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(values))
-    if (value) params.set(key, value);
+    if (value) params.set(key, String(value));
   const text = params.toString();
   return text ? `?${text}` : "";
 };
@@ -45,11 +45,16 @@ export const paymentsApi = tagged.injectEndpoints({
     }),
     issues: build.query<
       { issues: PaymentIssueView[]; next: null | string },
-      { after?: string; businessId: string; status: "OPEN" | "RESOLVED" }
+      {
+        after?: string;
+        limit?: number;
+        businessId: string;
+        status: "OPEN" | "RESOLVED";
+      }
     >({
       providesTags: ["Issues"],
-      query: ({ after, businessId, status }) =>
-        `/businesses/${businessId}/payment-issues${query({ after, status })}`,
+      query: ({ after, limit, businessId, status }) =>
+        `/businesses/${businessId}/payment-issues${query({ after, limit, status })}`,
     }),
     payout: build.query<PayoutView, { businessId: string; payoutId: string }>({
       providesTags: ["Payouts"],
@@ -58,11 +63,11 @@ export const paymentsApi = tagged.injectEndpoints({
     }),
     payouts: build.query<
       { next: null | string; payouts: PayoutRow[] } & PayoutsPending,
-      { after?: string; businessId: string }
+      { after?: string; limit?: number; businessId: string }
     >({
       providesTags: ["Payouts"],
-      query: ({ after, businessId }) =>
-        `/businesses/${businessId}/payouts${query({ after })}`,
+      query: ({ after, limit, businessId }) =>
+        `/businesses/${businessId}/payouts${query({ after, limit })}`,
     }),
   }),
 });

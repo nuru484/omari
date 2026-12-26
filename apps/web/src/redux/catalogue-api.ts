@@ -10,10 +10,11 @@ import type {
   RecipeView,
 } from "@omari/core";
 
-import { apiSlice } from "./api-slice";
+import { apiSlice, paged, queryText } from "./api-slice";
 
 export interface ProductFilter {
   after?: string;
+  limit?: number;
   categoryId?: string;
   search?: string;
   status?: CatalogueStatus;
@@ -113,11 +114,11 @@ export const catalogueApi = tagged.injectEndpoints({
     }),
     recipes: build.query<
       { next: null | string; recipes: RecipeRow[] },
-      { after?: string; businessId: string }
+      { after?: string; limit?: number; businessId: string }
     >({
       providesTags: ["Recipes"],
-      query: ({ after, businessId }) =>
-        at(businessId, `/recipes${after ? `?after=${after}` : ""}`),
+      query: ({ after, limit, businessId }) =>
+        at(businessId, `/recipes${paged(after, limit)}`),
     }),
     saveRecipe: build.mutation<
       RecipeView,
@@ -140,7 +141,7 @@ export const catalogueApi = tagged.injectEndpoints({
     >({
       providesTags: ["Products"],
       query: ({ businessId, ...filter }) => {
-        const params = new URLSearchParams(filter).toString();
+        const params = queryText(filter);
         return at(businessId, `/products${params ? `?${params}` : ""}`);
       },
     }),

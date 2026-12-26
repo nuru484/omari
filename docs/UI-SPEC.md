@@ -348,7 +348,7 @@ Tags: **(App)** merchant app, **(Web)** owner web, **(Console)**, **(Pay)** paym
 52. **Reason prompt** (Console). Reused when opening a sensitive record.
 53. **Platform settings** (Console). Website holds the phone, WhatsApp, email, hours, address and map place the public site shows; the site shows stand-ins and stays out of search until they are set. Grouped, each with a description and effective date where money is involved.
 54. **Feature flags** (Console). Global and per business.
-55. **Operators** (Console). Register, invite, deactivate.
+55. **Operators** (Console). Register, invite, deactivate. A table: name with email, role, status, how they sign in, actions.
 56. **Operator roles** (Console). Permission matrix.
 57. **Audit browser** (Console). Filter by actor, business and action, with row diffs.
 58. **Legal versions** (Console). Publish terms versions, view acceptance.
