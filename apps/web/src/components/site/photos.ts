@@ -6,6 +6,7 @@ import fruit from "@/assets/site/seller-fruit.jpg";
 import market from "@/assets/site/seller-market.jpg";
 import pair from "@/assets/site/seller-pair.jpg";
 import street from "@/assets/site/seller-street.jpg";
+import plans from "@/assets/site/seller-plans.jpg";
 import tomatoes from "@/assets/site/seller-tomatoes.jpg";
 import stepSell from "@/assets/site/step-sell.webp";
 import stepShop from "@/assets/site/step-shop.webp";
@@ -37,6 +38,12 @@ export const PHOTOS = {
     alt: "A trader smiling beside her goods at a street market",
     from: "https://www.pexels.com/photo/smiling-woman-in-abuja-street-market-setting-34107694/",
     src: street,
+  },
+  /* Mirrored, so she looks towards what stands beside her. */
+  plans: {
+    alt: "A woman in an orange jacket smiling at her phone",
+    from: "https://www.pexels.com/photo/19863396/",
+    src: plans,
   },
   tomatoes: {
     alt: "A trader behind bowls of tomatoes, holding up her phone",

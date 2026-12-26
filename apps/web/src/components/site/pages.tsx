@@ -409,8 +409,8 @@ export function PricingPage({ offers }: { offers: null | SiteOffers }) {
           </ul>
         </div>
         <Image
-          src={PHOTOS.market.src}
-          alt={PHOTOS.market.alt}
+          src={PHOTOS.plans.src}
+          alt={PHOTOS.plans.alt}
           sizes="(min-width: 1024px) 42rem, 90vw"
           className="aspect-square w-full rounded-[10px_10px_50px_10px] object-cover object-[50%_35%]"
         />
