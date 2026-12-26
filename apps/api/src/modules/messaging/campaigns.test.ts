@@ -597,6 +597,13 @@ describe("a person at Omari", () => {
       ((await operator.as.get(at).expect(200)).body as { messages: object })
         .messages,
     ).toEqual({
+      complaintNotes: [
+        {
+          at: expect.any(String) as string,
+          id: kept[0]?.id,
+          note: "A customer on 024 says she is texted every day",
+        },
+      ],
       complaints: 1,
       stopped: {
         at: expect.any(String) as string,
