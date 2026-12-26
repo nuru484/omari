@@ -114,7 +114,6 @@ export function PlanAndBilling({ me }: { me: MembershipView }) {
           upTo(view.plan.maxBranches, "open branch", "open branches"),
         ],
         ["Staff besides you", upTo(view.plan.maxStaff, "person", "people")],
-        ["Phones", upTo(view.plan.maxDevices, "phone", "phones")],
         [
           "Texts to customers",
           view.plan.smsAllowance === 0

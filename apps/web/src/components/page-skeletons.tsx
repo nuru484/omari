@@ -621,16 +621,6 @@ const BUSINESS: Record<string, Shape> = {
     ),
   },
   "customers/import": importing,
-  devices: {
-    bar: <Words />,
-    body: (
-      <TableSkeleton
-        columns={["Phone", "Code", "Branch", "Status", "Last seen", "Actions"]}
-        end="badge"
-        rows={6}
-      />
-    ),
-  },
   expenses: {
     bar: (
       <>
@@ -872,6 +862,50 @@ const BUSINESS: Record<string, Shape> = {
     ),
   },
   "products/import": importing,
+  "products/starter": {
+    bar: (
+      <>
+        <Back />
+        <Skeleton className="h-7 w-60" />
+        <Words />
+      </>
+    ),
+    body: (
+      <Loading>
+        <div className="grid items-start gap-4 @[56rem]/main:grid-cols-[17rem_minmax(0,1fr)]">
+          <div className="panel hidden gap-6 @[56rem]/main:grid">
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((at) => (
+              <Skeleton
+                key={at}
+                className={cn("h-4", at % 2 ? "w-40" : "w-28")}
+              />
+            ))}
+          </div>
+          <div className="grid gap-4">
+            <Filter width="w-full" />
+            <PanelSkeleton action>
+              <div>
+                {[0, 1, 2, 3, 4, 5, 6].map((at) => (
+                  <div
+                    key={at}
+                    className="flex items-center gap-3 border-b border-secondary py-3.5 last:border-b-0"
+                  >
+                    <Skeleton className="size-4 flex-none rounded-full" />
+                    <div className="grid flex-1 gap-2">
+                      <Skeleton
+                        className={cn("h-4", at % 2 ? "w-44" : "w-56")}
+                      />
+                      <Skeleton className="h-3 w-28" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </PanelSkeleton>
+          </div>
+        </div>
+      </Loading>
+    ),
+  },
   "products/new": productForm,
   profile,
   recipes: {
@@ -1567,7 +1601,7 @@ const CONSOLE: Record<string, Shape> = {
                 <Skeleton className="h-[30px] w-14" />
               </div>
               <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
-                {[0, 1, 2, 3, 4, 5].map((at) => (
+                {[0, 1, 2, 3, 4].map((at) => (
                   <div key={at} className="grid gap-1.5">
                     <Skeleton className="h-3 w-24" />
                     <Skeleton className="h-3.5 w-10" />
@@ -1586,7 +1620,7 @@ const CONSOLE: Record<string, Shape> = {
               "Mobile money fee",
               "Branches",
               "Staff",
-              "Phones",
+
               "Texts a month",
               "Businesses",
               "Status",
@@ -1597,7 +1631,7 @@ const CONSOLE: Record<string, Shape> = {
               "Mobile money fee",
               "Branches",
               "Staff",
-              "Phones",
+
               "Texts a month",
               "Businesses",
             ]}

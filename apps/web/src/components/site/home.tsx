@@ -308,9 +308,10 @@ function Day() {
         </div>
         <div className="relative mt-24 h-90 rounded-[10px_50px_10px_10px] bg-[var(--site-accent)] lg:mt-19 lg:mb-25 lg:h-141.5 lg:rounded-[10px_50px_0_10px]">
           <Figure
-            cut={CUTOUTS.street}
+            cut={CUTOUTS.man}
             sizes="(min-width: 1024px) 40rem, 20rem"
-            className="bottom-0 left-1/2 h-[118%] w-auto max-w-[108%] -translate-x-1/2"
+            // His sleeve runs to the edge of the photograph: so does he here.
+            className="right-0 bottom-0 h-[122%] w-auto max-w-none"
           />
         </div>
         {/* On the seam between the two. */}

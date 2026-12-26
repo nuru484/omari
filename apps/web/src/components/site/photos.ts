@@ -1,4 +1,5 @@
 import cutClothes from "@/assets/site/cut-clothes.webp";
+import cutMan from "@/assets/site/cut-man.webp";
 import cutOwner from "@/assets/site/cut-owner.webp";
 import cutShop from "@/assets/site/cut-shop.webp";
 import cutStreet from "@/assets/site/cut-street.webp";
@@ -54,6 +55,10 @@ export type Photo = (typeof PHOTOS)[keyof typeof PHOTOS];
 /** The same photographs with the background taken away, to stand on colour. */
 export const CUTOUTS = {
   clothes: { alt: PHOTOS.clothes.alt, src: cutClothes },
+  man: {
+    alt: "A man in a grey polo shirt smiling, his chin on his hand",
+    src: cutMan,
+  },
   /* Drawn by an image generator for Omari: nobody real is pictured. */
   owner: {
     alt: "A business owner in glasses smiling at her tablet",

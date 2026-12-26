@@ -680,8 +680,7 @@ export function StaffRegister({ me }: { me: MembershipView }) {
             )
           }
         >
-          They choose a new one the next time they sign in. Until then they
-          cannot be switched to on a phone.
+          They choose a new one the next time they open the app.
         </Confirm>
       ) : null}
       {action?.kind === "suspend" ? (

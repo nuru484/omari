@@ -572,7 +572,6 @@ export function BusinessRecordPage() {
           ["On Omari since", day(business.createdAt)],
           ["Staff", String(business.staff)],
           ["Branches", String(business.branches)],
-          ["Phones", String(business.phones)],
         ]}
       >
         {business.ownerChangePending ? (

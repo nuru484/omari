@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { useMembershipsQuery } from "@/redux/business-api";
 
 import { Categories } from "@/components/catalogue/categories";
+import { StarterProducts } from "@/components/catalogue/starter-products";
 import { ImportProducts } from "@/components/catalogue/import";
 import { EditProduct, NewProduct } from "@/components/catalogue/product-form";
 import { ProductRecord } from "@/components/catalogue/product-record";
@@ -57,7 +58,6 @@ import { PhoneApp } from "./phone-app";
 import { Profile } from "./profile";
 import { Support } from "./support";
 import { WalletSettings } from "./wallet";
-import { DeviceRegister } from "./device-register";
 import { Help } from "./help";
 import { StaffRegister } from "./staff-register";
 
@@ -103,14 +103,6 @@ export function BranchesPage() {
   );
 }
 
-export function DevicesPage() {
-  return (
-    <BusinessShell businessId={useBusinessId()}>
-      {(me) => <DeviceRegister me={me} />}
-    </BusinessShell>
-  );
-}
-
 const useProductId = () => useParams<{ productId: string }>().productId;
 
 export function ProductsPage() {
@@ -143,6 +135,14 @@ export function EditProductPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <EditProduct me={me} productId={productId} />}
+    </BusinessShell>
+  );
+}
+
+export function StarterProductsPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <StarterProducts me={me} />}
     </BusinessShell>
   );
 }

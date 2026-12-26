@@ -54,7 +54,7 @@ describe("the menu of a business", () => {
         "Payout wallet",
         "Payment account",
       ],
-      ["Team and branches", "Staff", "Roles", "Branches", "Phones"],
+      ["Team and branches", "Staff", "Roles", "Branches"],
       ["Support", "Support"],
     ]);
   });
@@ -77,9 +77,7 @@ describe("the menu of a business", () => {
   it("keeps the payout wallet from a Manager", () => {
     const shown = labels("MANAGER");
     expect(shown).not.toContain("Payout wallet");
-    expect(shown).toEqual(
-      expect.arrayContaining(["Staff", "Phones", "Payouts"]),
-    );
+    expect(shown).toEqual(expect.arrayContaining(["Staff", "Payouts"]));
   });
 
   it("shows a Cashier and a Stock keeper only what they may see", () => {

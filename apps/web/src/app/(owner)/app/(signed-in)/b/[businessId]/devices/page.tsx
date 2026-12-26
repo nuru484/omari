@@ -1,9 +1,10 @@
-import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
-import { DevicesPage } from "@/components/business/pages";
-
-export const metadata: Metadata = { title: "Phones" };
-
-export default function Page() {
-  return <DevicesPage />;
+// People are let in, not phones: who may sell is under Staff.
+export default async function Page({
+  params,
+}: {
+  params: Promise<{ businessId: string }>;
+}) {
+  redirect(`/app/b/${(await params).businessId}/staff`);
 }

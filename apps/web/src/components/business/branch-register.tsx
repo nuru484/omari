@@ -404,7 +404,7 @@ export function BranchRegister({ me }: { me: MembershipView }) {
           ) : null}
         </div>
         <p className="type-help max-w-prose">
-          The places you sell from. Each has its own stock and its own phones.
+          The places you sell from. Each has its own stock.
         </p>
       </div>
       <ListState
@@ -501,7 +501,7 @@ export function BranchRegister({ me }: { me: MembershipView }) {
           }}
         >
           A closed branch cannot sell or hold stock, and stays closed. It must
-          hold no stock and have no phones, and another branch must stay open.
+          hold no stock, and another branch must stay open.
         </Confirm>
       ) : null}
     </section>

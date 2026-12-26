@@ -26,7 +26,6 @@ const OFFERS: SiteOffers = {
       id: "p1",
       isDefault: true,
       maxBranches: 1,
-      maxDevices: null,
       maxStaff: 0,
       name: "Starter",
       price: "4950",
@@ -37,7 +36,6 @@ const OFFERS: SiteOffers = {
       id: "p2",
       isDefault: false,
       maxBranches: null,
-      maxDevices: 5,
       maxStaff: 12,
       name: "Pilot",
       price: "0",
@@ -56,7 +54,6 @@ describe("the pricing page", () => {
     expect(screen.getByText("GHS 49.50")).toBeTruthy();
     expect(screen.getByText("1 branch")).toBeTruthy();
     expect(screen.getByText("For an owner working alone")).toBeTruthy();
-    expect(screen.getByText("Unlimited phones at the counter")).toBeTruthy();
     expect(screen.getByText("100 texts to customers every month")).toBeTruthy();
     expect(
       screen.getByText("1.5% Omari fee on each mobile money payment"),

@@ -391,8 +391,8 @@ export function PricingPage({ offers }: { offers: null | SiteOffers }) {
             Every plan <span className="site-accent">includes</span>
           </h2>
           <p className="site-text mt-6 max-w-150 text-lg">
-            Plans differ only in how many branches, staff and phones your
-            business may have, and you can move between them as you grow.
+            Plans differ only in how many branches and staff your business may
+            have, and you can move between them as you grow.
           </p>
           <ul className="mt-12 grid gap-4">
             {INCLUDED.map((line) => (

@@ -175,7 +175,7 @@ function Part({ children, title }: { children: ReactNode; title: string }) {
   );
 }
 
-/** Where the figures stand: no figures yet, being worked out, and phones behind. */
+/** Where the figures stand: no figures yet, being worked out, and sales not sent yet. */
 export function State({ live, state }: { live: boolean; state: ReportState }) {
   return (
     <div className="grid gap-2 print:hidden">
@@ -183,14 +183,15 @@ export function State({ live, state }: { live: boolean; state: ReportState }) {
         <Alert variant="warning">
           <AlertTitle>
             {state.unsynced.length === 1
-              ? "A phone has not sent all its sales"
-              : `${String(state.unsynced.length)} phones have not sent all their sales`}
+              ? `${state.unsynced[0]?.name ?? "Someone"} has sales not sent yet`
+              : `${String(state.unsynced.length)} people have sales not sent yet`}
           </AlertTitle>
           <AlertDescription className="[overflow-wrap:anywhere]">
             {state.unsynced
-              .map((device) => `${device.name}, since ${when(device.since)}`)
+              .map(({ name, since }) => `${name}, since ${when(since)}`)
               .join("; ")}
-            . What they hold is not in these figures yet.
+            . They sold with no internet. Ask them to open Omari with it on;
+            until then those sales are not in these figures.
           </AlertDescription>
         </Alert>
       ) : null}

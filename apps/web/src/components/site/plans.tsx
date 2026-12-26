@@ -32,7 +32,6 @@ function Plan({ plan, trialDays }: { plan: PlanOffer; trialDays: number }) {
     plan.maxStaff === 0
       ? "For an owner working alone"
       : `${limit(plan.maxStaff, "member of staff", "members of staff")} besides you`,
-    limit(plan.maxDevices, "phone at the counter", "phones at the counter"),
     plan.smsAllowance > 0
       ? `${plan.smsAllowance.toLocaleString("en-GH")} texts to customers every month`
       : "Texts bought as you need them",
@@ -118,7 +117,7 @@ function Enterprise() {
       href="/contact"
       lines={[
         "For chains, distributors and franchises",
-        "Branches, staff and phones set to your size",
+        "Branches and staff set to your size",
         "A plan and a price agreed with you",
         "Everything Omari does, as on every plan",
       ]}

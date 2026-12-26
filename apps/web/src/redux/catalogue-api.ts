@@ -8,6 +8,9 @@ import type {
   ProductView,
   RecipeRow,
   RecipeView,
+  StarterChoice,
+  StarterResult,
+  StarterView,
 } from "@omari/core";
 
 import { apiSlice, paged, queryText } from "./api-slice";
@@ -21,7 +24,14 @@ export interface ProductFilter {
 }
 
 const tagged = apiSlice.enhanceEndpoints({
-  addTagTypes: ["Products", "Product", "Categories", "Prices", "Recipes"],
+  addTagTypes: [
+    "Products",
+    "Product",
+    "Categories",
+    "Prices",
+    "Recipes",
+    "Starter",
+  ],
 });
 
 const at = (businessId: string, rest: string) =>
@@ -63,6 +73,21 @@ export const catalogueApi = tagged.injectEndpoints({
      * Reads a products sheet: with `commit`, creates what it promised;
      * without, only says what it would do. The body is the sheet's text.
      */
+    addStarterProducts: build.mutation<
+      StarterResult,
+      { businessId: string; items: StarterChoice["items"] }
+    >({
+      invalidatesTags: ["Products", "Categories", "Starter"],
+      query: ({ businessId, items }) => ({
+        body: { items },
+        method: "POST",
+        url: at(businessId, "/products/starter"),
+      }),
+    }),
+    starter: build.query<StarterView, string>({
+      providesTags: ["Starter"],
+      query: (businessId) => at(businessId, "/products/starter"),
+    }),
     importProducts: build.mutation<
       ImportPlan,
       { branchId?: string; businessId: string; commit: boolean; csv: string }
@@ -232,6 +257,8 @@ export const catalogueApi = tagged.injectEndpoints({
 });
 
 export const {
+  useAddStarterProductsMutation,
+  useStarterQuery,
   useArchiveProductMutation,
   useCategoriesQuery,
   useCreateCategoryMutation,

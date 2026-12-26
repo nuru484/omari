@@ -22,7 +22,6 @@ import { Panel, Trend } from "@/components/reports/charts";
 import { Figures, State } from "@/components/reports/reports";
 import { shownError } from "@/lib/api-error";
 import { columns } from "@/lib/chart";
-import { useDevicesQuery } from "@/redux/business-api";
 import { useIssuesQuery, usePayoutsQuery } from "@/redux/payments-api";
 import { useReportQuery } from "@/redux/reports-api";
 
@@ -153,7 +152,7 @@ function Named({ rows }: { rows: [string, string][] }) {
 /**
  * UI-SPEC item 230: where the business stands now. Today and the month
  * so far, what needs a look, money not paid out yet, stock that is low or
- * near its date, and phones waiting on someone. Every figure is the one
+ * near its date. Every figure is the one
  * its report gives, and each part leads to the page that has the rest. A
  * role sees the parts it may open.
  */
@@ -162,7 +161,6 @@ export function Home({ me }: { me: MembershipView }) {
   const today = new Date().toISOString().slice(0, 10);
   const first = `${today.slice(0, 8)}01`;
   const financial = can(me, "report.view_financial");
-  const phones = can(me, "device.manage");
 
   const day = useReport(me, "daily", today, today);
   const month = useReport(me, "sales", first, today);
@@ -176,7 +174,6 @@ export function Home({ me }: { me: MembershipView }) {
     { businessId: me.businessId },
     { skip: !financial },
   );
-  const devices = useDevicesQuery(me.businessId, { skip: !phones });
   // Payouts belong to the whole business: a member of some branches has none to see.
   const noPayouts = shownError(payouts.error).code === "FORBIDDEN";
 
@@ -185,9 +182,6 @@ export function Home({ me }: { me: MembershipView }) {
   const open = issues.data?.issues.length ?? 0;
   const flags = flagged.data?.flagged.reduce((n, row) => n + row.sales, 0) ?? 0;
   const held = flagged.data?.held ?? 0;
-  const waiting =
-    devices.data?.filter((device) => device.status === "PENDING").length ?? 0;
-  const late = day.data?.state.unsynced.length ?? 0;
 
   return (
     <section className="@container grid gap-4">
@@ -338,8 +332,8 @@ export function Home({ me }: { me: MembershipView }) {
                 {held > 0 ? (
                   <li className="type-body">
                     {held === 1
-                      ? "1 thing a phone sent is held for a manager"
-                      : `${String(held)} things phones sent are held for a manager`}
+                      ? "1 sale is held for a manager"
+                      : `${String(held)} sales are held for a manager`}
                   </li>
                 ) : null}
               </ul>
@@ -430,40 +424,6 @@ export function Home({ me }: { me: MembershipView }) {
                 ) : null}
               </>
             ) : null}
-          </Card>
-        ) : null}
-
-        {phones ? (
-          <Card
-            title="Phones"
-            href={`${base}/devices`}
-            more="Open phones"
-            read={{
-              error: devices.error,
-              loading: devices.isLoading,
-              retry: () => void devices.refetch(),
-            }}
-          >
-            {waiting + late === 0 ? (
-              <p className="type-body">No phone is waiting on you.</p>
-            ) : (
-              <ul className="grid gap-2">
-                {waiting > 0 ? (
-                  <li className="type-body">
-                    {waiting === 1
-                      ? "1 phone is waiting for you to approve it"
-                      : `${String(waiting)} phones are waiting for you to approve them`}
-                  </li>
-                ) : null}
-                {late > 0 ? (
-                  <li className="type-body">
-                    {late === 1
-                      ? "1 phone has not sent all its sales"
-                      : `${String(late)} phones have not sent all their sales`}
-                  </li>
-                ) : null}
-              </ul>
-            )}
           </Card>
         ) : null}
       </div>

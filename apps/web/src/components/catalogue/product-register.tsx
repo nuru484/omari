@@ -114,14 +114,17 @@ export function ProductRegister({ me }: { me: MembershipView }) {
                 <ButtonLink variant="outline" href={`${base}/import`}>
                   Import
                 </ButtonLink>
+                <ButtonLink variant="outline" href={`${base}/starter`}>
+                  Choose from our list
+                </ButtonLink>
                 <ButtonLink href={`${base}/new`}>Add a product</ButtonLink>
               </>
             ) : null}
           </div>
         </div>
         <p className="type-help max-w-prose">
-          What you sell, with its prices and barcodes. Phones get a change the
-          next time they sync.
+          What you sell, with its prices and barcodes. A change reaches the app
+          as soon as it is online.
         </p>
       </div>
       <form onSubmit={search} className="list-filters grid gap-3">
@@ -205,7 +208,7 @@ export function ProductRegister({ me }: { me: MembershipView }) {
             ? filter.search || filter.categoryId || filter.status
               ? "No product matches. Try another name, or all categories."
               : manages
-                ? "No products yet. Add the first thing you sell."
+                ? "No products yet. Choose from our list to start, or add your own."
                 : "No products yet."
             : undefined
         }

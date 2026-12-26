@@ -69,7 +69,6 @@ const typedWhole = (text: string, least: number, most: number) => {
 const LIMITS = [
   ["maxBranches", "Branches", "Open at one time", 1],
   ["maxStaff", "Staff", "Besides the owner", 0],
-  ["maxDevices", "Phones", "Approved to sell", 1],
 ] as const;
 
 type LimitKey = (typeof LIMITS)[number][0];
@@ -98,8 +97,6 @@ export function PlanForm({
   const [limits, setLimits] = useState<Record<LimitKey, string>>({
     maxBranches:
       plan?.maxBranches === null || !plan ? "" : String(plan.maxBranches),
-    maxDevices:
-      plan?.maxDevices === null || !plan ? "" : String(plan.maxDevices),
     maxStaff: plan?.maxStaff === null || !plan ? "" : String(plan.maxStaff),
   });
   const [active, setActive] = useState(plan?.active ?? true);
@@ -374,13 +371,12 @@ const COLUMNS = [
   "Mobile money fee",
   "Branches",
   "Staff",
-  "Phones",
   "Texts a month",
   "Businesses",
   "Status",
   "Actions",
 ] as const;
-const AT_RIGHT: readonly string[] = COLUMNS.slice(1, 8);
+const AT_RIGHT: readonly string[] = COLUMNS.slice(1, 7);
 const most = (n: null | number) => (n === null ? "No limit" : count(n));
 
 /**
@@ -465,7 +461,6 @@ export function Plans() {
                       ["Mobile money fee", percent(row.feeBasisPoints)],
                       ["Branches", most(row.maxBranches)],
                       ["Staff", most(row.maxStaff)],
-                      ["Phones", most(row.maxDevices)],
                       ["Texts a month", count(row.smsAllowance)],
                       ["Businesses", count(row.businesses)],
                     ] as const
@@ -510,7 +505,6 @@ export function Plans() {
                     percent(row.feeBasisPoints),
                     most(row.maxBranches),
                     most(row.maxStaff),
-                    most(row.maxDevices),
                     count(row.smsAllowance),
                     count(row.businesses),
                   ].map((value, at) => (

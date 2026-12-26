@@ -183,7 +183,7 @@ export function Profile({ me }: { me: MembershipView }) {
         browsers={browsers.data}
         error={browsers.error ?? signingOut.error}
         loading={browsers.isLoading}
-        help="Browsers only. The shop's phones are under Phones."
+        help="Browsers only. A new password signs you out of every phone too."
         onRetry={refresh}
         signingOut={signingOut.isLoading}
         onSignOutOthers={async () => {

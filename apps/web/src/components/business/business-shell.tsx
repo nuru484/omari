@@ -255,7 +255,6 @@ const MENU: {
       { href: "staff", label: "Staff", permission: "staff.manage" },
       { href: "roles", label: "Roles", permission: "access.manage" },
       { href: "branches", label: "Branches", permission: "business.view" },
-      { href: "devices", label: "Phones", permission: "device.manage" },
     ],
   },
   {

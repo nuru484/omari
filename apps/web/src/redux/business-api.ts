@@ -4,7 +4,6 @@ import type {
   BranchView,
   BusinessCategory,
   CollectionView,
-  DeviceView,
   GeoPoint,
   InvitationView,
   MemberRole,
@@ -139,16 +138,6 @@ export const businessApi = tagged.injectEndpoints({
       providesTags: ["Wallet"],
       query: (businessId) => `/businesses/${businessId}/wallet`,
     }),
-    approveDevice: build.mutation<
-      DeviceView,
-      { businessId: string; deviceId: string }
-    >({
-      invalidatesTags: ["Devices"],
-      query: ({ businessId, deviceId }) => ({
-        method: "POST",
-        url: `/businesses/${businessId}/devices/${deviceId}/approve`,
-      }),
-    }),
     branches: build.query<BranchView[], string>({
       providesTags: ["Branches"],
       query: (businessId) => `/businesses/${businessId}/branches`,
@@ -173,11 +162,6 @@ export const businessApi = tagged.injectEndpoints({
         method: "POST",
         url: `/businesses/${businessId}/branches/${branchId}/close`,
       }),
-    }),
-    devices: build.query<DeviceView[], string>({
-      providesTags: ["Devices"],
-      query: (businessId) => `/businesses/${businessId}/devices`,
-      transformResponse: (body: { devices: DeviceView[] }) => body.devices,
     }),
     invitations: build.query<InvitationView[], string>({
       providesTags: ["Invitations"],
@@ -313,17 +297,6 @@ export const businessApi = tagged.injectEndpoints({
         url: `/businesses/${businessId}/${photoOf(membershipId)}/remove`,
       }),
     }),
-    renameDevice: build.mutation<
-      DeviceView,
-      { businessId: string; deviceId: string; name: string }
-    >({
-      invalidatesTags: ["Devices"],
-      query: ({ businessId, deviceId, name }) => ({
-        body: { name },
-        method: "PUT",
-        url: `/businesses/${businessId}/devices/${deviceId}`,
-      }),
-    }),
     requestStepUp: build.mutation<OtpSent, void>({
       query: () => ({ method: "POST", url: "/auth/step-up" }),
     }),
@@ -335,16 +308,6 @@ export const businessApi = tagged.injectEndpoints({
       query: ({ businessId, membershipId }) => ({
         method: "POST",
         url: `/businesses/${businessId}/staff/${membershipId}/pin-reset`,
-      }),
-    }),
-    revokeDevice: build.mutation<
-      DeviceView,
-      { businessId: string; deviceId: string }
-    >({
-      invalidatesTags: ["Devices"],
-      query: ({ businessId, deviceId }) => ({
-        method: "POST",
-        url: `/businesses/${businessId}/devices/${deviceId}/revoke`,
       }),
     }),
     /** The name of the place at a point, when the map service knows one. */
@@ -482,17 +445,14 @@ export const {
   useConfirmWalletChangeMutation,
   useRequestWalletChangeMutation,
   useWalletQuery,
-  useApproveDeviceMutation,
   useAuditTrailQuery,
   useBranchesQuery,
   useCancelInvitationMutation,
   useCloseBranchMutation,
-  useDevicesQuery,
   useInvitationsQuery,
   useInviteStaffMutation,
   useMembershipsQuery,
   usePayCodeQuery,
-  useRenameDeviceMutation,
   useAppSettingsQuery,
   useAskSupportMutation,
   useRemovePhotoMutation,
@@ -512,7 +472,6 @@ export const {
   useSetMemberAccessMutation,
   useSetRoleAccessMutation,
   useResetPinMutation,
-  useRevokeDeviceMutation,
   useRotatePayCodeMutation,
   useLazyPlaceNearQuery,
   useSaveBranchMutation,
