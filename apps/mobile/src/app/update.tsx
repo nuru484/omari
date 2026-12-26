@@ -25,6 +25,7 @@ export default function UpdateRequired() {
   const release = useRelease();
   return (
     <Screen
+      ground="grey"
       title="Update Omari"
       onBack={() => {
         router.back();

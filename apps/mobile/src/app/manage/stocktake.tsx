@@ -217,6 +217,8 @@ export default function Stocktake() {
 
   return (
     <Screen
+      quiet
+      ground="grey"
       title="Stocktake"
       onBack={back}
       onRefresh={reload}

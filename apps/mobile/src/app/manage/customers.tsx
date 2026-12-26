@@ -11,8 +11,8 @@ import {
 
 import { router } from "expo-router";
 import * as Linking from "expo-linking";
-import { Fragment, useEffect, useState } from "react";
-import { View } from "react-native";
+import { useEffect, useState } from "react";
+import {} from "react-native";
 import { ZodError } from "zod";
 
 import { failureText } from "../../lib/auth-form";
@@ -32,7 +32,6 @@ import {
   Empty,
   Field,
   Group,
-  ListTitle,
   Loading,
   PersonRow,
   Row,
@@ -41,14 +40,14 @@ import {
 } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 import { remindAll } from "../../ui/remind";
-import { space } from "../../ui/theme";
+import {} from "../../ui/theme";
 import { toast } from "../../ui/toast";
 
 const open = (id: string) => {
   router.push(`/manage/customer?id=${id}`);
 };
 
-/** People under the letter their name begins with, one card a letter. */
+/** People by name, and after them those kept by their number alone. */
 function People({
   onOpen,
   people,
@@ -56,28 +55,20 @@ function People({
   onOpen: (id: string) => void;
   people: readonly { id: string; name: string; phone: string }[];
 }) {
-  const letters = new Map<string, typeof people>();
-  // Someone kept by their number alone comes after everyone with a name.
   const nameless = (name: string) => !/^\p{L}/u.test(name.trim());
-  for (const one of [...people].sort(
-    (a, b) =>
-      Number(nameless(a.name)) - Number(nameless(b.name)) ||
-      a.name.localeCompare(b.name),
-  )) {
-    const letter = nameless(one.name)
-      ? "#"
-      : one.name.trim().charAt(0).toUpperCase();
-    letters.set(letter, [...(letters.get(letter) ?? []), one]);
-  }
-  return [...letters].map(([letter, held]) => (
-    <Fragment key={letter}>
-      <ListTitle>{letter}</ListTitle>
-      <Group>
-        {held.map((one) => (
+  return (
+    <Group>
+      {[...people]
+        .sort(
+          (a, b) =>
+            Number(nameless(a.name)) - Number(nameless(b.name)) ||
+            a.name.localeCompare(b.name),
+        )
+        .map((one) => (
           <PersonRow
             key={one.id}
             name={one.name}
-            phone={letter === "#" ? "No name" : localPhone(one.phone)}
+            phone={nameless(one.name) ? "No name" : localPhone(one.phone)}
             onPress={() => {
               onOpen(one.id);
             }}
@@ -86,9 +77,8 @@ function People({
             }}
           />
         ))}
-      </Group>
-    </Fragment>
-  ));
+    </Group>
+  );
 }
 
 /**
@@ -196,20 +186,10 @@ export default function Customers() {
       {...(adding
         ? {
             footer: (
-              <View style={{ flexDirection: "row", gap: space.md }}>
-                <Button
-                  style={{ flex: 2 }}
-                  label="Cancel"
-                  tone="secondary"
-                  onPress={stopAdding}
-                />
-                <Button
-                  style={{ flex: 3 }}
-                  label="Save"
-                  busy={busy}
-                  onPress={save}
-                />
-              </View>
+              <>
+                <Button label="Save" busy={busy} onPress={save} />
+                <Button label="Cancel" tone="secondary" onPress={stopAdding} />
+              </>
             ),
           }
         : {

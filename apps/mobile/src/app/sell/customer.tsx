@@ -133,6 +133,7 @@ export default function ChooseCustomer() {
           <Field
             placeholder="Name or phone number"
             label="Name or number"
+            hideLabel
             value={text}
             onChangeText={setText}
             autoCorrect={false}

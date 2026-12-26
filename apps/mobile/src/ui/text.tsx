@@ -8,19 +8,18 @@ import {
 } from "react-native";
 
 /*
- * Poppins is what is read, Balsamiq Sans what is announced (names,
- * titles and the large amounts), and Atkinson Hyperlegible Mono carries
- * codes, where a zero must not pass for an O. Android has no app-wide
- * default font and does not derive bold from a custom one, so these
- * wrappers pick the file for each weight. Screens import Text and
- * TextInput from here.
+ * Host Grotesk is the app's one face, the nearest open one to Grey's, and
+ * Atkinson Hyperlegible Mono carries codes, where a zero must not pass for
+ * an O. Android has no app-wide default font and does not derive bold from
+ * a custom one, so these wrappers pick the file for each weight. Screens
+ * import Text and TextInput from here.
  */
 /* eslint-disable @typescript-eslint/no-require-imports, @typescript-eslint/no-unsafe-assignment */
 export const FONTS = {
-  "Poppins-400": require("@expo-google-fonts/poppins/400Regular/Poppins_400Regular.ttf"),
-  "Poppins-600": require("@expo-google-fonts/poppins/600SemiBold/Poppins_600SemiBold.ttf"),
-  "Poppins-700": require("@expo-google-fonts/poppins/700Bold/Poppins_700Bold.ttf"),
-  "Balsamiq-700": require("@expo-google-fonts/balsamiq-sans/700Bold/BalsamiqSans_700Bold.ttf"),
+  "Host-400": require("@expo-google-fonts/host-grotesk/400Regular/HostGrotesk_400Regular.ttf"),
+  "Host-500": require("@expo-google-fonts/host-grotesk/500Medium/HostGrotesk_500Medium.ttf"),
+  "Host-600": require("@expo-google-fonts/host-grotesk/600SemiBold/HostGrotesk_600SemiBold.ttf"),
+  "Host-700": require("@expo-google-fonts/host-grotesk/700Bold/HostGrotesk_700Bold.ttf"),
   "AtkinsonMono-500": require("@expo-google-fonts/atkinson-hyperlegible-mono/500Medium/AtkinsonHyperlegibleMono_500Medium.ttf"),
 } as Record<string, number>;
 /* eslint-enable @typescript-eslint/no-require-imports, @typescript-eslint/no-unsafe-assignment */
@@ -37,20 +36,11 @@ function typeface(style: TextProps["style"]) {
       style,
       { fontFamily: "AtkinsonMono-500", fontWeight: "normal" },
     ] as const;
-  // "display" asks for the face of names, titles and large amounts.
-  if (flat.fontFamily === "display")
-    return [
-      style,
-      {
-        fontFamily: "Balsamiq-700",
-        fontWeight: "normal",
-      },
-    ] as const;
   if (flat.fontFamily) return style;
   return [
     style,
     {
-      fontFamily: `Poppins-${weight >= 700 ? "700" : weight >= 500 ? "600" : "400"}`,
+      fontFamily: `Host-${weight >= 700 ? "700" : weight >= 600 ? "600" : weight >= 500 ? "500" : "400"}`,
       fontWeight: "normal",
     },
   ] as const;

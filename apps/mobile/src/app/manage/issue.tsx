@@ -8,7 +8,7 @@ import { issueAbout } from "../../lib/payouts";
 import { manage } from "../../lib/runtime";
 import { Choice } from "../../ui/apply";
 import { confirm } from "../../ui/confirm";
-import { Facts, Head, Heading, Said } from "../../ui/detail";
+import { Facts, Head, Heading, Said, Slip } from "../../ui/detail";
 import { CircleCheck, TriangleAlert } from "../../ui/icons";
 import { Banner, Body, Button, Field, Loading, Screen } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
@@ -87,7 +87,13 @@ export default function PaymentIssue() {
   };
 
   return (
-    <Screen title="Payment issue" onBack={back} onRefresh={reload}>
+    <Screen
+      quiet
+      ground="grey"
+      title="Payment issue"
+      onBack={back}
+      onRefresh={reload}
+    >
       <Head
         icon={issue.status === "RESOLVED" ? CircleCheck : TriangleAlert}
         title={words.title}
@@ -98,99 +104,101 @@ export default function PaymentIssue() {
             : { text: "Open", tone: "wait" }
         }
       />
-      <Said>{words.means}</Said>
-      <Facts
-        rows={[
-          ["From", issue.payer],
-          ["Since", when(issue.createdAt)],
-          ...(issue.status === "RESOLVED"
-            ? ([
-                ["What was done", resolutionWord(issue.resolution ?? "")],
-                ["Settled", when(issue.resolvedAt)],
-              ] as const)
-            : []),
-        ]}
-      />
-      {failure ? <Banner tone="warning" text={failure} /> : null}
+      <Slip>
+        <Said>{words.means}</Said>
+        <Facts
+          rows={[
+            ["From", issue.payer],
+            ["Since", when(issue.createdAt)],
+            ...(issue.status === "RESOLVED"
+              ? ([
+                  ["What was done", resolutionWord(issue.resolution ?? "")],
+                  ["Settled", when(issue.resolvedAt)],
+                ] as const)
+              : []),
+          ]}
+        />
+        {failure ? <Banner tone="warning" text={failure} /> : null}
 
-      {late && !decides ? (
-        <Body muted>A manager or the owner decides this.</Body>
-      ) : null}
-      {decides && !refunding ? (
-        <>
-          <Heading>If the customer got their goods</Heading>
-          {issue.canComplete ? (
-            <>
-              <Body>The sale completes and its goods leave your stock.</Body>
-              <Button
-                label="Take it as payment for the sale"
-                busy={busy}
-                onPress={() => {
-                  void complete();
-                }}
-              />
-            </>
-          ) : (
-            <Body muted>
-              This sale cannot be completed now. Give the money back, or make a
-              new sale.
-            </Body>
-          )}
-          <Heading>If the customer left without them</Heading>
-          <Body>Give the money back yourself, then record it here.</Body>
-          <Button
-            label="I gave the money back"
-            tone="secondary"
-            disabledReason={busy ? "" : undefined}
-            onPress={() => {
-              setRefunding(true);
-            }}
-          />
-        </>
-      ) : null}
-      {decides && refunding ? (
-        <>
-          <Choice
-            label="How did you give it back?"
-            value={method}
-            onChange={setMethod}
-            options={[
-              { label: "Cash", value: "CASH" },
-              { label: "My own mobile money", value: "MOMO" },
-            ]}
-          />
-          <Field
-            placeholder="Customer was charged twice"
-            label="Note (optional)"
-            value={note}
-            onChangeText={setNote}
-            help="Omari does not send the money for you: give it back first."
-            maxLength={300}
-          />
-          <Button
-            label="Record the refund"
-            busy={busy}
-            onPress={() => {
-              send(
-                {
-                  choice: "REFUND",
-                  method,
-                  ...(note.trim() ? { note: note.trim() } : {}),
-                },
-                "Refund recorded.",
-              );
-            }}
-          />
-          <Button
-            label="Cancel"
-            tone="text"
-            disabledReason={busy ? "" : undefined}
-            onPress={() => {
-              setRefunding(false);
-            }}
-          />
-        </>
-      ) : null}
+        {late && !decides ? (
+          <Body muted>A manager or the owner decides this.</Body>
+        ) : null}
+        {decides && !refunding ? (
+          <>
+            <Heading>If the customer got their goods</Heading>
+            {issue.canComplete ? (
+              <>
+                <Body>The sale completes and its goods leave your stock.</Body>
+                <Button
+                  label="Take it as payment for the sale"
+                  busy={busy}
+                  onPress={() => {
+                    void complete();
+                  }}
+                />
+              </>
+            ) : (
+              <Body muted>
+                This sale cannot be completed now. Give the money back, or make
+                a new sale.
+              </Body>
+            )}
+            <Heading>If the customer left without them</Heading>
+            <Body>Give the money back yourself, then record it here.</Body>
+            <Button
+              label="I gave the money back"
+              tone="secondary"
+              disabledReason={busy ? "" : undefined}
+              onPress={() => {
+                setRefunding(true);
+              }}
+            />
+          </>
+        ) : null}
+        {decides && refunding ? (
+          <>
+            <Choice
+              label="How did you give it back?"
+              value={method}
+              onChange={setMethod}
+              options={[
+                { label: "Cash", value: "CASH" },
+                { label: "My own mobile money", value: "MOMO" },
+              ]}
+            />
+            <Field
+              placeholder="Customer was charged twice"
+              label="Note (optional)"
+              value={note}
+              onChangeText={setNote}
+              help="Omari does not send the money for you: give it back first."
+              maxLength={300}
+            />
+            <Button
+              label="Record the refund"
+              busy={busy}
+              onPress={() => {
+                send(
+                  {
+                    choice: "REFUND",
+                    method,
+                    ...(note.trim() ? { note: note.trim() } : {}),
+                  },
+                  "Refund recorded.",
+                );
+              }}
+            />
+            <Button
+              label="Cancel"
+              tone="text"
+              disabledReason={busy ? "" : undefined}
+              onPress={() => {
+                setRefunding(false);
+              }}
+            />
+          </>
+        ) : null}
+      </Slip>
     </Screen>
   );
 }

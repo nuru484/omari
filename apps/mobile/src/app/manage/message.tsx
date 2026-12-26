@@ -99,6 +99,7 @@ export default function Message() {
 
   return (
     <Screen
+      ground="grey"
       title="Message"
       subtitle={campaignWord(campaign)}
       onBack={back}

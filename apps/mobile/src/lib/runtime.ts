@@ -210,6 +210,16 @@ export const prefersBiometrics = async (): Promise<boolean> =>
 export const chooseBiometrics = async (on: boolean): Promise<void> =>
   setBiometrics(await openDb(), on);
 
+/** Turns it on once the finger or face has just been recognised; says whether it was. */
+export async function setUpBiometrics(): Promise<boolean> {
+  const { success } = await LocalAuthentication.authenticateAsync({
+    cancelLabel: "Cancel",
+    promptMessage: "Unlock Omari with this",
+  });
+  if (success) await chooseBiometrics(true);
+  return success;
+}
+
 /** Opens the phone by fingerprint or face, for someone who chose that on it. */
 export async function unlockByBiometrics(): Promise<void> {
   if (!(await usesBiometrics(await openDb()))) return;
@@ -421,6 +431,13 @@ export function useLocal<T>(read: (db: Db) => Promise<T>): T | null {
   }, [version]);
   return value;
 }
+
+const HIDDEN = "amounts_hidden";
+/** Whether this phone keeps the day's money covered, for a busy counter. */
+export const useAmountsHidden = (): boolean =>
+  useLocal((db) => getMeta(db, HIDDEN)) === "1";
+export const hideAmounts = (on: boolean): Promise<void> =>
+  local((db) => setMeta(db, HIDDEN, on ? "1" : "")).then(localChanged);
 
 /** Whether the owner shows receiving, counting and moving stock in the app. */
 export const useStockTools = (): boolean =>

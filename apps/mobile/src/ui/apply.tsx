@@ -2,7 +2,7 @@ import type { OnboardingView } from "@omari/core";
 
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Keyboard, Pressable, StyleSheet, View } from "react-native";
 
 import { failureText } from "../lib/auth-form";
 import {
@@ -14,10 +14,18 @@ import {
   pickPdf,
 } from "../lib/capture";
 import { setApplication } from "../lib/runtime";
-import { Check, Camera, Circle, CircleCheck, FileText, Image } from "./icons";
+import {
+  Camera,
+  Check,
+  ChevronDown,
+  CircleCheck,
+  FileText,
+  Image,
+} from "./icons";
 import { Body, Button } from "./kit";
+import { Sheet } from "./sheet";
 import { Text } from "./text";
-import { color, font, radius, space, touch, raised } from "./theme";
+import { color, font, radius, space, touch } from "./theme";
 
 /**
  * Runs one change to the application: the server's answer becomes the
@@ -87,84 +95,124 @@ export function Agree({
   );
 }
 
-/** One of a few answers, each a full-width row a thumb can hit. */
-export function Choice<T extends string>({
+/** The white half of a two or three way switch slides under the answer chosen. */
+function Switcher<T extends string>({
   label,
   onChange,
   options,
   value,
-}: {
-  label: string;
-  onChange: (value: T) => void;
-  options: readonly { label: string; value: T }[];
-  value: null | T;
-}) {
-  // Two or three short answers stand side by side, as tabs do.
-  if (
-    options.length <= 3 &&
-    options.every(({ label: word }) => word.length <= 14)
-  )
-    return (
-      <View
-        style={s.tabs}
-        accessibilityRole="radiogroup"
-        accessibilityLabel={label}
-      >
-        {options.map((option) => {
-          const chosen = option.value === value;
-          return (
-            <Pressable
-              key={option.value}
-              accessibilityRole="radio"
-              accessibilityLabel={`${label}: ${option.label}`}
-              accessibilityState={{ checked: chosen }}
-              onPress={() => {
-                onChange(option.value);
-              }}
-              style={({ pressed }) => [
-                s.tab,
-                chosen && s.tabChosen,
-                pressed && s.pressed,
-              ]}
-            >
-              <Text
-                style={[s.tabText, chosen && s.tabTextChosen]}
-                numberOfLines={1}
-              >
-                {option.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-    );
+}: ChoiceProps<T>) {
   return (
-    <View style={s.group} accessibilityRole="radiogroup">
-      <Text style={s.label}>{label}</Text>
+    <View
+      style={s.tabs}
+      accessibilityRole="radiogroup"
+      accessibilityLabel={label}
+    >
       {options.map((option) => {
         const chosen = option.value === value;
-        const Mark = chosen ? CircleCheck : Circle;
         return (
           <Pressable
             key={option.value}
             accessibilityRole="radio"
+            accessibilityLabel={`${label}: ${option.label}`}
             accessibilityState={{ checked: chosen }}
             onPress={() => {
               onChange(option.value);
             }}
-            style={({ pressed }) => [
-              s.option,
-              chosen && s.optionChosen,
-              pressed && s.pressed,
-            ]}
+            style={[s.tab, chosen && s.tabChosen]}
           >
-            <Mark size={22} color={chosen ? color.primary : color.muted} />
-            <Text style={[s.optionText, chosen && s.optionTextChosen]}>
+            <Text
+              style={[s.tabText, chosen && s.tabTextChosen]}
+              numberOfLines={1}
+            >
               {option.label}
             </Text>
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+interface ChoiceProps<T extends string> {
+  label: string;
+  onChange: (value: T) => void;
+  options: readonly { label: string; value: T }[];
+  value: null | T;
+}
+
+/**
+ * One of a few answers. Two or three short ones stand side by side; any
+ * more are a box that opens a sheet to choose from, so a long list never
+ * pushes the rest of the form off the screen.
+ */
+export function Choice<T extends string>(props: ChoiceProps<T>) {
+  const { label, onChange, options, value } = props;
+  const [open, setOpen] = useState(false);
+  if (
+    options.length <= 3 &&
+    options.every(({ label: word }) => word.length <= 14)
+  )
+    return <Switcher {...props} />;
+  const chosen = options.find((option) => option.value === value);
+  // "Cashier. Sells and takes payments": the name first, the rest under it.
+  const [name = "", ...more] = (chosen?.label ?? "").split(". ");
+  const close = () => {
+    setOpen(false);
+  };
+  return (
+    <View style={s.group}>
+      <Text style={s.label}>{label}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${chosen ? chosen.label : "not chosen"}`}
+        onPress={() => {
+          Keyboard.dismiss();
+          setOpen(true);
+        }}
+        style={({ pressed }) => [s.select, pressed && s.pressed]}
+      >
+        <Text
+          style={[s.selectText, !chosen && { color: color.hint }]}
+          numberOfLines={1}
+        >
+          {chosen ? name : "Choose"}
+        </Text>
+        <ChevronDown size={20} color={color.text} />
+      </Pressable>
+      {more.length > 0 ? (
+        <Text style={s.selectHelp}>{more.join(". ")}</Text>
+      ) : null}
+      <Sheet open={open} onClose={close} title={label}>
+        <View accessibilityRole="radiogroup">
+          {options.map((option) => {
+            const on = option.value === value;
+            const [word = "", ...rest] = option.label.split(". ");
+            return (
+              <Pressable
+                key={option.value}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: on }}
+                onPress={() => {
+                  onChange(option.value);
+                  close();
+                }}
+                style={({ pressed }) => [s.option, pressed && s.pressed]}
+              >
+                <View style={[s.radio, on && s.radioOn]}>
+                  {on ? <View style={s.radioDot} /> : null}
+                </View>
+                <View style={s.agreeWords}>
+                  <Text style={s.optionText}>{word}</Text>
+                  {rest.length > 0 ? (
+                    <Text style={s.agreeHelp}>{rest.join(". ")}</Text>
+                  ) : null}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      </Sheet>
     </View>
   );
 }
@@ -273,10 +321,7 @@ const s = StyleSheet.create({
     flexDirection: "row",
     gap: space.md,
     minHeight: touch,
-    padding: space.lg,
-    borderRadius: 12,
-    backgroundColor: color.surface,
-    ...raised,
+    paddingVertical: space.sm,
   },
   tick: {
     width: 24,
@@ -284,57 +329,76 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 7,
-    borderWidth: 2,
-    borderColor: "#B4AFA4",
+    borderWidth: 1.5,
+    borderColor: "#A9B0BD",
   },
   ticked: { borderColor: color.primary, backgroundColor: color.primary },
-  agreeWords: { flex: 1, minWidth: 0, gap: 3 },
+  agreeWords: { flex: 1, minWidth: 0, gap: 2 },
   agreeLabel: {
     fontSize: font.body,
-    fontWeight: "600",
     lineHeight: 24,
     color: color.text,
   },
   agreeHelp: { fontSize: font.small, lineHeight: 20, color: color.muted },
   tabs: {
     flexDirection: "row",
-    backgroundColor: color.surface,
-    borderRadius: radius.control,
-    ...raised,
+    padding: 4,
+    borderRadius: 25,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: color.quiet,
   },
   tab: {
     flex: 1,
-    minHeight: touch,
+    minHeight: 42,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: space.sm,
-    borderBottomWidth: 3,
-    borderColor: "transparent",
+    borderRadius: 21,
   },
-  tabChosen: { borderColor: color.primary },
-  tabText: { fontSize: 15, fontWeight: "600", color: color.muted },
-  tabTextChosen: { color: color.text },
-  group: { gap: space.sm },
-  label: { fontSize: font.small, fontWeight: "600", color: color.text },
-  option: {
-    minHeight: touch,
+  tabChosen: { backgroundColor: color.surface },
+  tabText: { fontSize: 14, color: color.muted },
+  tabTextChosen: { fontWeight: "500", color: color.text },
+  group: { gap: 7 },
+  label: { fontSize: font.small, lineHeight: 19, color: "#3D424D" },
+  select: {
+    minHeight: 50,
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
+    paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: color.line,
+    borderColor: color.edge,
     borderRadius: radius.control,
     backgroundColor: color.surface,
   },
-  optionChosen: {
-    borderColor: color.primary,
-    backgroundColor: color.primarySoft,
+  selectText: { flex: 1, fontSize: font.body, color: color.text },
+  selectHelp: { fontSize: 13, lineHeight: 18, color: color.muted },
+  option: {
+    minHeight: 54,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    paddingVertical: 10,
   },
-  optionText: { flex: 1, fontSize: font.body, color: color.text },
-  optionTextChosen: { fontWeight: "600" },
-  pressed: { opacity: 0.7 },
+  optionText: { fontSize: font.body, color: color.text },
+  radio: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: "#7C8597",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  radioOn: { borderColor: color.primary, borderWidth: 2 },
+  radioDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: color.primary,
+  },
+  pressed: { opacity: 0.6 },
   added: { flexDirection: "row", alignItems: "center", gap: space.sm },
   addedText: { fontSize: font.body, fontWeight: "600", color: color.paid },
   problem: { fontSize: font.small, lineHeight: 20, color: color.danger },

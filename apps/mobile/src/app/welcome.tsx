@@ -76,13 +76,12 @@ export default function Welcome() {
 
 const s = StyleSheet.create({
   headline: {
-    fontFamily: "display",
     fontSize: 28,
     fontWeight: "700",
     lineHeight: 34,
     color: color.onDark,
   },
-  accent: { fontFamily: "display", fontWeight: "700", color: color.primary },
+  accent: { fontWeight: "700", color: color.primary },
   lead: {
     fontSize: font.body,
     lineHeight: 23,

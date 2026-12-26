@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { formatDate, formatTime } from "../../lib/format";
 import { payoutGap } from "../../lib/payouts";
 import { manage } from "../../lib/runtime";
-import { Figures, Head, Heading } from "../../ui/detail";
+import { Dashes, Facts, Head, Heading, Slip } from "../../ui/detail";
 import { Landmark } from "../../ui/icons";
 import { Banner, Empty, Group, Loading, Row, Screen } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
@@ -36,6 +36,8 @@ export default function Payout() {
 
   return (
     <Screen
+      quiet
+      ground="grey"
       title="Payout"
       subtitle={`${formatDate(at)}, ${formatTime(at)}`}
       onBack={back}
@@ -46,44 +48,46 @@ export default function Payout() {
         subtitle={`To ${payout.wallet}`}
         badge={{ text: "Paid out", tone: "good" }}
       />
-      <Figures
-        items={[
-          { label: "Customers paid", value: cedis(payout.gross) },
-          { label: "Fees", value: cedis(payout.fees) },
-          {
-            label: payout.covered.length === 1 ? "Payment" : "Payments",
-            value: String(payout.covered.length),
-          },
-        ]}
-      />
-      {payoutGap(payout) ? (
-        <Banner tone="warning" text={payoutGap(payout) ?? ""} />
-      ) : null}
-      <Heading>Payments in it</Heading>
-      {payout.covered.length === 0 ? (
-        <Empty text="None that Omari could match. Omari is checking this payout." />
-      ) : (
-        <Group>
-          {payout.covered.map((payment) => {
-            const { sale } = payment;
-            return (
-              <Row
-                key={sale?.id ?? `${payment.confirmedAt ?? ""}-${payment.net}`}
-                title={sale ? `Sale ${sale.number}` : "Credit paid back"}
-                detail={`Customer paid ${cedis(payment.gross)}`}
-                end={cedis(payment.net)}
-                {...(sale
-                  ? {
-                      onPress: () => {
-                        router.push(`/sale/${sale.id}`);
-                      },
-                    }
-                  : {})}
-              />
-            );
-          })}
-        </Group>
-      )}
+      <Slip>
+        <Facts
+          rows={[
+            ["Customers paid", cedis(payout.gross)],
+            ["Fees", `-${cedis(payout.fees)}`],
+            ["Paid out", cedis(payout.amount)],
+          ]}
+        />
+        <Dashes />
+        {payoutGap(payout) ? (
+          <Banner tone="warning" text={payoutGap(payout) ?? ""} />
+        ) : null}
+        <Heading>Payments in it</Heading>
+        {payout.covered.length === 0 ? (
+          <Empty text="None that Omari could match. Omari is checking this payout." />
+        ) : (
+          <Group>
+            {payout.covered.map((payment) => {
+              const { sale } = payment;
+              return (
+                <Row
+                  key={
+                    sale?.id ?? `${payment.confirmedAt ?? ""}-${payment.net}`
+                  }
+                  title={sale ? `Sale ${sale.number}` : "Credit paid back"}
+                  detail={`Customer paid ${cedis(payment.gross)}`}
+                  end={cedis(payment.net)}
+                  {...(sale
+                    ? {
+                        onPress: () => {
+                          router.push(`/sale/${sale.id}`);
+                        },
+                      }
+                    : {})}
+                />
+              );
+            })}
+          </Group>
+        )}
+      </Slip>
     </Screen>
   );
 }

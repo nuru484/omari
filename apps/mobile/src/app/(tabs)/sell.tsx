@@ -1,8 +1,7 @@
-import { dotColour, Money } from "@omari/core";
+import { Money } from "@omari/core";
 import { router } from "expo-router";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
-import { ScrollView } from "react-native-gesture-handler";
 
 import { scannedBarcode } from "../../lib/catalogue";
 import {
@@ -28,10 +27,10 @@ import {
   Empty,
   Field,
   Loading,
+  Pills,
   ProductTile,
   Screen,
 } from "../../ui/kit";
-import { Text } from "../../ui/text";
 import { color, space, touch } from "../../ui/theme";
 import { toast } from "../../ui/toast";
 
@@ -138,13 +137,12 @@ export default function Sell() {
       setText("");
     });
   };
-  const shelves: { id: Shelf; name: string; tint?: string }[] = [
+  const shelves: { id: Shelf; name: string }[] = [
     { id: "all", name: "All items" },
     { id: "recent", name: "Sold lately" },
     ...(categories ?? []).map(({ id, name }) => ({
       id,
       name,
-      tint: dotColour(name),
     })),
   ];
 
@@ -219,43 +217,16 @@ export default function Sell() {
             }}
             style={s.scan}
           >
-            <ScanBarcode size={24} color={color.link} />
+            <ScanBarcode size={22} color={color.text} />
           </Pressable>
         }
       />
       {text.trim() ? null : (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={s.shelves}
-          contentContainerStyle={s.shelvesIn}
-          accessibilityRole="tablist"
-        >
-          {shelves.map((shelf) => {
-            const on = shelf.id === chosen;
-            return (
-              <Pressable
-                key={shelf.id}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: on }}
-                onPress={() => {
-                  setChosen(shelf.id);
-                }}
-                style={[s.shelf, on && s.shelfOn]}
-              >
-                {shelf.tint ? (
-                  <View style={[s.swatch, { backgroundColor: shelf.tint }]} />
-                ) : null}
-                <Text
-                  style={[s.shelfText, on && s.shelfTextOn]}
-                  numberOfLines={1}
-                >
-                  {shelf.name}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        <Pills
+          value={chosen}
+          onChange={setChosen}
+          options={shelves.map(({ id, name }) => ({ label: name, value: id }))}
+        />
       )}
       {items.length === 0 ? (
         <Empty
@@ -324,20 +295,5 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  shelves: { marginHorizontal: -space.lg, backgroundColor: color.surface },
-  shelvesIn: { paddingHorizontal: space.sm },
-  shelf: {
-    minHeight: touch,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.sm,
-    paddingHorizontal: space.md,
-    borderBottomWidth: 3,
-    borderColor: "transparent",
-  },
-  shelfOn: { borderColor: color.primary },
-  shelfText: { fontSize: 15, fontWeight: "600", color: color.muted },
-  shelfTextOn: { color: color.text },
-  swatch: { width: 14, height: 14, borderRadius: 3 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: GAP },
 });

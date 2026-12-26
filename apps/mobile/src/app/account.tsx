@@ -94,6 +94,7 @@ export default function CloseOrDelete() {
 
   return (
     <Screen
+      ground="grey"
       title={owned ? "Close or delete" : "Delete my account"}
       onBack={() => {
         router.back();

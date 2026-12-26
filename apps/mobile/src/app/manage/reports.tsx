@@ -42,7 +42,6 @@ export default function Reports() {
               <Row
                 icon={FileSpreadsheet}
                 title="Sales history"
-                detail="Every sale and payment, in Excel"
                 onPress={() => {
                   router.push("/manage/history");
                 }}
@@ -53,7 +52,6 @@ export default function Reports() {
                 key={name}
                 icon={ICONS[name]}
                 title={reportInfo(name).title}
-                detail={reportInfo(name).about}
                 onPress={() => {
                   router.push(`/manage/report?name=${name}`);
                 }}

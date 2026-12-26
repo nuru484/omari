@@ -64,6 +64,8 @@ export default function StockItem() {
 
   return (
     <Screen
+      quiet
+      ground="grey"
       title="Stock"
       onBack={() => {
         router.back();

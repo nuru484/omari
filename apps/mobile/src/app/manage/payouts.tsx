@@ -47,7 +47,7 @@ export default function Payouts() {
   if (data === null) return <Loading label="Opening your payouts" />;
 
   return (
-    <Screen title="Payouts" onBack={back} onRefresh={reload}>
+    <Screen ground="grey" title="Payouts" onBack={back} onRefresh={reload}>
       <MoneyLine
         label={`Payout pending, ${count(data.pending.payments)}`}
         amount={cedis(data.pending.amount)}

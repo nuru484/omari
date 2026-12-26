@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { Modal, Pressable, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import { Button } from "./kit";
+import { Sheet } from "./sheet";
 import { Text } from "./text";
-import { color, font, radius, space } from "./theme";
+import { color, font, space } from "./theme";
 
 interface Ask {
   body?: string;
@@ -14,7 +14,13 @@ interface Ask {
   title: string;
   tone?: "primary" | "danger";
 }
-type Pending = Ask & { resolve: (ok: boolean) => void };
+interface Pick {
+  options: readonly { detail?: string; label: string }[];
+  title: string;
+}
+type Pending =
+  | (Ask & { resolve: (ok: boolean) => void })
+  | (Pick & { choose: (at: number) => void });
 
 let show: ((pending: Pending) => void) | null = null;
 
@@ -30,95 +36,111 @@ export function confirm(ask: Ask): Promise<boolean> {
   });
 }
 
-/** A bottom sheet, as every short question on the phone is (UI-SPEC 3.7). */
+/** Offers a few ways to do something. Resolves to the one chosen, or null. */
+export function pick(from: Pick): Promise<null | number> {
+  return new Promise((resolve) => {
+    if (show)
+      show({
+        ...from,
+        choose: (at) => {
+          resolve(at < 0 ? null : at);
+        },
+      });
+    else resolve(null);
+  });
+}
+
+/** Every short question on the phone, in a drawer (UI-SPEC 3.7). */
 export function ConfirmHost() {
-  const [pending, setPending] = useState<Pending | null>(null);
-  const insets = useSafeAreaInsets();
+  // What was asked stays drawn while the drawer goes down.
+  const [asked, setAsked] = useState<Pending | null>(null);
+  const [open, setOpen] = useState(false);
   useEffect(() => {
-    show = setPending;
+    show = (pending) => {
+      setAsked(pending);
+      setOpen(true);
+    };
     return () => {
       show = null;
     };
   }, []);
-  const close = (ok: boolean) => {
-    pending?.resolve(ok);
-    setPending(null);
+  const answer = (value: boolean | number) => {
+    if (!asked || !open) return;
+    if ("resolve" in asked) asked.resolve(value === true);
+    else asked.choose(typeof value === "number" ? value : -1);
+    setOpen(false);
   };
   return (
-    <Modal
-      visible={pending !== null}
-      transparent
-      animationType="slide"
-      statusBarTranslucent
-      onRequestClose={() => {
-        close(false);
+    <Sheet
+      open={open}
+      {...(asked && "options" in asked ? { title: asked.title } : {})}
+      onClose={() => {
+        answer(false);
       }}
     >
-      <Pressable
-        style={st.scrim}
-        accessibilityLabel="Dismiss"
-        onPress={() => {
-          if (pending?.cancel !== null) close(false);
-        }}
-      >
-        {pending ? (
+      {!asked ? null : "options" in asked ? (
+        asked.options.map((option, at) => (
           <Pressable
-            style={[st.sheet, { paddingBottom: space.xl + insets.bottom }]}
-            accessibilityViewIsModal
+            key={option.label}
+            accessibilityRole="button"
+            onPress={() => {
+              answer(at);
+            }}
+            style={({ pressed }) => [st.option, pressed && st.pressed]}
           >
-            <View style={st.handle} />
-            <Text style={st.title} accessibilityRole="header">
-              {pending.title}
-            </Text>
-            {pending.body ? <Text style={st.body}>{pending.body}</Text> : null}
-            <View style={st.actions}>
+            <Text style={st.label}>{option.label}</Text>
+            {option.detail ? (
+              <Text style={st.detail}>{option.detail}</Text>
+            ) : null}
+          </Pressable>
+        ))
+      ) : (
+        <>
+          <Text style={st.title} accessibilityRole="header">
+            {asked.title}
+          </Text>
+          {asked.body ? <Text style={st.body}>{asked.body}</Text> : null}
+          <View style={st.actions}>
+            <Button
+              label={asked.confirm}
+              tone={asked.tone ?? "primary"}
+              onPress={() => {
+                answer(true);
+              }}
+            />
+            {asked.cancel !== null ? (
               <Button
-                label={pending.confirm}
-                tone={pending.tone ?? "primary"}
+                label={asked.cancel ?? "Cancel"}
+                tone="secondary"
                 onPress={() => {
-                  close(true);
+                  answer(false);
                 }}
               />
-              {pending.cancel !== null ? (
-                <Button
-                  label={pending.cancel ?? "Cancel"}
-                  tone="secondary"
-                  onPress={() => {
-                    close(false);
-                  }}
-                />
-              ) : null}
-            </View>
-          </Pressable>
-        ) : null}
-      </Pressable>
-    </Modal>
+            ) : null}
+          </View>
+        </>
+      )}
+    </Sheet>
   );
 }
 
 const st = StyleSheet.create({
-  scrim: {
-    flex: 1,
-    backgroundColor: "rgba(15, 23, 41, 0.55)",
-    justifyContent: "flex-end",
+  title: {
+    fontSize: 21,
+    fontWeight: "700",
+    lineHeight: 28,
+    letterSpacing: -0.3,
+    color: color.text,
   },
-  sheet: {
-    backgroundColor: color.surface,
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
-    paddingHorizontal: space.xl,
-    paddingTop: space.md,
-    gap: space.md,
+  body: {
+    marginTop: space.sm,
+    fontSize: font.body,
+    lineHeight: 22,
+    color: color.muted,
   },
-  handle: {
-    alignSelf: "center",
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: color.line,
-    marginBottom: space.sm,
-  },
-  title: { fontSize: font.title, fontWeight: "700", color: color.text },
-  body: { fontSize: font.body, lineHeight: 23, color: color.muted },
-  actions: { gap: space.sm, marginTop: space.sm },
+  actions: { gap: 10, marginTop: space.xl },
+  option: { minHeight: 56, justifyContent: "center", gap: 1 },
+  pressed: { opacity: 0.55 },
+  label: { fontSize: font.body, color: color.text },
+  detail: { fontSize: font.small, color: color.muted },
 });

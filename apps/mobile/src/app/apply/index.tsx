@@ -261,6 +261,7 @@ export default function Application() {
   const { status } = view.business;
   return (
     <Screen
+      ground="grey"
       title={view.business.name}
       subtitle="Verify your business"
       onRefresh={reload}

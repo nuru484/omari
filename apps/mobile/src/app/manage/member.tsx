@@ -159,6 +159,8 @@ function Editor({
   const suspended = member.status === "SUSPENDED";
   return (
     <Screen
+      quiet
+      ground="grey"
       title="Staff"
       onBack={back}
       {...(editable && !stepUp.prompt

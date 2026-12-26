@@ -1,51 +1,58 @@
 /**
- * UI-SPEC 3.1: the brand's gold and black. Gold is what you can press,
- * with black words on it; green, amber and red
- * carry the money story and are never borrowed for decoration. Light only,
- * for sunlight. A card casts one soft shadow and carries no border.
+ * UI-SPEC 3.1: the app's look, after Grey's (owner, 26 Dec 2026), measured
+ * from its screens, with Omari's gold and black where Grey is blue. White
+ * pages for lists and forms, pale grey ones for cards and details; thin
+ * borders, no shadows, and one gold button. Green, amber and red carry the
+ * money story and are never borrowed for decoration. Light only.
  */
 export const color = {
-  bg: "#F3F2EF",
+  /** Behind cards and details. A page of a list or a form is `surface`. */
+  bg: "#F6F6F8",
   surface: "#FFFFFF",
-  text: "#1A1A1A",
-  muted: "#5C5850",
+  text: "#101114",
+  muted: "#626978",
+  /** Small capitals over a section. */
+  caps: "#6B7386",
   /** An example in an empty box: plainly not something typed. */
-  hint: "#B0AA9C",
-  line: "#E7E1D2",
+  hint: "#AEB4C0",
+  line: "#E6E8ED",
+  /** The edge of a box to type in or press. */
+  edge: "#D6D9E0",
+  /** Behind initials and icons, and a chip nobody has chosen. */
+  quiet: "#F2F3F6",
+  /** A button or a box that cannot be used now. */
+  off: "#E3E5EB",
+  offText: "#9BA2B1",
   primary: "#F0A30A",
-  primarySoft: "#FEF2D3",
+  primarySoft: "#FEF4DC",
   /** Words and small marks in gold: the primary is too light to read as text. */
-  link: "#875400",
-  /** The pale gold of the public site's blocks, behind an icon or a figure. */
+  link: "#8A5600",
+  /** The pale gold behind an icon or a figure. */
   leaf: "#FBE3AC",
-  /** The hero surface. */
-  primaryDeep: "#1A1A1A",
+  /** The one dark surface. */
+  primaryDeep: "#121316",
   /** A button while it is pressed. */
-  primaryPressed: "#D48C00",
-  onPrimary: "#1A1A1A",
-  /** Words on the hero, on Paid and on danger. */
+  primaryPressed: "#D99308",
+  onPrimary: "#101114",
+  /** Words on the dark surface, on Paid and on danger. */
   onDark: "#FFFFFF",
   paid: "#067647",
-  paidSoft: "#DCFAE6",
+  paidSoft: "#E3F8EA",
   waiting: "#B54708",
-  waitingSoft: "#FFEAD9",
+  waitingSoft: "#FFF0E3",
   danger: "#B42318",
-  dangerSoft: "#FEE4E2",
+  dangerSoft: "#FEECEB",
 } as const;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
-/** Controls, the cards that hold them, and the top of sheets. */
-export const radius = { control: 4, card: 4, sheet: 16 } as const;
-/** The faint edge a card casts on the page: enough to lift it, no more. */
-export const raised = {
-  boxShadow: "0px 1px 2px rgba(0, 0, 0, 0.05)",
-} as const;
+/** Boxes and buttons, the cards that hold them, and the top of sheets. */
+export const radius = { control: 10, card: 12, sheet: 26 } as const;
 /** The smallest thing a thumb is asked to hit. */
 export const touch = 48;
 export const font = {
-  small: 14,
-  body: 16,
-  section: 18,
+  small: 13,
+  body: 15,
+  section: 16,
   title: 24,
-  hero: 40,
+  hero: 34,
 } as const;

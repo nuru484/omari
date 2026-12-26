@@ -1,7 +1,7 @@
 import { can, mayOpenReport } from "@omari/core";
 import { useNetInfo } from "@react-native-community/netinfo";
 import { type Href, router } from "expo-router";
-import { View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import { verifyNotice } from "../../lib/onboarding";
 import {
@@ -13,16 +13,22 @@ import {
 } from "../../lib/runtime";
 import { attentionSales, listVariants, unsyncedTooLong } from "../../lib/sales";
 import { receiptsUnsent } from "../../lib/sync";
+import { Avatar } from "../../ui/avatar";
 import { Bell } from "../../ui/bell";
-import { Plus, QrCode, RefreshCw } from "../../ui/icons";
-import { Banner, Enter, Group, Row, Screen, Tile } from "../../ui/kit";
+import { type LucideIcon, Plus, QrCode, RefreshCw } from "../../ui/icons";
+import { Banner, Button, Card, Group, Row, Screen, Tile } from "../../ui/kit";
 import { useBusiness } from "../../ui/manage";
 import { MANAGE } from "../../ui/menu";
 import { UpdateBanner } from "../../ui/ota";
-import { space } from "../../ui/theme";
-import { Today } from "../../ui/today";
-
-const QUICK = ["Customers", "Reports", "Products"];
+import { Text } from "../../ui/text";
+import { color, font, radius, space } from "../../ui/theme";
+import {
+  DayAttention,
+  DayCards,
+  DayTotal,
+  RecentSales,
+  useToday,
+} from "../../ui/today";
 
 /** What the phone still holds or could not send; null while all is well. */
 function syncLine(
@@ -66,33 +72,48 @@ export default function Home() {
     held?.length === 0 &&
     manageable.some((item) => item.permission === "catalogue.manage");
 
-  const quick = [
+  const name = shop?.business ?? me?.name ?? "Omari";
+  const sees = me !== null && mayOpenReport(me.role, "sales");
+  const day = useToday(sees ? me.businessId : "");
+  const quick: { href: Href; icon: LucideIcon; label: string }[] = [
     ...(sells
       ? [
-          {
-            href: "/shop-qr" as Href,
-            icon: QrCode,
-            label: "Shop QR",
-            tint: "#2E9E4F",
-          },
+          { href: "/sell" as Href, icon: Plus, label: "New sale" },
+          { href: "/shop-qr" as Href, icon: QrCode, label: "Shop QR" },
         ]
       : []),
     ...manageable
-      .filter(({ title }) => QUICK.includes(title))
-      .map(({ href, icon, tint, title }) => ({
-        href,
-        icon,
-        label: title,
-        tint,
-      })),
-  ].slice(0, 3);
+      .filter(({ title }) => title === (sells ? "Customers" : "Products"))
+      .map(({ href, icon, title }) => ({ href, icon, label: title })),
+  ];
 
   return (
     <Screen
-      title={shop?.business ?? me?.name ?? "Omari"}
-      {...(shop ? { subtitle: shop.branch } : {})}
-      onRefresh={sync}
-      {...(me ? { right: <Bell businessId={me.businessId} /> } : {})}
+      quiet
+      title={name}
+      onRefresh={async () => {
+        await sync();
+        if (sees) await day.reload();
+      }}
+      right={
+        <View style={s.bar}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Your profile"
+            hitSlop={6}
+            onPress={() => {
+              router.push("/profile");
+            }}
+            style={({ pressed }) => [s.who, pressed && { opacity: 0.6 }]}
+          >
+            <Avatar brand={me?.brand} name={name} size={40} />
+            <Text style={s.name} numberOfLines={1}>
+              {name}
+            </Text>
+          </Pressable>
+          {me ? <Bell businessId={me.businessId} /> : null}
+        </View>
+      }
     >
       <UpdateBanner />
       {!online ? (
@@ -101,16 +122,6 @@ export default function Home() {
       {/* UI-SPEC 4.2 item 76: the first sync says what it is doing. */}
       {state.running && !state.ready ? (
         <Banner tone="info" text="Bringing your products to this phone." />
-      ) : null}
-      {verify ? (
-        <Banner
-          tone="warning"
-          text={verify}
-          actionLabel="Verify"
-          onAction={() => {
-            router.push("/apply");
-          }}
-        />
       ) : null}
       {release.updateRequired ? (
         <Banner
@@ -143,32 +154,43 @@ export default function Home() {
           }}
         />
       ) : null}
-      {me && mayOpenReport(me.role, "sales") ? (
-        <Enter index={0} style={{ gap: space.lg }}>
-          <Today businessId={me.businessId} />
-        </Enter>
+      {sees ? (
+        <DayTotal day={day} {...(shop ? { branch: shop.branch } : {})} />
       ) : null}
 
       {quick.length > 0 ? (
-        <Enter index={1}>
-          <View style={{ flexDirection: "row", gap: space.md }}>
-            {quick.map((item) => (
-              <Tile
-                key={item.label}
-                icon={item.icon}
-                tint={item.tint}
-                label={item.label}
-                onPress={() => {
-                  router.push(item.href);
-                }}
-              />
-            ))}
-          </View>
-        </Enter>
+        <View style={s.quick}>
+          {quick.map((item, at) => (
+            <Tile
+              key={item.label}
+              icon={item.icon}
+              label={item.label}
+              strong={at === 0}
+              onPress={() => {
+                router.push(item.href);
+              }}
+            />
+          ))}
+        </View>
+      ) : null}
+
+      {sees ? <DayCards day={day} /> : null}
+
+      {verify ? (
+        <View style={s.setup}>
+          <Text style={s.setupTitle}>Finish setting up</Text>
+          <Text style={s.setupText}>{verify}</Text>
+          <Button
+            label="Verify your business"
+            onPress={() => {
+              router.push("/apply");
+            }}
+          />
+        </View>
       ) : null}
 
       {waiting || starting ? (
-        <Enter index={2}>
+        <Card style={{ gap: 0, paddingVertical: 6 }}>
           <Group>
             {starting ? (
               <Row
@@ -189,8 +211,43 @@ export default function Home() {
               />
             ) : null}
           </Group>
-        </Enter>
+        </Card>
       ) : null}
+      {sees ? <DayAttention day={day} /> : null}
+      {sells ? <RecentSales businessId={me.businessId} /> : null}
     </Screen>
   );
 }
+
+const s = StyleSheet.create({
+  bar: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space.md,
+  },
+  who: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
+  name: { flex: 1, fontSize: font.body, fontWeight: "500", color: color.text },
+  quick: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: space.lg,
+    paddingVertical: space.sm,
+  },
+  setup: {
+    gap: space.sm,
+    padding: space.lg,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: color.leaf,
+    backgroundColor: color.primarySoft,
+  },
+  setupTitle: { fontSize: font.section, fontWeight: "600", color: color.text },
+  setupText: {
+    marginBottom: space.sm,
+    fontSize: 14,
+    lineHeight: 20,
+    color: color.muted,
+  },
+});

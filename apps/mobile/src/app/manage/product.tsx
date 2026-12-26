@@ -20,9 +20,7 @@ import {
   Camera,
   Image as ImageIcon,
   NotebookPen,
-  Package,
   Pencil,
-  ScanBarcode,
   Trash2,
 } from "../../ui/icons";
 import { Banner, Button, Group, Loading, Row, Screen } from "../../ui/kit";
@@ -136,6 +134,8 @@ export default function ProductRecord() {
   );
   return (
     <Screen
+      quiet
+      ground="grey"
       title="Product"
       onBack={back}
       onRefresh={reload}
@@ -204,7 +204,6 @@ export default function ProductRecord() {
             {variant.units.map((unit) => (
               <Row
                 key={unit.id}
-                icon={unit.barcode ? ScanBarcode : Package}
                 title={unit.name.charAt(0).toUpperCase() + unit.name.slice(1)}
                 detail={[
                   unitExample(unit, variant.baseUnit),

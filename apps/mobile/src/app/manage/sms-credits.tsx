@@ -15,8 +15,10 @@ import {
   Button,
   Loading,
   MoneyLine,
+  Row,
   Screen,
   SectionTitle,
+  Group,
 } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 import { MonthTexts } from "../../ui/month-texts";
@@ -66,6 +68,7 @@ export default function SmsCredits() {
 
   return (
     <Screen
+      ground="grey"
       title="Texts to customers"
       onBack={() => {
         router.back();
@@ -104,13 +107,16 @@ export default function SmsCredits() {
           {rows.length === 0 ? (
             <Body muted>Nothing yet.</Body>
           ) : (
-            rows.map((entry) => (
-              <MoneyLine
-                key={entry.id}
-                label={`${smsCreditWord(entry.type)}. ${formatDate(new Date(entry.at))}`}
-                amount={`${count(entry.credits)} ${smsCreditMoved(entry.type)}`}
-              />
-            ))
+            <Group>
+              {rows.map((entry) => (
+                <Row
+                  key={entry.id}
+                  title={smsCreditWord(entry.type)}
+                  detail={formatDate(new Date(entry.at))}
+                  end={`${count(entry.credits)} ${smsCreditMoved(entry.type)}`}
+                />
+              ))}
+            </Group>
           )}
           {failure ? <LoadProblem text={failure} onRetry={loadMore} /> : null}
           {after ? (

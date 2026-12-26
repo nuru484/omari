@@ -6,10 +6,12 @@ import {
 
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
+import { Pressable, StyleSheet } from "react-native";
 
 import { failureText } from "../../lib/auth-form";
 import { priceLine } from "../../lib/catalogue";
 import { catalogue } from "../../lib/runtime";
+import { ScanBarcode } from "../../ui/icons";
 import {
   Body,
   Button,
@@ -21,15 +23,14 @@ import {
   Pills,
 } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
+import { Text } from "../../ui/text";
+import { color, font, touch } from "../../ui/theme";
 
 /**
  * UI-SPEC 4.2 item 63: the business's products by name, found by part of a
  * name or a whole barcode, in use or archived. This is the catalogue on the
  * server, so it needs the network; the counter sells from what the phone
  * already holds.
- *
- * ponytail: the scan button and the category filter join with the scanner
- * and the phone's own catalogue (build plan 2.2, 2.4).
  */
 export default function Products() {
   // Set when a scanned barcode is looking for the product it belongs on.
@@ -84,35 +85,31 @@ export default function Products() {
         ? {}
         : {
             footer: (
-              <>
-                <Button
-                  label="Add a product"
-                  onPress={() => {
-                    router.push("/manage/product-edit");
-                  }}
-                />
-                <Button
-                  label="Scan a barcode"
-                  tone="secondary"
-                  onPress={() => {
-                    router.push("/manage/scan");
-                  }}
-                />
-              </>
+              <Button
+                label="Add a product"
+                onPress={() => {
+                  router.push("/manage/product-edit");
+                }}
+              />
             ),
+            // Offered only once something is made to order: a shop that
+            // makes nothing never sees recipes.
+            right:
+              (made.data?.recipes.length ?? 0) > 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  hitSlop={12}
+                  onPress={() => {
+                    router.push("/manage/recipes");
+                  }}
+                >
+                  <Text style={s.link}>Recipes</Text>
+                </Pressable>
+              ) : undefined,
           })}
     >
       {barcode ? (
         <Body>{`Choose the product the barcode ${barcode} belongs on.`}</Body>
-      ) : (made.data?.recipes.length ?? 0) > 0 ? (
-        // Offered only once something is made to order: a shop that makes
-        // nothing never sees recipes.
-        <Row
-          title="Recipes"
-          onPress={() => {
-            router.push("/manage/recipes");
-          }}
-        />
       ) : null}
       <Field
         placeholder="Name or barcode"
@@ -124,6 +121,20 @@ export default function Products() {
           setSearch(typed.trim());
         }}
         returnKeyType="search"
+        right={
+          barcode ? undefined : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Scan a barcode"
+              onPress={() => {
+                router.push("/manage/scan");
+              }}
+              style={s.scan}
+            >
+              <ScanBarcode size={22} color={color.text} />
+            </Pressable>
+          )
+        }
         autoCorrect={false}
         maxLength={120}
       />
@@ -185,3 +196,13 @@ export default function Products() {
     </Screen>
   );
 }
+
+const s = StyleSheet.create({
+  link: { fontSize: font.small, fontWeight: "500", color: color.link },
+  scan: {
+    flex: 1,
+    width: touch,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});

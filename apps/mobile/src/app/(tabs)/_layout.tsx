@@ -1,6 +1,6 @@
 import { can } from "@omari/core";
 import { Tabs } from "expo-router/js-tabs";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
@@ -9,31 +9,24 @@ import {
   House,
   type LucideIcon,
   ReceiptText,
-  ShoppingBasket,
+  ShoppingBag,
 } from "../../ui/icons";
 import { InTabs } from "../../ui/kit";
 import { useBusiness } from "../../ui/manage";
 import { color } from "../../ui/theme";
 
+/** The one you are on is filled with gold; the rest are outlines. */
 const icon = (Icon: LucideIcon) =>
   function TabIcon({ focused }: { focused: boolean }) {
     return (
       <Icon
         size={24}
-        color={focused ? color.link : color.muted}
-        strokeWidth={focused ? 2.4 : 1.9}
+        color={focused ? color.text : color.caps}
+        fill={focused ? color.primary : "transparent"}
+        strokeWidth={1.8}
       />
     );
   };
-
-/** The counter stands out: it is what the phone is for. In line with the rest, on gold. */
-function SellIcon() {
-  return (
-    <View style={s.sell}>
-      <ShoppingBasket size={22} color={color.onPrimary} strokeWidth={2.3} />
-    </View>
-  );
-}
 
 /**
  * The tabs along the bottom, for the role of whoever is signed in: nobody
@@ -52,12 +45,12 @@ export default function TabsLayout() {
         screenOptions={{
           headerShown: false,
           sceneStyle: { backgroundColor: color.bg },
-          tabBarActiveTintColor: color.link,
-          tabBarInactiveTintColor: color.muted,
+          tabBarActiveTintColor: color.text,
+          tabBarInactiveTintColor: color.caps,
           tabBarHideOnKeyboard: true,
           tabBarLabelStyle: s.label,
           tabBarIconStyle: s.icon,
-          tabBarStyle: [s.bar, { height: 66 + insets.bottom }],
+          tabBarStyle: [s.bar, { height: 64 + insets.bottom }],
           tabBarAllowFontScaling: false,
         }}
       >
@@ -72,7 +65,7 @@ export default function TabsLayout() {
           />
           <Tabs.Screen
             name="sell"
-            options={{ tabBarIcon: SellIcon, title: "Sell" }}
+            options={{ tabBarIcon: icon(ShoppingBag), title: "Sell" }}
           />
         </Tabs.Protected>
         <Tabs.Protected guard={stocks}>
@@ -92,21 +85,12 @@ export default function TabsLayout() {
 
 const s = StyleSheet.create({
   bar: {
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1,
     borderTopColor: color.line,
     backgroundColor: color.surface,
-    paddingTop: 7,
+    paddingTop: 8,
     elevation: 0,
   },
-  // Every mark sits in the same box, so every word is on one line.
-  icon: { width: 58, height: 32 },
-  label: { fontFamily: "Poppins-600", fontSize: 11.5, marginTop: 4 },
-  sell: {
-    width: 58,
-    height: 32,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: color.primary,
-  },
+  icon: { width: 40, height: 28 },
+  label: { fontFamily: "Host-400", fontSize: 12, marginTop: 2 },
 });

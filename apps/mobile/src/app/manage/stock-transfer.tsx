@@ -17,7 +17,7 @@ import { stock, useDevice } from "../../lib/runtime";
 import { arrivalLines, sentLine } from "../../lib/stock";
 import { Choice } from "../../ui/apply";
 import { confirm } from "../../ui/confirm";
-import { Facts, Head, Heading } from "../../ui/detail";
+import { Facts, Head, Heading, Slip } from "../../ui/detail";
 import { Truck, Undo2 } from "../../ui/icons";
 import {
   Banner,
@@ -224,6 +224,8 @@ export default function Transfer() {
 
   return (
     <Screen
+      quiet
+      ground="grey"
       title="Transfer"
       onBack={back}
       onRefresh={reload}
@@ -258,56 +260,58 @@ export default function Transfer() {
           {`In neither branch's count until ${transfer.to.name} confirms what arrived.`}
         </Body>
       ) : null}
-      <Facts
-        rows={[
-          ["Sent", when(transfer.sentAt)],
-          ["Sent by", transfer.sentBy],
-          [
-            transfer.status === "RECEIVED" ? "Received" : "Ended",
-            transfer.closedAt ? when(transfer.closedAt) : null,
-          ],
-          ["By", transfer.closedBy],
-          ["Why", transfer.cancelReason],
-          ["Note", transfer.note],
-        ]}
-      />
-
-      <Heading>Items</Heading>
-      <Group>
-        {transfer.lines.map((line) => {
-          const same = line.received === line.baseQuantity;
-          return (
-            <Row
-              key={line.id}
-              title={itemName(line)}
-              {...(line.batch
-                ? {
-                    detail: `Batch ${line.batch.number}, ${batchWord(line.batch.expiresOn, today).toLowerCase()}`,
-                  }
-                : {})}
-              end={sentLine(line)}
-              {...(line.received === null
-                ? {}
-                : same
-                  ? { endNote: "All arrived", endTone: "good" as const }
-                  : {
-                      endNote: `${Quantity.format(Quantity.fromWire(line.received))} arrived${line.reason ? `, ${reasonWord(line.reason).toLowerCase()}` : ""}`,
-                      endTone: "bad" as const,
-                    })}
-            />
-          );
-        })}
-      </Group>
-      {callsBack ? (
-        <Row
-          danger
-          icon={Undo2}
-          title="Call it back"
-          onPress={() => {
-            setCalling(true);
-          }}
+      <Slip>
+        <Facts
+          rows={[
+            ["Sent", when(transfer.sentAt)],
+            ["Sent by", transfer.sentBy],
+            [
+              transfer.status === "RECEIVED" ? "Received" : "Ended",
+              transfer.closedAt ? when(transfer.closedAt) : null,
+            ],
+            ["By", transfer.closedBy],
+            ["Why", transfer.cancelReason],
+            ["Note", transfer.note],
+          ]}
         />
-      ) : null}
+
+        <Heading>Items</Heading>
+        <Group>
+          {transfer.lines.map((line) => {
+            const same = line.received === line.baseQuantity;
+            return (
+              <Row
+                key={line.id}
+                title={itemName(line)}
+                {...(line.batch
+                  ? {
+                      detail: `Batch ${line.batch.number}, ${batchWord(line.batch.expiresOn, today).toLowerCase()}`,
+                    }
+                  : {})}
+                end={sentLine(line)}
+                {...(line.received === null
+                  ? {}
+                  : same
+                    ? { endNote: "All arrived", endTone: "good" as const }
+                    : {
+                        endNote: `${Quantity.format(Quantity.fromWire(line.received))} arrived${line.reason ? `, ${reasonWord(line.reason).toLowerCase()}` : ""}`,
+                        endTone: "bad" as const,
+                      })}
+              />
+            );
+          })}
+        </Group>
+        {callsBack ? (
+          <Row
+            danger
+            icon={Undo2}
+            title="Call it back"
+            onPress={() => {
+              setCalling(true);
+            }}
+          />
+        ) : null}
+      </Slip>
     </Screen>
   );
 }

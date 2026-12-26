@@ -55,6 +55,7 @@ export default function SyncStatus() {
 
   return (
     <Screen
+      ground="grey"
       title="Sync"
       onBack={() => {
         router.back();

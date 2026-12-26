@@ -6,47 +6,11 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { failureText } from "../lib/auth-form";
 import { noticePath, since } from "../lib/notices";
 import { manage } from "../lib/runtime";
-import {
-  Banknote,
-  Bell,
-  Boxes,
-  LifeBuoy,
-  type LucideIcon,
-  MessageSquare,
-  ReceiptText,
-  ShieldCheck,
-  Smartphone,
-  TriangleAlert,
-  Truck,
-  Users,
-  Wallet,
-} from "../ui/icons";
 import { Button, Empty, Group, Loading, Screen } from "../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../ui/manage";
 import { Text } from "../ui/text";
 import { color, font, space } from "../ui/theme";
 import { toast } from "../ui/toast";
-
-/** What a notice is about, by the first word of its kind. */
-const ICONS: Record<string, LucideIcon> = {
-  business: ShieldCheck,
-  campaign: MessageSquare,
-  charge: Wallet,
-  device: Smartphone,
-  payment: TriangleAlert,
-  payout: Banknote,
-  sale: ReceiptText,
-  sender_id: MessageSquare,
-  settlement_account: Wallet,
-  staff: Users,
-  stock: Boxes,
-  subscription: Wallet,
-  support: LifeBuoy,
-};
-const iconOf = (kind: string): LucideIcon =>
-  kind === "stock.transfer_sent"
-    ? Truck
-    : (ICONS[kind.split(".")[0] ?? ""] ?? Bell);
 
 /** What the person should know: newest first, unread ones marked, gone when their time is up. */
 export default function Notifications() {
@@ -124,7 +88,6 @@ export default function Notifications() {
       ) : (
         <Group>
           {rows.map((one) => {
-            const Icon = iconOf(one.kind);
             const read = isRead(one);
             return (
               <Pressable
@@ -140,9 +103,6 @@ export default function Notifications() {
                   pressed && s.pressed,
                 ]}
               >
-                <View style={s.mark}>
-                  <Icon size={20} color={color.link} />
-                </View>
                 <View style={s.words}>
                   <Text style={[s.title, read && s.titleRead]}>
                     {one.title}
@@ -166,39 +126,33 @@ export default function Notifications() {
 }
 
 const s = StyleSheet.create({
-  all: { fontSize: font.small, fontWeight: "700", color: color.primary },
-  pressed: { opacity: 0.7 },
+  all: { fontSize: 14, fontWeight: "500", color: color.link },
+  pressed: { opacity: 0.6 },
   row: {
     flexDirection: "row",
     gap: space.md,
-    padding: space.lg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: "#DCD7CB",
+    marginHorizontal: -space.lg,
+    paddingVertical: 14,
+    paddingHorizontal: space.lg,
+    borderBottomWidth: 1,
+    borderColor: color.line,
   },
-  unread: { backgroundColor: "#FFFAEC" },
-  mark: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: color.primarySoft,
-  },
-  words: { flex: 1, minWidth: 0, gap: 1 },
+  unread: { backgroundColor: "#FFFBF1" },
+  words: { flex: 1, minWidth: 0, gap: 2 },
   title: {
-    fontSize: 15,
-    fontWeight: "700",
+    fontSize: font.body,
+    fontWeight: "600",
     lineHeight: 21,
     color: color.text,
   },
-  titleRead: { fontWeight: "500" },
-  body: { fontSize: font.small, lineHeight: 20, color: color.muted },
+  titleRead: { fontWeight: "400" },
+  body: { fontSize: font.small, lineHeight: 18, color: color.muted },
   end: { alignItems: "flex-end", gap: 8, paddingTop: 2 },
-  when: { fontSize: 12.5, color: color.muted },
+  when: { fontSize: 12, color: color.muted },
   dot: {
-    width: 9,
-    height: 9,
-    borderRadius: 5,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
     backgroundColor: color.primary,
   },
 });

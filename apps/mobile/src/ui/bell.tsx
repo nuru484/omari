@@ -1,13 +1,14 @@
 import type { NotificationPage } from "@omari/core";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Pressable, StyleSheet, View } from "react-native";
+import { AppState, StyleSheet, View } from "react-native";
 
 import { freshNotice } from "../lib/notices";
 import { manage } from "../lib/runtime";
 import { Bell as BellIcon } from "./icons";
+import { BarButton } from "./kit";
 import { Text } from "./text";
-import { color, touch } from "./theme";
+import { color } from "./theme";
 import { toast } from "./toast";
 
 const EVERY_MS = 60_000;
@@ -42,9 +43,8 @@ export function Bell({ businessId }: { businessId: string }) {
   const unread = page?.unread ?? 0;
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={
+    <BarButton
+      label={
         unread > 0
           ? `Notifications, ${String(unread)} unread`
           : "Notifications, none unread"
@@ -52,44 +52,36 @@ export function Bell({ businessId }: { businessId: string }) {
       onPress={() => {
         router.push("/notifications");
       }}
-      style={({ pressed }) => [s.bell, pressed && s.pressed]}
     >
-      <BellIcon size={24} color={color.onDark} />
+      <BellIcon size={21} color={color.text} strokeWidth={1.9} />
       {unread > 0 ? (
         <View style={s.badge}>
           <Text style={s.count}>{unread > 99 ? "99+" : String(unread)}</Text>
         </View>
       ) : null}
-    </Pressable>
+    </BarButton>
   );
 }
 
 const s = StyleSheet.create({
-  bell: {
-    width: touch,
-    height: touch,
-    marginRight: -10,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: touch / 2,
-  },
-  pressed: { backgroundColor: "rgba(255,255,255,0.14)" },
   badge: {
     position: "absolute",
-    top: 5,
-    right: 3,
-    minWidth: 19,
-    height: 19,
+    top: -4,
+    right: -5,
+    minWidth: 20,
+    height: 20,
     paddingHorizontal: 5,
     borderRadius: 10,
+    borderWidth: 2,
+    borderColor: color.surface,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: color.primary,
+    backgroundColor: color.danger,
   },
   count: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: "700",
-    lineHeight: 15,
-    color: color.onPrimary,
+    lineHeight: 14,
+    color: color.onDark,
   },
 });

@@ -14,7 +14,7 @@ import { manage } from "../lib/runtime";
 import { LocateFixed, MapPin } from "./icons";
 import { Button, Field } from "./kit";
 import { Text } from "./text";
-import { color, font, raised, space } from "./theme";
+import { color, font, space } from "./theme";
 
 export interface Place {
   digitalAddress: null | string;
@@ -197,7 +197,8 @@ const s = StyleSheet.create({
     padding: space.lg,
     borderRadius: 12,
     backgroundColor: color.surface,
-    ...raised,
+    borderWidth: 1,
+    borderColor: color.line,
   },
   mapHead: { flexDirection: "row", alignItems: "center", gap: space.md },
   pin: {

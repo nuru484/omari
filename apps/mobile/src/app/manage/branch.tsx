@@ -102,7 +102,7 @@ function Editor({
   // One that exists is read first, and changed only when asked.
   if (existing && !editing)
     return (
-      <Screen title="Branch" onBack={back}>
+      <Screen quiet ground="grey" title="Branch" onBack={back}>
         {failure ? <Banner tone="danger" text={failure} /> : null}
         <Head
           icon={Store}

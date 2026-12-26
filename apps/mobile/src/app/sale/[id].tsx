@@ -10,14 +10,9 @@ import {
   useShop,
 } from "../../lib/runtime";
 import { fromPhone, fromShop } from "../../lib/shown-sale";
-import { Facts, Head, Heading } from "../../ui/detail";
-import {
-  Link as LinkIcon,
-  Pencil,
-  ReceiptText,
-  Share2,
-  Undo2,
-} from "../../ui/icons";
+import { pick } from "../../ui/confirm";
+import { Facts, Head, Heading, Slip } from "../../ui/detail";
+import { Link as Pencil, ReceiptText, Share2, Undo2 } from "../../ui/icons";
 import { Banner, Button, Loading, Screen, Group, Row } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 import { shareReceiptPdf } from "../../ui/receipt";
@@ -54,6 +49,8 @@ export default function SaleRecord() {
 
   return (
     <Screen
+      quiet
+      ground="grey"
       title="Sale"
       subtitle={receipt.number}
       onBack={back}
@@ -62,7 +59,20 @@ export default function SaleRecord() {
           icon={Share2}
           label="Share receipt"
           onPress={() => {
-            void shareReceiptPdf(receipt, business?.brand);
+            if (!token) {
+              void shareReceiptPdf(receipt, business?.brand);
+              return;
+            }
+            void pick({
+              title: "Share receipt",
+              options: [
+                { label: "PDF", detail: "A file they can keep or print" },
+                { label: "Link", detail: "Opens on their phone" },
+              ],
+            }).then((at) => {
+              if (at === 0) void shareReceiptPdf(receipt, business?.brand);
+              if (at === 1) void shareReceipt(receipt.number, token);
+            });
           }}
         />
       }
@@ -85,17 +95,6 @@ export default function SaleRecord() {
           data.notice === null ? { text: "Paid", tone: "good" } : undefined
         }
         acts={[
-          ...(token
-            ? [
-                {
-                  icon: LinkIcon,
-                  label: "Link",
-                  onPress: () => {
-                    void shareReceipt(receipt.number, token);
-                  },
-                },
-              ]
-            : []),
           ...(data.canAttach
             ? [
                 {
@@ -120,32 +119,34 @@ export default function SaleRecord() {
             : []),
         ]}
       />
-      <Heading>What was sold</Heading>
-      <Group>
-        {receipt.lines.length === 0 ? (
-          <Row
-            title={receipt.note ?? "Quick sale"}
-            end={cedis(receipt.total)}
-          />
-        ) : (
-          receipt.lines.map((line, at) => (
+      <Slip>
+        <Heading>What was sold</Heading>
+        <Group>
+          {receipt.lines.length === 0 ? (
             <Row
-              key={at}
-              title={line.name}
-              detail={`${line.count} at ${cedis(line.price)}`}
-              end={cedis(line.amount)}
+              title={receipt.note ?? "Quick sale"}
+              end={cedis(receipt.total)}
             />
-          ))
-        )}
-      </Group>
-      <Heading>Payment</Heading>
-      <Facts
-        rows={[
-          ...receipt.paid.map((one) => [one.how, cedis(one.amount)] as const),
-          ["Tax", receipt.tax ? cedis(receipt.tax) : null],
-          ["Customer", receipt.customer],
-        ]}
-      />
+          ) : (
+            receipt.lines.map((line, at) => (
+              <Row
+                key={at}
+                title={line.name}
+                detail={`${line.count} at ${cedis(line.price)}`}
+                end={cedis(line.amount)}
+              />
+            ))
+          )}
+        </Group>
+        <Heading>Payment</Heading>
+        <Facts
+          rows={[
+            ...receipt.paid.map((one) => [one.how, cedis(one.amount)] as const),
+            ["Tax", receipt.tax ? cedis(receipt.tax) : null],
+            ["Customer", receipt.customer],
+          ]}
+        />
+      </Slip>
     </Screen>
   );
 }

@@ -57,6 +57,7 @@ export default function ShopQrScreen() {
   };
   return (
     <Screen
+      ground="grey"
       title="Shop QR"
       subtitle={code.branchName}
       onBack={back}

@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { failureText } from "../../lib/auth-form";
 import {
@@ -17,6 +17,7 @@ import {
 } from "../../lib/reports";
 import { manage } from "../../lib/runtime";
 import { confirm } from "../../ui/confirm";
+import { Facts } from "../../ui/detail";
 import {
   Banner,
   Body,
@@ -24,15 +25,15 @@ import {
   Card,
   Empty,
   Enter,
-  Hero,
   Loading,
   Screen,
   Skeleton,
+  Pills,
 } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 import { Text } from "../../ui/text";
-import { color, font, space, touch } from "../../ui/theme";
-import { heroText } from "../../ui/today";
+import { color, font, space } from "../../ui/theme";
+import { Amount } from "../../ui/today";
 import { toast } from "../../ui/toast";
 
 /**
@@ -123,6 +124,7 @@ export default function Report() {
 
   return (
     <Screen
+      ground="grey"
       title={info.title}
       subtitle={branch ? `${span}, ${branch.name}` : span}
       onBack={back}
@@ -137,15 +139,13 @@ export default function Report() {
         ) : undefined
       }
     >
-      <Chips
-        label="Days"
+      <Pills
         value={chosen}
         onChange={setChosen}
         options={choices.map((one) => ({ label: one.label, value: one.label }))}
       />
       {(branches.data?.length ?? 0) > 1 ? (
-        <Chips
-          label="Branch"
+        <Pills
           value={branchId}
           onChange={setBranchId}
           options={[
@@ -193,77 +193,18 @@ export default function Report() {
   );
 }
 
-/** A choice of a few, side by side in one line that scrolls, so the figures stay in sight. */
-function Chips({
-  label,
-  onChange,
-  options,
-  value,
-}: {
-  label: string;
-  onChange: (value: string) => void;
-  options: { label: string; value: string }[];
-  value: string;
-}) {
-  return (
-    <View style={s.chips}>
-      <Text style={s.chipsLabel}>{label}</Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        accessibilityRole="radiogroup"
-        accessibilityLabel={label}
-        contentContainerStyle={s.chipLine}
-      >
-        {options.map((option) => {
-          const on = option.value === value;
-          return (
-            <Pressable
-              key={option.value}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: on }}
-              onPress={() => {
-                onChange(option.value);
-              }}
-              style={[s.chip, on && s.chipOn]}
-            >
-              <Text style={[s.chipText, on && s.chipTextOn]} numberOfLines={1}>
-                {option.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-    </View>
-  );
-}
-
-/** What a report leads with: its first figure large, the rest of its headline under it. */
+/** What a report leads with: its first figure large on the page, the rest of its headline under it. */
 function Lead({ part }: { part: ReportPart }) {
   const [first, ...rest] = part.rows;
   if (!first) return null;
   return (
-    <Hero>
-      <Text style={heroText.quiet}>{first[0]}</Text>
-      <Text
-        style={heroText.amount}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.6}
-      >
-        {first[1]}
-      </Text>
-      {rest.length > 0 ? (
-        <View style={heroText.rest}>
-          {rest.map(([label, figure]) => (
-            <View key={label} style={heroText.line}>
-              <Text style={heroText.lineLabel}>{label}</Text>
-              <Text style={heroText.lineFigure}>{figure}</Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
-    </Hero>
+    <View style={s.lead}>
+      <View style={s.leadFigure}>
+        <Text style={s.label}>{first[0]}</Text>
+        <Amount size={32}>{first[1]}</Amount>
+      </View>
+      {rest.length > 0 ? <Facts rows={rest} /> : null}
+    </View>
   );
 }
 
@@ -310,24 +251,9 @@ function PartView({ part }: { part: ReportPart }) {
 
 const s = StyleSheet.create({
   waiting: { gap: space.md },
-  chips: { gap: space.sm },
-  chipsLabel: { fontSize: font.small, fontWeight: "600", color: color.muted },
-  chipLine: { gap: space.sm },
-  chip: {
-    justifyContent: "center",
-    minHeight: touch,
-    maxWidth: 260,
-    paddingHorizontal: space.lg,
-    borderRadius: touch / 2,
-    borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.surface,
-  },
-  chipOn: { borderColor: color.primary, backgroundColor: color.primary },
-  chipText: { fontSize: font.body, fontWeight: "600", color: color.text },
-  chipTextOn: { color: color.onPrimary },
+  lead: { gap: space.lg },
+  leadFigure: { alignItems: "center", gap: space.xs },
   title: {
-    fontFamily: "display",
     fontSize: font.section,
     fontWeight: "700",
     color: color.text,
@@ -340,8 +266,7 @@ const s = StyleSheet.create({
     gap: space.md,
   },
   label: {
-    flex: 1,
-    minWidth: 0,
+    flexShrink: 1,
     fontSize: font.body,
     lineHeight: 22,
     color: color.text,

@@ -136,6 +136,9 @@ export function createManage(session: Pick<Session, "request">) {
       businessId: string,
       input: { branchId: string; name: string },
     ) => (await post(at(businessId, "/devices"), input)) as DeviceView,
+    /** What colleagues call the person signed in. */
+    renameMyself: (businessId: string, name: string) =>
+      put(at(businessId, "/my-name"), { name }),
     renameDevice: async (businessId: string, deviceId: string, name: string) =>
       (await put(at(businessId, `/devices/${deviceId}`), {
         name,

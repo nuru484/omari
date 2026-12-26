@@ -25,7 +25,6 @@ import {
   MessageSquare,
   Pencil,
   Phone,
-  ReceiptText,
 } from "../../ui/icons";
 import {
   Banner,
@@ -249,6 +248,8 @@ export default function Customer() {
   };
   return (
     <Screen
+      quiet
+      ground="grey"
       title="Customer"
       onBack={back}
       onRefresh={reload}
@@ -350,7 +351,6 @@ export default function Customer() {
           {customer.purchases.map((sale) => (
             <Row
               key={sale.id}
-              icon={ReceiptText}
               title={when(sale.occurredAt)}
               detail={`Sale ${sale.number}`}
               end={cedis(sale.total)}
