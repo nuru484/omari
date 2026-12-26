@@ -18,7 +18,7 @@ import Link from "next/link";
 import { site } from "@/lib/site";
 
 import { FEATURES } from "./features-data";
-import { Fa, Mark } from "./icons";
+import { Fa } from "./icons";
 import { type Cutout, CUTOUTS, PHOTOS } from "./photos";
 import { cheapest } from "./plans";
 import { ArrowLink, NextLink, SectionHead } from "./site-shell";
@@ -201,8 +201,7 @@ function About() {
   return (
     <section className="site-wrap grid gap-5 max-lg:pt-3 lg:grid-cols-3 lg:grid-rows-[auto_auto]">
       <div className="max-lg:mb-10 max-lg:grid lg:col-span-2 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:pt-26.5 lg:pl-2.5">
-        <Mark />
-        <p className="site-kicker mt-4">What Omari does</p>
+        <p className="site-kicker">What Omari does</p>
         <h2 className="site-title mt-5 max-w-215">
           Everything Your Shop Does In A Day, In One App.
         </h2>
@@ -531,8 +530,7 @@ function Shops() {
       />
       <div className="site-wrap relative grid gap-12 max-lg:!mr-0 max-lg:!w-auto max-lg:!ml-5 lg:grid-cols-[33.5rem_minmax(0,1fr)] lg:gap-0">
         <div className="max-lg:mr-5 max-lg:grid lg:pl-2.5">
-          <Mark />
-          <p className="site-kicker mt-4">Who it is for</p>
+          <p className="site-kicker">Who it is for</p>
           <h2 className="site-title relative z-10 mt-4 lg:w-140">
             Whatever You Sell, And
             <span className="site-accent block">Wherever You Sell</span>

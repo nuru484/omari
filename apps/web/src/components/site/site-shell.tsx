@@ -21,7 +21,7 @@ import Link from "next/link";
 import { BrandLogo } from "@/components/brand-mark";
 import { site, type SitePath } from "@/lib/site";
 
-import { Fa, Mark } from "./icons";
+import { Fa } from "./icons";
 import { TrailJsonLd } from "./json-ld";
 import { PHOTOS } from "./photos";
 import { MobileMenu } from "./mobile-menu";
@@ -322,7 +322,7 @@ export function NextLink({
 }
 
 /**
- * A section's heading, centred: the mark, what the section is about, then
+ * A section's heading, centred: what the section is about, then
  * the claim, its last words in orange.
  */
 export function SectionHead({
@@ -341,8 +341,7 @@ export function SectionHead({
 }) {
   return (
     <div className="mx-auto grid max-w-3xl justify-items-center text-center">
-      <Mark />
-      <p className="site-kicker mt-4">{kicker}</p>
+      <p className="site-kicker">{kicker}</p>
       <h2 className="site-title mt-4">
         {title}{" "}
         <span className={`site-accent ${stacked ? "block" : ""}`}>
