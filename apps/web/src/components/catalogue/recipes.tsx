@@ -74,12 +74,12 @@ export function Recipes({ me }: { me: MembershipView }) {
         }
       />
       {rows.length > 0 ? (
-        <ul className="grid gap-3 sm:max-w-3xl">
+        <ul className="grid gap-3">
           {rows.map((row) => (
-            <li key={row.variantId} className="grid gap-1 border-b pb-3">
+            <li key={row.variantId} className="list-line grid gap-1">
               <Link
                 href={`${base}/recipes/${row.variantId}`}
-                className="type-body w-fit max-w-full font-semibold underline underline-offset-4 [overflow-wrap:anywhere]"
+                className="type-body w-fit max-w-full font-medium underline-offset-4 hover:underline [overflow-wrap:anywhere]"
               >
                 {itemName(row)}
               </Link>
@@ -177,7 +177,7 @@ function IngredientPicker({
       ? product.data.variants.filter((variant) => variant.status === "ACTIVE")
       : [];
   return (
-    <div className="grid gap-3 rounded-control border bg-card p-4">
+    <div className="grid gap-3 panel">
       <form
         className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"
         onSubmit={(event: SubmitEvent<HTMLFormElement>) => {
@@ -321,10 +321,7 @@ function RecipeForm({
             {lines.map((line) => {
               const bad = checked && typedQuantity(line.typed) === null;
               return (
-                <li
-                  key={line.variantId}
-                  className="grid gap-3 rounded-control border bg-card p-4"
-                >
+                <li key={line.variantId} className="list-line grid gap-3">
                   <p className="type-body font-semibold [overflow-wrap:anywhere]">
                     {line.name}
                   </p>
@@ -428,7 +425,7 @@ function Ingredients({
       {components.map((one) => (
         <li
           key={one.variantId}
-          className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b pb-2"
+          className="list-line flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5"
         >
           <span className="type-body min-w-0 [overflow-wrap:anywhere]">
             {componentLine(one)}

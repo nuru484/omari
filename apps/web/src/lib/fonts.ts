@@ -1,6 +1,7 @@
 import {
   Atkinson_Hyperlegible_Mono,
   Balsamiq_Sans,
+  Host_Grotesk,
   Poppins,
 } from "next/font/google";
 
@@ -10,6 +11,14 @@ const ui = Poppins({
   subsets: ["latin"],
   variable: "--font-ui",
   weight: ["300", "400", "500", "600", "700"],
+});
+
+// The back office, in the phone app's own face.
+const app = Host_Grotesk({
+  display: "swap",
+  subsets: ["latin"],
+  variable: "--font-app",
+  weight: ["400", "500", "600", "700"],
 });
 
 // What is announced: names, titles and the big amounts.
@@ -27,4 +36,4 @@ const code = Atkinson_Hyperlegible_Mono({
   variable: "--font-code",
 });
 
-export const fontVariables = `${ui.variable} ${display.variable} ${code.variable}`;
+export const fontVariables = `${app.variable} ${ui.variable} ${display.variable} ${code.variable}`;

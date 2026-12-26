@@ -67,10 +67,10 @@ export function StalePhones() {
           {/* Six columns need the room: the list stays until there is some. */}
           <ul className="grid gap-3 xl:hidden">
             {rows.map((row) => (
-              <li key={row.deviceId} className="grid gap-1 border-b pb-3">
+              <li key={row.deviceId} className="list-line grid gap-1">
                 <Link
                   href={`/console/businesses/${row.businessId}`}
-                  className="type-body font-semibold underline underline-offset-4 [overflow-wrap:anywhere]"
+                  className="type-body font-medium underline-offset-4 hover:underline [overflow-wrap:anywhere]"
                 >
                   {row.businessName}
                 </Link>
@@ -228,7 +228,7 @@ function Week({
     ],
   ];
   return (
-    <section className="grid gap-3 rounded-control border bg-card p-4">
+    <section className="grid gap-3 panel">
       <h2 className="type-section-title">
         Week of {WEEK_WORDS.format(new Date(`${week.weekStart}T00:00:00Z`))}
         {current ? ", so far" : ""}
@@ -286,7 +286,7 @@ export function PilotMeasures() {
         onRetry={() => void found.refetch()}
       />
       {view ? (
-        <div className="grid gap-3 sm:max-w-4xl">
+        <div className="grid gap-3">
           {view.weeks.map((week, at) => (
             <Week
               key={week.weekStart}

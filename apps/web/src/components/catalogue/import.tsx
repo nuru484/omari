@@ -82,7 +82,7 @@ function Problems({ plan }: { plan: ImportPlan }) {
       </p>
       <ul className="grid gap-2 @[50rem]/main:hidden">
         {plan.problems.map((problem, at) => (
-          <li key={at} className="grid gap-0.5 border-b pb-2">
+          <li key={at} className="list-line grid gap-0.5">
             <p className="type-help">
               {problem.line === 0 ? "The file" : `Line ${String(problem.line)}`}
               {problem.column ? `, ${problem.column}` : ""}

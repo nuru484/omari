@@ -67,7 +67,7 @@ function Month({
     ],
   ];
   return (
-    <section className="grid gap-3 rounded-control border bg-card p-4">
+    <section className="grid gap-3 panel">
       <h2 className="type-section-title">{monthWords(month.month)}</h2>
       <dl className="grid gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3">
         {facts.map(([label, value, behind]) => (
@@ -106,7 +106,7 @@ export function Revenue() {
         onRetry={() => void found.refetch()}
       />
       {view ? (
-        <div className="grid gap-3 sm:max-w-4xl">
+        <div className="grid gap-3">
           {view.months.map((month) => (
             <Month
               key={month.month}

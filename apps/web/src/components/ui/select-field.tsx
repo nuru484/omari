@@ -17,9 +17,9 @@ import {
 import { nodeText } from "@/lib/node-text";
 import { cn } from "@/lib/utils";
 
-/** A field is a line to write on: what the dropdowns and dates share. */
+/** The box a field is written in: what the dropdowns and dates share. */
 export const LINE_FIELD =
-  "h-(--control-height) w-full min-w-0 rounded-none border-0 border-b border-border-strong bg-transparent px-0.5 text-base text-foreground transition-colors outline-none hover:border-faint-foreground focus-visible:border-primary-strong focus-visible:shadow-[0_1px_0_0_var(--primary-strong)] disabled:cursor-not-allowed disabled:border-border disabled:bg-transparent disabled:text-faint-foreground aria-expanded:border-primary-strong aria-expanded:shadow-[0_1px_0_0_var(--primary-strong)] aria-invalid:border-destructive data-placeholder:text-foreground md:px-0.5 md:text-sm";
+  "h-(--control-height) w-full min-w-0 rounded-control border border-border-strong bg-card px-3 text-base text-foreground transition-colors outline-none hover:border-faint-foreground focus-visible:border-foreground disabled:cursor-not-allowed disabled:border-border disabled:bg-transparent disabled:text-faint-foreground aria-expanded:border-foreground aria-invalid:border-destructive data-placeholder:text-foreground md:text-sm";
 
 const optionsOf = (children: ReactNode) =>
   Children.toArray(children).flatMap((child) => {

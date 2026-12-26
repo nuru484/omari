@@ -183,7 +183,7 @@ export function Categories({ me }: { me: MembershipView }) {
         {rows.map((row, at) => (
           <li
             key={row.id}
-            className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b pb-3"
+            className="list-line flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
           >
             <div className="grid min-w-0 gap-0.5">
               <p className="type-body font-semibold [overflow-wrap:anywhere]">

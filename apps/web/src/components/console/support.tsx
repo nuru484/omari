@@ -43,7 +43,7 @@ function Request({ row }: { row: SupportQueueRow }) {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Link
           href={`/console/businesses/${row.businessId}`}
-          className="type-body font-semibold underline underline-offset-4 [overflow-wrap:anywhere]"
+          className="type-body font-medium underline-offset-4 hover:underline [overflow-wrap:anywhere]"
         >
           {row.businessName}
         </Link>

@@ -1,5 +1,6 @@
 "use client";
 
+import { MessageSquare } from "lucide-react";
 import {
   type Audience,
   CAMPAIGN_FIELDS,
@@ -12,6 +13,12 @@ import {
   SMS_DAY_FROM,
   SMS_DAY_TO,
 } from "@omari/core";
+import {
+  BackTo,
+  FactList,
+  Part,
+  RecordPage,
+} from "@/components/business/detail";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { type SubmitEvent, useEffect, useId, useRef, useState } from "react";
@@ -101,7 +108,7 @@ export function CampaignList({ me }: { me: MembershipView }) {
   const rows = found.data?.campaigns ?? [];
   const base = `/app/b/${businessId}/messages`;
   return (
-    <section className="grid gap-4 sm:max-w-3xl">
+    <section className="grid gap-4">
       <div className="grid gap-1">
         <h2 className="type-section-title">Messages to customers</h2>
         <p className="type-help max-w-prose">
@@ -129,10 +136,10 @@ export function CampaignList({ me }: { me: MembershipView }) {
       {rows.length > 0 ? (
         <ul className="grid gap-3">
           {rows.map((row) => (
-            <li key={row.id} className="grid gap-1.5 border-b pb-3">
+            <li key={row.id} className="list-line grid gap-1.5">
               <Link
                 href={`${base}/${row.id}`}
-                className="type-body line-clamp-2 font-semibold underline-offset-4 [overflow-wrap:anywhere] hover:underline"
+                className="type-body line-clamp-1 font-semibold underline-offset-4 [overflow-wrap:anywhere] hover:underline"
               >
                 {row.text}
               </Link>
@@ -280,7 +287,7 @@ export function NewCampaign({ me }: { me: MembershipView }) {
   };
 
   return (
-    <form onSubmit={submit} noValidate className="grid gap-8 sm:max-w-3xl">
+    <form onSubmit={submit} noValidate className="grid gap-4">
       <div className="grid gap-2">
         <p className="type-eyebrow">
           <Link href={base} className="underline underline-offset-4">
@@ -290,7 +297,7 @@ export function NewCampaign({ me }: { me: MembershipView }) {
         <h1 className="type-page-title">New message</h1>
       </div>
 
-      <section className="grid gap-4">
+      <section className="panel grid gap-4">
         <h2 className="type-section-title">What it says</h2>
         <Field>
           <FieldLabel htmlFor={`${id}-text`}>Message</FieldLabel>
@@ -338,7 +345,7 @@ export function NewCampaign({ me }: { me: MembershipView }) {
         </p>
       </section>
 
-      <section className="grid gap-4">
+      <section className="panel grid gap-4">
         <h2 className="type-section-title">Who it is for</h2>
         <Field>
           <FieldLabel htmlFor={`${id}-kind`}>Customers</FieldLabel>
@@ -443,7 +450,7 @@ export function NewCampaign({ me }: { me: MembershipView }) {
         ) : null}
       </section>
 
-      <section className="grid gap-4">
+      <section className="panel grid gap-4">
         <h2 className="type-section-title">Before you send</h2>
         {asked === null ? (
           <p className="type-help">
@@ -519,7 +526,7 @@ export function NewCampaign({ me }: { me: MembershipView }) {
         ) : null}
       </section>
 
-      <section className="grid gap-4">
+      <section className="panel grid gap-4">
         <h2 className="type-section-title">When it goes</h2>
         <Field>
           <FieldLabel htmlFor={`${id}-when`}>Start</FieldLabel>
@@ -625,134 +632,125 @@ export function CampaignRecord({ me }: { me: MembershipView }) {
   const skipped =
     results.skipped.consent + results.skipped.gone + results.skipped.cancelled;
   const facts: [string, string][] = [
-    ["Chosen", people(campaign.recipients)],
     ["Sent", count(campaign.sent)],
     ["Reached the phone", count(results.delivered)],
     ["Did not arrive", count(results.failed)],
     ["Still waiting", count(results.waiting)],
     ["Not sent", count(skipped)],
     ["Stopped messages since", count(results.optOuts)],
-    [
-      "Credits",
-      `${count(campaign.credits.used)} used of ${count(campaign.credits.held)} set aside`,
-    ],
   ];
   const approved = me.status === "APPROVED";
   return (
-    <section className="grid gap-6 sm:max-w-3xl">
-      <div className="grid gap-2">
-        <p className="type-eyebrow">
-          <Link href={base} className="underline underline-offset-4">
-            Messages
-          </Link>
-        </p>
-        <h1 className="type-page-title">Message</h1>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <StatusBadge row={campaign} />
-          <span className="type-help [overflow-wrap:anywhere]">
-            Made {when(campaign.createdAt)}
-            {campaign.by ? `, by ${campaign.by}` : ""}
-            {campaign.status === "SCHEDULED"
-              ? `. Starts ${when(campaign.sendAt)}`
-              : ""}
-            {campaign.finishedAt ? `. Ended ${when(campaign.finishedAt)}` : ""}
-          </span>
-        </div>
-      </div>
-      {campaign.heldByOmari ? (
-        <Alert variant="destructive">
-          <AlertTitle>Omari has stopped your messages</AlertTitle>
-          <AlertDescription>
-            This message waits where it is. Nothing is lost, and the credits set
-            aside for it are still yours. Contact Omari to find out why.
-          </AlertDescription>
-        </Alert>
-      ) : campaign.pausedFor === "NO_CREDITS" ? (
-        <Alert variant="destructive">
-          <AlertTitle>Out of SMS credits</AlertTitle>
-          <AlertDescription>
-            <Link href={base} className="underline underline-offset-4">
-              Buy credits
-            </Link>
-            , then carry on.
-          </AlertDescription>
-        </Alert>
-      ) : null}
-      <div className="grid gap-1">
-        <p className="type-help">
-          {campaign.audience}. From {campaign.sender}.
-        </p>
-        <p className="type-body rounded-control border bg-card p-3 whitespace-pre-wrap [overflow-wrap:anywhere]">
-          {campaign.example ?? campaign.text}
-        </p>
-      </div>
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {facts.map(([label, value]) => (
-          <div key={label} className="grid content-start gap-0.5">
-            <dt className="type-help">{label}</dt>
-            <dd className="type-body font-semibold tabular-nums">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      {skipped > 0 ? (
-        <p className="type-help max-w-prose">
-          Not sent:{" "}
-          {[
-            results.skipped.consent > 0
-              ? `${count(results.skipped.consent)} had stopped messages before their turn`
-              : null,
-            results.skipped.gone > 0
-              ? `${count(results.skipped.gone)} had asked to be forgotten`
-              : null,
-            results.skipped.cancelled > 0
-              ? `${count(results.skipped.cancelled)} were waiting when it was cancelled`
-              : null,
-          ]
-            .filter(Boolean)
-            .join("; ")}
-          . They used no credits.
-        </p>
-      ) : null}
-      {failure ? (
-        <Alert variant="destructive">
-          <AlertDescription>
-            That could not be done. The message may have moved on: look again.
-          </AlertDescription>
-        </Alert>
-      ) : null}
-      {approved && going ? (
-        <div className="flex flex-col gap-2 sm:flex-row">
-          {campaign.status === "PAUSED" ? (
-            <Button onClick={() => void act("resume")}>Carry on</Button>
-          ) : (
-            <Button variant="outline" onClick={() => void act("pause")}>
-              Pause
-            </Button>
-          )}
-          <Button
-            variant="outline"
-            className="text-destructive"
-            onClick={() => {
-              setAsking(true);
+    <section className="grid gap-4">
+      <BackTo href={base}>Back to messages</BackTo>
+      <RecordPage
+        icon={MessageSquare}
+        title={people(campaign.recipients)}
+        badge={<StatusBadge row={campaign} />}
+        subtitle={campaign.audience}
+        actions={
+          approved && going ? (
+            <>
+              {campaign.status === "PAUSED" ? (
+                <Button onClick={() => void act("resume")}>Carry on</Button>
+              ) : (
+                <Button variant="outline" onClick={() => void act("pause")}>
+                  Pause
+                </Button>
+              )}
+              <Button
+                variant="destructive-outline"
+                onClick={() => {
+                  setAsking(true);
+                }}
+              >
+                Cancel the message
+              </Button>
+            </>
+          ) : null
+        }
+        facts={[
+          ["From", campaign.sender],
+          ["Made", when(campaign.createdAt)],
+          ["By", campaign.by],
+          [
+            "Starts",
+            campaign.status === "SCHEDULED" ? when(campaign.sendAt) : null,
+          ],
+          ["Ended", campaign.finishedAt ? when(campaign.finishedAt) : null],
+          [
+            "Credits",
+            `${count(campaign.credits.used)} used of ${count(campaign.credits.held)}`,
+          ],
+        ]}
+      >
+        {campaign.heldByOmari ? (
+          <Alert variant="destructive">
+            <AlertTitle>Omari has stopped your messages</AlertTitle>
+            <AlertDescription>
+              This message waits where it is. Nothing is lost, and the credits
+              set aside for it are still yours. Contact Omari to find out why.
+            </AlertDescription>
+          </Alert>
+        ) : campaign.pausedFor === "NO_CREDITS" ? (
+          <Alert variant="destructive">
+            <AlertTitle>Out of SMS credits</AlertTitle>
+            <AlertDescription>
+              <Link href={base} className="underline underline-offset-4">
+                Buy credits
+              </Link>
+              , then carry on.
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        {failure ? (
+          <Alert variant="destructive">
+            <AlertDescription>
+              That could not be done. The message may have moved on: look again.
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        <Part title="What it says">
+          <p className="type-body whitespace-pre-wrap [overflow-wrap:anywhere]">
+            {campaign.example ?? campaign.text}
+          </p>
+        </Part>
+        <Part title="What became of it">
+          <FactList rows={facts} />
+          {skipped > 0 ? (
+            <p className="type-help max-w-prose">
+              Not sent:{" "}
+              {[
+                results.skipped.consent > 0
+                  ? `${count(results.skipped.consent)} had stopped messages before their turn`
+                  : null,
+                results.skipped.gone > 0
+                  ? `${count(results.skipped.gone)} had asked to be forgotten`
+                  : null,
+                results.skipped.cancelled > 0
+                  ? `${count(results.skipped.cancelled)} were waiting when it was cancelled`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join("; ")}
+              . They used no credits.
+            </p>
+          ) : null}
+        </Part>
+        {asking ? (
+          <Confirm
+            title="Cancel this message?"
+            confirmLabel="Cancel the message"
+            destructive
+            onClose={() => {
+              setAsking(false);
             }}
+            onConfirm={() => act("cancel")}
           >
-            Cancel the message
-          </Button>
-        </div>
-      ) : null}
-      {asking ? (
-        <Confirm
-          title="Cancel this message?"
-          confirmLabel="Cancel the message"
-          destructive
-          onClose={() => {
-            setAsking(false);
-          }}
-          onConfirm={() => act("cancel")}
-        >
-          {`${people(results.waiting)} still waiting will get nothing, and the credits set aside for them come back to you. Those already sent cannot be called back.`}
-        </Confirm>
-      ) : null}
+            {`${people(results.waiting)} still waiting will get nothing, and the credits set aside for them come back to you. Those already sent cannot be called back.`}
+          </Confirm>
+        ) : null}
+      </RecordPage>
     </section>
   );
 }

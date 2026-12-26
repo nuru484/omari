@@ -7,14 +7,10 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 
 import { Landmark } from "lucide-react";
-import {
-  BackTo,
-  FigureRow,
-  Part,
-  RecordHead,
-} from "@/components/business/detail";
+import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import { ListState, Pager, when } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
+import { Badge } from "@/components/ui/badge";
 import {
   Table,
   TableBody,
@@ -86,7 +82,7 @@ export function Payouts({ me }: { me: MembershipView }) {
       />
       {data ? (
         <>
-          <div className="grid gap-3 @container sm:grid-cols-2 sm:max-w-3xl">
+          <div className="grid gap-3 @container sm:grid-cols-2">
             <Figure
               label="Payout pending"
               value={money(data.pending.amount)}
@@ -110,11 +106,11 @@ export function Payouts({ me }: { me: MembershipView }) {
             <>
               <ul className="grid gap-3 @[50rem]/main:hidden">
                 {rows.map((payout) => (
-                  <li key={payout.id} className="grid gap-1 border-b pb-3">
+                  <li key={payout.id} className="list-line grid gap-1">
                     <div className="flex items-baseline justify-between gap-3">
                       <Link
                         href={`${base}/${payout.id}`}
-                        className="type-body min-w-0 font-semibold underline underline-offset-4"
+                        className="type-body min-w-0 font-medium underline-offset-4 hover:underline"
                       >
                         {when(payout.paidAt)}
                       </Link>
@@ -205,22 +201,19 @@ export function PayoutRecord({ me }: { me: MembershipView }) {
         onRetry={() => void found.refetch()}
       />
       {payout ? (
-        <>
-          <RecordHead
-            icon={Landmark}
-            title={`${money(payout.amount)} paid out`}
-            subtitle={`${when(payout.paidAt)}, to wallet ${payout.wallet}`}
-          />
-          <FigureRow
-            items={[
-              { label: "Customers paid", value: money(payout.gross) },
-              { label: "Fees", value: money(payout.fees) },
-              { label: "Payments", value: String(payout.payments) },
-            ]}
-          />
-          {difference(payout) ? (
-            <p className="type-body">{difference(payout)}</p>
-          ) : null}
+        <RecordPage
+          icon={Landmark}
+          title={money(payout.amount)}
+          badge={<Badge variant="paid">Paid out</Badge>}
+          subtitle={when(payout.paidAt)}
+          facts={[
+            ["Customers paid", money(payout.gross)],
+            ["Fees", money(payout.fees)],
+            ["Payments", String(payout.payments)],
+            ["To wallet", payout.wallet],
+          ]}
+          note={difference(payout)}
+        >
           <Part title="The payments it covered">
             {payout.covered.length === 0 ? (
               <p className="type-help">
@@ -234,13 +227,13 @@ export function PayoutRecord({ me }: { me: MembershipView }) {
                       payment.sale?.id ??
                       `${payment.confirmedAt ?? ""}-${payment.net}`
                     }
-                    className="grid gap-1 border-b pb-3"
+                    className="list-line grid gap-1"
                   >
                     <div className="flex items-baseline justify-between gap-3">
                       {payment.sale ? (
                         <Link
                           href={`/app/b/${businessId}/sales/${payment.sale.id}`}
-                          className="type-identifier min-w-0 font-semibold underline underline-offset-4"
+                          className="type-identifier min-w-0 font-medium underline-offset-4 hover:underline"
                         >
                           {payment.sale.number}
                         </Link>
@@ -265,7 +258,7 @@ export function PayoutRecord({ me }: { me: MembershipView }) {
               </ul>
             )}
           </Part>
-        </>
+        </RecordPage>
       ) : null}
     </section>
   );

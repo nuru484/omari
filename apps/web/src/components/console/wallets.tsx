@@ -1,6 +1,13 @@
 "use client";
 
+import { Wallet } from "lucide-react";
 import { localPhone, type PayerNetwork } from "@omari/core";
+import {
+  BackTo,
+  FactList,
+  Part,
+  RecordPage,
+} from "@/components/business/detail";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -69,10 +76,10 @@ export function WalletQueue() {
         <>
           <ul className="grid gap-3 md:hidden">
             {rows.map((row) => (
-              <li key={row.accountId} className="grid gap-1 border-b pb-3">
+              <li key={row.accountId} className="list-line grid gap-1">
                 <Link
                   href={`/console/wallets/${row.businessId}/${row.accountId}`}
-                  className="type-body font-semibold underline underline-offset-4 [overflow-wrap:anywhere]"
+                  className="type-body font-medium underline-offset-4 hover:underline [overflow-wrap:anywhere]"
                 >
                   {row.businessName}
                 </Link>
@@ -97,7 +104,7 @@ export function WalletQueue() {
                   <TableCell className="w-2/5 whitespace-normal [overflow-wrap:anywhere]">
                     <Link
                       href={`/console/wallets/${row.businessId}/${row.accountId}`}
-                      className="font-semibold underline underline-offset-4"
+                      className="font-medium underline-offset-4 hover:underline"
                     >
                       {row.businessName}
                     </Link>
@@ -119,15 +126,6 @@ export function WalletQueue() {
 }
 
 /** A label above its value: stacked on a phone, side by side where there is room. */
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="grid gap-0.5 min-[480px]:grid-cols-[12rem_minmax(0,1fr)] min-[480px]:gap-3">
-      <dt className="type-help">{label}</dt>
-      <dd className="type-body [overflow-wrap:anywhere]">{value}</dd>
-    </div>
-  );
-}
-
 /**
  * UI-SPEC 4.4 item 153: one wallet change. The wallet in use and the one
  * asked for, in full, what was checked, the business's history of
@@ -146,97 +144,116 @@ export function WalletCase() {
 
   return (
     <section className="grid gap-5">
-      <p className="type-help">
-        <ButtonLink variant="link" size="sm" href="/console/wallets">
-          Wallet changes
-        </ButtonLink>
-      </p>
+      <BackTo href="/console/wallets">Back to wallet changes</BackTo>
       <ListState
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
       />
       {change ? (
-        <>
-          <div className="grid gap-2">
-            <h1 className="type-page-title [overflow-wrap:anywhere]">
-              {change.businessName}
-            </h1>
-            <div>
-              <Badge variant={open ? "warning" : "secondary"}>
-                {open
-                  ? "Waiting for a decision"
-                  : change.status === "COOLING"
-                    ? "Approved, cooling"
-                    : change.status === "REJECTED"
-                      ? "Rejected"
-                      : change.status === "ACTIVE"
-                        ? "In use"
-                        : change.status === "CANCELLED"
-                          ? "Cancelled by the owner"
-                          : "Closed"}
-              </Badge>
-            </div>
-            <p className="type-help">
-              Asked {when(change.since)}. Owner's number{" "}
-              {localPhone(change.ownerPhone)}.{" "}
-              <Link
+        <RecordPage
+          icon={Wallet}
+          title={change.businessName}
+          badge={
+            <Badge variant={open ? "warning" : "secondary"}>
+              {open
+                ? "Waiting for a decision"
+                : change.status === "COOLING"
+                  ? "Approved, cooling"
+                  : change.status === "REJECTED"
+                    ? "Rejected"
+                    : change.status === "ACTIVE"
+                      ? "In use"
+                      : change.status === "CANCELLED"
+                        ? "Cancelled by the owner"
+                        : "Closed"}
+            </Badge>
+          }
+          actions={
+            <>
+              {open ? (
+                <>
+                  <Button
+                    onClick={() => {
+                      setAsking("approve");
+                    }}
+                  >
+                    Approve the change
+                  </Button>
+                  <Button
+                    variant="destructive-outline"
+                    onClick={() => {
+                      setAsking("reject");
+                    }}
+                  >
+                    Reject it
+                  </Button>
+                </>
+              ) : null}
+              <ButtonLink
+                variant="outline"
                 href={`/console/businesses/${change.businessId}`}
-                className="underline underline-offset-4"
               >
                 Open the business
-              </Link>
-            </p>
-          </div>
-
-          <div className="grid gap-5 md:grid-cols-2">
-            <div className="grid content-start gap-2">
-              <h2 className="type-section-title">The wallet in use</h2>
+              </ButtonLink>
+            </>
+          }
+          facts={[
+            ["Asked", when(change.since)],
+            ["Owner's number", localPhone(change.ownerPhone)],
+            [
+              "Paid out to so far",
+              `${String(change.history.accounts)} ${change.history.accounts === 1 ? "wallet" : "wallets"}`,
+            ],
+            ["Changes in 90 days", String(change.history.recentChanges)],
+          ]}
+          note={
+            open
+              ? "Approving starts the wait before payments go to the new wallet. The owner and the wallet in use are texted at once. Payments already started keep going to the old wallet."
+              : null
+          }
+        >
+          <div className="grid gap-4 md:grid-cols-2">
+            <Part title="The wallet in use">
               {change.current ? (
-                <dl className="grid gap-2">
-                  <Fact
-                    label="Network"
-                    value={NETWORK_WORDS[change.current.network]}
-                  />
-                  <Fact
-                    label="Number"
-                    value={localPhone(change.current.msisdn)}
-                  />
-                  <Fact
-                    label="Name on the network"
-                    value={change.current.accountName ?? "Not recorded"}
-                  />
-                  <Fact
-                    label="In use since"
-                    value={
+                <FactList
+                  rows={[
+                    ["Network", NETWORK_WORDS[change.current.network]],
+                    ["Number", localPhone(change.current.msisdn)],
+                    [
+                      "Name on the network",
+                      change.current.accountName ?? "Not recorded",
+                    ],
+                    [
+                      "In use since",
                       change.current.since
                         ? when(change.current.since)
-                        : "Not recorded"
-                    }
-                  />
-                </dl>
+                        : "Not recorded",
+                    ],
+                  ]}
+                />
               ) : (
                 <p className="type-help">This business has no wallet in use.</p>
               )}
-            </div>
-            <div className="grid content-start gap-2">
-              <h2 className="type-section-title">The wallet asked for</h2>
-              <dl className="grid gap-2">
-                <Fact label="Network" value={NETWORK_WORDS[change.network]} />
-                <Fact label="Number" value={localPhone(change.msisdn)} />
-                <Fact
-                  label="Name on the network"
-                  value={change.accountName ?? "The network gave none"}
-                />
-              </dl>
-            </div>
+            </Part>
+            <Part title="The wallet asked for">
+              <FactList
+                rows={[
+                  ["Network", NETWORK_WORDS[change.network]],
+                  ["Number", localPhone(change.msisdn)],
+                  [
+                    "Name on the network",
+                    change.accountName ?? "The network gave none",
+                  ],
+                ]}
+              />
+            </Part>
           </div>
 
-          <div className="grid gap-2">
-            <h2 className="type-section-title">What was checked</h2>
+          <Part title="What was checked">
             <ul className="grid gap-3 sm:max-w-2xl">
               {change.checks.map((check, at) => (
-                <li key={at} className="grid gap-1 border-b pb-3">
+                <li key={at} className="list-line grid gap-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="type-body font-semibold">
                       {CHECK_WORDS[check.kind] ?? check.kind}
@@ -252,45 +269,8 @@ export function WalletCase() {
                 </li>
               ))}
             </ul>
-          </div>
+          </Part>
 
-          <div className="grid gap-2">
-            <h2 className="type-section-title">This business's wallets</h2>
-            <p className="type-body max-w-prose">
-              It has been paid out to {change.history.accounts}{" "}
-              {change.history.accounts === 1 ? "wallet" : "wallets"}, and has
-              asked for {change.history.recentChanges}{" "}
-              {change.history.recentChanges === 1 ? "change" : "changes"} in the
-              last 90 days, this one included.
-            </p>
-          </div>
-
-          {open ? (
-            <div className="grid gap-2">
-              <p className="type-help max-w-prose">
-                Approving starts the wait before payments go to the new wallet.
-                The owner and the wallet in use are texted at once. Payments
-                already started keep going to the old wallet.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  onClick={() => {
-                    setAsking("approve");
-                  }}
-                >
-                  Approve the change
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setAsking("reject");
-                  }}
-                >
-                  Reject it
-                </Button>
-              </div>
-            </div>
-          ) : null}
           {asking === "approve" ? (
             <Confirm
               title="Approve this wallet change?"
@@ -335,7 +315,7 @@ export function WalletCase() {
               The wallet in use stays. The owner is shown the reason you give.
             </ReasonDialog>
           ) : null}
-        </>
+        </RecordPage>
       ) : null}
     </section>
   );

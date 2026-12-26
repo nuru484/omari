@@ -53,7 +53,7 @@ function SenderName({ me }: { me: MembershipView }) {
     });
   };
   return (
-    <section className="grid gap-4 sm:max-w-3xl">
+    <section className="panel grid gap-4">
       <div className="grid gap-1">
         <h2 className="type-section-title">Sender name</h2>
         <p className="type-help max-w-prose">
@@ -76,7 +76,7 @@ function SenderName({ me }: { me: MembershipView }) {
             {view.inUse ? "." : ", the shared name."}
           </p>
           {view.request ? (
-            <div className="grid gap-0.5 rounded-control border bg-card p-4">
+            <div className="grid gap-0.5 panel">
               <p className="type-body font-semibold">
                 {waiting
                   ? `You asked for ${view.request.name}`
@@ -212,7 +212,7 @@ function ReceiptForm({
 function Receipts({ me }: { me: MembershipView }) {
   const found = useReceiptSettingsQuery(me.businessId);
   return (
-    <section className="grid gap-4 sm:max-w-3xl">
+    <section className="panel grid gap-4">
       <div className="grid gap-1">
         <h2 className="type-section-title">Receipts</h2>
         <p className="type-help max-w-prose">

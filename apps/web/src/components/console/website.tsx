@@ -131,7 +131,7 @@ function ContactForm({ saved }: { saved: null | SiteContact }) {
 export function Website() {
   const contact = useSiteContactQuery();
   return (
-    <section className="panel grid max-w-4xl gap-5">
+    <section className="panel grid gap-5">
       <div className="grid gap-1">
         <h1 className="type-section-title">Contact details on the website</h1>
         <p className="type-help max-w-[60ch]">

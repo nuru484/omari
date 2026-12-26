@@ -37,13 +37,11 @@ interface Section {
 
 /** The menu's headings. The queues come first: what waits for a person. */
 const MENU: {
-  colour: string;
   icon: LucideIcon;
   label: string;
   pages: readonly Section[];
 }[] = [
   {
-    colour: "#f0a30a",
     icon: ShieldCheck,
     label: "Waiting on us",
     pages: [
@@ -75,7 +73,6 @@ const MENU: {
     ],
   },
   {
-    colour: "#f06292",
     icon: Store,
     label: "Businesses",
     pages: [
@@ -88,7 +85,6 @@ const MENU: {
     ],
   },
   {
-    colour: "#66bb6a",
     icon: ChartColumn,
     label: "Reports",
     pages: [
@@ -110,7 +106,6 @@ const MENU: {
     ],
   },
   {
-    colour: "#42a5f5",
     icon: CreditCard,
     label: "Pricing",
     pages: [
@@ -124,7 +119,6 @@ const MENU: {
     ],
   },
   {
-    colour: "#4db6ac",
     icon: Users,
     label: "Operators",
     pages: [
@@ -137,7 +131,6 @@ const MENU: {
     ],
   },
   {
-    colour: "#b0bec5",
     icon: Settings,
     label: "Settings",
     pages: [

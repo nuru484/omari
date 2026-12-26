@@ -140,7 +140,7 @@ function Entry({ entry }: { entry: AuditEntryView }) {
   const [open, setOpen] = useState(false);
   const detail = entry.before !== null || entry.after !== null;
   return (
-    <li className="grid gap-1 border-b pb-3">
+    <li className="list-line grid gap-1">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="type-body min-w-0 font-semibold [overflow-wrap:anywhere]">
           {actionWords(entry.action)}

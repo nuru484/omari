@@ -715,7 +715,7 @@ export function CreditSection({
               {account.entries.map((entry) => (
                 <li
                   key={entry.id}
-                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b pb-3"
+                  className="list-line flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5"
                 >
                   <div className="grid min-w-0 gap-0.5">
                     <p className="type-body flex flex-wrap items-center gap-2 font-semibold">
@@ -732,7 +732,7 @@ export function CreditSection({
                           , sale{" "}
                           <Link
                             href={`/app/b/${businessId}/sales/${entry.sale.id}`}
-                            className="type-identifier underline underline-offset-4"
+                            className="type-identifier underline-offset-4 hover:underline"
                           >
                             {entry.sale.number}
                           </Link>
@@ -901,10 +901,10 @@ export function CreditBookPage({ me }: { me: MembershipView }) {
           ) : null}
           <ul className="grid gap-3 @[50rem]/main:hidden">
             {rows.map((row) => (
-              <li key={row.id} className="grid gap-0.5 border-b pb-3">
+              <li key={row.id} className="list-line grid gap-0.5">
                 <Link
                   href={`${base}/${row.id}`}
-                  className="type-body font-semibold underline underline-offset-4 [overflow-wrap:anywhere]"
+                  className="type-body font-medium underline-offset-4 hover:underline [overflow-wrap:anywhere]"
                 >
                   {row.name}
                 </Link>
@@ -935,11 +935,11 @@ export function CreditBookPage({ me }: { me: MembershipView }) {
                   <TableCell className="w-2/5 max-w-0">
                     <span
                       title={row.name}
-                      className="line-clamp-2 min-w-0 whitespace-normal"
+                      className="line-clamp-1 min-w-0 whitespace-normal"
                     >
                       <Link
                         href={`${base}/${row.id}`}
-                        className="font-semibold underline underline-offset-4 [overflow-wrap:anywhere]"
+                        className="font-medium underline-offset-4 hover:underline [overflow-wrap:anywhere]"
                       >
                         {row.name}
                       </Link>

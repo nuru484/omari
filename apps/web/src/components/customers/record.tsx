@@ -15,12 +15,7 @@ import { useParams } from "next/navigation";
 import { dayWord } from "@/lib/day";
 import { type SubmitEvent, useId, useState } from "react";
 
-import {
-  BackTo,
-  FigureRow,
-  Part,
-  RecordHead,
-} from "@/components/business/detail";
+import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import {
   ChangeError,
   errorCode,
@@ -437,7 +432,7 @@ function Notes({
       ) : (
         <ul className="grid gap-3">
           {customer.notes.map((note) => (
-            <li key={note.id} className="grid gap-0.5 border-b pb-3">
+            <li key={note.id} className="list-line grid gap-0.5">
               <p className="type-body whitespace-pre-line [overflow-wrap:anywhere]">
                 {note.text}
               </p>
@@ -510,105 +505,104 @@ export function CustomerRecordPage({ me }: { me: MembershipView }) {
               </AlertDescription>
             </Alert>
           ) : null}
-          <RecordHead
+          <RecordPage
             title={customer.name}
             subtitle={
-              customer.anonymised ? undefined : localPhone(customer.phone)
+              customer.anonymised ||
+              customer.name === localPhone(customer.phone)
+                ? undefined
+                : localPhone(customer.phone)
             }
-          >
-            {writes && !customer.anonymised ? (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setDoing("edit");
-                }}
-              >
-                Edit
-              </Button>
-            ) : null}
-            {forgets && !customer.anonymised ? (
-              <Button
-                variant="ghost"
-                className="text-destructive"
-                onClick={() => {
-                  setDoing("forget");
-                }}
-              >
-                Forget this customer
-              </Button>
-            ) : null}
-          </RecordHead>
-          <FigureRow
-            items={[
-              {
-                label: customer.balance.startsWith("-")
-                  ? "You owe them"
-                  : "Owes you",
-                tone:
-                  customer.balance === "0" || customer.balance.startsWith("-")
-                    ? "plain"
-                    : "wait",
-                value: money(customer.balance.replace("-", "")),
-              },
-              { label: "Spent in all", value: money(customer.spent) },
-              { label: "Sales", value: String(customer.sales) },
-              {
-                label: "Customer since",
-                value: dayWord(customer.createdAt.slice(0, 10)),
-              },
-            ]}
-          />
-          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
-            <div className="grid min-w-0 gap-5">
-              <CreditSection
-                customerId={customer.id}
-                forgotten={customer.anonymised}
-                me={me}
-              />
-
-              <Part title="What they bought">
-                {customer.purchases.length === 0 ? (
-                  <p className="type-body text-muted-foreground">
-                    Nothing yet at the branches you work at.
-                  </p>
-                ) : (
-                  <ul className="grid gap-3">
-                    {customer.purchases.map((sale) => (
-                      <li
-                        key={sale.id}
-                        className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b pb-3"
-                      >
-                        <div className="grid min-w-0 gap-0.5">
-                          <Link
-                            href={`${base}/sales/${sale.id}`}
-                            className="type-identifier w-fit font-semibold underline underline-offset-4"
-                          >
-                            {sale.number}
-                          </Link>
-                          <p className="type-help">{when(sale.occurredAt)}</p>
-                        </div>
-                        <div className="flex flex-none items-center gap-2">
-                          {sale.status === "COMPLETED" ? null : (
-                            <Badge variant="secondary">
-                              {statusWord(sale.status)}
-                            </Badge>
-                          )}
-                          <span className="type-body font-semibold">
-                            {money(sale.total)}
-                          </span>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {customer.sales > customer.purchases.length ? (
-                  <p className="type-help">The latest 20 are shown.</p>
+            actions={
+              <>
+                {writes && !customer.anonymised ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setDoing("edit");
+                    }}
+                  >
+                    Edit
+                  </Button>
                 ) : null}
-              </Part>
-            </div>
+                {forgets && !customer.anonymised ? (
+                  <Button
+                    variant="destructive-outline"
+                    onClick={() => {
+                      setDoing("forget");
+                    }}
+                  >
+                    Forget this customer
+                  </Button>
+                ) : null}
+              </>
+            }
+            facts={[
+              [
+                customer.balance.startsWith("-") ? "You owe them" : "Owes you",
+                <span
+                  key="owes"
+                  className={
+                    customer.balance === "0" || customer.balance.startsWith("-")
+                      ? undefined
+                      : "text-warning"
+                  }
+                >
+                  {money(customer.balance.replace("-", ""))}
+                </span>,
+              ],
+              ["Spent in all", money(customer.spent)],
+              ["Sales", String(customer.sales)],
+              ["Customer since", dayWord(customer.createdAt.slice(0, 10))],
+            ]}
+          >
+            <CreditSection
+              customerId={customer.id}
+              forgotten={customer.anonymised}
+              me={me}
+            />
 
+            <Part title="What they bought">
+              {customer.purchases.length === 0 ? (
+                <p className="type-body text-muted-foreground">
+                  Nothing yet at the branches you work at.
+                </p>
+              ) : (
+                <ul className="grid gap-3">
+                  {customer.purchases.map((sale) => (
+                    <li
+                      key={sale.id}
+                      className="list-line flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5"
+                    >
+                      <div className="grid min-w-0 gap-0.5">
+                        <Link
+                          href={`${base}/sales/${sale.id}`}
+                          className="type-identifier w-fit font-medium underline-offset-4 hover:underline"
+                        >
+                          {sale.number}
+                        </Link>
+                        <p className="type-help">{when(sale.occurredAt)}</p>
+                      </div>
+                      <div className="flex flex-none items-center gap-2">
+                        {sale.status === "COMPLETED" ? null : (
+                          <Badge variant="secondary">
+                            {statusWord(sale.status)}
+                          </Badge>
+                        )}
+                        <span className="type-body font-semibold">
+                          {money(sale.total)}
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {customer.sales > customer.purchases.length ? (
+                <p className="type-help">The latest 20 are shown.</p>
+              ) : null}
+            </Part>
             {customer.anonymised ? null : (
-              <div className="grid min-w-0 gap-5">
+              <>
                 <Messages
                   business={me.name}
                   businessId={businessId}
@@ -620,9 +614,9 @@ export function CustomerRecordPage({ me }: { me: MembershipView }) {
                   customer={customer}
                   writes={writes}
                 />
-              </div>
+              </>
             )}
-          </div>
+          </RecordPage>
 
           {doing === "edit" ? (
             <EditCustomer

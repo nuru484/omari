@@ -296,7 +296,7 @@ export function Customers({ me }: { me: MembershipView }) {
   const name = (row: CustomerRow) => (
     <Link
       href={`${base}/${row.id}`}
-      className="font-semibold underline underline-offset-4 [overflow-wrap:anywhere]"
+      className="font-medium underline-offset-4 hover:underline [overflow-wrap:anywhere]"
     >
       {row.name}
     </Link>
@@ -411,7 +411,7 @@ export function Customers({ me }: { me: MembershipView }) {
         <>
           <ul className="grid gap-3 @[50rem]/main:hidden">
             {rows.map((row) => (
-              <li key={row.id} className="grid gap-0.5 border-b pb-3">
+              <li key={row.id} className="list-line grid gap-0.5">
                 <p className="type-body">{name(row)}</p>
                 <p className="type-help">{localPhone(row.phone)}</p>
                 <p
@@ -440,7 +440,7 @@ export function Customers({ me }: { me: MembershipView }) {
                   <TableCell className="w-2/5 max-w-0">
                     <span
                       title={row.name}
-                      className="line-clamp-2 min-w-0 whitespace-normal"
+                      className="line-clamp-1 min-w-0 whitespace-normal"
                     >
                       {name(row)}
                     </span>

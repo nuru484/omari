@@ -292,7 +292,7 @@ export function Operators({ me }: { me: string }) {
         {(operators.data?.operators ?? []).map((operator) => (
           <li
             key={operator.id}
-            className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b pb-3"
+            className="list-line flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
           >
             <div className="grid min-w-0 gap-1">
               <p className="type-body font-semibold [overflow-wrap:anywhere]">
@@ -525,7 +525,7 @@ export function Roles() {
       />
       <ul className="grid gap-4">
         {(roles.data ?? []).map((role) => (
-          <li key={role.id} className="grid gap-2 border-b pb-4">
+          <li key={role.id} className="list-line grid gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <h2 className="type-section-title [overflow-wrap:anywhere]">

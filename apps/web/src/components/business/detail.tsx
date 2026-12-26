@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import { ArrowLeft, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
  * facts as named lines, and its parts each on a surface of its own.
  */
 
-const initials = (name: string): string =>
+export const initials = (name: string): string =>
   name
     .split(/\s+/)
     .filter((word) => /^\p{L}/u.test(word))
@@ -22,56 +22,88 @@ export function BackTo({ children, href }: { children: string; href: string }) {
   return (
     <Link
       href={href}
-      className="type-help w-fit underline-offset-4 hover:underline print:hidden"
+      className="type-body -ml-2 flex min-h-9 w-fit items-center gap-2 rounded-control px-2 font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring print:hidden"
     >
+      <ArrowLeft aria-hidden className="size-5" />
       {children}
     </Link>
   );
 }
 
-/** The top of the page. `children` are its buttons. */
-export function RecordHead({
+/**
+ * The page of one thing. On the left a slip that stays in sight: what it is,
+ * large, where it stands, what can be done to it, and its facts under a
+ * dashed line. On the right its parts, each on a card. A phone has them one
+ * under another.
+ */
+export function RecordPage({
+  actions,
   badge,
   children,
+  facts = [],
   icon: Icon,
+  note,
   picture,
   subtitle,
   title,
 }: {
+  /** Its buttons, the main one first. */
+  actions?: ReactNode;
   badge?: ReactNode;
-  children?: ReactNode;
+  /** The parts. */
+  children: ReactNode;
+  facts?: readonly Fact[];
   /** A mark for a thing; a person's initials stand for them without one. */
   icon?: LucideIcon;
+  /** A line in small print at the foot of the slip. */
+  note?: ReactNode;
   picture?: ReactNode;
   subtitle?: ReactNode;
   title: string;
 }) {
   return (
-    <div className="panel flex flex-wrap items-center gap-x-5 gap-y-4">
-      {picture ?? (
-        <span
-          aria-hidden
-          className="grid size-16 flex-none place-items-center rounded-full bg-primary-tint text-xl font-bold text-primary-strong"
-        >
-          {Icon ? <Icon className="size-7" /> : initials(title) || "#"}
-        </span>
-      )}
-      <div className="grid min-w-0 flex-1 basis-60 gap-1">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="type-page-title [overflow-wrap:anywhere]">{title}</h1>
-          {badge}
+    <div className="grid items-start gap-4 @[56rem]/main:grid-cols-[21rem_minmax(0,1fr)]">
+      <div className="panel grid min-w-0 gap-5 @[56rem]/main:sticky @[56rem]/main:top-21">
+        <div className="grid justify-items-center gap-3 pt-2 text-center">
+          {picture ?? (
+            <span
+              aria-hidden
+              className="grid size-16 flex-none place-items-center rounded-full bg-muted text-xl font-medium text-foreground"
+            >
+              {Icon ? (
+                <Icon className="size-7" strokeWidth={1.7} />
+              ) : (
+                initials(title) || "#"
+              )}
+            </span>
+          )}
+          <div className="grid min-w-0 justify-items-center gap-1.5">
+            <h1 className="type-page-title [overflow-wrap:anywhere]">
+              {title}
+            </h1>
+            {subtitle ? (
+              <div className="type-body text-muted-foreground [overflow-wrap:anywhere]">
+                {subtitle}
+              </div>
+            ) : null}
+            {badge ? (
+              <div className="flex flex-wrap justify-center gap-1.5 pt-1">
+                {badge}
+              </div>
+            ) : null}
+          </div>
         </div>
-        {subtitle ? (
-          <div className="type-body text-muted-foreground [overflow-wrap:anywhere]">
-            {subtitle}
+        {actions ? (
+          <div className="grid gap-2 empty:hidden print:hidden">{actions}</div>
+        ) : null}
+        {facts.some(([, value]) => Boolean(value)) ? (
+          <div className="border-t border-dashed border-border-strong pt-2">
+            <FactList rows={facts} />
           </div>
         ) : null}
+        {note ? <div className="type-help empty:hidden">{note}</div> : null}
       </div>
-      {children ? (
-        <div className="flex flex-wrap items-center gap-2 print:hidden">
-          {children}
-        </div>
-      ) : null}
+      <div className="grid min-w-0 gap-4">{children}</div>
     </div>
   );
 }
@@ -130,12 +162,10 @@ export function Part({
   );
 }
 
+export type Fact = readonly [label: string, value: ReactNode];
+
 /** Named facts, each on a line; one with nothing to say is left out. */
-export function FactList({
-  rows,
-}: {
-  rows: readonly (readonly [label: string, value: ReactNode])[];
-}) {
+export function FactList({ rows }: { rows: readonly Fact[] }) {
   return (
     <dl className="grid">
       {rows
@@ -143,10 +173,10 @@ export function FactList({
         .map(([label, value]) => (
           <div
             key={label}
-            className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5 border-b py-2.5 last:border-b-0"
+            className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5 py-2.5"
           >
             <dt className="type-help">{label}</dt>
-            <dd className="type-body min-w-0 text-right font-medium [overflow-wrap:anywhere]">
+            <dd className="type-body ml-auto min-w-0 text-right font-medium [overflow-wrap:anywhere]">
               {value}
             </dd>
           </div>

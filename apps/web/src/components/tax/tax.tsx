@@ -414,7 +414,7 @@ function Category({
     .filter((rule) => rule.state === "IN_FORCE")
     .reduce((sum, rule) => sum + rule.rateBp, 0);
   return (
-    <li className="grid gap-3 rounded-control border bg-card p-4">
+    <li className="list-line grid gap-3">
       {renaming === null ? (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div className="grid min-w-0 gap-1">
@@ -613,12 +613,12 @@ export function TaxSettings({ me }: { me: MembershipView }) {
       />
       {view ? (
         <>
-          <section className="grid gap-4">
+          <section className="panel grid gap-4">
             <h2 className="type-section-title">Charging tax</h2>
             <SettingsForm businessId={businessId} saved={view} />
           </section>
 
-          <section className="grid gap-4 sm:max-w-3xl">
+          <section className="panel grid gap-4">
             <div className="grid gap-1">
               <h2 className="type-section-title">Categories and rules</h2>
               <p className="type-help max-w-prose">
@@ -686,7 +686,7 @@ export function TaxSettings({ me }: { me: MembershipView }) {
             )}
           </section>
 
-          <section className="grid gap-2 sm:max-w-3xl">
+          <section className="panel grid gap-2">
             <h2 className="type-section-title">
               Where the usual rules come from
             </h2>

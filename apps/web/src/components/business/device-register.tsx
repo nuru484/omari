@@ -216,7 +216,7 @@ export function DeviceRegister({ me }: { me: MembershipView }) {
         <>
           <ul className="grid gap-3 @[50rem]/main:hidden">
             {ordered.map((device) => (
-              <li key={device.id} className="grid gap-2 border-b pb-3">
+              <li key={device.id} className="list-line grid gap-2">
                 <p className="type-body font-semibold [overflow-wrap:anywhere]">
                   {titleOf(device)}
                 </p>
@@ -251,7 +251,7 @@ export function DeviceRegister({ me }: { me: MembershipView }) {
                   <TableCell className="max-w-[40%]">
                     <span
                       title={titleOf(device)}
-                      className="line-clamp-2 min-w-0 whitespace-normal [overflow-wrap:anywhere]"
+                      className="line-clamp-1 min-w-0 whitespace-normal [overflow-wrap:anywhere]"
                     >
                       {titleOf(device)}
                     </span>
@@ -262,7 +262,7 @@ export function DeviceRegister({ me }: { me: MembershipView }) {
                   <TableCell>
                     <span
                       title={branchName(device.branchId)}
-                      className="line-clamp-2 min-w-0 whitespace-normal [overflow-wrap:anywhere]"
+                      className="line-clamp-1 min-w-0 whitespace-normal [overflow-wrap:anywhere]"
                     >
                       {branchName(device.branchId)}
                     </span>

@@ -116,18 +116,18 @@
   --color-sidebar-accent-foreground: var(--foreground);
   --color-sidebar-border: var(--border);
   --color-sidebar-ring: var(--ring);
-  /* The back office is a tablet till's: nearly square, set apart by shadow. */
-  --radius-sm: 3px;
-  --radius-md: 3px;
-  --radius-lg: 3px;
-  --radius-xl: 4px;
-  --radius-control: 3px;
-  --radius-control-sm: 3px;
-  --radius-surface: 4px;
+  /* The back office wears the phone app's look: soft corners, no shadows. */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-control: 10px;
+  --radius-control-sm: 8px;
+  --radius-surface: 14px;
   --radius-pill: 9999px;
   --color-bar: var(--bar);
-  --shadow-floating: 0 12px 32px rgb(0 0 0 / 0.24);
-  --shadow-popup: 0 4px 16px rgb(0 0 0 / 0.2);
+  --shadow-floating: 0 16px 40px rgb(16 17 20 / 0.14);
+  --shadow-popup: 0 6px 20px rgb(16 17 20 / 0.1);
   --shadow-bar: none;
 }
 
@@ -135,25 +135,25 @@
    with black words on it, and deepens under the pointer; words in gold on a light ground use the deeper `primary-strong`. Status colours carry the money story: paid is success,
    waiting is warning, failed is destructive. Every text pair here passes AA. */
 :root {
-  --background: #f3f2ef;
-  --foreground: #1a1a1a;
+  --background: #f6f6f8;
+  --foreground: #101114;
   --card: #ffffff;
-  --surface-raised: #fdfcf8;
-  --surface-sunken: #f1ecdf;
+  --surface-raised: #fafafb;
+  --surface-sunken: #f1f2f6;
   --primary: #f0a30a;
-  --primary-foreground: #1a1a1a;
-  --primary-hover: #c98300;
+  --primary-foreground: #101114;
+  --primary-hover: #dd9300;
   /* What is written on a button while it is pointed at. */
-  --primary-hover-foreground: #1a1a1a;
+  --primary-hover-foreground: #101114;
   --primary-tint: #fef2d3;
-  --primary-strong: #875400;
-  --link: #875400;
-  --muted: #f5f1e6;
-  --muted-foreground: #5c5850;
+  --primary-strong: #8a5600;
+  --link: #8a5600;
+  --muted: #f1f2f6;
+  --muted-foreground: #5d6472;
   /* Disabled text only, never body text. */
-  --faint-foreground: #7a756a;
+  --faint-foreground: #747b89;
   /* An example in an empty field: plainly not something typed. */
-  --placeholder: #b0aa9c;
+  --placeholder: #a5abb8;
   --destructive: #b42318;
   --destructive-foreground: #ffffff;
   --destructive-tint: #fee4e2;
@@ -161,26 +161,26 @@
   --success-tint: #dcfae6;
   --warning: #b54708;
   --warning-tint: #ffead9;
-  --border: #e7e1d2;
-  /* Field and outline-button edges: 3:1 against the card, so they read as controls. */
-  --border-strong: #918b7e;
-  --ring: #1a1a1a;
-  /* The bar across the top, and the soft shadow a card casts on the page. */
-  --bar: #fbd57e;
-  --shadow-raised: 0 1px 3px rgb(0 0 0 / 0.18), 0 1px 1px rgb(0 0 0 / 0.06);
+  --border: #e8e9ee;
+  /* Field and outline-button edges, as pale as the phone app draws them. */
+  --border-strong: #d0d3dc;
+  --ring: #101114;
+  /* The bar across the top. Cards lie flat on the page. */
+  --bar: #ffffff;
+  --shadow-raised: 0 0 #0000;
   /* What a chart tells apart by colour, in this order and never another:
      checked together for colour-blind readers against the card. */
   --series-1: #d08700;
-  --series-2: #2f2f2f;
+  --series-2: #2b2e36;
   --series-3: #4f7ac7;
 }
 
 .dark {
-  --background: #121212;
-  --foreground: #f5f2ea;
-  --card: #1c1c1c;
-  --surface-raised: #242424;
-  --surface-sunken: #0b0b0b;
+  --background: #0e0f12;
+  --foreground: #f3f4f7;
+  --card: #17191d;
+  --surface-raised: #1d1f24;
+  --surface-sunken: #24272d;
   --primary: #f0a30a;
   --primary-foreground: #1a1a1a;
   --primary-hover: #ffbc38;
@@ -188,10 +188,10 @@
   --primary-tint: #3a2c0c;
   --primary-strong: #ffc552;
   --link: #ffc552;
-  --muted: #292929;
-  --muted-foreground: #b5b0a5;
-  --faint-foreground: #8a8479;
-  --placeholder: #67625a;
+  --muted: #24272d;
+  --muted-foreground: #a9afbc;
+  --faint-foreground: #858c9a;
+  --placeholder: #666d7a;
   --destructive: #f97066;
   --destructive-foreground: #1a0b0a;
   --destructive-tint: #3b1614;
@@ -199,27 +199,30 @@
   --success-tint: #10301f;
   --warning: #ff9d5c;
   --warning-tint: #3d2010;
-  --border: #343434;
-  --border-strong: #6b675e;
+  --border: #2a2d34;
+  --border-strong: #424650;
   --ring: #f0a30a;
-  --bar: #35290f;
-  --shadow-raised: 0 1px 3px rgb(0 0 0 / 0.6);
+  --bar: #17191d;
+  --shadow-raised: 0 0 #0000;
   --series-1: #f0a30a;
   --series-2: #e4dfd3;
   --series-3: #8cabe6;
 }
 
-/* The back office speaks in one voice: the site's rounder face stays there. */
+/* The back office reads as the phone app does, small and light; the site's
+   own faces stay there. */
 body:not(:has(.site)) {
+  --font-ui: var(--font-app);
+  font-family: var(--font-app), system-ui, sans-serif;
   --font-display: var(--font-ui, system-ui), system-ui, sans-serif;
   --font-title: var(--font-ui, system-ui);
 }
 
 /* Geometry and type. Phone values first; 768px and up is the desk. */
 :root {
-  /* 38px at every width; on touch screens the kit widens each target to 44px. */
-  --control-height: 2.375rem;
-  --row-height: 3.25rem;
+  /* 42px at every width; on touch screens the kit widens each target to 44px. */
+  --control-height: 2.625rem;
+  --row-height: 3.5rem;
   --motion-fast: 140ms;
   --motion-standard: 200ms;
   --motion-slow: 300ms;
@@ -276,9 +279,9 @@ body:has(.site) .app-topbar {
 @layer components {
   .type-page-title {
     font-family: var(--font-display);
-    font-size: 1.375rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
     line-height: 1.2;
   }
   .type-section-title,
@@ -295,9 +298,11 @@ body:has(.site) .app-topbar {
     line-height: 1.5;
   }
   .type-table-header {
-    font-size: 0.8125rem;
-    font-weight: 600;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
     line-height: 1.4;
+    text-transform: uppercase;
     color: var(--muted-foreground);
   }
   .type-help,
@@ -308,20 +313,20 @@ body:has(.site) .app-topbar {
   }
   .type-eyebrow {
     font-size: 0.75rem;
-    font-weight: 600;
+    font-weight: 500;
     letter-spacing: 0.06em;
     line-height: 1.35;
     text-transform: uppercase;
     color: var(--muted-foreground);
   }
   .type-field-label {
-    font-size: 0.875rem;
-    font-weight: 600;
+    font-size: 0.8125rem;
+    font-weight: 400;
     line-height: 1.4;
   }
   .type-control {
     font-size: var(--type-control);
-    font-weight: 600;
+    font-weight: 500;
     line-height: 1;
   }
   /* The hero amount: the biggest thing on a payment or a sale. */
@@ -359,30 +364,25 @@ body:has(.site) .app-topbar {
     }
   }
   /* A part of a page: a surface of its own, which answers the pointer. */
-  .panel,
-  /* A page with no cards of its own is one card: tools on top, then its rows. */
-  .app-page > section:not(:has(.panel, .figure-row)) {
-    border-radius: 4px;
+  .panel {
+    border-radius: 14px;
     background: var(--card);
     padding: 1rem;
-    box-shadow: var(--shadow-raised);
   }
   @media (min-width: 640px) {
-    .panel,
-    .app-page > section:not(:has(.panel, .figure-row)) {
+    .panel {
       padding: 1.25rem;
     }
   }
   .panel .panel {
     border: 1px solid var(--border);
-    box-shadow: none;
   }
   a.panel {
-    transition: box-shadow var(--motion-fast) var(--motion-ease);
+    transition: background-color var(--motion-fast) var(--motion-ease);
   }
   @media (hover: hover) {
     a.panel:hover {
-      box-shadow: 0 4px 14px rgb(0 0 0 / 0.16);
+      background: var(--surface-raised);
     }
   }
   /* Figures side by side in one card, a line between each. */
@@ -390,9 +390,8 @@ body:has(.site) .app-topbar {
     display: grid;
     overflow: hidden;
     gap: 1px;
-    border-radius: 4px;
+    border-radius: 14px;
     background: var(--border);
-    box-shadow: var(--shadow-raised);
   }
   .figure-row > * {
     border: 0;
@@ -400,20 +399,6 @@ body:has(.site) .app-topbar {
     background: var(--card);
     padding: 1rem 1.25rem;
     box-shadow: none;
-  }
-  /* Rows run to the edges of the card that holds them. */
-  .app-page
-    > section:not(:has(.panel, .figure-row))
-    > [data-slot="table-container"] {
-    margin-inline: -1.25rem;
-    width: calc(100% + 2.5rem) !important;
-  }
-  /* On the table, not its container, which is still there on a phone. */
-  .app-page
-    > section:not(:has(.panel, .figure-row))
-    > [data-slot="table-container"]
-    > table {
-    border-block: 1px solid var(--border);
   }
   [data-slot="table-container"] tr > :first-child {
     padding-left: 1.25rem;
@@ -1334,4 +1319,55 @@ body:has(.site) .app-topbar {
   .site form button[type="submit"] {
     width: 100%;
   }
+}
+
+/* Filters, as the phone draws them: black when chosen. */
+[data-slot="button"][aria-pressed] {
+  height: 2.25rem;
+  border-color: transparent;
+  border-radius: 9999px;
+  background: var(--card);
+  padding-inline: 1rem;
+  font-size: 0.8125rem;
+  color: var(--foreground);
+}
+.panel [data-slot="button"][aria-pressed] {
+  background: var(--muted);
+}
+[data-slot="button"][aria-pressed="true"] {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+/* As on the phone: the tools stand on the page, the rows on one white card. Outside the
+   layers, so a list keeps this whatever spacing its own classes ask for. */
+.app-page [data-slot="table-container"],
+.app-page :is(ul, ol):has(> .list-line) {
+  gap: 0;
+  overflow: auto hidden;
+  max-width: none;
+  border-radius: 14px;
+  background: var(--card);
+}
+.list-line {
+  border-bottom: 1px solid var(--muted);
+  padding: 0.875rem 1.25rem;
+}
+.list-line:last-child {
+  border-bottom: 0;
+}
+/* On a card already, the lines are the card's own. */
+.app-page .panel [data-slot="table-container"],
+.app-page .panel :is(ul, ol):has(> .list-line) {
+  border-radius: 0;
+  background: none;
+}
+.panel .list-line {
+  padding-inline: 0;
+}
+.panel [data-slot="table-container"] tr > :first-child {
+  padding-left: 0;
+}
+.panel [data-slot="table-container"] tr > :last-child {
+  padding-right: 0;
 }

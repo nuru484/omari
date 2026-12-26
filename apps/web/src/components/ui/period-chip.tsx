@@ -58,7 +58,7 @@ export function PeriodChip({
   };
   const marked = start === undefined ? value : { from: start, to: start };
   return (
-    <div className="flex w-full items-stretch rounded-control bg-card shadow-(--shadow-raised) sm:w-fit">
+    <div className="flex w-full items-stretch overflow-hidden rounded-control border border-border-strong bg-card sm:w-fit">
       <button
         type="button"
         aria-label={single ? "The day before" : "The dates before"}

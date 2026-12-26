@@ -142,13 +142,11 @@ interface MenuPage {
 
 /** The menu's headings, each with an icon in its own colour and its pages. */
 const MENU: {
-  colour: string;
   icon: LucideIcon;
   label: string;
   pages: readonly MenuPage[];
 }[] = [
   {
-    colour: "#d08700",
     icon: LayoutDashboard,
     label: "Home",
     pages: [
@@ -156,7 +154,6 @@ const MENU: {
     ],
   },
   {
-    colour: "#2e9e4f",
     icon: ChartColumn,
     label: "Sales and reports",
     pages: [
@@ -174,7 +171,6 @@ const MENU: {
     ],
   },
   {
-    colour: "#d81b60",
     icon: Package,
     label: "Items",
     pages: [
@@ -188,7 +184,6 @@ const MENU: {
     ],
   },
   {
-    colour: "#1e88e5",
     icon: Boxes,
     label: "Stock",
     pages: [
@@ -209,7 +204,6 @@ const MENU: {
     ],
   },
   {
-    colour: "#7a6ff0",
     icon: Users,
     label: "Customers",
     pages: [
@@ -224,7 +218,6 @@ const MENU: {
     ],
   },
   {
-    colour: "#a1724e",
     icon: Banknote,
     label: "Money",
     pages: [
@@ -247,7 +240,6 @@ const MENU: {
     ],
   },
   {
-    colour: "#00968a",
     icon: Store,
     label: "Team and branches",
     pages: [
@@ -257,7 +249,6 @@ const MENU: {
     ],
   },
   {
-    colour: "#78909c",
     icon: Settings,
     label: "Settings",
     pages: [
@@ -278,7 +269,6 @@ const MENU: {
     ],
   },
   {
-    colour: "#0a93d1",
     icon: LifeBuoy,
     label: "Support",
     pages: [{ href: "help", label: "Support", permission: "business.view" }],
@@ -358,7 +348,7 @@ export function BusinessFrame({
             <div className="grid min-w-0 gap-0.5">
               <p
                 title={me.name}
-                className="type-body line-clamp-2 font-semibold [overflow-wrap:anywhere]"
+                className="type-body line-clamp-1 font-semibold [overflow-wrap:anywhere]"
               >
                 {me.name}
               </p>

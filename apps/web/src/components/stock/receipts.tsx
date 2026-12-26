@@ -13,12 +13,7 @@ import {
 import Link from "next/link";
 import { dayWord } from "@/lib/day";
 import { PackageCheck } from "lucide-react";
-import {
-  BackTo,
-  FactList,
-  Part,
-  RecordHead,
-} from "@/components/business/detail";
+import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import { DateField } from "@/components/ui/date-field";
 import { type SubmitEvent, useId, useState } from "react";
 
@@ -110,10 +105,10 @@ export function Receipts({ me }: { me: MembershipView }) {
       />
       <ul className="grid gap-3">
         {rows.map((row) => (
-          <li key={row.id} className="grid gap-1 border-b pb-3">
+          <li key={row.id} className="list-line grid gap-1">
             <Link
               href={`${base}/receipts/${row.id}`}
-              className="type-body font-semibold underline underline-offset-4 [overflow-wrap:anywhere]"
+              className="type-body font-medium underline-offset-4 hover:underline [overflow-wrap:anywhere]"
             >
               {row.supplier ?? "No supplier named"}
             </Link>
@@ -149,7 +144,7 @@ function Lines({ receipt }: { receipt: ReceiptView }) {
     <>
       <ul className="grid gap-3 @[50rem]/main:hidden">
         {receipt.lines.map((line) => (
-          <li key={line.id} className="grid gap-1 border-b pb-3">
+          <li key={line.id} className="list-line grid gap-1">
             <p className="type-body font-semibold [overflow-wrap:anywhere]">
               {itemName(line)}
             </p>
@@ -235,22 +230,20 @@ export function ReceiptRecord({
     <section className="grid gap-4">
       <BackTo href={`${base}/receipts`}>Back to receipts</BackTo>
       {receipt ? (
-        <>
-          <RecordHead
-            icon={PackageCheck}
-            title={receipt.supplier ?? "Stock received"}
-            subtitle={`${when(receipt.receivedAt)}, at ${name(receipt.branchId)}`}
-          />
+        <RecordPage
+          icon={PackageCheck}
+          title={receipt.supplier ?? "Stock received"}
+          subtitle={when(receipt.receivedAt)}
+          facts={[
+            ["Branch", name(receipt.branchId)],
+            ["Received by", receipt.by],
+            ["Note", receipt.note],
+          ]}
+        >
           <Part title="What came in">
-            <FactList
-              rows={[
-                ["Received by", receipt.by],
-                ["Note", receipt.note],
-              ]}
-            />
             <Lines receipt={receipt} />
           </Part>
-        </>
+        </RecordPage>
       ) : (
         <ListState
           error={found.error}
@@ -596,10 +589,7 @@ export function ReceiveStock({ me }: { me: MembershipView }) {
             const wrong = checked ? problems.get(line.id) : undefined;
             const count = read(Quantity.parse, line.count);
             return (
-              <li
-                key={line.id}
-                className="grid gap-3 rounded-control border bg-card p-4"
-              >
+              <li key={line.id} className="list-line grid gap-3">
                 <p className="type-body font-semibold [overflow-wrap:anywhere]">
                   {line.name}, {line.unit.name}
                 </p>

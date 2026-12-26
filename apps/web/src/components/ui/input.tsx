@@ -30,7 +30,7 @@ function Input({
       type={type}
       data-slot="input"
       className={cn(
-        "h-(--control-height) w-full min-w-0 rounded-none border-0 border-b border-border-strong bg-transparent px-0.5 text-base text-foreground transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-placeholder hover:border-faint-foreground focus-visible:border-primary-strong focus-visible:shadow-[0_1px_0_0_var(--primary-strong)] disabled:cursor-not-allowed disabled:border-border disabled:text-faint-foreground aria-invalid:border-destructive md:text-sm",
+        "h-(--control-height) w-full min-w-0 rounded-control border border-border-strong bg-card px-3 text-base text-foreground transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-placeholder hover:border-faint-foreground focus-visible:border-foreground disabled:cursor-not-allowed disabled:border-border disabled:text-faint-foreground aria-invalid:border-destructive md:text-sm",
         emptyTime && "[&::-webkit-datetime-edit]:text-placeholder",
         className,
       )}

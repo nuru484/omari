@@ -127,7 +127,7 @@ export function PlanAndBilling({ me }: { me: MembershipView }) {
       ]
     : [];
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-4">
       <div className="grid gap-1">
         <h1 className="sr-only">Plan and billing</h1>
         <p className="type-help max-w-prose">
@@ -142,10 +142,10 @@ export function PlanAndBilling({ me }: { me: MembershipView }) {
       />
       {view ? (
         <>
-          <div className="grid gap-4 sm:max-w-3xl">
+          <div className="grid gap-4">
             <Standing view={view} />
             {open ? (
-              <div className="grid gap-3 rounded-control border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+              <div className="grid gap-3 panel sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                 <div className="grid min-w-0 gap-1">
                   <p className="type-body font-semibold">
                     {money(open.amount)} to pay
@@ -161,7 +161,7 @@ export function PlanAndBilling({ me }: { me: MembershipView }) {
             ) : null}
           </div>
 
-          <section className="grid gap-4 sm:max-w-3xl">
+          <section className="panel grid gap-4">
             <div className="grid gap-1">
               <h2 className="type-section-title [overflow-wrap:anywhere]">
                 {view.plan.name}
@@ -186,18 +186,18 @@ export function PlanAndBilling({ me }: { me: MembershipView }) {
             </p>
           </section>
 
-          <section className="grid gap-4 sm:max-w-3xl">
+          <section className="panel grid gap-4">
             <h2 className="type-section-title">Invoices</h2>
             {view.invoices.length === 0 ? (
               <p className="type-help">
                 No invoice yet. The first comes a week before the trial ends.
               </p>
             ) : (
-              <ul className="grid divide-y rounded-control border bg-card">
+              <ul className="grid">
                 {view.invoices.map((invoice) => {
                   const [word, tone] = STATE[invoice.state];
                   return (
-                    <li key={invoice.id} className="grid gap-1 px-4 py-3">
+                    <li key={invoice.id} className="list-line grid gap-1">
                       <div className="flex items-baseline justify-between gap-3">
                         <p className="type-body min-w-0 font-semibold">
                           {invoice.number}

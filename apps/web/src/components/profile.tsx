@@ -230,7 +230,7 @@ export function Browsers({
         {(browsers ?? []).map(({ current, id, signedInAt }) => (
           <li
             key={id}
-            className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b pb-2 last:border-b-0"
+            className="list-line flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1"
           >
             <span className="type-body">Signed in {when(signedInAt)}</span>
             {current ? <Badge variant="success">This browser</Badge> : null}

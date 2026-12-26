@@ -411,7 +411,7 @@ export function BranchRegister({ me }: { me: MembershipView }) {
         <>
           <ul className="grid gap-3 @[50rem]/main:hidden">
             {branches.data.map((branch) => (
-              <li key={branch.id} className="grid gap-2 border-b pb-3">
+              <li key={branch.id} className="list-line grid gap-2">
                 <p className="type-body font-semibold [overflow-wrap:anywhere]">
                   {branch.name}
                 </p>
@@ -444,7 +444,7 @@ export function BranchRegister({ me }: { me: MembershipView }) {
                   <TableCell className="max-w-[40%]">
                     <span
                       title={branch.name}
-                      className="line-clamp-2 min-w-0 whitespace-normal [overflow-wrap:anywhere]"
+                      className="line-clamp-1 min-w-0 whitespace-normal [overflow-wrap:anywhere]"
                     >
                       {branch.name}
                     </span>
@@ -452,7 +452,7 @@ export function BranchRegister({ me }: { me: MembershipView }) {
                   <TableCell>
                     <span
                       title={branch.location ?? ""}
-                      className="line-clamp-2 min-w-0 whitespace-normal [overflow-wrap:anywhere]"
+                      className="line-clamp-1 min-w-0 whitespace-normal [overflow-wrap:anywhere]"
                     >
                       {branch.location}
                     </span>

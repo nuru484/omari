@@ -210,13 +210,13 @@ export function ProductRegister({ me }: { me: MembershipView }) {
         <>
           <ul className="grid gap-3 @[50rem]/main:hidden">
             {rows.map((row) => (
-              <li key={row.id} className="flex items-start gap-3 border-b pb-3">
+              <li key={row.id} className="list-line flex items-start gap-3">
                 {select(row)}
                 <Thumb imageUrl={row.imageUrl} name={row.name} />
                 <div className="grid min-w-0 gap-1">
                   <Link
                     href={`${base}/${row.id}`}
-                    className="type-body font-semibold underline underline-offset-4 [overflow-wrap:anywhere]"
+                    className="type-body font-medium underline-offset-4 hover:underline [overflow-wrap:anywhere]"
                   >
                     {row.name}
                   </Link>
@@ -263,7 +263,7 @@ export function ProductRegister({ me }: { me: MembershipView }) {
                         <Link
                           href={`${base}/${row.id}`}
                           title={row.name}
-                          className="line-clamp-2 font-semibold whitespace-normal underline underline-offset-4 [overflow-wrap:anywhere]"
+                          className="line-clamp-1 font-medium whitespace-normal underline-offset-4 hover:underline [overflow-wrap:anywhere]"
                         >
                           {row.name}
                         </Link>

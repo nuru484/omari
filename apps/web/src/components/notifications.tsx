@@ -272,7 +272,7 @@ export function NotificationsList({ side }: { side: NoticeSide }) {
   const [markAll, marking] = useMarkNotificationsReadMutation();
   const rows = found.data?.notifications ?? [];
   return (
-    <section className="grid gap-4 sm:max-w-3xl">
+    <section className="grid gap-4">
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-3">
         <h1 className="type-section-title">
           {found.data?.unread

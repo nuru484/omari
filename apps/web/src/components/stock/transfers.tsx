@@ -18,12 +18,7 @@ import { useParams } from "next/navigation";
 import { type SubmitEvent, useId, useState } from "react";
 
 import { Truck } from "lucide-react";
-import {
-  BackTo,
-  FactList,
-  Part,
-  RecordHead,
-} from "@/components/business/detail";
+import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import {
   ChangeError,
   ListState,
@@ -150,10 +145,10 @@ export function Transfers({ me }: { me: MembershipView }) {
         <>
           <ul className="grid gap-3 @[50rem]/main:hidden">
             {rows.map((row) => (
-              <li key={row.id} className="grid gap-1 border-b pb-3">
+              <li key={row.id} className="list-line grid gap-1">
                 <Link
                   href={`${base}/transfers/${row.id}`}
-                  className="type-identifier w-fit font-semibold underline underline-offset-4"
+                  className="type-identifier w-fit font-medium underline-offset-4 hover:underline"
                 >
                   {row.number}
                 </Link>
@@ -184,7 +179,7 @@ export function Transfers({ me }: { me: MembershipView }) {
                   <TableCell className="whitespace-nowrap">
                     <Link
                       href={`${base}/transfers/${row.id}`}
-                      className="type-identifier font-semibold underline underline-offset-4"
+                      className="type-identifier font-medium underline-offset-4 hover:underline"
                     >
                       {row.number}
                     </Link>
@@ -192,7 +187,7 @@ export function Transfers({ me }: { me: MembershipView }) {
                   <TableCell className="w-2/5 max-w-0">
                     <span
                       title={route(row)}
-                      className="line-clamp-2 min-w-0 whitespace-normal [overflow-wrap:anywhere]"
+                      className="line-clamp-1 min-w-0 whitespace-normal [overflow-wrap:anywhere]"
                     >
                       {route(row)}
                     </span>
@@ -315,10 +310,7 @@ function Arrival({
         {transfer.lines.map((line) => {
           const bad = checked && counts.get(line.id) === null;
           return (
-            <li
-              key={line.id}
-              className="grid gap-3 rounded-control border bg-card p-4"
-            >
+            <li key={line.id} className="list-line grid gap-3">
               <div className="grid gap-0.5">
                 <p className="type-body font-semibold [overflow-wrap:anywhere]">
                   {itemName(line)}
@@ -512,16 +504,13 @@ export function TransferRecord({ me }: { me: MembershipView }) {
         onRetry={() => void found.refetch()}
       />
       {transfer ? (
-        <>
-          <RecordHead
-            icon={Truck}
-            title={route(transfer)}
-            badge={standing(transfer.status)}
-            subtitle={
-              <span className="type-identifier">{transfer.number}</span>
-            }
-          >
-            {onItsWay && doing !== "arrival" ? (
+        <RecordPage
+          icon={Truck}
+          title={route(transfer)}
+          badge={standing(transfer.status)}
+          subtitle={<span className="type-identifier">{transfer.number}</span>}
+          actions={
+            onItsWay && doing !== "arrival" ? (
               <>
                 {can(me.role, "transfer.receive") ? (
                   <Button
@@ -534,8 +523,7 @@ export function TransferRecord({ me }: { me: MembershipView }) {
                 ) : null}
                 {can(me.role, "stock.adjust") ? (
                   <Button
-                    variant="outline"
-                    className="text-destructive"
+                    variant="destructive-outline"
                     onClick={() => {
                       setDoing("call-back");
                     }}
@@ -544,30 +532,28 @@ export function TransferRecord({ me }: { me: MembershipView }) {
                   </Button>
                 ) : null}
               </>
-            ) : null}
-          </RecordHead>
-          {onItsWay ? (
-            <p className="type-help">
-              On its way: it is in neither branch&apos;s count until{" "}
-              {transfer.to.name} confirms what arrived.
-            </p>
-          ) : null}
-          <Part title="About it">
-            <FactList
-              rows={[
-                ["Sent", when(transfer.sentAt)],
-                ["Sent by", transfer.sentBy],
-                [
-                  transfer.status === "RECEIVED" ? "Confirmed" : "Called back",
-                  when(transfer.closedAt),
-                ],
-                ["By", transfer.closedBy],
-                ["Why", transfer.cancelReason],
-                ["Note", transfer.note],
-              ]}
-            />
-          </Part>
-
+            ) : null
+          }
+          facts={[
+            ["Sent", when(transfer.sentAt)],
+            ["Sent by", transfer.sentBy],
+            [
+              transfer.status === "RECEIVED" ? "Confirmed" : "Called back",
+              when(transfer.closedAt),
+            ],
+            ["By", transfer.closedBy],
+            ["Why", transfer.cancelReason],
+            ["Note", transfer.note],
+          ]}
+          note={
+            onItsWay ? (
+              <>
+                On its way: it is in neither branch&apos;s count until{" "}
+                {transfer.to.name} confirms what arrived.
+              </>
+            ) : null
+          }
+        >
           {doing === "arrival" ? (
             <Arrival
               businessId={businessId}
@@ -581,7 +567,7 @@ export function TransferRecord({ me }: { me: MembershipView }) {
               <Part title="What was sent">
                 <ul className="grid gap-3">
                   {transfer.lines.map((line) => (
-                    <li key={line.id} className="grid gap-0.5 border-b pb-3">
+                    <li key={line.id} className="list-line grid gap-0.5">
                       <p className="type-body font-semibold [overflow-wrap:anywhere]">
                         {itemName(line)}
                       </p>
@@ -619,7 +605,7 @@ export function TransferRecord({ me }: { me: MembershipView }) {
               }}
             />
           ) : null}
-        </>
+        </RecordPage>
       ) : null}
     </section>
   );

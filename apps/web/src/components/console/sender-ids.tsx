@@ -56,14 +56,14 @@ export function SenderIdQueue() {
         }
       />
       {rows.length > 0 ? (
-        <ul className="grid gap-3 sm:max-w-3xl">
+        <ul className="grid gap-3">
           {rows.map((row) => (
             <li
               key={row.id}
-              className="grid gap-3 rounded-control border bg-card p-4"
+              className="list-line grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
             >
               <div className="grid gap-1">
-                <p className="type-identifier text-lg font-semibold">
+                <p className="type-identifier text-base font-semibold">
                   {row.name}
                 </p>
                 <p className="type-body [overflow-wrap:anywhere]">
@@ -76,7 +76,7 @@ export function SenderIdQueue() {
                     : "It sends under the shared name now."}
                 </p>
               </div>
-              <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="flex gap-2">
                 <Button
                   onClick={() => {
                     setAsking({ approve: true, row });
@@ -85,8 +85,7 @@ export function SenderIdQueue() {
                   Approve
                 </Button>
                 <Button
-                  variant="outline"
-                  className="text-destructive"
+                  variant="destructive-outline"
                   onClick={() => {
                     setAsking({ approve: false, row });
                   }}

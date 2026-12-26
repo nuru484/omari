@@ -37,7 +37,7 @@ import {
 import { nodeText } from "@/lib/node-text";
 import { cn } from "@/lib/utils";
 
-// The control tokens: --control-height is 38px at every width, because a
+// The control tokens: --control-height is 42px at every width, because a
 // phone control is the height a desktop control is, and type-control is
 // 14px on a phone and 13.5px from the tablet up at weight 500. A phone
 // spends less of its width on the padding either side of a label.
@@ -56,29 +56,29 @@ const TOUCH_TARGET =
 const buttonVariants = cva(
   [
     TOUCH_TARGET,
-    "max-sm:in-data-[slot=form-action-footer]:h-auto max-sm:in-data-[slot=form-action-footer]:min-h-10 group/button type-control tracking-[0.02em] uppercase inline-flex shrink-0 cursor-pointer items-center justify-center border border-transparent bg-clip-padding whitespace-nowrap no-underline transition-surface outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-hover focus-visible:outline-solid active:not-aria-[haspopup]:not-data-anchored:translate-y-px disabled:cursor-not-allowed disabled:text-faint-foreground aria-busy:cursor-progress aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+    "max-sm:in-data-[slot=form-action-footer]:h-auto max-sm:in-data-[slot=form-action-footer]:min-h-10 group/button type-control inline-flex shrink-0 cursor-pointer items-center justify-center border border-transparent bg-clip-padding whitespace-nowrap no-underline transition-surface outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-hover focus-visible:outline-solid active:not-aria-[haspopup]:not-data-anchored:translate-y-px disabled:cursor-not-allowed disabled:text-faint-foreground aria-busy:cursor-progress aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   ],
   {
     variants: {
       variant: {
         default:
-          "border-primary bg-primary text-primary-foreground shadow-(--shadow-raised) hover:border-primary-hover hover:bg-primary-hover hover:text-primary-hover-foreground disabled:text-primary-foreground disabled:opacity-60",
+          "border-primary bg-primary text-primary-foreground hover:border-primary-hover hover:bg-primary-hover hover:text-primary-hover-foreground disabled:text-primary-foreground disabled:opacity-60",
         outline:
-          "bg-transparent text-primary-strong hover:bg-primary-tint aria-expanded:bg-primary-tint disabled:bg-transparent",
+          "border-border-strong bg-card text-foreground hover:bg-muted aria-expanded:bg-muted disabled:bg-transparent",
         secondary:
-          "bg-transparent text-primary-strong hover:bg-primary-tint aria-expanded:bg-primary-tint disabled:bg-transparent",
+          "border-border-strong bg-card text-foreground hover:bg-muted aria-expanded:bg-muted disabled:bg-transparent",
         ghost:
           "hover:bg-muted aria-expanded:bg-muted disabled:border-transparent disabled:bg-transparent",
         destructive:
           "border-destructive bg-destructive text-destructive-foreground hover:border-[color-mix(in_oklch,var(--destructive),var(--foreground)_12%)] hover:bg-[color-mix(in_oklch,var(--destructive),var(--foreground)_12%)] disabled:text-destructive-foreground disabled:opacity-60",
         "destructive-outline":
-          "bg-transparent text-destructive hover:bg-destructive-tint disabled:bg-transparent",
-        link: "tracking-normal text-primary-strong normal-case underline-offset-4 hover:underline",
+          "bg-destructive-tint text-destructive hover:border-destructive disabled:bg-transparent",
+        link: "text-primary-strong underline-offset-4 hover:underline",
         // A link's shape in the destructive ink, for an action that takes
         // something away and is drawn beside a link: colour says intent, so
         // it never borrows the blue of a way to somewhere.
         "destructive-link":
-          "tracking-normal text-destructive normal-case underline-offset-4 hover:underline",
+          "text-destructive underline-offset-4 hover:underline",
       },
       size: {
         default:

@@ -46,7 +46,7 @@ function Setting({ setting }: { setting: SettingRow }) {
     void change({ key: setting.key, value });
   };
   return (
-    <li className="grid gap-2 border-b pb-4">
+    <li className="list-line grid gap-2">
       <form
         noValidate
         onSubmit={submit}
@@ -129,7 +129,7 @@ function Entry({ entry }: { entry: AuditRow }) {
   const [open, setOpen] = useState(false);
   const detail = entry.before !== null || entry.after !== null;
   return (
-    <li className="grid gap-2 border-b pb-3">
+    <li className="list-line grid gap-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="type-identifier min-w-0 [overflow-wrap:anywhere]">
           {entry.action}

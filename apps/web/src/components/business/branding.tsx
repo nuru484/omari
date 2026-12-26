@@ -80,7 +80,7 @@ export function Branding({ me }: { me: MembershipView }) {
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <h1 className="sr-only">Branding</h1>
       <div className="grid gap-5">
-        <section className="grid gap-4 rounded-control border bg-card p-5">
+        <section className="grid gap-4 panel">
           <h2 className="type-section-title">Logo</h2>
           <div className="flex flex-wrap items-center gap-5">
             <BusinessLogo

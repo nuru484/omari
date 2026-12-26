@@ -37,7 +37,7 @@ function Problems({ plan }: { plan: CustomerImportPlan }) {
       </p>
       <ul className="grid gap-2">
         {plan.problems.map((problem) => (
-          <li key={problem.line} className="grid gap-0.5 border-b pb-2">
+          <li key={problem.line} className="list-line grid gap-0.5">
             <p className="type-help">Line {problem.line}</p>
             <p className="type-body [overflow-wrap:anywhere]">
               {problem.message}

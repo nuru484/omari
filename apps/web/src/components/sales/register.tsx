@@ -238,11 +238,11 @@ export function SalesRegister({ me }: { me: MembershipView }) {
           <>
             <ul className="grid gap-3 @[50rem]/main:hidden">
               {rows.map((row) => (
-                <li key={row.id} className="grid gap-1 border-b pb-3">
+                <li key={row.id} className="list-line grid gap-1">
                   <div className="flex items-baseline justify-between gap-3">
                     <Link
                       href={`${base}/${row.id}`}
-                      className="type-identifier min-w-0 underline underline-offset-4 [overflow-wrap:anywhere]"
+                      className="type-identifier min-w-0 underline-offset-4 hover:underline [overflow-wrap:anywhere]"
                     >
                       {row.number}
                     </Link>
@@ -303,7 +303,7 @@ export function SalesRegister({ me }: { me: MembershipView }) {
                     <TableCell className="whitespace-nowrap">
                       <Link
                         href={`${base}/${row.id}`}
-                        className="type-identifier underline underline-offset-4"
+                        className="type-identifier underline-offset-4 hover:underline"
                       >
                         {row.number}
                       </Link>

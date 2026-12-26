@@ -1,12 +1,8 @@
 "use client";
 
-import {
-  dotColour,
-  Money,
-  PRODUCT_KIND_WORDS,
-  type ProductRow,
-} from "@omari/core";
+import { Money, PRODUCT_KIND_WORDS, type ProductRow } from "@omari/core";
 
+import { initials } from "@/components/business/detail";
 import { cn } from "@/lib/utils";
 
 /** "GHS 4.50" from pesewas on the wire. */
@@ -47,11 +43,10 @@ export function Thumb({
       aria-hidden="true"
       className={cn(
         box,
-        "type-body flex items-center justify-center font-semibold text-white",
+        "type-body flex items-center justify-center bg-muted font-medium text-foreground",
       )}
-      style={{ background: dotColour(name) }}
     >
-      {name.charAt(0).toUpperCase()}
+      {initials(name) || "#"}
     </span>
   );
 }

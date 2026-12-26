@@ -18,12 +18,7 @@ import {
 import { useState } from "react";
 
 import { ReceiptText } from "lucide-react";
-import {
-  BackTo,
-  FactList,
-  Part,
-  RecordHead,
-} from "@/components/business/detail";
+import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import { ListState, when } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
 import { useBranch } from "@/components/stock/shared";
@@ -55,7 +50,7 @@ function Lines({ sale }: { sale: SaleView }) {
     <>
       <ul className="grid gap-3 @[50rem]/main:hidden">
         {sale.lines.map((line) => (
-          <li key={line.id} className="grid gap-1 border-b pb-3">
+          <li key={line.id} className="list-line grid gap-1">
             <div className="flex items-baseline justify-between gap-3">
               <p className="type-body min-w-0 font-semibold [overflow-wrap:anywhere]">
                 {line.name}
@@ -155,37 +150,70 @@ export function SaleRecord({
         onRetry={() => void found.refetch()}
       />
       {sale ? (
-        <>
-          <RecordHead
-            icon={ReceiptText}
-            title={money(sale.total)}
-            badge={
-              <Badge
-                variant={sale.status === "COMPLETED" ? "success" : "secondary"}
+        <RecordPage
+          icon={ReceiptText}
+          title={money(sale.total)}
+          badge={
+            <Badge
+              variant={sale.status === "COMPLETED" ? "success" : "secondary"}
+            >
+              {sale.status === "COMPLETED"
+                ? "Completed"
+                : statusWord(sale.status)}
+            </Badge>
+          }
+          subtitle={when(sale.occurredAt)}
+          actions={
+            <>
+              {sale.receiptPath ? (
+                <ButtonLink
+                  href={sale.receiptPath}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open the receipt
+                </ButtonLink>
+              ) : null}
+              {returns && canStillReturn(sale) ? (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setReturning(true);
+                  }}
+                >
+                  Take a return
+                </Button>
+              ) : null}
+            </>
+          }
+          facts={[
+            [
+              "Sale",
+              <span key="number" className="type-identifier">
+                {sale.number}
+              </span>,
+            ],
+            ["Branch", name(sale.branchId)],
+            [
+              "Sold by",
+              sale.byCustomer ? "The customer, from your Shop QR" : sale.seller,
+            ],
+            ["Customer", sale.customer],
+          ]}
+          note={
+            sale.receiptSms ? (
+              <span
+                className={
+                  sale.receiptSms === "NO_CREDITS"
+                    ? "font-semibold text-warning"
+                    : undefined
+                }
               >
-                {sale.status === "COMPLETED"
-                  ? "Completed"
-                  : statusWord(sale.status)}
-              </Badge>
-            }
-            subtitle={
-              <>
-                Sale <span className="font-mono">{sale.number}</span>,{" "}
-                {when(sale.occurredAt)}
-              </>
-            }
-          >
-            {returns && canStillReturn(sale) ? (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setReturning(true);
-                }}
-              >
-                Take a return
-              </Button>
-            ) : null}
-          </RecordHead>
+                {receiptSmsWord(sale.receiptSms)}.
+              </span>
+            ) : null
+          }
+        >
           {sale.flags.length > 0 ? (
             <Alert variant="warning" folding={false}>
               <AlertTitle>This sale needs a look</AlertTitle>
@@ -218,20 +246,6 @@ export function SaleRecord({
               </AlertDescription>
             </Alert>
           ) : null}
-          <Part title="About it">
-            <FactList
-              rows={[
-                ["Branch", name(sale.branchId)],
-                [
-                  "Sold by",
-                  sale.byCustomer
-                    ? "Paid by the customer from your Shop QR"
-                    : sale.seller,
-                ],
-                ["Customer", sale.customer],
-              ]}
-            />
-          </Part>
           <Part title="What was sold">
             {sale.kind === "AMOUNT_ONLY" ? (
               <p className="type-body max-w-prose [overflow-wrap:anywhere]">
@@ -294,7 +308,7 @@ export function SaleRecord({
             ) : (
               <ul className="grid gap-3">
                 {sale.tenders.map((tender) => (
-                  <li key={tender.id} className="grid gap-1 border-b pb-3">
+                  <li key={tender.id} className="list-line grid gap-1">
                     <div className="flex items-baseline justify-between gap-3">
                       <span className="type-body min-w-0 font-semibold">
                         {methodWord(tender.method)}
@@ -335,11 +349,13 @@ export function SaleRecord({
                 ))}
               </ul>
             )}
-            <p className="type-help max-w-prose">
-              Confirmed means the mobile money provider told Omari the customer
-              paid. Paid out means that money has reached your wallet, which
-              comes later. Recorded is the shop's own word.
-            </p>
+            {sale.tenders.some((tender) => tender.verified) ? (
+              <p className="type-help max-w-prose">
+                Confirmed means the mobile money provider told Omari the
+                customer paid. Paid out means that money has reached your
+                wallet, which comes later. Recorded is the shop's own word.
+              </p>
+            ) : null}
           </Part>
           {sale.returns.length > 0 ? (
             <Part title="Returns">
@@ -348,7 +364,7 @@ export function SaleRecord({
               ) : (
                 <ul className="grid gap-3">
                   {sale.returns.map((back) => (
-                    <li key={back.id} className="grid gap-1 border-b pb-3">
+                    <li key={back.id} className="list-line grid gap-1">
                       <div className="flex items-baseline justify-between gap-3">
                         <span className="type-body min-w-0 font-semibold">
                           {returnReasonWord(back.reason)}
@@ -407,30 +423,7 @@ export function SaleRecord({
               }}
             />
           ) : null}
-          {sale.receiptSms ? (
-            <p
-              className={
-                sale.receiptSms === "NO_CREDITS"
-                  ? "type-body text-warning font-semibold"
-                  : "type-help"
-              }
-            >
-              {receiptSmsWord(sale.receiptSms)}.
-            </p>
-          ) : null}
-          {sale.receiptPath ? (
-            <p>
-              <ButtonLink
-                variant="outline"
-                href={sale.receiptPath}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Open the customer's receipt
-              </ButtonLink>
-            </p>
-          ) : null}
-        </>
+        </RecordPage>
       ) : null}
     </section>
   );

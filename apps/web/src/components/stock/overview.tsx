@@ -466,11 +466,11 @@ export function StockOverview({ me }: { me: MembershipView }) {
         <>
           <ul className="grid gap-3 @[50rem]/main:hidden">
             {rows.map((row) => (
-              <li key={row.variantId} className="grid gap-2 border-b pb-3">
+              <li key={row.variantId} className="list-line grid gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <Link
                     href={history(row)}
-                    className="type-body min-w-0 font-semibold underline underline-offset-4 [overflow-wrap:anywhere]"
+                    className="type-body min-w-0 font-medium underline-offset-4 hover:underline [overflow-wrap:anywhere]"
                   >
                     {itemName(row)}
                   </Link>
@@ -519,7 +519,7 @@ export function StockOverview({ me }: { me: MembershipView }) {
                       <Link
                         href={history(row)}
                         title={itemName(row)}
-                        className="line-clamp-2 min-w-0 font-semibold whitespace-normal underline underline-offset-4 [overflow-wrap:anywhere]"
+                        className="line-clamp-1 min-w-0 font-medium whitespace-normal underline-offset-4 hover:underline [overflow-wrap:anywhere]"
                       >
                         {itemName(row)}
                       </Link>

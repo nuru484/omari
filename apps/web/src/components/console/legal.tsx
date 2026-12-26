@@ -297,7 +297,7 @@ export function LegalVersions() {
                     {ofKind.map((row) => (
                       <li
                         key={row.id}
-                        className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b pb-3"
+                        className="list-line flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
                       >
                         <div className="grid min-w-0 gap-1">
                           <p className="flex flex-wrap items-center gap-2">

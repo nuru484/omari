@@ -474,7 +474,7 @@ export function StaffRegister({ me }: { me: MembershipView }) {
         <>
           <ul className="grid gap-3 @[50rem]/main:hidden">
             {staff.data.map((member) => (
-              <li key={member.id} className="grid gap-2 border-b pb-3">
+              <li key={member.id} className="list-line grid gap-2">
                 <p className="type-body font-semibold [overflow-wrap:anywhere]">
                   {nameOf(member)}
                 </p>
@@ -507,7 +507,7 @@ export function StaffRegister({ me }: { me: MembershipView }) {
                   <TableCell className="max-w-[40%]">
                     <span
                       title={nameOf(member)}
-                      className="line-clamp-2 min-w-0 whitespace-normal [overflow-wrap:anywhere]"
+                      className="line-clamp-1 min-w-0 whitespace-normal [overflow-wrap:anywhere]"
                     >
                       {nameOf(member)}
                     </span>
@@ -519,7 +519,7 @@ export function StaffRegister({ me }: { me: MembershipView }) {
                   <TableCell>
                     <span
                       title={branchesLine(member, all)}
-                      className="line-clamp-2 min-w-0 whitespace-normal [overflow-wrap:anywhere]"
+                      className="line-clamp-1 min-w-0 whitespace-normal [overflow-wrap:anywhere]"
                     >
                       {branchesLine(member, all)}
                     </span>
@@ -539,7 +539,7 @@ export function StaffRegister({ me }: { me: MembershipView }) {
             {invitations.data.map((offer) => (
               <li
                 key={offer.id}
-                className="flex flex-wrap items-center justify-between gap-2 border-b pb-3"
+                className="list-line flex flex-wrap items-center justify-between gap-2"
               >
                 <div className="min-w-0">
                   <p className="type-body font-semibold [overflow-wrap:anywhere]">

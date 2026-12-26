@@ -13,12 +13,7 @@ import { useParams } from "next/navigation";
 import { useId, useState } from "react";
 
 import { CircleCheck, TriangleAlert } from "lucide-react";
-import {
-  BackTo,
-  FactList,
-  Part,
-  RecordHead,
-} from "@/components/business/detail";
+import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import { ButtonLink } from "@/components/ui/button";
 import {
   type CallError,
@@ -128,7 +123,7 @@ export function PaymentIssues({ me }: { me: MembershipView }) {
       {rows.length > 0 ? (
         <ul className="grid gap-3 sm:max-w-2xl">
           {rows.map((issue) => (
-            <li key={issue.id} className="grid gap-1 border-b pb-3">
+            <li key={issue.id} className="list-line grid gap-1">
               <Link
                 href={`/app/b/${businessId}/issues/${issue.id}`}
                 className="type-body w-fit font-semibold underline underline-offset-4"
@@ -266,38 +261,36 @@ export function PaymentIssueRecord({ me }: { me: MembershipView }) {
         onRetry={() => void found.refetch()}
       />
       {issue ? (
-        <>
-          <RecordHead
-            icon={issue.status === "RESOLVED" ? CircleCheck : TriangleAlert}
-            title={issueWords(issue.kind).title}
-            badge={standing(issue)}
-            subtitle={hasAbout(issue) ? <About issue={issue} /> : undefined}
-          >
-            {issue.sale ? (
+        <RecordPage
+          icon={issue.status === "RESOLVED" ? CircleCheck : TriangleAlert}
+          title={issueWords(issue.kind).title}
+          badge={standing(issue)}
+          subtitle={hasAbout(issue) ? <About issue={issue} /> : undefined}
+          actions={
+            issue.sale ? (
               <ButtonLink
                 variant="outline"
                 href={`/app/b/${businessId}/sales/${issue.sale.id}`}
               >
                 Open the sale
               </ButtonLink>
-            ) : null}
-          </RecordHead>
+            ) : null
+          }
+          facts={[
+            ["Since", when(issue.createdAt)],
+            [
+              "What was done",
+              issue.status === "RESOLVED" && issue.resolution
+                ? resolutionWord(issue.resolution)
+                : null,
+            ],
+            ["Settled", when(issue.resolvedAt)],
+          ]}
+        >
           <Part title="What happened">
             <p className="type-body max-w-prose">
               {issueWords(issue.kind).means}
             </p>
-            <FactList
-              rows={[
-                ["Since", when(issue.createdAt)],
-                [
-                  "What was done",
-                  issue.status === "RESOLVED" && issue.resolution
-                    ? resolutionWord(issue.resolution)
-                    : null,
-                ],
-                ["Settled", when(issue.resolvedAt)],
-              ]}
-            />
           </Part>
 
           {issue.kind === "LATE_SUCCESS" && issue.status === "OPEN" ? (
@@ -374,7 +367,7 @@ export function PaymentIssueRecord({ me }: { me: MembershipView }) {
               )}
             </Part>
           ) : null}
-        </>
+        </RecordPage>
       ) : null}
       {step === "complete" && issue ? (
         <Confirm

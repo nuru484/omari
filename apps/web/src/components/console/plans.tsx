@@ -352,11 +352,11 @@ export function Plans() {
         onRetry={() => void plans.refetch()}
       />
       {rows.length > 0 ? (
-        <ul className="grid gap-3 sm:max-w-3xl">
+        <ul className="grid gap-3">
           {rows.map((row) => (
             <li
               key={row.id}
-              className="grid gap-3 rounded-control border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+              className="list-line grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
             >
               <div className="grid min-w-0 gap-1">
                 <p className="type-body font-semibold [overflow-wrap:anywhere]">

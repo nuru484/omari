@@ -120,7 +120,7 @@ function Unit({
         )
       : null;
   return (
-    <li className="grid gap-3 rounded-control border p-3">
+    <li className="list-line grid gap-3">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Typed
           label="Sold as"
@@ -201,7 +201,7 @@ function Variant({
     onChange({ ...variant, ...change });
   };
   return (
-    <li className="grid gap-4 rounded-control border bg-card p-4">
+    <li className="list-line grid gap-4">
       <div className="grid gap-3 sm:grid-cols-2">
         {named ? (
           <Typed

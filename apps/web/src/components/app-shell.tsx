@@ -44,9 +44,8 @@ export interface ShellItem {
   label: string;
 }
 
-/** A heading of the menu: its icon in a colour of its own, and its pages. */
+/** A heading of the menu: its icon and its pages. */
 export interface ShellGroup {
-  colour: string;
   icon: LucideIcon;
   items: readonly ShellItem[];
   label: string;
@@ -87,7 +86,7 @@ function keep(open: boolean) {
 }
 
 const ROW =
-  "flex min-h-12 w-full items-center gap-5 px-5 text-left text-sm font-medium transition-surface outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+  "flex min-h-11 w-full items-center gap-3.5 rounded-control px-3 text-left text-sm transition-surface outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
 /** The headings one under another, each opening to its pages. */
 function MenuList({
@@ -107,10 +106,10 @@ function MenuList({
 }) {
   if (loading)
     return (
-      <ul className="py-2">
+      <ul className="grid gap-0.5 p-3">
         {/* Fixed widths: the server and the browser must draw the same. */}
         {["w-24", "w-16", "w-28", "w-20", "w-24", "w-14"].map((width, at) => (
-          <li key={at} className="flex h-12 items-center gap-5 px-5">
+          <li key={at} className="flex h-12 items-center gap-3.5 px-3">
             <Skeleton className="size-6 flex-none rounded-full" />
             <Skeleton className={cn("h-4", width)} />
           </li>
@@ -118,7 +117,7 @@ function MenuList({
       </ul>
     );
   return (
-    <ul className="py-2">
+    <ul className="grid gap-0.5 p-3">
       {groups.map((group) => {
         const [only] = group.items;
         const here = group === current?.group;
@@ -127,9 +126,8 @@ function MenuList({
           <>
             <group.icon
               aria-hidden
-              className="size-6 flex-none"
+              className="size-5 flex-none text-primary-strong"
               strokeWidth={1.9}
-              style={{ color: group.colour }}
             />
             <span className="min-w-0 flex-1">{group.label}</span>
           </>
@@ -141,7 +139,10 @@ function MenuList({
                 href={only.href}
                 aria-current={here ? "page" : undefined}
                 {...(onChoose ? { onClick: onChoose } : {})}
-                className={cn(ROW, "aria-[current]:bg-primary-tint")}
+                className={cn(
+                  ROW,
+                  "aria-[current]:bg-primary-tint aria-[current]:font-medium",
+                )}
               >
                 {body}
               </Link>
@@ -174,7 +175,7 @@ function MenuList({
                             item === current?.item ? "page" : undefined
                           }
                           {...(onChoose ? { onClick: onChoose } : {})}
-                          className="flex min-h-11 items-center pr-4 pl-16 text-sm transition-surface outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-[current]:bg-primary-tint aria-[current]:font-semibold"
+                          className="flex min-h-10 items-center rounded-control pr-3 pl-11.5 text-sm text-muted-foreground transition-surface outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-[current]:bg-primary-tint aria-[current]:font-medium aria-[current]:text-foreground"
                         >
                           {item.label}
                         </Link>
@@ -230,13 +231,13 @@ function AppFooter({ owner }: { owner?: string }) {
 }
 
 const BAR_BUTTON =
-  "grid size-11 flex-none place-items-center rounded-full transition-surface outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring";
+  "grid size-11 flex-none place-items-center rounded-full transition-surface outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring";
 
 /**
  * The frame every signed-in page of a side sits in, after a tablet till's
- * back office: a light gold bar with the menu button and the name of the page,
+ * back office: a white bar with the menu button and the name of the page,
  * and the menu down the left. At the desk the menu folds to a rail of its
- * coloured icons and the device remembers it; on a phone it is a drawer
+ * icons and the device remembers it; on a phone it is a drawer
  * over the page. It lives in a layout, so it stays put while pages change
  * inside it. Nothing here decides what a person may do; the API does.
  */
@@ -311,7 +312,7 @@ export function AppShell({
       >
         Skip to the page
       </a>
-      <header className="fixed inset-x-0 top-0 z-30 flex h-17 items-center gap-1.5 bg-bar pr-2 pl-1.5 text-foreground shadow-(--shadow-raised) md:pl-3.5 print:hidden">
+      <header className="fixed inset-x-0 top-0 z-30 flex h-17 items-center gap-1.5 border-b bg-bar pr-2 pl-1.5 text-foreground md:pl-3.5 print:hidden">
         <button
           type="button"
           aria-label="Open the menu"
@@ -344,7 +345,7 @@ export function AppShell({
           aria-hidden
           className="mx-3 h-6 w-px flex-none bg-foreground/20 max-md:hidden"
         />
-        <p className="min-w-0 flex-1 truncate px-1.5 text-xl font-semibold">
+        <p className="min-w-0 flex-1 truncate px-1.5 text-lg font-semibold tracking-tight">
           {pathname === notices?.list
             ? "Notifications"
             : (current?.item.label ?? navLabel)}
@@ -363,7 +364,7 @@ export function AppShell({
             aria-label="Your account"
             className={cn(BAR_BUTTON, "cursor-pointer")}
           >
-            <span className="grid size-9 place-items-center rounded-full bg-card text-foreground">
+            <span className="grid size-9 place-items-center rounded-full bg-muted text-foreground">
               <UserRound aria-hidden className="size-4.5" />
             </span>
           </DropdownMenuTrigger>
@@ -396,7 +397,7 @@ export function AppShell({
       {/* The desk's menu: whole, or a rail of the headings' icons. */}
       <aside
         className={cn(
-          "no-scrollbar fixed bottom-0 left-0 z-20 overflow-y-auto bg-card pt-17 text-foreground shadow-(--shadow-raised) transition-[width] duration-200 max-md:hidden print:hidden",
+          "no-scrollbar fixed bottom-0 left-0 z-20 overflow-y-auto border-r bg-card pt-17 text-foreground transition-[width] duration-200 max-md:hidden print:hidden",
           docked ? "w-64 lg:w-68" : "w-18",
           "top-0",
         )}
@@ -426,9 +427,8 @@ export function AppShell({
                     ) : null}
                     <group.icon
                       aria-hidden
-                      className="size-6"
+                      className="size-5 text-primary-strong"
                       strokeWidth={1.9}
-                      style={{ color: group.colour }}
                     />
                     <span className="sr-only">{group.label}</span>
                   </>

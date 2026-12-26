@@ -1,5 +1,6 @@
 "use client";
 
+import { TriangleAlert } from "lucide-react";
 import {
   EXCEPTION_KINDS,
   type ExceptionKind,
@@ -9,6 +10,12 @@ import {
   Money,
   resolutionWord,
 } from "@omari/core";
+import {
+  BackTo,
+  FactList,
+  Part,
+  RecordPage,
+} from "@/components/business/detail";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useId, useState } from "react";
@@ -146,10 +153,10 @@ export function ExceptionQueue() {
         <>
           <ul className="grid gap-3 md:hidden">
             {rows.map((row) => (
-              <li key={row.id} className="grid gap-1 border-b pb-3">
+              <li key={row.id} className="list-line grid gap-1">
                 <Link
                   href={`/console/exceptions/${row.businessId}/${row.id}`}
-                  className="type-body w-fit font-semibold underline underline-offset-4"
+                  className="type-body w-fit font-medium underline-offset-4 hover:underline"
                 >
                   {KIND_WORDS[row.kind]}
                 </Link>
@@ -184,7 +191,7 @@ export function ExceptionQueue() {
                   <TableCell className="whitespace-normal">
                     <Link
                       href={`/console/exceptions/${row.businessId}/${row.id}`}
-                      className="font-semibold underline underline-offset-4"
+                      className="font-medium underline-offset-4 hover:underline"
                     >
                       {KIND_WORDS[row.kind]}
                     </Link>
@@ -192,7 +199,7 @@ export function ExceptionQueue() {
                   <TableCell className="w-2/5 max-w-0">
                     <span
                       title={row.businessName}
-                      className="line-clamp-2 min-w-0 whitespace-normal [overflow-wrap:anywhere]"
+                      className="line-clamp-1 min-w-0 whitespace-normal [overflow-wrap:anywhere]"
                     >
                       {row.businessName}
                     </span>
@@ -224,15 +231,6 @@ export function ExceptionQueue() {
 }
 
 /** A label above its value: stacked on a phone, side by side where there is room. */
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="grid gap-0.5 min-[480px]:grid-cols-[12rem_minmax(0,1fr)] min-[480px]:gap-3">
-      <dt className="type-help">{label}</dt>
-      <dd className="type-body [overflow-wrap:anywhere]">{value || "None"}</dd>
-    </div>
-  );
-}
-
 const DETAIL_WORDS: Record<string, string> = {
   amount: "Amount",
   asked: "Asked of the customer",
@@ -277,112 +275,90 @@ export function ExceptionCase() {
 
   return (
     <section className="grid gap-5">
-      <div className="grid gap-1">
-        <Link
-          href="/console/exceptions"
-          className="type-help w-fit hover:underline"
-        >
-          Back to exceptions
-        </Link>
-        <h1 className="type-page-title">
-          {item ? KIND_WORDS[item.kind] : "Exception"}
-        </h1>
-      </div>
+      <BackTo href="/console/exceptions">Back to exceptions</BackTo>
       <ListState
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
       />
       {item ? (
-        <>
-          <div className="grid max-w-prose gap-2">
-            <p className="type-body font-semibold [overflow-wrap:anywhere]">
-              {item.businessName}
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              {open ? (
-                <Badge variant="warning">Open, {age(item.since)}</Badge>
-              ) : (
-                <Badge variant="secondary">Closed</Badge>
-              )}
-              <span className="type-help">{ownerWord(item)}</span>
-            </div>
-            <p className="type-help">
-              What the business reads: {issueWords(item.kind).means}
-            </p>
-          </div>
-
-          <div className="grid gap-2">
-            <h2 className="type-section-title">What was found</h2>
-            <dl className="grid max-w-2xl gap-2">
-              <Fact label="Raised" value={when(item.since)} />
-              {amounts.map(([label, value]) => (
-                <Fact key={label} label={label} value={value} />
-              ))}
-              {item.detail.missing === true ? (
-                <Fact label="Payout" value="None has come for this payment" />
-              ) : null}
-              {typeof item.detail.reference === "string" ? (
-                <Fact
-                  label="Provider's reference"
-                  value={item.detail.reference}
-                />
-              ) : null}
-              {typeof item.detail.batch === "string" ? (
-                <Fact label="Payout" value={item.detail.batch} />
-              ) : null}
-            </dl>
-          </div>
-
+        <RecordPage
+          icon={TriangleAlert}
+          title={KIND_WORDS[item.kind]}
+          subtitle={item.businessName}
+          badge={
+            open ? (
+              <Badge variant="warning">Open, {age(item.since)}</Badge>
+            ) : (
+              <Badge variant="secondary">Closed</Badge>
+            )
+          }
+          facts={[
+            ["Whose to act", ownerWord(item)],
+            ["Raised", when(item.since)],
+            ...amounts,
+            [
+              "Payout",
+              item.detail.missing === true
+                ? "None has come"
+                : typeof item.detail.batch === "string"
+                  ? item.detail.batch
+                  : null,
+            ],
+            [
+              "Provider's reference",
+              typeof item.detail.reference === "string"
+                ? item.detail.reference
+                : null,
+            ],
+          ]}
+          note={<>What the business reads: {issueWords(item.kind).means}</>}
+        >
           {attempt ? (
-            <div className="grid gap-2">
-              <h2 className="type-section-title">The payment</h2>
-              <dl className="grid max-w-2xl gap-2">
-                <Fact label="Amount" value={cedis(attempt.amount)} />
-                <Fact label="Status" value={attempt.status} />
-                <Fact
-                  label="Paid by"
-                  value={`${localPhone(attempt.payer)}, ${attempt.network}`}
-                />
-                <Fact label="Channel" value={attempt.channel} />
-                <Fact label="Started" value={when(attempt.initiatedAt)} />
-                <Fact
-                  label="Confirmed"
-                  value={
+            <Part title="The payment">
+              <FactList
+                rows={[
+                  ["Amount", cedis(attempt.amount)],
+                  ["Status", attempt.status],
+                  [
+                    "Paid by",
+                    `${localPhone(attempt.payer)}, ${attempt.network}`,
+                  ],
+                  ["Channel", attempt.channel],
+                  ["Started", when(attempt.initiatedAt)],
+                  [
+                    "Confirmed",
                     attempt.confirmedAt
                       ? `${when(attempt.confirmedAt)}, by ${attempt.confirmedVia ?? "unknown"}`
-                      : "Not confirmed"
-                  }
-                />
-                <Fact
-                  label="Fees"
-                  value={`Provider ${cedis(attempt.providerFee) || "unknown"}, Omari ${cedis(attempt.platformFee)}`}
-                />
-                <Fact label="Net to the wallet" value={cedis(attempt.net)} />
-                <Fact label="Payout" value={attempt.settlementStatus} />
-                <Fact label="Our reference" value={attempt.reference} />
-                <Fact
-                  label="Provider's reference"
-                  value={attempt.providerReference ?? ""}
-                />
-              </dl>
-            </div>
+                      : "Not confirmed",
+                  ],
+                  [
+                    "Fees",
+                    `Provider ${cedis(attempt.providerFee) || "unknown"}, Omari ${cedis(attempt.platformFee)}`,
+                  ],
+                  ["Net to the wallet", cedis(attempt.net)],
+                  ["Payout", attempt.settlementStatus],
+                  ["Our reference", attempt.reference],
+                  ["Provider's reference", attempt.providerReference ?? ""],
+                ]}
+              />
+            </Part>
           ) : null}
 
           {item.sale ? (
-            <div className="grid gap-2">
-              <h2 className="type-section-title">The sale</h2>
-              <dl className="grid max-w-2xl gap-2">
-                <Fact label="Number" value={item.sale.number} />
-                <Fact label="Status" value={item.sale.status} />
-                <Fact label="Total" value={cedis(item.sale.total)} />
-              </dl>
-            </div>
+            <Part title="The sale">
+              <FactList
+                rows={[
+                  ["Number", item.sale.number],
+                  ["Status", item.sale.status],
+                  ["Total", cedis(item.sale.total)],
+                ]}
+              />
+            </Part>
           ) : null}
 
           {item.refunds.length > 0 ? (
-            <div className="grid gap-2">
-              <h2 className="type-section-title">Refunds</h2>
+            <Part title="Refunds">
               <ul className="grid max-w-2xl gap-2">
                 {item.refunds.map((one) => (
                   <li
@@ -400,20 +376,18 @@ export function ExceptionCase() {
                   </li>
                 ))}
               </ul>
-            </div>
+            </Part>
           ) : null}
 
-          <div className="grid gap-3">
-            <h2 className="type-section-title">Resolution</h2>
+          <Part title="Resolution">
             {!open ? (
-              <dl className="grid max-w-2xl gap-2">
-                <Fact
-                  label="Closed as"
-                  value={resolutionWord(item.resolution ?? "")}
-                />
-                <Fact label="When" value={when(item.resolvedAt)} />
-                <Fact label="Reason" value={item.note ?? ""} />
-              </dl>
+              <FactList
+                rows={[
+                  ["Closed as", resolutionWord(item.resolution ?? "")],
+                  ["When", when(item.resolvedAt)],
+                  ["Reason", item.note ?? ""],
+                ]}
+              />
             ) : item.owner === "MERCHANT" ? (
               <p className="type-body max-w-prose">
                 A late payment is the business&apos;s to decide: take it for the
@@ -451,8 +425,7 @@ export function ExceptionCase() {
                 ) : null}
                 {mayRefund && refundable ? (
                   <Button
-                    variant="outline"
-                    className="text-destructive"
+                    variant="destructive-outline"
                     onClick={() => {
                       setAsking("refund");
                     }}
@@ -462,7 +435,7 @@ export function ExceptionCase() {
                 ) : null}
               </div>
             ) : null}
-          </div>
+          </Part>
 
           {asking === "settled" || asking === "none" ? (
             <ReasonDialog
@@ -507,7 +480,7 @@ export function ExceptionCase() {
               reason you give.
             </ReasonDialog>
           ) : null}
-        </>
+        </RecordPage>
       ) : null}
     </section>
   );

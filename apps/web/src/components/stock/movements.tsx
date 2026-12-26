@@ -133,7 +133,7 @@ export function Movements({ me }: { me: MembershipView }) {
         <>
           <ul className="grid gap-3 @[50rem]/main:hidden">
             {rows.map((row) => (
-              <li key={row.id} className="grid gap-1 border-b pb-3">
+              <li key={row.id} className="list-line grid gap-1">
                 <p className="type-body [overflow-wrap:anywhere]">
                   <span className="font-semibold">{signed(row.quantity)}</span>{" "}
                   {itemName(row)}

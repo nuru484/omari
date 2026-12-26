@@ -201,7 +201,7 @@ export function NeedsAttention({ me }: { me: MembershipView }) {
       />
       <ul className="grid gap-4">
         {rows.map((row) => (
-          <li key={row.opId} className="grid gap-2 border-b pb-4">
+          <li key={row.opId} className="list-line grid gap-2">
             <div className="flex items-baseline justify-between gap-3">
               <p className="type-body min-w-0 font-semibold [overflow-wrap:anywhere]">
                 {whatWord(row)}

@@ -1,5 +1,6 @@
 "use client";
 
+import { Scale } from "lucide-react";
 import {
   findingWord,
   Money,
@@ -7,6 +8,7 @@ import {
   type ReconciliationItemView,
   type ReconciliationRunView,
 } from "@omari/core";
+import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -116,10 +118,10 @@ export function ReconciliationRuns() {
         <>
           <ul className="grid gap-3 md:hidden">
             {rows.map((run) => (
-              <li key={run.id} className="grid gap-1 border-b pb-3">
+              <li key={run.id} className="list-line grid gap-1">
                 <Link
                   href={`/console/reconciliation/${run.id}`}
-                  className="type-body font-semibold underline underline-offset-4"
+                  className="type-body font-medium underline-offset-4 hover:underline"
                 >
                   {when(run.startedAt)}
                 </Link>
@@ -151,7 +153,7 @@ export function ReconciliationRuns() {
                   <TableCell className="whitespace-nowrap">
                     <Link
                       href={`/console/reconciliation/${run.id}`}
-                      className="font-semibold underline underline-offset-4"
+                      className="font-medium underline-offset-4 hover:underline"
                     >
                       {when(run.startedAt)}
                     </Link>
@@ -222,51 +224,31 @@ export function ReconciliationRunRecord() {
   const items = found.data?.items ?? [];
   return (
     <section className="grid gap-5">
-      <div className="grid gap-1">
-        <Link
-          href="/console/reconciliation"
-          className="type-help w-fit hover:underline"
-        >
-          Back to reconciliation
-        </Link>
-        <h1 className="type-page-title">Reconciliation run</h1>
-      </div>
+      <BackTo href="/console/reconciliation">Back to reconciliation</BackTo>
       <ListState
         error={found.error}
         loading={found.isLoading}
         onRetry={() => void found.refetch()}
       />
       {run ? (
-        <>
-          <dl className="grid max-w-prose gap-3">
-            {(
-              [
-                ["Started", `${when(run.startedAt)}. ${startedHow(run)}`],
-                [
-                  "Days read",
-                  `${when(run.windowFrom)} to ${when(run.windowTo)}`,
-                ],
-                ["Read", read(run.counts)],
-                [
-                  "Found",
-                  run.status === "FAILED"
-                    ? (run.error ?? "The run did not finish.")
-                    : summary(run.counts),
-                ],
-              ] as const
-            ).map(([label, value]) => (
-              <div
-                key={label}
-                className="grid gap-0.5 min-[480px]:grid-cols-[8rem_minmax(0,1fr)] min-[480px]:gap-3"
-              >
-                <dt className="type-help">{label}</dt>
-                <dd className="type-body [overflow-wrap:anywhere]">{value}</dd>
-              </div>
-            ))}
-            <div>{outcome(run)}</div>
-          </dl>
-          <div className="grid gap-3">
-            <h2 className="type-section-title">What it found</h2>
+        <RecordPage
+          icon={Scale}
+          title="Reconciliation run"
+          subtitle={when(run.startedAt)}
+          badge={outcome(run)}
+          facts={[
+            ["Started", startedHow(run)],
+            ["Days read", `${when(run.windowFrom)} to ${when(run.windowTo)}`],
+            ["Read", read(run.counts)],
+            [
+              "Found",
+              run.status === "FAILED"
+                ? (run.error ?? "The run did not finish.")
+                : summary(run.counts),
+            ],
+          ]}
+        >
+          <Part title="What it found">
             {items.length === 0 ? (
               <p className="type-help">
                 {run.status === "FAILED"
@@ -276,7 +258,7 @@ export function ReconciliationRunRecord() {
             ) : (
               <ul className="grid gap-3">
                 {items.map((item) => (
-                  <li key={item.id} className="grid gap-0.5 border-b pb-3">
+                  <li key={item.id} className="list-line grid gap-0.5">
                     <p className="type-body font-semibold">
                       {findingWord(item.finding)}
                     </p>
@@ -300,8 +282,8 @@ export function ReconciliationRunRecord() {
                 The first 200 findings. The rest are in Exceptions.
               </p>
             ) : null}
-          </div>
-        </>
+          </Part>
+        </RecordPage>
       ) : null}
     </section>
   );

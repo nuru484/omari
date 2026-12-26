@@ -11,7 +11,7 @@ import {
 import Link from "next/link";
 import { type SubmitEvent, useId, useRef, useState } from "react";
 
-import { BackTo, Part } from "@/components/business/detail";
+import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import {
   ConfirmButton,
   ChangeError,
@@ -199,14 +199,14 @@ function Picture({
   const [removeImage, removing] = useRemoveProductImageMutation();
   const at = { businessId, productId: product.id };
   return (
-    <div className="grid gap-2">
+    <div className="grid justify-items-center gap-2">
       <Thumb
         imageUrl={product.imageUrl}
         name={product.name}
         className="size-28 text-2xl"
       />
       {manages ? (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap justify-center gap-2">
           <input
             ref={input}
             type="file"
@@ -264,16 +264,18 @@ function PriceHistory({
   const branchName = (id: string) =>
     branches.data?.find((branch) => branch.id === id)?.name ?? "A branch";
   return (
-    <section className="panel grid content-start gap-3">
-      <h2 className="type-section-title">Price history</h2>
+    <Part title="Price history">
       <ListState
         error={history.error}
         loading={history.isLoading}
         onRetry={() => void history.refetch()}
       />
+      {history.data?.length === 0 ? (
+        <p className="type-help">The price has not changed.</p>
+      ) : null}
       <ul className="grid gap-2">
         {(history.data ?? []).map((change) => (
-          <li key={change.id} className="grid gap-0.5 border-b pb-2">
+          <li key={change.id} className="list-line grid gap-0.5">
             <p className="type-body [overflow-wrap:anywhere]">
               <span className="font-semibold">
                 {change.price === null
@@ -291,7 +293,7 @@ function PriceHistory({
           </li>
         ))}
       </ul>
-    </section>
+    </Part>
   );
 }
 
@@ -351,139 +353,141 @@ export function ProductRecord({
           </AlertDescription>
         </Alert>
       ) : null}
-      <div className="panel flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-wrap gap-4">
+      <RecordPage
+        title={product.name}
+        picture={
           <Picture
             businessId={businessId}
             manages={manages && !suspended && !archived}
             product={product}
           />
-          <div className="grid min-w-0 content-start gap-2">
-            <h1 className="type-page-title [overflow-wrap:anywhere]">
-              {product.name}
-            </h1>
-            <div className="flex flex-wrap gap-1">
-              <Badge variant="outline">{KIND_WORDS[product.kind]}</Badge>
-              {category ? <Badge variant="outline">{category}</Badge> : null}
-              {product.tracksBatches ? (
-                <Badge variant="outline">Batches and expiry</Badge>
-              ) : null}
-            </div>
-            <p className="type-help">Last changed {when(product.updatedAt)}</p>
-            <ProductTax me={me} productId={product.id} />
-          </div>
-        </div>
-        {manages && !suspended ? (
-          <div className="flex flex-wrap gap-2">
-            {archived ? (
-              <Button
-                onClick={() => {
-                  void setArchived(false);
-                }}
-              >
-                Bring back
-              </Button>
-            ) : (
-              <>
-                <ButtonLink href={`${base}/${product.id}/edit`}>
-                  Change
-                </ButtonLink>
+        }
+        badge={
+          <>
+            <Badge variant="outline">{KIND_WORDS[product.kind]}</Badge>
+            {product.tracksBatches ? (
+              <Badge variant="outline">Batches and expiry</Badge>
+            ) : null}
+          </>
+        }
+        actions={
+          manages && !suspended ? (
+            <>
+              {" "}
+              {archived ? (
                 <Button
-                  variant="outline"
                   onClick={() => {
-                    setConfirming(true);
+                    void setArchived(false);
                   }}
                 >
-                  Archive
+                  Bring back
                 </Button>
-              </>
-            )}
-          </div>
-        ) : null}
-      </div>
-
-      <Part title={product.variants.length > 1 ? "Variants" : "How it is sold"}>
-        <ul className="grid gap-4">
-          {product.variants.map((variant) => (
-            <li
-              key={variant.id}
-              className="grid gap-3 rounded-control border bg-card p-4"
-            >
-              <p className="type-body [overflow-wrap:anywhere]">
-                {variant.name ? (
-                  <span className="font-semibold">{variant.name}. </span>
-                ) : null}
-                {product.kind === "RECIPE" ? (
-                  <>
-                    Made to order, sold by the {variant.baseUnit}.{" "}
-                    <Link
-                      href={`/app/b/${businessId}/recipes/${variant.id}`}
-                      className="underline underline-offset-4"
-                    >
-                      Its recipe
-                    </Link>
-                  </>
-                ) : (
-                  <>Counted in {variant.baseUnit}.</>
-                )}
-              </p>
-              <ul className="grid gap-3">
-                {variant.units.map((unit) => (
-                  <li
-                    key={unit.id}
-                    className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-t pt-3"
+              ) : (
+                <>
+                  <ButtonLink href={`${base}/${product.id}/edit`}>
+                    Change
+                  </ButtonLink>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setConfirming(true);
+                    }}
                   >
-                    <div className="grid min-w-0 gap-1">
-                      <p className="type-body [overflow-wrap:anywhere]">
-                        <span className="font-semibold">{unit.name}</span>
-                        {", "}
-                        {money(unit.price)}
-                      </p>
-                      <p className="type-help [overflow-wrap:anywhere]">
-                        {unitExample(unit, variant.baseUnit) ??
-                          `1 ${variant.baseUnit}`}
-                        {unit.barcode ? (
-                          <>
-                            {". Barcode "}
-                            <span className="type-identifier">
-                              {unit.barcode}
-                            </span>
-                          </>
-                        ) : (
-                          ". No barcode"
-                        )}
-                      </p>
-                      {unit.branchPrices.map((own) => (
-                        <p
-                          key={own.branchId}
-                          className="type-help [overflow-wrap:anywhere]"
-                        >
-                          {money(own.price)} at {branchName(own.branchId)}
-                        </p>
-                      ))}
-                    </div>
-                    {prices && !suspended && !archived ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setPricing(unit);
-                        }}
+                    Archive
+                  </Button>
+                </>
+              )}
+            </>
+          ) : null
+        }
+        facts={[
+          ["Category", category],
+          ["Last changed", when(product.updatedAt)],
+        ]}
+        note={<ProductTax me={me} productId={product.id} />}
+      >
+        <Part
+          title={product.variants.length > 1 ? "Variants" : "How it is sold"}
+        >
+          <ul className="grid gap-4">
+            {product.variants.map((variant) => (
+              <li key={variant.id} className="list-line grid gap-3">
+                <p className="type-body [overflow-wrap:anywhere]">
+                  {variant.name ? (
+                    <span className="font-semibold">{variant.name}. </span>
+                  ) : null}
+                  {product.kind === "RECIPE" ? (
+                    <>
+                      Made to order, sold by the {variant.baseUnit}.{" "}
+                      <Link
+                        href={`/app/b/${businessId}/recipes/${variant.id}`}
+                        className="underline underline-offset-4"
                       >
-                        Branch price
-                      </Button>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
-      </Part>
+                        Its recipe
+                      </Link>
+                    </>
+                  ) : (
+                    <>Counted in {variant.baseUnit}.</>
+                  )}
+                </p>
+                <ul className="grid gap-3">
+                  {variant.units.map((unit) => (
+                    <li
+                      key={unit.id}
+                      className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-t pt-3"
+                    >
+                      <div className="grid min-w-0 gap-1">
+                        <p className="type-body [overflow-wrap:anywhere]">
+                          <span className="font-semibold">{unit.name}</span>
+                          {", "}
+                          {money(unit.price)}
+                        </p>
+                        <p className="type-help [overflow-wrap:anywhere]">
+                          {unitExample(unit, variant.baseUnit) ??
+                            `1 ${variant.baseUnit}`}
+                          {unit.barcode ? (
+                            <>
+                              {". Barcode "}
+                              <span className="type-identifier">
+                                {unit.barcode}
+                              </span>
+                            </>
+                          ) : (
+                            ". No barcode"
+                          )}
+                        </p>
+                        {unit.branchPrices.map((own) => (
+                          <p
+                            key={own.branchId}
+                            className="type-help [overflow-wrap:anywhere]"
+                          >
+                            {money(own.price)} at {branchName(own.branchId)}
+                          </p>
+                        ))}
+                      </div>
+                      {prices && !suspended && !archived ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setPricing(unit);
+                          }}
+                        >
+                          Branch price
+                        </Button>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </Part>
 
-      {prices ? (
-        <PriceHistory businessId={businessId} productId={product.id} />
-      ) : null}
+        {prices ? (
+          <PriceHistory businessId={businessId} productId={product.id} />
+        ) : null}
+      </RecordPage>
 
       {pricing ? (
         <BranchPrice

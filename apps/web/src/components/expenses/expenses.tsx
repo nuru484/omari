@@ -559,7 +559,7 @@ function Categories({
           {categories.map((category) => (
             <li
               key={category.id}
-              className="grid gap-2 border-b pb-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+              className="list-line grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
             >
               {renaming?.id === category.id ? (
                 <form
@@ -831,11 +831,11 @@ export function Expenses({ me }: { me: MembershipView }) {
             </p>
             <ul className="grid gap-3 @[50rem]/main:hidden">
               {rows.map((row) => (
-                <li key={row.id} className="grid gap-0.5 border-b pb-3">
+                <li key={row.id} className="list-line grid gap-0.5">
                   <div className="flex items-baseline justify-between gap-3">
                     <button
                       type="button"
-                      className="type-body min-w-0 text-left font-semibold underline underline-offset-4 [overflow-wrap:anywhere]"
+                      className="type-body min-w-0 text-left font-medium underline-offset-4 hover:underline [overflow-wrap:anywhere]"
                       onClick={() => {
                         setDoing({ id: row.id, kind: "record" });
                       }}
@@ -852,7 +852,7 @@ export function Expenses({ me }: { me: MembershipView }) {
                     {row.hasPhoto ? ", with a photo" : ""}
                   </p>
                   {row.note ? (
-                    <p className="type-help line-clamp-2 [overflow-wrap:anywhere]">
+                    <p className="type-help line-clamp-1 [overflow-wrap:anywhere]">
                       {row.note}
                     </p>
                   ) : null}
@@ -878,7 +878,7 @@ export function Expenses({ me }: { me: MembershipView }) {
                     <TableCell>
                       <button
                         type="button"
-                        className="text-left font-semibold underline underline-offset-4 [overflow-wrap:anywhere]"
+                        className="text-left font-medium underline-offset-4 hover:underline [overflow-wrap:anywhere]"
                         onClick={() => {
                           setDoing({ id: row.id, kind: "record" });
                         }}

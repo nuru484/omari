@@ -10,6 +10,7 @@ import {
   newId,
   Quantity,
 } from "@omari/core";
+import { BackTo } from "@/components/business/detail";
 import Link from "next/link";
 import { dayWord } from "@/lib/day";
 import { DateField } from "@/components/ui/date-field";
@@ -406,7 +407,7 @@ export function Expiry({ me }: { me: MembershipView }) {
         <>
           <ul className="grid gap-3 @[50rem]/main:hidden">
             {rows.map((row) => (
-              <li key={row.id} className="grid gap-1 border-b pb-3">
+              <li key={row.id} className="list-line grid gap-1">
                 <p className="type-body font-semibold [overflow-wrap:anywhere]">
                   {itemName(row)}
                 </p>
@@ -443,7 +444,7 @@ export function Expiry({ me }: { me: MembershipView }) {
                   <TableCell className="w-1/3 max-w-0">
                     <span
                       title={itemName(row)}
-                      className="line-clamp-2 min-w-0 whitespace-normal [overflow-wrap:anywhere]"
+                      className="line-clamp-1 min-w-0 whitespace-normal [overflow-wrap:anywhere]"
                     >
                       {itemName(row)}
                     </span>
@@ -521,12 +522,9 @@ export function BatchBuyers({ me }: { me: MembershipView }) {
   return (
     <section className="grid gap-4">
       <div className="grid gap-1">
-        <Link
-          href={`/app/b/${businessId}/stock/expiry`}
-          className="type-help w-fit hover:underline"
-        >
+        <BackTo href={`/app/b/${businessId}/stock/expiry`}>
           Back to expiry
-        </Link>
+        </BackTo>
         <h1 className="type-page-title">Who bought this batch</h1>
         {name ? (
           <p className="type-body [overflow-wrap:anywhere]">{name}</p>
@@ -551,11 +549,11 @@ export function BatchBuyers({ me }: { me: MembershipView }) {
       {rows.length > 0 ? (
         <ul className="grid gap-3 sm:max-w-2xl">
           {rows.map((row) => (
-            <li key={row.sale.id} className="grid gap-1 border-b pb-3">
+            <li key={row.sale.id} className="list-line grid gap-1">
               <div className="flex items-baseline justify-between gap-3">
                 <Link
                   href={`/app/b/${businessId}/sales/${row.sale.id}`}
-                  className="type-identifier min-w-0 font-semibold underline underline-offset-4"
+                  className="type-identifier min-w-0 font-medium underline-offset-4 hover:underline"
                 >
                   {row.sale.number}
                 </Link>

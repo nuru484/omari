@@ -51,7 +51,7 @@ export function Support({ businessId }: { businessId: string }) {
     });
   };
   return (
-    <section className="panel grid max-w-3xl gap-5">
+    <section className="panel grid gap-5">
       <h2 className="type-section-title">Write to Omari</h2>
       <form noValidate onSubmit={submit} className="grid gap-4">
         <ChangeError error={asking.error} />

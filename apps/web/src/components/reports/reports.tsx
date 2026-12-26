@@ -109,7 +109,7 @@ function Lines({
     <>
       <ul className="grid gap-3 @2xl:hidden">
         {rows.map((row, at) => (
-          <li key={at} className="grid gap-1 border-b pb-3">
+          <li key={at} className="list-line grid gap-1">
             <p className="type-body font-semibold [overflow-wrap:anywhere]">
               {row[0]}
             </p>
@@ -143,7 +143,7 @@ function Lines({
             <tr key={at} className="border-b align-top">
               <td className="w-2/5 max-w-0 py-2 pr-3">
                 <span
-                  className="type-body line-clamp-2 max-w-[90%] min-w-0 [overflow-wrap:anywhere]"
+                  className="type-body line-clamp-1 max-w-[90%] min-w-0 [overflow-wrap:anywhere]"
                   title={row[0]}
                 >
                   {row[0]}

@@ -156,7 +156,7 @@ export function Texts({ me }: { me: MembershipView }) {
       />
       {view ? (
         <>
-          <section className="grid gap-4 rounded-control border bg-card p-5 sm:max-w-4xl sm:grid-cols-2">
+          <section className="grid gap-4 panel sm:grid-cols-2">
             <div className="grid content-start gap-1">
               <p className="type-help">Texts you can send now</p>
               <p className="text-4xl font-semibold tabular-nums">
@@ -171,7 +171,7 @@ export function Texts({ me }: { me: MembershipView }) {
             {view.month ? <Month month={view.month} /> : null}
           </section>
 
-          <section className="grid gap-3 sm:max-w-4xl">
+          <section className="grid gap-3">
             <div className="grid gap-1">
               <h2 className="type-section-title">Buy more texts</h2>
               <p className="type-help max-w-prose">
@@ -190,7 +190,7 @@ export function Texts({ me }: { me: MembershipView }) {
             )}
           </section>
 
-          <section className="grid gap-3 sm:max-w-4xl">
+          <section className="panel grid gap-3">
             <h2 className="type-section-title">History</h2>
             {view.entries.length === 0 ? (
               <p className="type-help">
@@ -201,7 +201,7 @@ export function Texts({ me }: { me: MembershipView }) {
                 {view.entries.map((entry) => (
                   <li
                     key={entry.id}
-                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b pb-3"
+                    className="list-line flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5"
                   >
                     <div className="grid min-w-0 gap-0.5">
                       <p className="type-body font-semibold">

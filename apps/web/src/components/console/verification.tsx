@@ -9,6 +9,7 @@ import {
   type OnboardingStep,
   type VerificationCheckKind,
 } from "@omari/core";
+import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { type SubmitEvent, useId, useState } from "react";
@@ -104,10 +105,10 @@ export function VerificationQueue() {
         <>
           <ul className="grid gap-3 md:hidden">
             {rows.map((row) => (
-              <li key={row.businessId} className="grid gap-2 border-b pb-3">
+              <li key={row.businessId} className="list-line grid gap-2">
                 <Link
                   href={`/console/verification/${row.businessId}`}
-                  className="type-body font-semibold underline underline-offset-4 [overflow-wrap:anywhere]"
+                  className="type-body font-medium underline-offset-4 hover:underline [overflow-wrap:anywhere]"
                 >
                   {row.name}
                 </Link>
@@ -144,7 +145,7 @@ export function VerificationQueue() {
                     <Link
                       href={`/console/verification/${row.businessId}`}
                       title={row.name}
-                      className="line-clamp-2 min-w-0 font-semibold whitespace-normal underline underline-offset-4 [overflow-wrap:anywhere]"
+                      className="line-clamp-1 min-w-0 font-medium whitespace-normal underline-offset-4 hover:underline [overflow-wrap:anywhere]"
                     >
                       {row.name}
                     </Link>
@@ -248,7 +249,7 @@ function DocumentViewer({
             href={src}
             target="_blank"
             rel="noreferrer"
-            className="type-body font-semibold underline underline-offset-4"
+            className="type-body font-medium underline-offset-4 hover:underline"
           >
             Open the PDF in a new tab
           </a>
@@ -392,21 +393,6 @@ function RequestInformation({
   );
 }
 
-function Fact({
-  children,
-  label,
-}: {
-  children: React.ReactNode;
-  label: string;
-}) {
-  return (
-    <div className="grid gap-0.5">
-      <dt className="type-help">{label}</dt>
-      <dd className="type-body min-w-0 [overflow-wrap:anywhere]">{children}</dd>
-    </div>
-  );
-}
-
 type Action =
   | { document: CaseView["documents"][number]; kind: "document" }
   | { kind: "approve" | "more" | "reject" };
@@ -446,93 +432,80 @@ export function VerificationCase() {
   );
 
   return (
-    <section className="grid gap-6">
-      <div className="grid gap-2">
-        <p className="type-eyebrow">
-          <Link
-            href="/console/verification"
-            className="underline underline-offset-4"
-          >
-            Verification
-          </Link>
-        </p>
-        <h1 className="type-page-title [overflow-wrap:anywhere]">
-          {view.business.name}
-        </h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={statusVariant(status)}>{statusWord(status)}</Badge>
-          {view.submissions > 1 ? (
-            <Badge variant="secondary">Sent {view.submissions} times</Badge>
-          ) : null}
-          {view.submittedAt ? (
-            <span className="type-help">
-              Sent {when(view.submittedAt)}, {age(view.submittedAt)} ago
-            </span>
-          ) : null}
-        </div>
-        {view.reviewNote ? (
-          <p className="type-help [overflow-wrap:anywhere]">
-            Last note to the owner: {view.reviewNote}
-          </p>
-        ) : null}
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {status === "SUBMITTED" ? (
-          <Button
-            disabled={deciding.isLoading}
-            onClick={() => {
-              void decide({ businessId, kind: "start" });
-            }}
-          >
-            Start review
-          </Button>
-        ) : null}
-        {status === "IN_REVIEW" ? (
+    <section className="grid gap-4">
+      <BackTo href="/console/verification">Back to verification</BackTo>
+      <RecordPage
+        title={view.business.name}
+        badge={
           <>
-            <Button
-              onClick={() => {
-                setAction({ kind: "approve" });
-              }}
-            >
-              Approve
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setAction({ kind: "more" });
-              }}
-            >
-              Ask for more
-            </Button>
-            <Button
-              variant="destructive-outline"
-              onClick={() => {
-                setAction({ kind: "reject" });
-              }}
-            >
-              Decline
-            </Button>
+            <Badge variant={statusVariant(status)}>{statusWord(status)}</Badge>
+            {view.submissions > 1 ? (
+              <Badge variant="secondary">Sent {view.submissions} times</Badge>
+            ) : null}
           </>
-        ) : null}
-      </div>
-      <ChangeError error={deciding.error} />
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="grid content-start gap-4">
-          <h2 className="type-section-title">Details</h2>
-          <dl className="grid gap-3 sm:grid-cols-2">
-            <Fact label="Sells">{categoryWord(view.business.category)}</Fact>
-            <Fact label="Registered">
-              {registrationWord(view.business.registration)}
-            </Fact>
-            <Fact label="Merchant code">
+        }
+        subtitle={
+          view.submittedAt
+            ? `Sent ${when(view.submittedAt)}, ${age(view.submittedAt)} ago`
+            : undefined
+        }
+        actions={
+          <>
+            {" "}
+            {status === "SUBMITTED" ? (
+              <Button
+                disabled={deciding.isLoading}
+                onClick={() => {
+                  void decide({ businessId, kind: "start" });
+                }}
+              >
+                Start review
+              </Button>
+            ) : null}
+            {status === "IN_REVIEW" ? (
+              <>
+                <Button
+                  onClick={() => {
+                    setAction({ kind: "approve" });
+                  }}
+                >
+                  Approve
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setAction({ kind: "more" });
+                  }}
+                >
+                  Ask for more
+                </Button>
+                <Button
+                  variant="destructive-outline"
+                  onClick={() => {
+                    setAction({ kind: "reject" });
+                  }}
+                >
+                  Decline
+                </Button>
+              </>
+            ) : null}
+          </>
+        }
+        facts={[
+          ["Sells", <>{categoryWord(view.business.category)}</>],
+          ["Registered", <>{registrationWord(view.business.registration)}</>],
+          [
+            "Merchant code",
+            <>
               <span className="type-identifier">
                 {view.business.merchantCode}
               </span>
-            </Fact>
-            <Fact label="TIN">{view.business.tin ?? "None given"}</Fact>
-            <Fact label="First branch">
+            </>,
+          ],
+          ["TIN", <>{view.business.tin ?? "None given"}</>],
+          [
+            "First branch",
+            <>
               {view.branch
                 ? [
                     view.branch.name,
@@ -559,22 +532,30 @@ export function VerificationCase() {
                   )}
                 </span>
               ) : null}
-            </Fact>
-            <Fact label="Owner's phone">
-              {view.ownerPhone ? localPhone(view.ownerPhone) : "Unknown"}
-            </Fact>
-            <Fact label="Payout wallet">
+            </>,
+          ],
+          [
+            "Owner's phone",
+            <>{view.ownerPhone ? localPhone(view.ownerPhone) : "Unknown"}</>,
+          ],
+          [
+            "Payout wallet",
+            <>
               {view.wallet
                 ? `${view.wallet.network} ${localPhone(view.wallet.msisdn)}${view.wallet.confirmed ? ", confirmed by code" : ", not confirmed"}`
                 : "None given"}
-            </Fact>
-            <Fact label="Ghana Card number">
+            </>,
+          ],
+          [
+            "Ghana Card number",
+            <>
               <span className="type-identifier">
                 {revealed.data?.number ?? view.ghanaCard ?? "None given"}
               </span>
               {view.ghanaCard && !revealed.data ? (
                 <Button
                   variant="link"
+                  className="ml-2"
                   size="sm"
                   disabled={revealed.isLoading}
                   onClick={() => {
@@ -584,16 +565,58 @@ export function VerificationCase() {
                   Show the whole number
                 </Button>
               ) : null}
-            </Fact>
-          </dl>
-          <ChangeError error={revealed.error} />
-
-          <h2 className="type-section-title">Checklist</h2>
+            </>,
+          ],
+        ]}
+        note={
+          view.reviewNote ? (
+            <>Last note to the owner: {view.reviewNote}</>
+          ) : null
+        }
+      >
+        <ChangeError error={deciding.error ?? revealed.error} />
+        <Part title="Documents">
+          {view.documents.length === 0 ? (
+            <p className="type-help">No document was sent.</p>
+          ) : (
+            <ul className="grid gap-3">
+              {view.documents.map((document) => (
+                <li
+                  key={document.id}
+                  className="list-line flex flex-wrap items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <p className="type-body font-semibold">
+                      {DOCUMENT_WORDS[document.kind]}
+                    </p>
+                    <p className="type-help">
+                      {when(document.uploadedAt)}.{" "}
+                      {document.current ? "On file now" : "Replaced since"}
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setAction({ document, kind: "document" });
+                    }}
+                  >
+                    View
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Part>
+        <Part title="Checklist">
           <ul className="grid gap-3">
             {CHECKS.map((check) => {
               const last = recorded.get(check.kind);
               return (
-                <li key={check.kind} className="grid gap-2 border-b pb-3">
+                <li
+                  key={check.kind}
+                  className="list-line flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="type-body min-w-0">{check.label}</span>
                     {last ? (
@@ -642,7 +665,7 @@ export function VerificationCase() {
               .map((check) => (
                 <li
                   key={`${check.kind}-${check.at}`}
-                  className="flex flex-wrap items-center justify-between gap-2 border-b pb-3"
+                  className="list-line flex flex-wrap items-center justify-between gap-2"
                 >
                   <span className="type-body min-w-0 [overflow-wrap:anywhere]">
                     {check.detail ?? checkLabel(check.kind)}
@@ -654,43 +677,8 @@ export function VerificationCase() {
               ))}
           </ul>
           <ChangeError error={adding.error} />
-        </section>
-
-        <section className="grid content-start gap-4">
-          <h2 className="type-section-title">Documents</h2>
-          {view.documents.length === 0 ? (
-            <p className="type-help">No document was sent.</p>
-          ) : (
-            <ul className="grid gap-3">
-              {view.documents.map((document) => (
-                <li
-                  key={document.id}
-                  className="flex flex-wrap items-center justify-between gap-2 border-b pb-3"
-                >
-                  <div className="min-w-0">
-                    <p className="type-body font-semibold">
-                      {DOCUMENT_WORDS[document.kind]}
-                    </p>
-                    <p className="type-help">
-                      {when(document.uploadedAt)}.{" "}
-                      {document.current ? "On file now" : "Replaced since"}
-                    </p>
-                  </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setAction({ document, kind: "document" });
-                    }}
-                  >
-                    View
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
+        </Part>
+      </RecordPage>
 
       {action?.kind === "document" ? (
         <DocumentViewer

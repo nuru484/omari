@@ -1,6 +1,7 @@
 "use client";
 
 import { BUSINESS_STATUSES, localPhone } from "@omari/core";
+import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { type SubmitEvent, useId, useState } from "react";
@@ -126,10 +127,10 @@ export function BusinessList() {
         <>
           <ul className="grid gap-3 md:hidden">
             {rows.map((row) => (
-              <li key={row.id} className="grid gap-2 border-b pb-3">
+              <li key={row.id} className="list-line grid gap-2">
                 <Link
                   href={`/console/businesses/${row.id}`}
-                  className="type-body font-semibold underline underline-offset-4 [overflow-wrap:anywhere]"
+                  className="type-body font-medium underline-offset-4 hover:underline [overflow-wrap:anywhere]"
                 >
                   {row.name}
                 </Link>
@@ -162,7 +163,7 @@ export function BusinessList() {
                     <Link
                       href={`/console/businesses/${row.id}`}
                       title={row.name}
-                      className="line-clamp-2 min-w-0 font-semibold whitespace-normal underline underline-offset-4 [overflow-wrap:anywhere]"
+                      className="line-clamp-1 min-w-0 font-medium whitespace-normal underline-offset-4 hover:underline [overflow-wrap:anywhere]"
                     >
                       {row.name}
                     </Link>
@@ -233,7 +234,7 @@ function Record({
           {record.staff.map((member) => (
             <li
               key={member.phone}
-              className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b pb-2"
+              className="list-line flex flex-wrap items-center gap-x-3 gap-y-1"
             >
               <span className="type-body min-w-0 font-semibold [overflow-wrap:anywhere]">
                 {member.name ?? localPhone(member.phone)}
@@ -315,7 +316,7 @@ function Record({
           {record.branches.map((branch) => (
             <li
               key={branch.name}
-              className="type-body border-b pb-2 [overflow-wrap:anywhere]"
+              className="list-line type-body [overflow-wrap:anywhere]"
             >
               {[branch.name, branch.location].filter(Boolean).join(", ")}
               {branch.status === "CLOSED" ? " (closed)" : ""}
@@ -332,7 +333,7 @@ function Record({
             {record.phones.map((phone) => (
               <li
                 key={phone.code}
-                className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b pb-2"
+                className="list-line flex flex-wrap items-center gap-x-3 gap-y-1"
               >
                 <span className="type-identifier">{phone.code}</span>
                 <span className="type-body min-w-0 [overflow-wrap:anywhere]">
@@ -453,177 +454,161 @@ export function BusinessRecordPage() {
   ];
 
   return (
-    <section className="grid gap-6">
-      <div className="grid gap-2">
-        <p className="type-eyebrow">
-          <Link
-            href="/console/businesses"
-            className="underline underline-offset-4"
-          >
-            Businesses
-          </Link>
-        </p>
-        <h1 className="type-page-title [overflow-wrap:anywhere]">
-          {business.name}
-        </h1>
-        <div>
+    <section className="grid gap-4">
+      <BackTo href="/console/businesses">Back to businesses</BackTo>
+      <RecordPage
+        title={business.name}
+        badge={
           <Badge variant={statusVariant(business.status)}>
             {statusWord(business.status)}
           </Badge>
-        </div>
-      </div>
-
-      <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {facts.map(([label, value]) => (
-          <div key={label} className="grid gap-0.5">
-            <dt className="type-help">{label}</dt>
-            <dd className="type-body [overflow-wrap:anywhere]">{value}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <div className="flex flex-wrap gap-2">
-        {business.status === "APPROVED" ? (
-          <Button
-            variant="destructive-outline"
-            onClick={() => {
-              setAction("suspend");
-            }}
-          >
-            Suspend
-          </Button>
-        ) : null}
-        {/* A business trades before Omari has verified it (design 7.2). */}
-        {["DRAFT", "IN_REVIEW", "NEEDS_INFO", "SUBMITTED"].includes(
-          business.status,
-        ) && me.data?.operator.permissions.includes("verification.review") ? (
-          <Button
-            variant="destructive-outline"
-            onClick={() => {
-              setAction("turn-away");
-            }}
-          >
-            Turn away
-          </Button>
-        ) : null}
-        {business.status === "SUSPENDED" ? (
-          <Button
-            onClick={() => {
-              setAction("reinstate");
-            }}
-          >
-            Reinstate
-          </Button>
-        ) : null}
-        <Button
-          variant="outline"
-          onClick={() => {
-            setAction(business.messages.stopped ? "allow" : "stop");
-          }}
-        >
-          {business.messages.stopped ? "Allow messages" : "Stop messages"}
-        </Button>
-        <Button
-          variant="outline"
-          onClick={() => {
-            setAction("complaint");
-          }}
-        >
-          Record a complaint
-        </Button>
-        {givesCredits && business.status === "APPROVED" ? (
-          <Button
-            variant="outline"
-            onClick={() => {
-              setAction("credits");
-            }}
-          >
-            Give SMS credits
-          </Button>
-        ) : null}
-        {givesCredits ? (
-          <Button
-            variant="outline"
-            onClick={() => {
-              setAction("texts");
-            }}
-          >
-            Change monthly texts
-          </Button>
-        ) : null}
-        {givesCredits ? (
-          <Button
-            variant="outline"
-            onClick={() => {
-              setAction("plan");
-            }}
-          >
-            Change plan
-          </Button>
-        ) : null}
-        {givesCredits && business.subscription.status !== "CANCELLED" ? (
-          <>
+        }
+        facts={facts}
+      >
+        <Part title="What you can do">
+          <div className="flex flex-wrap gap-2">
+            {business.status === "APPROVED" ? (
+              <Button
+                variant="destructive-outline"
+                onClick={() => {
+                  setAction("suspend");
+                }}
+              >
+                Suspend
+              </Button>
+            ) : null}
+            {/* A business trades before Omari has verified it (design 7.2). */}
+            {["DRAFT", "IN_REVIEW", "NEEDS_INFO", "SUBMITTED"].includes(
+              business.status,
+            ) &&
+            me.data?.operator.permissions.includes("verification.review") ? (
+              <Button
+                variant="destructive-outline"
+                onClick={() => {
+                  setAction("turn-away");
+                }}
+              >
+                Turn away
+              </Button>
+            ) : null}
+            {business.status === "SUSPENDED" ? (
+              <Button
+                onClick={() => {
+                  setAction("reinstate");
+                }}
+              >
+                Reinstate
+              </Button>
+            ) : null}
             <Button
               variant="outline"
               onClick={() => {
-                setAction("paid");
+                setAction(business.messages.stopped ? "allow" : "stop");
               }}
             >
-              Record a payment
+              {business.messages.stopped ? "Allow messages" : "Stop messages"}
             </Button>
             <Button
               variant="outline"
               onClick={() => {
-                setAction("days");
+                setAction("complaint");
               }}
             >
-              Give days
+              Record a complaint
             </Button>
-          </>
-        ) : null}
-        {business.ownerChangePending ? (
-          <Button
-            variant="outline"
-            onClick={() => {
-              setAction("confirm");
-            }}
-          >
-            Confirm the change of owner
-          </Button>
-        ) : null}
-      </div>
-
-      <section className="grid gap-3">
-        <h2 className="type-section-title">Staff, phones and payout wallet</h2>
-        {opened.data ? (
-          <Record
-            businessId={businessId}
-            mayLock={
-              me.data?.operator.permissions.includes("merchant.suspend") ??
-              false
-            }
-            record={opened.data}
-          />
-        ) : (
-          <>
-            <p className="type-help max-w-[60ch]">
-              These name people and phone numbers. Opening them asks for your
-              reason, which is recorded and shown to the business.
-            </p>
-            <div>
+            {givesCredits && business.status === "APPROVED" ? (
               <Button
                 variant="outline"
                 onClick={() => {
-                  setAction("open");
+                  setAction("credits");
                 }}
               >
-                Open the record
+                Give SMS credits
               </Button>
-            </div>
-          </>
-        )}
-        <ChangeError error={opened.error} />
-      </section>
+            ) : null}
+            {givesCredits ? (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setAction("texts");
+                }}
+              >
+                Change monthly texts
+              </Button>
+            ) : null}
+            {givesCredits ? (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setAction("plan");
+                }}
+              >
+                Change plan
+              </Button>
+            ) : null}
+            {givesCredits && business.subscription.status !== "CANCELLED" ? (
+              <>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setAction("paid");
+                  }}
+                >
+                  Record a payment
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setAction("days");
+                  }}
+                >
+                  Give days
+                </Button>
+              </>
+            ) : null}
+            {business.ownerChangePending ? (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setAction("confirm");
+                }}
+              >
+                Confirm the change of owner
+              </Button>
+            ) : null}
+          </div>
+        </Part>
+        <Part title="Staff, phones and payout wallet">
+          {opened.data ? (
+            <Record
+              businessId={businessId}
+              mayLock={
+                me.data?.operator.permissions.includes("merchant.suspend") ??
+                false
+              }
+              record={opened.data}
+            />
+          ) : (
+            <>
+              <p className="type-help max-w-[60ch]">
+                These name people and phone numbers. Opening them asks for your
+                reason, which is recorded and shown to the business.
+              </p>
+              <div>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setAction("open");
+                  }}
+                >
+                  Open the record
+                </Button>
+              </div>
+            </>
+          )}
+          <ChangeError error={opened.error} />
+        </Part>
+      </RecordPage>
 
       {action === "open" ? (
         <ReasonDialog

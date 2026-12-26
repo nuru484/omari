@@ -40,8 +40,8 @@ function TabsList({
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={cn(
-        "group/tabs-list relative inline-flex w-fit items-center justify-center gap-4 text-muted-foreground",
-        "h-12 data-[orientation=vertical]:h-fit data-[orientation=vertical]:flex-col",
+        "group/tabs-list relative inline-flex w-fit items-center justify-center gap-1 rounded-pill bg-muted p-1 text-muted-foreground data-[orientation=vertical]:rounded-surface",
+        "h-11 data-[orientation=vertical]:h-fit data-[orientation=vertical]:flex-col",
         className,
       )}
       {...props}
@@ -64,8 +64,8 @@ function TabsIndicator({ className, ...props }: TabsPrimitive.Indicator.Props) {
     <TabsPrimitive.Indicator
       data-slot="tabs-indicator"
       className={cn(
-        "pointer-events-none absolute bg-primary",
-        "bottom-0 left-0 h-0.5 w-(--active-tab-width) translate-x-(--active-tab-left)",
+        "pointer-events-none absolute z-0 rounded-pill bg-card",
+        "inset-y-1 left-0 w-(--active-tab-width) translate-x-(--active-tab-left)",
         "data-[orientation=vertical]:top-0 data-[orientation=vertical]:right-0 data-[orientation=vertical]:left-auto data-[orientation=vertical]:h-(--active-tab-height) data-[orientation=vertical]:w-0.5 data-[orientation=vertical]:translate-x-0 data-[orientation=vertical]:translate-y-(--active-tab-top)",
         "transition-[translate,width,height] duration-(--motion-standard) ease-(--motion-ease)",
         className,
@@ -83,7 +83,7 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
-        "transition-surface relative inline-flex h-full flex-none items-center justify-center gap-1.5 rounded-control-sm px-1 text-sm font-medium whitespace-nowrap text-muted-foreground",
+        "transition-surface relative z-10 inline-flex h-full flex-none items-center justify-center gap-1.5 rounded-pill px-4 text-sm font-medium whitespace-nowrap text-muted-foreground",
         "hover:text-foreground/80 data-active:text-foreground",
         "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring",
         "disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50",

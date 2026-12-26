@@ -44,7 +44,7 @@ function Fee({ plan }: { plan: PlanRow }) {
     void save({ ...kept, feeBasisPoints: typed });
   };
   return (
-    <li className="grid gap-3 border-b px-5 py-4 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+    <li className="list-line grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
       <div className="grid min-w-0 gap-0.5">
         <p className="type-body font-semibold [overflow-wrap:anywhere]">
           {plan.name}
@@ -109,7 +109,7 @@ function Example({ plans }: { plans: readonly PlanRow[] }) {
     (pesewas * BigInt(basisPoints) + 5_000n) / 10_000n;
   const theirs = share(typedPercent(provider) ?? 0);
   return (
-    <section className="grid gap-4 rounded-control border bg-card p-5 sm:max-w-4xl">
+    <section className="grid gap-4 panel">
       <div className="grid gap-1">
         <h2 className="type-section-title">What everyone gets</h2>
         <p className="type-help max-w-prose">
@@ -190,7 +190,7 @@ export function Pricing() {
   const rows = plans.data?.plans ?? [];
   const onSale = (packs.data?.packs ?? []).filter((pack) => pack.active);
   const card = (title: string, said: string, href: string, label: string) => (
-    <section className="grid content-between gap-4 rounded-control border bg-card p-5">
+    <section className="grid content-between gap-4 panel">
       <div className="grid gap-1">
         <h2 className="type-section-title">{title}</h2>
         <p className="type-body text-muted-foreground">{said}</p>
@@ -209,7 +209,7 @@ export function Pricing() {
   return (
     <div className="grid gap-5">
       <h1 className="sr-only">Pricing</h1>
-      <section className="grid gap-3 sm:max-w-4xl">
+      <section className="grid gap-3">
         <div className="grid gap-1">
           <h2 className="type-section-title">Fee on mobile money</h2>
           <p className="type-help max-w-prose">
@@ -223,7 +223,7 @@ export function Pricing() {
           onRetry={() => void plans.refetch()}
         />
         {rows.length > 0 ? (
-          <ul className="rounded-control border bg-card">
+          <ul className="grid">
             {rows.map((plan) => (
               <Fee
                 key={`${plan.id}:${String(plan.feeBasisPoints)}`}
@@ -234,7 +234,7 @@ export function Pricing() {
         ) : null}
       </section>
       {rows.length > 0 ? <Example plans={rows} /> : null}
-      <div className="grid gap-5 sm:max-w-4xl sm:grid-cols-2">
+      <div className="grid gap-5 sm:grid-cols-2">
         {card(
           "Texts",
           onSale.length === 0
