@@ -287,6 +287,18 @@ export async function pullChanges(db: Db, api: Api): Promise<void> {
   }
 }
 
+/**
+ * Before the person sells at another branch: that branch's stock and prices
+ * are not this one's, so what is here is not shown again until a whole
+ * pull has replaced it. Products, customers and past sales stay.
+ */
+export async function forgetBranch(db: Db): Promise<void> {
+  await db.tx(async () => {
+    await db.run("DELETE FROM meta WHERE key IN (?, ?)", [CURSOR, PULLED]);
+    await db.exec("UPDATE variants SET on_hand = '0', reorder_at = NULL");
+  });
+}
+
 export async function readShop(db: Db): Promise<Shop | null> {
   const stored = await getMeta(db, "shop");
   return stored ? (JSON.parse(stored) as Shop) : null;

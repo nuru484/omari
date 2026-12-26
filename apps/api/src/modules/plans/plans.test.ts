@@ -111,26 +111,6 @@ describe("a plan's limits", () => {
     );
   });
 
-  it("phones at work, the owner's own too", async () => {
-    const shop = await shopWithOwner(app);
-    await onPlan(shop.businessId, { maxDevices: 1 });
-    const cashier = await shop.join("CASHIER");
-
-    await shop.owner.as
-      .post(`${shop.path}/devices`, { branchId: shop.branchId, name: "Owner" })
-      .expect(201);
-    expect(
-      code(
-        await cashier.as
-          .post(`${shop.path}/devices`, {
-            branchId: shop.branchId,
-            name: "Counter",
-          })
-          .expect(403),
-      ),
-    ).toBe("PLAN_LIMIT_PHONES");
-  });
-
   it("is no limit where the plan leaves it empty", async () => {
     const shop = await shopWithOwner(app);
     await onPlan(shop.businessId, { maxBranches: null });
@@ -230,7 +210,6 @@ describe("the monthly SMS allowance", () => {
           feeBasisPoints: plan.feeBasisPoints,
           isDefault: plan.isDefault,
           maxBranches: plan.maxBranches,
-          maxDevices: plan.maxDevices,
           maxStaff: plan.maxStaff,
           name: plan.name,
           position: plan.position,
@@ -290,7 +269,6 @@ describe("plans in the console", () => {
       feeBasisPoints: 100,
       isDefault: false,
       maxBranches: 3,
-      maxDevices: 5,
       maxStaff: 10,
       name,
       position: 900,

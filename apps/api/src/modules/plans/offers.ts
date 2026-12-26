@@ -20,7 +20,6 @@ export async function siteOffers(): Promise<SiteOffers> {
           id: true,
           isDefault: true,
           maxBranches: true,
-          maxDevices: true,
           maxStaff: true,
           name: true,
           price: true,

@@ -19,7 +19,6 @@ const plain = (plan: {
   feeBasisPoints: number;
   isDefault: boolean;
   maxBranches: null | number;
-  maxDevices: null | number;
   maxStaff: null | number;
   name: string;
   price: bigint;
@@ -29,7 +28,6 @@ const plain = (plan: {
   feeBasisPoints: plan.feeBasisPoints,
   isDefault: plan.isDefault,
   maxBranches: plan.maxBranches,
-  maxDevices: plan.maxDevices,
   maxStaff: plan.maxStaff,
   name: plan.name,
   price: plan.price.toString(),

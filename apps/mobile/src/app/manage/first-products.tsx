@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { Body, Button, Row, Screen } from "../../ui/kit";
 
 /**
- * UI-SPEC 4.2 item 62: the three ways to put the first products in. It can
+ * UI-SPEC 4.2 item 62: the four ways to put the first products in. It can
  * be left at any time; products can always be added later from Manage.
  */
 export default function FirstProducts() {
@@ -24,6 +24,13 @@ export default function FirstProducts() {
       }
     >
       <Body>Start with a few and add the rest as you go.</Body>
+      <Row
+        title="Choose from our list"
+        detail="Tick what you sell and give your price"
+        onPress={() => {
+          router.push("/manage/starter-products");
+        }}
+      />
       <Row
         title="Scan a barcode"
         onPress={() => {

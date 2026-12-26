@@ -9,6 +9,9 @@ import {
   Quantity,
   type RecipeRow,
   type RecipeView,
+  type StarterChoice,
+  type StarterResult,
+  type StarterView,
   toBaseQuantity,
   zBarcode,
 } from "@omari/core";
@@ -49,6 +52,16 @@ export function createCatalogue(session: Pick<Session, "request">) {
         at(businessId, `/products${query ? `?${query}` : ""}`),
       )) as { next: null | string; products: ProductRow[] };
     },
+    /** Omari's own list: the shop's trade, and what it already has of it. */
+    starter: async (businessId: string) =>
+      (await session.request(
+        "GET",
+        at(businessId, "/products/starter"),
+      )) as StarterView,
+    addStarter: async (businessId: string, items: StarterChoice["items"]) =>
+      (await session.request("POST", at(businessId, "/products/starter"), {
+        items,
+      })) as StarterResult,
     /** Writes a recipe as a new version; the same one again writes nothing. */
     saveRecipe: async (
       businessId: string,

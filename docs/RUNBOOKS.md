@@ -163,7 +163,7 @@ Items marked **(9.0)** depend on the real hosts and accounts and are finished wh
 
 **Then:**
 
-6. Read the business's audit trail from the first suspect sign-in: wallet requests, staff added or changed, phones approved, the customer list exported, refunds and returns. Undo each through the app (remove the staff member, remove the phone). If the customer list was exported, it is a data breach: runbook 8.
+6. Read the business's audit trail from the first suspect sign-in: wallet requests, staff added or changed, the customer list exported, refunds and returns. Undo each through the app (remove the staff member, remove the phone). If the customer list was exported, it is a data breach: runbook 8.
 7. Reinstate the business when the owner is proven and their number is theirs again.
 
 **An operator's account:** another operator with "Manage operators" sets it to inactive (console, Operators). That ends its sessions at the next request. Then read the audit trail for everything it did, and treat it as runbook 8.

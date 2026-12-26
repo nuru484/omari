@@ -46,15 +46,10 @@ describe("the plans a deployment starts with", () => {
     expect(
       plans
         .slice(1)
-        .map((plan) => [
-          Number(plan.price),
-          plan.maxBranches,
-          plan.maxStaff,
-          plan.maxDevices,
-        ]),
+        .map((plan) => [Number(plan.price), plan.maxBranches, plan.maxStaff]),
     ).toEqual([
-      [24900, 1, 10, 3],
-      [49900, 10, 40, 12],
+      [24900, 1, 10],
+      [49900, 10, 40],
     ]);
   });
 });

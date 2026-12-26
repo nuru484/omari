@@ -1,4 +1,10 @@
-import type { ImportPlan, ProductRow, ProductView } from "@omari/core";
+import type {
+  ImportPlan,
+  ProductRow,
+  ProductView,
+  StarterChoice,
+  StarterResult,
+} from "@omari/core";
 
 import { randomInt } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
@@ -293,4 +299,76 @@ describe("importing products", () => {
     ).toBe(1960);
     // On a database busy with every other test file, this one takes longer.
   }, 40_000);
+});
+
+describe("choosing from Omari's own list", () => {
+  const take = (who: TestMember, items: StarterChoice["items"]) =>
+    who.as.post(`${who.path}/products/starter`, { items });
+
+  it("adds each at the shop's price, with its category, pack and expiry dates, once", async () => {
+    const shop = await shopWithOwner(app);
+    const items = [
+      {
+        name: "Sachet Water 500ml",
+        packPrice: "1200",
+        price: "50",
+        tracksBatches: true,
+      },
+      { name: "Sugar Bread", price: "1500", tracksBatches: false },
+    ];
+    const taken = (await take(shop.owner, items).expect(201))
+      .body as StarterResult;
+    expect(taken).toEqual({ added: 2, skipped: [] });
+
+    const [water] = await products(shop.owner, "?search=Sachet");
+    const whole = (
+      await shop.owner.as
+        .get(`${shop.path}/products/${water?.id ?? ""}`)
+        .expect(200)
+    ).body as ProductView;
+    expect(whole).toMatchObject({
+      kind: "STOCKED",
+      name: "Sachet Water 500ml",
+      tracksBatches: true,
+      variants: [
+        {
+          baseUnit: "sachet",
+          units: [
+            { factor: "1000", name: "sachet", price: "50" },
+            { factor: "30000", name: "bag", price: "1200" },
+          ],
+        },
+      ],
+    });
+    expect(whole.categoryId).not.toBeNull();
+    const [bread] = await products(shop.owner, "?search=Sugar");
+    expect(
+      (
+        (
+          await shop.owner.as
+            .get(`${shop.path}/products/${bread?.id ?? ""}`)
+            .expect(200)
+        ).body as ProductView
+      ).tracksBatches,
+    ).toBe(false);
+
+    expect(
+      (await shop.owner.as.get(`${shop.path}/products/starter`).expect(200))
+        .body,
+    ).toMatchObject({ taken: ["Sachet Water 500ml", "Sugar Bread"] });
+    // Taken again, nothing is made twice and nothing is changed.
+    expect((await take(shop.owner, items).expect(201)).body).toEqual({
+      added: 0,
+      skipped: ["Sachet Water 500ml", "Sugar Bread"],
+    });
+  });
+
+  it("takes only what is listed, never for nothing, and only from whoever keeps the products", async () => {
+    const shop = await shopWithOwner(app);
+    const one = { name: "Sugar Bread", price: "1500", tracksBatches: false };
+    await take(shop.owner, [{ ...one, price: "0" }]).expect(400);
+    await take(shop.owner, [{ ...one, name: "Not on the list" }]).expect(400);
+    await take(await shop.join("CASHIER"), [one]).expect(403);
+    expect(await products(shop.owner)).toEqual([]);
+  });
 });

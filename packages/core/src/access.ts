@@ -138,7 +138,6 @@ export const ACCESS_GROUPS: readonly {
         only: "MANAGER",
         permissions: ["staff.manage"],
       },
-      { label: "Manage phones", permissions: ["device.manage"] },
       { label: "Manage branches", permissions: ["branch.manage"] },
       {
         label: "Change shop settings",

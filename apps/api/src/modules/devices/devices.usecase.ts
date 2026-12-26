@@ -12,9 +12,8 @@ import {
   requireTrading,
   withActor,
 } from "../../platform/authz";
-import { isUniqueViolation, type Tx } from "../../platform/db";
+import { isUniqueViolation, type Tx, withTenant } from "../../platform/db";
 import { appendEvent } from "../../platform/outbox";
-import { requireRoom } from "../plans";
 import { freeDeviceCode } from "./domain/code";
 import { deviceByInstallation } from "./infra/device-lookup";
 
@@ -61,7 +60,7 @@ async function record(
   tx: Tx,
   actor: Actor,
   deviceId: string,
-  kind: "APPROVED" | "REGISTERED" | "RENAMED" | "REVOKED",
+  kind: "APPROVED" | "MOVED" | "REGISTERED" | "RENAMED" | "REVOKED",
   change: { after?: object; before?: object } = {},
 ) {
   await tx.deviceEvent.create({
@@ -92,14 +91,15 @@ const activated = (tx: Tx, businessId: string, deviceId: string) =>
   });
 
 /**
- * Puts the phone the member is signed in on forward for a branch (design
- * 7.3). It gets a short code for its sale numbers and works at once:
- * signing in on it already took the member's password and a code sent to
- * their own number. One that was removed waits for an Owner or Manager: it
- * may be a lost phone that is still signed in. Asking again
- * from the same phone answers with the registration it already has. A phone
- * holds one business's records, so one registered elsewhere is refused
- * until it is removed there.
+ * The branch a member sells at, on the phone they are signed in on (design
+ * 7.3). Their account is what lets them in, so nobody approves the phone
+ * and nobody lists it: suspending the person, or their new password, is
+ * what stops it. Behind that it still gets a short code of its own, which
+ * keeps the numbers of sales made with no internet from meeting.
+ *
+ * Asking again names another branch: what is sold from then on is that
+ * branch's. An install holds one business's records at a time; one left
+ * behind by somebody else is let go.
  */
 export async function registerDevice(
   session: Session,
@@ -109,6 +109,12 @@ export async function registerDevice(
   const { installationHash } = session;
   if (!installationHash)
     throw new AppError("VALIDATION_FAILED", "only the app registers a phone");
+  const live = await deviceByInstallation(installationHash, session.personId);
+  if (live && live.businessId !== businessId) {
+    if (live.member && live.member.status !== "REMOVED")
+      throw new AppError("PHONE_IN_USE");
+    await letGo(session, live);
+  }
   try {
     return await withActor(
       session,
@@ -124,34 +130,37 @@ export async function registerDevice(
           select: VIEW,
           where: { businessId, installationHash, status: { not: "REVOKED" } },
         });
-        if (existing?.status === "ACTIVE") return toView(existing, session);
-        const removed =
-          actor.role !== "OWNER" &&
-          (await tx.device.count({
-            where: { businessId, installationHash, status: "REVOKED" },
-          })) > 0;
-        if (existing && removed) return toView(existing, session);
-        // Put forward while every phone still waited for a manager.
-        if (existing) {
-          await requireRoom(tx, businessId, "phone");
-          await setStatus(tx, actor, existing.id, ["PENDING"], "ACTIVE");
-          await activated(tx, businessId, existing.id);
-          return toView({ ...existing, status: "ACTIVE" }, session);
-        }
+        if (
+          existing?.status === "ACTIVE" &&
+          existing.branchId === input.branchId
+        )
+          return toView(existing, session);
         const branch = await tx.branch.findUnique({
           select: { status: true },
           where: { businessId_id: { businessId, id: input.branchId } },
         });
         if (branch?.status !== "OPEN")
           throw new AppError("VALIDATION_FAILED", "unknown or closed branch");
+        if (existing) {
+          const now = await tx.device.update({
+            data: { branchId: input.branchId, status: "ACTIVE" },
+            select: VIEW,
+            where: { businessId_id: { businessId, id: existing.id } },
+          });
+          if (existing.status === "ACTIVE")
+            await record(tx, actor, existing.id, "MOVED", {
+              after: { branchId: input.branchId },
+              before: { branchId: existing.branchId },
+            });
+          else await activated(tx, businessId, existing.id);
+          return toView(now, session);
+        }
         const codes = await tx.device.findMany({
           select: { code: true },
           where: { businessId },
         });
         const code = freeDeviceCode(new Set(codes.map((row) => row.code)));
         if (!code) throw new AppError("CONFLICT", "no device code is free");
-        const status = removed ? "PENDING" : "ACTIVE";
-        if (status === "ACTIVE") await requireRoom(tx, businessId, "phone");
         const created = await tx.device.create({
           data: {
             branchId: input.branchId,
@@ -161,34 +170,49 @@ export async function registerDevice(
             installationHash,
             name: input.name,
             registeredBy: actor.membershipId,
-            status,
+            status: "ACTIVE",
           },
           select: VIEW,
         });
         await record(tx, actor, created.id, "REGISTERED", {
-          after: { branchId: input.branchId, code, status },
+          after: { branchId: input.branchId, code, status: "ACTIVE" },
         });
-        if (status === "ACTIVE") await activated(tx, businessId, created.id);
-        else
-          await appendEvent(tx, {
-            aggregateId: created.id,
-            aggregateType: "device",
-            payload: { businessId, deviceId: created.id },
-            type: "device.waiting",
-          });
-
+        await activated(tx, businessId, created.id);
         return toView(created, session);
       },
     );
   } catch (error) {
-    if (!isUniqueViolation(error)) throw error;
-    // The install has a live registration, or two phones drew one code.
-    const live = await deviceByInstallation(installationHash, session.personId);
-    if (live && live.businessId !== businessId)
-      throw new AppError("PHONE_IN_USE");
-    throw new AppError("CONFLICT", "registration raced; try again");
+    // Two phones drew one code, or this one asked twice at once.
+    if (isUniqueViolation(error))
+      throw new AppError("CONFLICT", "registration raced; try again");
+    throw error;
   }
 }
+
+/** Ends an install's registration at a business the person now on it has nothing to do with. */
+const letGo = (
+  session: Session,
+  live: { businessId: string; deviceId: string },
+): Promise<void> =>
+  withTenant(live.businessId, async (tx) => {
+    const { count } = await tx.device.updateMany({
+      data: { status: "REVOKED" },
+      where: {
+        businessId: live.businessId,
+        id: live.deviceId,
+        status: { not: "REVOKED" },
+      },
+    });
+    if (count === 0) return;
+    // Nobody of this business did it: another person signed in there.
+    await writeAudit(tx, {
+      action: "device.released",
+      actor: { id: null, type: "SYSTEM" },
+      deviceId: live.deviceId,
+      realm: session.via,
+      resource: { id: live.deviceId, type: "device" },
+    });
+  });
 
 /** The business's phones, 100 at a time, newest first. */
 export const listDevices = (
@@ -251,7 +275,6 @@ export const approveDevice = (
   withActor(session, businessId, "device.manage", async (tx, actor) => {
     requireTrading(actor);
     const device = await managed(tx, actor, deviceId);
-    await requireRoom(tx, businessId, "phone");
     const moved = await setStatus(tx, actor, deviceId, ["PENDING"], "ACTIVE");
     if (moved.count === 0)
       throw new AppError("CONFLICT", `phone is ${device.status}`);

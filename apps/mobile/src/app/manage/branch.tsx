@@ -93,7 +93,7 @@ function Editor({
     } catch (error) {
       setFailure(
         failureCode(error) === "BRANCH_IN_USE"
-          ? "This branch cannot be closed yet. Move its stock, remove its phones, and keep at least one other branch open."
+          ? "This branch cannot be closed yet. Move its stock, and keep at least one other branch open."
           : failureText(error),
       );
     }

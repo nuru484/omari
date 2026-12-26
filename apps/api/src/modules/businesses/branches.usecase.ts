@@ -149,10 +149,11 @@ export const updateBranch = (
   });
 
 /**
- * Closes a branch for good. Refused while it still holds stock or has a
- * phone registered to it, and for the last open branch: a business sells
- * from somewhere (design 7.3), and while stock is on its way from it or to
- * it in a transfer.
+ * Closes a branch for good. Refused while it still holds stock, for the
+ * last open branch, since a business sells from somewhere (design 7.3), and
+ * while stock is on its way from it or to it in a transfer. Whoever was
+ * selling there picks another branch when they next open the app; what
+ * they had not sent yet is held for a manager.
  */
 export const closeBranch = (
   session: Session,
@@ -163,12 +164,9 @@ export const closeBranch = (
     requireTrading(actor);
     const before = await readBranch(tx, businessId, branchId);
     if (before.status === "CLOSED") return before;
-    const [stocked, phones, open, moving] = [
+    const [stocked, open, moving] = [
       await tx.stockPosition.count({
         where: { branchId, businessId, onHand: { not: 0n } },
-      }),
-      await tx.device.count({
-        where: { branchId, businessId, status: { not: "REVOKED" } },
       }),
       await tx.branch.count({ where: { businessId, status: "OPEN" } }),
       // Stock on its way from here or to here has nowhere to go if it closes.
@@ -180,13 +178,12 @@ export const closeBranch = (
         },
       }),
     ];
-    if (stocked > 0 || phones > 0 || open <= 1 || moving > 0)
+    if (stocked > 0 || open <= 1 || moving > 0)
       throw new AppError(
         "BRANCH_IN_USE",
-        `stock ${String(stocked)}, phones ${String(phones)}, open ${String(open)}, transfers ${String(moving)}`,
+        `stock ${String(stocked)}, open ${String(open)}, transfers ${String(moving)}`,
         {
           lastOpenBranch: open <= 1,
-          phones,
           stockedItems: stocked,
           transfers: moving,
         },
@@ -194,6 +191,10 @@ export const closeBranch = (
     await tx.branch.update({
       data: { closedAt: new Date(), status: "CLOSED" },
       where: { businessId_id: { businessId, id: branchId } },
+    });
+    await tx.device.updateMany({
+      data: { status: "REVOKED" },
+      where: { branchId, businessId, status: { not: "REVOKED" } },
     });
     await writeAudit(tx, {
       action: "branch.closed",

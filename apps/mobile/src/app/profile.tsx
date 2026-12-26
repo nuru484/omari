@@ -16,7 +16,7 @@ import {
   useShop,
 } from "../lib/runtime";
 import { Avatar } from "../ui/avatar";
-import { Camera, Fingerprint, Lock } from "../ui/icons";
+import { Camera, Fingerprint, Lock, Store } from "../ui/icons";
 import {
   Banner,
   Button,
@@ -275,12 +275,21 @@ export default function Profile() {
             rows={[
               ["Business", me.name],
               ["Your role", roleWord(me.role)],
-              ...(shop
-                ? ([["This phone's branch", shop.branch]] as const)
-                : []
-              ).map(([label, value]): [string, string] => [label, value]),
+              ...(shop ? ([["Branch", shop.branch]] as const) : []).map(
+                ([label, value]): [string, string] => [label, value],
+              ),
             ]}
           />
+          <Group>
+            <Row
+              icon={Store}
+              tint={color.link}
+              title="Change branch"
+              onPress={() => {
+                router.push("/branch");
+              }}
+            />
+          </Group>
           <ListTitle>Security</ListTitle>
           <Group>
             <Row

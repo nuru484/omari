@@ -736,3 +736,17 @@ export {
 } from "./payment-accounts";
 export type { ConsoleWaiting } from "./console";
 export { type ReviewCheck, reviewChecks } from "./review";
+export {
+  isStarterFor,
+  STARTER_PRODUCTS,
+  type StarterChoice,
+  starterCategories,
+  type StarterChosen,
+  starterFresh,
+  starterPrice,
+  type StarterProduct,
+  starterReady,
+  type StarterResult,
+  type StarterView,
+  zStarterChoice,
+} from "./starter-products";

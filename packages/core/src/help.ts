@@ -97,9 +97,9 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     id: "lost",
     ordered: true,
     steps: [
-      "The owner or a manager signs in on the Omari website, opens Phones, chooses the lost phone and removes it.",
-      "It stops working the next time it reaches Omari. Sales it had not yet sent wait for a manager to accept.",
-      "Whoever used it changes their password from another phone.",
+      "Open Omari on another phone or on the website, choose Forgot password, and set a new one. That signs the lost phone out.",
+      "If you cannot do that now, ask the owner or a manager to suspend you under Staff. The lost phone can sell nothing from then on.",
+      "Once you have another phone, sign in on it and carry on. The owner reinstates you if you were suspended.",
     ],
     title: "A phone is lost or stolen",
   },

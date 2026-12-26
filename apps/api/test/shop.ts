@@ -119,7 +119,6 @@ export async function onPlan(
   plan: {
     feeBasisPoints?: number;
     maxBranches?: null | number;
-    maxDevices?: null | number;
     maxStaff?: null | number;
     smsAllowance?: number;
   } = {},

@@ -11,7 +11,6 @@ export interface PlanTerms {
   feeBasisPoints: number;
   id: string;
   maxBranches: null | number;
-  maxDevices: null | number;
   maxStaff: null | number;
   name: string;
   smsAllowance: number;
@@ -21,7 +20,6 @@ const TERMS = {
   feeBasisPoints: true,
   id: true,
   maxBranches: true,
-  maxDevices: true,
   maxStaff: true,
   name: true,
   smsAllowance: true,
@@ -52,14 +50,12 @@ export async function planOf(tx: Tx, businessId: string): Promise<PlanTerms> {
  * invitation still open holds a place, and joining is counted again, for a
  * plan made smaller since the invitation was sent.
  */
-export type Room = "branch" | "invitation" | "member" | "phone";
+export type Room = "branch" | "invitation" | "member";
 
 const count = (tx: Tx, businessId: string, what: Room): Promise<number> => {
   switch (what) {
     case "branch":
       return tx.branch.count({ where: { businessId, status: "OPEN" } });
-    case "phone":
-      return tx.device.count({ where: { businessId, status: "ACTIVE" } });
     case "member":
       return tx.membership.count({
         where: {
@@ -94,19 +90,10 @@ export async function requireRoom(
 ): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`plan:${businessId}`}, 0))`;
   const plan = await planOf(tx, businessId);
-  const limit =
-    what === "branch"
-      ? plan.maxBranches
-      : what === "phone"
-        ? plan.maxDevices
-        : plan.maxStaff;
+  const limit = what === "branch" ? plan.maxBranches : plan.maxStaff;
   if (limit === null || (await count(tx, businessId, what)) < limit) return;
   throw new AppError(
-    what === "branch"
-      ? "PLAN_LIMIT_BRANCHES"
-      : what === "phone"
-        ? "PLAN_LIMIT_PHONES"
-        : "PLAN_LIMIT_STAFF",
+    what === "branch" ? "PLAN_LIMIT_BRANCHES" : "PLAN_LIMIT_STAFF",
     `${plan.name} allows ${String(limit)}`,
   );
 }

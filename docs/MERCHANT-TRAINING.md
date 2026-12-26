@@ -42,12 +42,12 @@ Do each one for real, with the staff member's own hands on the phone.
 3. **A sale with no internet.** Turn on airplane mode and make a cash sale. Show Sync and the sale waiting. Turn airplane mode off and watch it go. Say: do not uninstall Omari while sales are waiting.
 4. **A payment from the Shop QR.** The trainer scans the printed code, types an amount and pays. The staff member opens it under Shop QR and says what it was for.
 5. **A return.** Sales, the sale, Return items.
-6. **For the owner and managers only:** Phones (approve a phone, remove a lost one), Staff (add someone, reset a PIN), Payment issues (what "Paid late" means and how to decide it), and the same pages on the Omari website.
+6. **For the owner and managers only:** Staff (add someone, choose what they may do, reset a PIN, suspend someone), Payment issues (what "Paid late" means and how to decide it), and the same pages on the Omari website.
 
 ## 4. Before leaving
 
 - Each person shows where Help is in the app (the home screen, under Help).
-- The owner knows Omari's number, and that a lost phone is removed under Phones the same day.
+- The owner knows Omari's number, and what to do the day a phone is lost: that person sets a new password, or the owner suspends them under Staff.
 - The trainer notes anything that confused people. It goes back to the technical owner: confusing words on a screen are a fault in the screen.
 
 ## Open, for the client

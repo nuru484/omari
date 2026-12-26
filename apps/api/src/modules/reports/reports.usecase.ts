@@ -87,7 +87,9 @@ async function stateOf(tx: Tx, scope: Scope): Promise<ReportState> {
   const behind = await tx.$queryRaw<
     { code: string; name: null | string; since: Date }[]
   >`
-    SELECT v.code, v.name, v.oldest_queued_at AS since FROM device v
+    SELECT v.code, COALESCE(m.name, v.name) AS name, v.oldest_queued_at AS since
+    FROM device v
+    LEFT JOIN membership m ON m.business_id = v.business_id AND m.id = v.registered_by
     WHERE v.business_id = ${scope.businessId}::uuid AND v.status = 'ACTIVE'
       AND v.queue_length > 0 AND v.oldest_queued_at IS NOT NULL
       AND v.oldest_queued_at < ${scope.to}::date + interval '1 day'

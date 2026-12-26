@@ -11,7 +11,7 @@ import { Pressable, StyleSheet } from "react-native";
 import { failureText } from "../../lib/auth-form";
 import { priceLine } from "../../lib/catalogue";
 import { catalogue } from "../../lib/runtime";
-import { ScanBarcode } from "../../ui/icons";
+import { ListChecks, ScanBarcode } from "../../ui/icons";
 import {
   Body,
   Button,
@@ -149,6 +149,18 @@ export default function Products() {
       {problem ? (
         <LoadProblem text={problem} onRetry={() => void reload()} />
       ) : null}
+      {barcode || status === "ARCHIVED" || search ? null : (
+        <Group>
+          <Row
+            icon={ListChecks}
+            tint={color.link}
+            title="Choose from our list"
+            onPress={() => {
+              router.push("/manage/starter-products");
+            }}
+          />
+        </Group>
+      )}
       {data === null ? (
         problem ? null : (
           <Loading label="Finding your products" />
@@ -157,7 +169,7 @@ export default function Products() {
         <Body muted>
           {search || status === "ARCHIVED"
             ? "No product matches."
-            : "No products yet. Add the first thing you sell."}
+            : "No products yet. Choose from our list to start, or add your own."}
         </Body>
       ) : (
         <Group>

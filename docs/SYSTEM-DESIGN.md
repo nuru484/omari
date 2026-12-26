@@ -771,7 +771,9 @@ Until `APPROVED`, the mobile money a business takes is capped in all at `verific
 
 **Invariants:** a business always has exactly one owner, and ownership transfer needs step-up and operator confirmation.
 
-**Failure modes:** a lost phone (Owner revokes it from web. At next contact the device pushes what it can, then wipes. Operations from a revoked device are held for review). A forgotten PIN (the person confirms a texted code online and chooses a new one).
+**Failure modes:** a lost phone (its person sets a new password, which signs every phone and browser out, or the Owner suspends them until they have another). A forgotten PIN (the person confirms a texted code online and chooses a new one).
+
+**People, not phones (owner, 26 December 2026).** Every person uses the app on their own phone with their own account, and the Owner decides what each may do. Nobody approves, lists or removes a phone, and no plan counts them. Signing in is enough; with more than one branch the person picks the one they are at, and may change it under Profile, once what they sold is sent. A phone still gets a short code of its own, unseen, so that the numbers of sales made with no internet never meet. Closing a branch lets its phones go: each person picks another when they next open the app.
 
 ## 7.4 Catalogue
 
@@ -788,6 +790,8 @@ Until `APPROVED`, the mobile money a business takes is capped in all at `verific
 - CSV import on web previews and reports errors before anything is written.
 
 **Failure modes:** a phone selling at an old price while offline (the sale records what happened; the price age is stored, and a manager can review it). An unknown barcode scan offers search or, with permission, create.
+
+**Omari's own list (owner, 26 December 2026).** `packages/core/src/starter-products.ts` holds what shops in Ghana commonly sell, by category, with the shop's own trade first. A shop ticks what it sells and gives its price (Products, Choose from our list, on the web and in the app). The list gives a name, a category, what it is counted in, a pack only where its size is the same everywhere, and whether its expiry dates are kept. It gives no price and no barcode, because a wrong one would be charged or scanned. A name the shop already has is left alone. Names in the list are never reused or repeated: they are how a choice is sent.
 
 ## 7.5 Stock ledger
 

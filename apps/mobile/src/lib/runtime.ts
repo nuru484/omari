@@ -15,7 +15,7 @@ import * as SecureStore from "expo-secure-store";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AppState, Share } from "react-native";
 
-import { type Api, createApi } from "./api";
+import { type Api, createApi, ApiError } from "./api";
 import type { Db } from "./db/db";
 import { openDb } from "./db/expo";
 import { getMeta, setMeta } from "./db/schema";
@@ -34,7 +34,13 @@ import {
   usesBiometrics,
 } from "./staff";
 import { countQueued } from "./sales";
-import { readShop, type Shop, syncNow, type SyncState } from "./sync";
+import {
+  readShop,
+  type Shop,
+  syncNow,
+  type SyncState,
+  forgetBranch,
+} from "./sync";
 
 /** The installed build's version, which is what the stores and the API's minimum speak of. */
 export const APP_VERSION =
@@ -199,6 +205,32 @@ export async function unlock(pin: string): Promise<PinVerdict> {
   const verdict = await tryPin(await openDb(), pin, sha256);
   set(verdict === "OK" ? { locked: false } : {});
   return verdict;
+}
+
+/**
+ * Sells at another branch from now on. What was sold at the old one is sent
+ * first, since a sale belongs to the branch it was made at; with any of it
+ * still waiting, nothing changes.
+ */
+export async function changeBranch(
+  businessId: string,
+  branchId: string,
+): Promise<void> {
+  const db = await openDb();
+  await sync();
+  if ((await countQueued(db)) > 0)
+    throw new ApiError(
+      0,
+      "CONFLICT",
+      "Some sales are not sent yet. Connect to the internet, then change branch.",
+    );
+  await manage.registerDevice(businessId, {
+    branchId,
+    name: state.device?.name ?? "Phone",
+  });
+  await forgetBranch(db);
+  await refreshDevice();
+  await sync();
 }
 
 /** Whether this phone can recognise a fingerprint or face, and has one enrolled. */

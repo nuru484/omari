@@ -166,6 +166,64 @@ describe("registering a phone", () => {
     expect(code(refused)).toBe("PHONE_IN_USE");
   });
 
+  it("moves to another branch the member picks, keeping its code", async () => {
+    const shop = await shopWithOwner(app);
+    const second = await branchOf(shop, "Second");
+    const first = await device(register(shop.owner, shop.branchId));
+    const moved = await device(register(shop.owner, second));
+    expect(moved).toMatchObject({
+      branchId: second,
+      code: first.code,
+      id: first.id,
+    });
+    expect(
+      (
+        (await shop.owner.as.get("/me/device").expect(200)).body as {
+          device: { branchId: string };
+        }
+      ).device.branchId,
+    ).toBe(second);
+    const cashier = await shop.join("CASHIER", { branchIds: [shop.branchId] });
+    await register(cashier, shop.branchId).expect(201);
+    expect(code(await register(cashier, second).expect(403))).toBe("FORBIDDEN");
+  });
+
+  it("stops with the person: suspended, they sell nowhere", async () => {
+    const shop = await shopWithOwner(app);
+    const cashier = await shop.join("CASHIER");
+    await register(cashier, shop.branchId).expect(201);
+    await pull(cashier).expect(200);
+    await shop.owner.as
+      .put(`${shop.path}/staff/${cashier.membershipId}/standing`, {
+        status: "SUSPENDED",
+      })
+      .expect(204);
+    await pull(cashier).expect(403);
+    await register(cashier, shop.branchId).expect(403);
+  });
+
+  it("is let go by a business its new user has nothing to do with", async () => {
+    const [first, second] = [
+      await shopWithOwner(app),
+      await shopWithOwner(app),
+    ];
+    const old = await device(register(first.owner, first.branchId));
+    // The first owner's phone goes to the second, who signs in on it.
+    const { installationHash } = await opsDb.device.findFirstOrThrow({
+      select: { installationHash: true },
+      where: { id: old.id },
+    });
+    await ownerDb.deviceSession.updateMany({
+      data: { installationHash: installationHash ?? "" },
+      where: { personId: second.owner.personId },
+    });
+    await register(second.owner, second.branchId).expect(201);
+    expect(
+      (await opsDb.device.findFirstOrThrow({ where: { id: old.id } })).status,
+    ).toBe("REVOKED");
+    await pull(second.owner).expect(200);
+  });
+
   it("refuses a branch outside the member's own, a closed one, and another business's", async () => {
     const shop = await shopWithOwner(app);
     const elsewhere = await branchOf(shop, "Second");
@@ -211,7 +269,7 @@ describe("registering a phone", () => {
 });
 
 describe("managing phones", () => {
-  it("lists, renames and revokes; a revoked phone stops at its next contact, and comes back only when it is approved", async () => {
+  it("lists, renames and revokes; a revoked phone stops at its next contact", async () => {
     const shop = await shopWithOwner(app);
     const cashier = await shop.join("CASHIER");
     const waiting = await device(register(cashier, shop.branchId));
@@ -249,17 +307,10 @@ describe("managing phones", () => {
       "REVOKED",
     ]);
 
+    // Their account is still good, so they set it up again themselves.
     const afresh = await device(register(cashier, shop.branchId).expect(201));
     expect(afresh.id).not.toBe(waiting.id);
-    // It may be a lost phone still signed in: asking again changes nothing.
-    expect(afresh.status).toBe("PENDING");
-    expect((await device(register(cashier, shop.branchId))).status).toBe(
-      "PENDING",
-    );
-    await pull(cashier).expect(403);
-    await shop.owner.as
-      .post(`${shop.path}/devices/${afresh.id}/approve`)
-      .expect(200);
+    expect(afresh.status).toBe("ACTIVE");
     await pull(cashier).expect(200);
   });
 

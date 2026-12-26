@@ -36,17 +36,10 @@ export default function Setup() {
       if (!businessId) return;
       setBusy(true);
       const model = Constants.deviceName ?? "Phone";
-      const { status } = await manage.registerDevice(businessId, {
+      await manage.registerDevice(businessId, {
         branchId,
         name: (who ? `${who}, ${model}` : model).slice(0, 60),
       });
-      if (status !== "ACTIVE") {
-        // Removed before: it may be a lost phone, so an owner lets it back.
-        setFailure(
-          "This phone was removed. Ask the owner or a manager to approve it on the Omari website, under Phones.",
-        );
-        return;
-      }
       await refreshDevice();
       // Its products come at once, not at the next opening.
       void sync();
@@ -87,7 +80,11 @@ export default function Setup() {
   if (!failure && (branches === null || busy))
     return <Loading kind="mark" label="Opening your business" />;
   return (
-    <Screen title={failure ? "Set up this phone" : "Which branch are you at?"}>
+    <Screen
+      title={
+        failure ? "Could not open your business" : "Which branch are you at?"
+      }
+    >
       {failure ? (
         <>
           <Banner tone="danger" text={failure} />

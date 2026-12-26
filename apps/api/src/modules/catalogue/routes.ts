@@ -9,6 +9,7 @@ import {
   zProductInput,
   zRecipeFilter,
   zRecipeInput,
+  zStarterChoice,
 } from "@omari/core";
 import express, { Router } from "express";
 import { z } from "zod";
@@ -23,7 +24,12 @@ import {
   removeCategory,
   renameCategory,
 } from "./categories.usecase";
-import { commitImport, previewImport } from "./import/import.usecase";
+import {
+  addStarterProducts,
+  commitImport,
+  previewImport,
+  starterTaken,
+} from "./import/import.usecase";
 import { IMPORT_TEMPLATE } from "./import/read-import";
 import {
   MAX_IMAGE_BYTES,
@@ -130,6 +136,34 @@ export function catalogueRoutes(): Router {
     const input = zProductInput.parse(req.body);
     res.status(201).json(await createProduct(personOf(res), businessId, input));
   });
+
+  // Omari's own list: what the shop already has, then what it chose.
+  router.get(
+    `${base}/products/starter`,
+    MANAGE,
+    requirePerson,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      res.json(await starterTaken(personOf(res), businessId));
+    },
+  );
+  router.post(
+    `${base}/products/starter`,
+    MANAGE,
+    requirePerson,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      res
+        .status(201)
+        .json(
+          await addStarterProducts(
+            personOf(res),
+            businessId,
+            zStarterChoice.parse(req.body),
+          ),
+        );
+    },
+  );
 
   router.get(
     `${base}/products/:productId`,

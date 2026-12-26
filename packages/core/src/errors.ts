@@ -54,7 +54,8 @@ export const ERRORS = {
     status: 409,
   },
   BRANCH_IN_USE: {
-    message: "This branch still has stock or phones. Move them first.",
+    message:
+      "This branch still has stock, or it is your only open one. Move the stock, or open another branch first.",
     status: 409,
   },
   BUSINESS_NOT_APPROVED: {
@@ -70,11 +71,11 @@ export const ERRORS = {
     status: 409,
   },
   DEVICE_PENDING: {
-    message: "This phone is waiting for the owner to approve it.",
+    message: "Choose the branch you are at to start selling.",
     status: 403,
   },
   DEVICE_REVOKED: {
-    message: "This phone has been removed from the business.",
+    message: "You no longer sell at this branch. Choose where you are now.",
     status: 403,
   },
   FILE_REJECTED: {
@@ -102,11 +103,6 @@ export const ERRORS = {
   PLAN_LIMIT_BRANCHES: {
     message:
       "Your plan has room for no more branches. Close one, or ask Omari about a bigger plan.",
-    status: 403,
-  },
-  PLAN_LIMIT_PHONES: {
-    message:
-      "Your plan has room for no more phones. Remove one, or ask Omari about a bigger plan.",
     status: 403,
   },
   PLAN_LIMIT_STAFF: {
@@ -260,7 +256,7 @@ export const ERRORS = {
   },
   PHONE_IN_USE: {
     message:
-      "This phone is set up for another business. Remove it there first.",
+      "The app on this phone is working for your other business. Sign out there first.",
     status: 409,
   },
   SALE_EXPIRED: {

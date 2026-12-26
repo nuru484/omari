@@ -24,6 +24,7 @@ import {
   unsyncedTooLong,
 } from "./sales";
 import {
+  forgetBranch,
   pullChanges,
   pushQueue,
   readShop,
@@ -689,5 +690,24 @@ describe("syncNow", () => {
       ready: false,
       waiting: 3,
     });
+  });
+});
+
+describe("changing branch", () => {
+  it("shows nothing of the old branch's stock until the new one's has come, and keeps what was sold", async () => {
+    const db = await shopWithSales(1);
+    await db.run("INSERT INTO meta (key, value) VALUES ('pull_cursor', 'c1')");
+    await db.run("INSERT INTO meta (key, value) VALUES ('pulled_once', '1')");
+    await forgetBranch(db);
+    expect(await db.get("SELECT on_hand FROM variants")).toEqual({
+      on_hand: "0",
+    });
+    expect(
+      await db.all(
+        "SELECT key FROM meta WHERE key IN ('pull_cursor', 'pulled_once')",
+      ),
+    ).toEqual([]);
+    expect(await listSales(db)).toHaveLength(1);
+    expect(await queuedOps(db, 10)).toHaveLength(1);
   });
 });

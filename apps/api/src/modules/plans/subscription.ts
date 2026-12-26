@@ -464,7 +464,6 @@ export const subscriptionView = (
       plan: {
         feeBasisPoints: plan.feeBasisPoints,
         maxBranches: plan.maxBranches,
-        maxDevices: plan.maxDevices,
         maxStaff: plan.maxStaff,
         name: plan.name,
         price: plan.price.toString(),

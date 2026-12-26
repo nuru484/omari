@@ -143,15 +143,6 @@ const MAKERS: Record<string, Maker> = {
       },
     };
   },
-  "device.waiting": () =>
-    say({
-      business: {
-        body: "Approve it only if you know who has it.",
-        link: "devices",
-        permission: "device.manage",
-        title: "A phone you removed wants to come back",
-      },
-    }),
   "ownership.transfer_requested": ({ businessId, name }) =>
     say({
       console: {

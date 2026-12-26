@@ -19,7 +19,6 @@ export const zPlanInput = z.strictObject({
   feeBasisPoints: z.number().int().min(0).max(1000),
   isDefault: z.boolean(),
   maxBranches: zLimit(1),
-  maxDevices: zLimit(1),
   /** People besides the owner. */
   maxStaff: zLimit(0),
   name: z
@@ -94,7 +93,6 @@ export interface PlanRow {
   id: string;
   isDefault: boolean;
   maxBranches: null | number;
-  maxDevices: null | number;
   maxStaff: null | number;
   name: string;
   position: number;
