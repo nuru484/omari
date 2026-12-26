@@ -5,6 +5,7 @@ import {
   isMerchantCode,
   newId,
   type OnboardingView,
+  usualAccess,
 } from "@omari/core";
 import { randomBytes } from "node:crypto";
 import { readdir } from "node:fs/promises";
@@ -179,6 +180,7 @@ describe("POST /v1/businesses", () => {
           myName: null,
           myPhotoUrl: null,
           name: DETAILS.name,
+          permissions: usualAccess("OWNER"),
           role: "OWNER",
           standing: "OPEN",
           status: "DRAFT",
