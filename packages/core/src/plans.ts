@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { zId, zMoney } from "./schemas";
+import { zId, zMoney, zPhone } from "./schemas";
 
 /*
  * Plans (design 7.25, build plan 8.1): what a business pays Omari each
@@ -35,11 +35,47 @@ export type PlanInput = z.infer<typeof zPlanInput>;
 /** A plan as the public site offers it. */
 export type PlanOffer = Omit<PlanRow, "active" | "businesses" | "position">;
 
+/** "5.58, -0.19": a point as a map app copies it. */
+export const zMapPoint = z
+  .string()
+  .trim()
+  .regex(
+    /^-?\d{1,2}(\.\d+)?,\s*-?\d{1,3}(\.\d+)?$/,
+    "Use two numbers, like 5.58, -0.19",
+  )
+  .refine((text) => {
+    const [latitude = 0, longitude = 0] = text.split(",").map(Number);
+    return Math.abs(latitude) <= 85 && Math.abs(longitude) <= 180;
+  }, "That is not a place on the map");
+
+/** How the public site says to reach Omari, as an operator sets it. */
+export const zSiteContact = z.strictObject({
+  address: z.string().trim().min(2, "Enter the address").max(120),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .pipe(z.email("Enter a full email address").max(254)),
+  hours: z.string().trim().min(2, "Enter the opening hours").max(80),
+  mapPoint: zMapPoint,
+  phone: z
+    .string()
+    .trim()
+    .regex(
+      /^\+?\d[\d ]{6,18}\d$/,
+      "Enter a phone number, like +233 24 123 4567",
+    ),
+  whatsapp: zPhone,
+});
+export type SiteContact = z.output<typeof zSiteContact>;
+
 /**
  * What a visitor is told before signing up: the plans on offer and the
  * terms a new business starts on, all of them set in the console.
  */
 export interface SiteOffers {
+  /** How to reach Omari; null until someone sets it in the console. */
+  contact: null | SiteContact;
   plans: PlanOffer[];
   /** Days free from sign-up. */
   trialDays: number;

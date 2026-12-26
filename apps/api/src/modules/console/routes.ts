@@ -9,18 +9,22 @@ import {
   zLegalPublish,
   zOperatorChange,
   zOperatorCreate,
+  zOperatorPasswordChange,
+  zOperatorProfile,
   zOperatorRole,
   zOperatorSetup,
   zReportPeriod,
   zRequestInformation,
   zVerificationCheck,
   zSenderIdDecision,
+  zSiteContact,
   zMessagesPause,
   zSmsComplaint,
   zPlanChange,
   zPlanInput,
   zSubscriptionPayment,
   zSubscriptionTime,
+  zSmsAllowanceChange,
   zSmsCreditGrant,
   zSmsPackInput,
   zWalletDecision,
@@ -77,9 +81,17 @@ import {
   moveToPlan,
   recordSubscriptionPayment,
   savePlan,
+  setSmsAllowance,
 } from "./plans.usecase";
 import { setPersonLocked } from "./lock-person.usecase";
 import { pilotMeasures, stalePhones } from "./pilot.usecase";
+import {
+  changeOperatorPassword,
+  operatorBrowsers,
+  renameOperator,
+  signOutOtherOperatorBrowsers,
+} from "./profile.usecase";
+import { readSiteContact, saveSiteContact } from "./site-contact.usecase";
 import { platformReport } from "./reports.usecase";
 import { revenue } from "./revenue.usecase";
 import {
@@ -222,6 +234,68 @@ export function consoleRoutes(): Router {
     },
   );
 
+  // An operator's own record, whatever their role.
+  const OPERATOR = access("operator");
+  router.put(
+    "/console/auth/profile",
+    OPERATOR,
+    requireOperator,
+    async (req, res) => {
+      const { name } = zOperatorProfile.parse(req.body);
+      await renameOperator(operatorOf(res), name);
+      res.status(204).end();
+    },
+  );
+  router.put(
+    "/console/auth/password",
+    OPERATOR,
+    requireOperator,
+    async (req, res) => {
+      await changeOperatorPassword(
+        operatorOf(res),
+        zOperatorPasswordChange.parse(req.body),
+      );
+      res.status(204).end();
+    },
+  );
+  router.get(
+    "/console/auth/browsers",
+    OPERATOR,
+    requireOperator,
+    async (_req, res) => {
+      res.json({ browsers: await operatorBrowsers(operatorOf(res)) });
+    },
+  );
+  router.post(
+    "/console/auth/browsers/sign-out-others",
+    OPERATOR,
+    requireOperator,
+    async (_req, res) => {
+      await signOutOtherOperatorBrowsers(operatorOf(res));
+      res.status(204).end();
+    },
+  );
+
+  // How the public site says to reach Omari.
+  const SETTINGS = access("settings.manage");
+  router.get(
+    "/console/site-contact",
+    SETTINGS,
+    requireOperator,
+    async (_req, res) => {
+      res.json({ contact: await readSiteContact(operatorOf(res)) });
+    },
+  );
+  router.put(
+    "/console/site-contact",
+    SETTINGS,
+    requireOperator,
+    async (req, res) => {
+      await saveSiteContact(operatorOf(res), zSiteContact.parse(req.body));
+      res.status(204).end();
+    },
+  );
+
   router.get(
     "/console/auth/me",
     access("operator"),
@@ -359,6 +433,20 @@ export function consoleRoutes(): Router {
     const input = zPlanInput.parse(req.body);
     res.json(await savePlan(operatorOf(res), id, input));
   });
+  router.put(
+    "/console/businesses/:businessId/sms-allowance",
+    PLANS,
+    requireOperator,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      await setSmsAllowance(
+        operatorOf(res),
+        businessId,
+        zSmsAllowanceChange.parse(req.body),
+      );
+      res.status(204).end();
+    },
+  );
   router.put(
     "/console/businesses/:businessId/plan",
     PLANS,
@@ -691,7 +779,6 @@ export function consoleRoutes(): Router {
     res.status(201).json(await publishLegal(operatorOf(res), input));
   });
 
-  const SETTINGS = access("settings.manage");
   router.get(
     "/console/settings",
     SETTINGS,

@@ -314,22 +314,22 @@ model LegalDocument {
 /// it to businesses. These identity tables carry no business_id and no
 /// row-level security; the grants in the migration bound what omari_app may do.
 model Person {
-  id           String    @id @db.Uuid
+  id               String    @id @db.Uuid
   /// E.164. One live account per number, by a partial unique index in the
   /// migration: a deleted account keeps its number on the records it left.
-  phone        String    @db.VarChar(16)
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  phone            String    @db.VarChar(16)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   /// Set when the person deleted their account (design 11.5). The row stays
   /// because sales, memberships and the audit trail name it (Appendix B).
-  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(6)
   /// Set by an operator when someone else may hold this person's number:
   /// no session of theirs lives and none can start until it is lifted.
-  lockedAt     DateTime? @map("locked_at") @db.Timestamptz(6)
-  lockedReason String?   @map("locked_reason") @db.VarChar(500)
+  lockedAt         DateTime? @map("locked_at") @db.Timestamptz(6)
+  lockedReason     String?   @map("locked_reason") @db.VarChar(500)
   /// The operator who locked it.
-  lockedBy     String?   @map("locked_by") @db.Uuid
+  lockedBy         String?   @map("locked_by") @db.Uuid
   /// They asked for a texted code whenever a new browser signs in.
-  codeOnNewBrowser Boolean @default(false) @map("code_on_new_browser")
+  codeOnNewBrowser Boolean   @default(false) @map("code_on_new_browser")
 
   credential     PersonCredential?
   deviceSessions DeviceSession[]
@@ -482,19 +482,19 @@ enum DocumentKind {
 /// The tenant. Its id is the business_id every tenant table carries. A
 /// trigger allows only the status moves of design 4.6.
 model Business {
-  id           String               @id @db.Uuid
-  name         String               @db.VarChar(120)
+  id                String               @id @db.Uuid
+  name              String               @db.VarChar(120)
   /// Seven digits, the last a Luhn check digit (design 4.7).
-  merchantCode String               @unique @map("merchant_code") @db.Char(7)
-  status       BusinessStatus       @default(DRAFT)
-  category     BusinessCategory     @default(OTHER)
-  registration BusinessRegistration @default(INFORMAL)
-  tin          String?              @db.VarChar(20)
-  version      Int                  @default(1)
-  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  merchantCode      String               @unique @map("merchant_code") @db.Char(7)
+  status            BusinessStatus       @default(DRAFT)
+  category          BusinessCategory     @default(OTHER)
+  registration      BusinessRegistration @default(INFORMAL)
+  tin               String?              @db.VarChar(20)
+  version           Int                  @default(1)
+  createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
   /// When a business that has sent no verification details stops trading
   /// (design 7.2). Past it, a DRAFT business reads and changes nothing.
-  verificationDueAt DateTime        @map("verification_due_at") @db.Timestamptz(6)
+  verificationDueAt DateTime             @map("verification_due_at") @db.Timestamptz(6)
 
   branches           Branch[]
   memberships        Membership[]
@@ -2460,6 +2460,8 @@ model SenderId {
 }
 
 enum SmsCreditEntryType {
+  /// The month's allowance not used, or taken back when it was made smaller.
+  EXPIRE
   /// Bought, through a payment to Omari.
   PURCHASE
   /// Given: a plan's allowance, or by a person at Omari.
@@ -2478,10 +2480,16 @@ enum SmsCreditEntryType {
 /// that is set aside for campaigns under way. One credit sends one part of
 /// one message. Never below nothing, and never more held than owned (INV-14).
 model SmsCreditAccount {
-  businessId String   @id @map("business_id") @db.Uuid
-  balance    BigInt   @default(0)
-  held       BigInt   @default(0)
-  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  businessId     String   @id @map("business_id") @db.Uuid
+  balance        BigInt   @default(0)
+  held           BigInt   @default(0)
+  /// The month ("2026-12") the figures below are for.
+  allowanceMonth String?  @map("allowance_month") @db.Char(7)
+  /// What the plan gives this month, and how much of it is still unused. It
+  /// is part of the balance, is used before what was bought, and lapses.
+  allowanceGiven BigInt   @default(0) @map("allowance_given")
+  allowanceLeft  BigInt   @default(0) @map("allowance_left")
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   @@map("sms_credit_account")
 }
@@ -2915,14 +2923,16 @@ enum SubscriptionStatus {
 /// Made with the business, on the plan new businesses start on; a business
 /// with no row is on that plan.
 model Subscription {
-  businessId  String             @id @map("business_id") @db.Uuid
-  planId      String             @map("plan_id") @db.Uuid
-  status      SubscriptionStatus @default(TRIAL)
+  businessId   String             @id @map("business_id") @db.Uuid
+  planId       String             @map("plan_id") @db.Uuid
+  status       SubscriptionStatus @default(TRIAL)
   /// The end of the time it has: the trial, or the months paid. Null until
   /// the business is approved and the trial starts.
-  paidThrough DateTime?          @map("paid_through") @db.Timestamptz(6)
-  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime           @default(now()) @map("updated_at") @db.Timestamptz(6)
+  paidThrough  DateTime?          @map("paid_through") @db.Timestamptz(6)
+  /// Texts a month for this business alone; null follows its plan.
+  smsAllowance Int?               @map("sms_allowance")
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime           @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
   plan     Plan     @relation(fields: [planId], references: [id], onDelete: Restrict)

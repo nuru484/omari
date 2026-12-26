@@ -2,6 +2,7 @@ import type { SiteOffers } from "@omari/core";
 
 import { opsDb } from "../../platform/db";
 import { setting } from "../../platform/settings";
+import { siteContact } from "../../platform/site-contact";
 
 /**
  * What the public site says a business gets and pays (design 7.25): the
@@ -9,8 +10,9 @@ import { setting } from "../../platform/settings";
  * written in the site itself, so a change in the console is the whole change.
  */
 export async function siteOffers(): Promise<SiteOffers> {
-  const [plans, trialDays, verificationDays, unverifiedLimitGhs] =
+  const [contact, plans, trialDays, verificationDays, unverifiedLimitGhs] =
     await Promise.all([
+      siteContact(opsDb),
       opsDb.plan.findMany({
         orderBy: [{ position: "asc" }, { id: "asc" }],
         select: {
@@ -32,6 +34,7 @@ export async function siteOffers(): Promise<SiteOffers> {
       setting("verification.unverified_limit_ghs"),
     ]);
   return {
+    contact,
     plans: plans.map((plan) => ({ ...plan, price: plan.price.toString() })),
     trialDays,
     unverifiedLimitGhs,

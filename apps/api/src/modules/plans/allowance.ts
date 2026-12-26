@@ -1,46 +1,68 @@
-import { opsDb } from "../../platform/db";
-import { addCredits } from "../messaging";
+import { opsDb, type Tx } from "../../platform/db";
+import { settleAllowance, smsMonth } from "../messaging";
+import { planOf } from "./plans";
+
+/** Settles one business inside a change that may have altered its number. */
+export async function settleOwnAllowance(
+  tx: Tx,
+  businessId: string,
+): Promise<void> {
+  const plan = await planOf(tx, businessId);
+  const approved = await tx.business.count({
+    where: { id: businessId, status: "APPROVED" },
+  });
+  if (approved === 0) return;
+  await settleAllowance(tx, {
+    allowance: plan.smsAllowance,
+    businessId,
+    month: smsMonth(),
+    note: `This month's texts on the ${plan.name} plan`,
+  });
+}
 
 /**
- * Gives each approved business its plan's SMS allowance for this month,
- * once: the month is the entry's reference, so a second run, or two at
- * once, add nothing. Run every hour, a new month or a newly approved
- * business is served within the hour. Returns how many were given.
+ * Brings each approved business's monthly texts up to date: a new month, a
+ * newly approved business, or a number changed in the console. Run every
+ * hour, and at once after such a change; one that is already right is left
+ * alone. Returns how many were changed.
  */
 export async function grantAllowances(scope?: {
-  businessId: string;
+  businessId?: string;
+  planId?: string;
 }): Promise<number> {
-  const month = new Date().toISOString().slice(0, 7);
-  const reference = `allowance:${month}`;
-  const only = scope?.businessId ?? null;
-  // ponytail: 500 businesses an hour; page through them in one run when
-  // more than that are approved.
+  const month = smsMonth();
+  // ponytail: 500 businesses a run; page through them in one when more than
+  // that are approved.
   const due = await opsDb.$queryRaw<
     { businessId: string; credits: number; plan: string }[]
   >`
-    SELECT b.id AS "businessId", p.sms_allowance AS credits, p.name AS plan
+    SELECT b.id AS "businessId", p.name AS plan,
+      COALESCE(s.sms_allowance, p.sms_allowance) AS credits
     FROM business b
     LEFT JOIN subscription s ON s.business_id = b.id
     JOIN plan p ON p.id = COALESCE(s.plan_id, (SELECT id FROM plan WHERE is_default))
-    WHERE b.status = 'APPROVED' AND p.sms_allowance > 0
-      AND (${only}::uuid IS NULL OR b.id = ${only}::uuid)
-      AND NOT EXISTS (
-        SELECT 1 FROM sms_credit_entry e
-        WHERE e.business_id = b.id AND e.type = 'GRANT' AND e.reference = ${reference})
+    LEFT JOIN sms_credit_account a ON a.business_id = b.id
+    WHERE b.status = 'APPROVED'
+      AND (${scope?.businessId ?? null}::uuid IS NULL OR b.id = ${scope?.businessId ?? null}::uuid)
+      AND (${scope?.planId ?? null}::uuid IS NULL OR p.id = ${scope?.planId ?? null}::uuid)
+      AND CASE WHEN a.allowance_month = ${month}
+        THEN a.allowance_given <> COALESCE(s.sms_allowance, p.sms_allowance)
+        ELSE COALESCE(s.sms_allowance, p.sms_allowance) > 0
+          OR COALESCE(a.allowance_given, 0) > 0 END
     ORDER BY b.id
     LIMIT 500`;
-  let given = 0;
+  let changed = 0;
   for (const row of due)
     if (
       await opsDb.$transaction((tx) =>
-        addCredits(tx, "GRANT", {
+        settleAllowance(tx, {
+          allowance: row.credits,
           businessId: row.businessId,
-          credits: BigInt(row.credits),
-          note: `This month's allowance on the ${row.plan} plan`,
-          reference,
+          month,
+          note: `This month's texts on the ${row.plan} plan`,
         }),
       )
     )
-      given++;
-  return given;
+      changed++;
+  return changed;
 }

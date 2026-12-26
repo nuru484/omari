@@ -227,6 +227,32 @@ export const updateStaff = (
     return toView(await readMember(tx, businessId, membershipId));
   });
 
+/** Changes a member's own name, as their colleagues see it in this business. */
+export const renameMyself = (
+  session: Session,
+  businessId: string,
+  name: string,
+): Promise<void> =>
+  withActor(session, businessId, "business.view", async (tx, actor) => {
+    const where = { businessId_id: { businessId, id: actor.membershipId } };
+    const before = await tx.membership.findUniqueOrThrow({
+      select: { name: true },
+      where,
+    });
+    await tx.membership.update({
+      data: { name, updatedAt: new Date(), version: { increment: 1 } },
+      where,
+    });
+    await writeAudit(tx, {
+      action: "staff.renamed_self",
+      actor: { id: actor.personId, type: "PERSON" },
+      after: { name },
+      before,
+      realm: actor.via,
+      resource: { id: actor.membershipId, type: "membership" },
+    });
+  });
+
 /**
  * Suspends, reinstates or removes a member. A suspended or removed member
  * can do nothing at their next contact, on any phone; a removed one also

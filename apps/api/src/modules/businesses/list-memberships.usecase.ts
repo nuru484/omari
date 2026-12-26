@@ -23,6 +23,7 @@ export async function listMemberships(
           },
         },
         id: true,
+        name: true,
         pinVerifier: true,
         role: true,
       },
@@ -32,10 +33,11 @@ export async function listMemberships(
       where: { personId, status: "ACTIVE" },
     }),
   );
-  return rows.map(({ business, id, pinVerifier, role }) => ({
+  return rows.map(({ business, id, name, pinVerifier, role }) => ({
     businessId: business.id,
     hasPin: pinVerifier !== null,
     membershipId: id,
+    myName: name,
     name: business.name,
     role,
     standing: businessStanding(business.status, business.verificationDueAt),

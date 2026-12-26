@@ -1,5 +1,8 @@
+import type { ConsoleSession, SignedInBrowser, SiteOffers } from "@omari/core";
+
 import { newId } from "@omari/core";
 import { randomBytes } from "node:crypto";
+import request from "supertest";
 import { afterAll, describe, expect, it } from "vitest";
 
 import {
@@ -266,6 +269,68 @@ describe("console sign-in", () => {
       ).step,
     ).toBe("DONE");
     await remove(OPERATOR_PASSWORD, recoveryCodes[1]).expect(409);
+  });
+
+  it("lets an operator change their own name, and their password with the old one, which signs their other browsers out", async () => {
+    const { anyone, as, credentials, id } = await plainOperator();
+    await as.put("/auth/profile", { name: " Esi Boateng " }).expect(204);
+    expect(
+      ((await as.get("/auth/me").expect(200)).body as ConsoleSession).operator
+        .name,
+    ).toBe("Esi Boateng");
+
+    await anyone.post("/auth/sign-in", credentials).expect(200);
+    const browsers = async () =>
+      (
+        (await as.get("/auth/browsers").expect(200)).body as {
+          browsers: SignedInBrowser[];
+        }
+      ).browsers;
+    expect((await browsers()).map(({ current }) => current)).toEqual([
+      false,
+      true,
+    ]);
+
+    const next = "another-long-password";
+    await as
+      .put("/auth/password", { newPassword: next, password: "wrong-one-12" })
+      .expect(401);
+    await as
+      .put("/auth/password", {
+        newPassword: "short",
+        password: OPERATOR_PASSWORD,
+      })
+      .expect(400);
+    await as
+      .put("/auth/password", { newPassword: next, password: OPERATOR_PASSWORD })
+      .expect(204);
+
+    expect((await browsers()).map(({ current }) => current)).toEqual([true]);
+    await anyone.post("/auth/sign-in", credentials).expect(401);
+    await anyone
+      .post("/auth/sign-in", { ...credentials, password: next })
+      .expect(200);
+    await as.post("/auth/browsers/sign-out-others").expect(204);
+    expect(await browsers()).toHaveLength(1);
+    expect(
+      await opsDb.auditEvent.count({
+        where: { action: "operator.password_changed", actorId: id },
+      }),
+    ).toBe(1);
+  });
+
+  it("asks for a code as well to change the password of an operator with an authenticator", async () => {
+    const { as, recoveryCodes } = await withAuthenticator();
+    const change = {
+      newPassword: "another-long-password",
+      password: OPERATOR_PASSWORD,
+    };
+    expect(code(await as.put("/auth/password", change).expect(422))).toBe(
+      "OTP_INVALID",
+    );
+    await as
+      .put("/auth/password", { ...change, code: recoveryCodes[0] })
+      .expect(204);
   });
 
   it("counts wrong passwords given in settings toward the same pause", async () => {
@@ -902,6 +967,53 @@ describe("platform settings and the audit browser", () => {
       (await auditsOf(admin, "platform_setting.changed")).at(-1),
     ).toMatchObject({ after: { value: 10 }, resourceId: key });
     await admin.as.put(`/settings/${key}`, { value: 7 }).expect(204);
+  });
+
+  it("sets how the public site says to reach Omari, for whoever may change settings", async () => {
+    const admin = await signedInOperator(app);
+    const contact = {
+      address: "Osu, Accra",
+      email: "Help@Omari.test",
+      hours: "Every day",
+      mapPoint: "5.556, -0.182",
+      phone: "030 212 3456",
+      whatsapp: "024 123 4567",
+    };
+    const kept = {
+      ...contact,
+      email: "help@omari.test",
+      whatsapp: "+233241234567",
+    };
+    await admin.as.put("/site-contact", contact).expect(204);
+    try {
+      expect((await admin.as.get("/site-contact").expect(200)).body).toEqual({
+        contact: kept,
+      });
+      const site = await request(app).get("/v1/plans/offers").expect(200);
+      expect((site.body as SiteOffers).contact).toEqual(kept);
+
+      for (const wrong of [
+        { mapPoint: "Osu" },
+        { mapPoint: "95.1, 10" },
+        { email: "nobody" },
+        { phone: "<b>1</b>" },
+        { whatsapp: "12" },
+      ])
+        await admin.as
+          .put("/site-contact", { ...contact, ...wrong })
+          .expect(400);
+
+      const other = await signedInOperator(app, await roleWith(["audit.read"]));
+      await other.as.get("/site-contact").expect(403);
+      await other.as.put("/site-contact", contact).expect(403);
+    } finally {
+      await ownerDb.platformSetting.deleteMany({
+        where: { key: "site.contact" },
+      });
+    }
+    expect((await admin.as.get("/site-contact").expect(200)).body).toEqual({
+      contact: null,
+    });
   });
 
   it("browses the audit trail by business and by action", async () => {

@@ -64,6 +64,7 @@ This section wins over older wording about shells below. The phone app, the owne
 - Light unless the person switches it; the computer's own setting is not followed.
 - In the phone app, tabs along the bottom: Home, Sales, Sell (raised, gold), Stock, More. Tabs follow the role of whoever holds the phone.
 - Flat white cards on a pale grey page, corners of 3 to 4 px, one soft shadow. Fields are underlined. Buttons are upper case: gold when they are the main action, plain gold words otherwise.
+- On the public site at phone width, section headings, steps, prices and the closing call are centred; anything read in lines or lists starts at the left; main buttons run the full width. The menu shuts when a page is chosen, on Escape, and on a press outside it.
 - The counter is a grid of coloured product tiles with category tabs, and Basket and Charge at the bottom.
 
 ## 2.1 Merchant app
@@ -93,6 +94,8 @@ Tabs depend on role. The first tab listed is where that role lands.
 ## 2.2 Owner and manager web
 
 Reuses Docavra's web kit and layout rules, restyled to Omari's tokens. A left rail with Home, Sales, Payments, Stock, Products, Customers, Messages, Reports, Expenses and Settings, which is a sidebar with an icon for each page: it folds to its icons at the desk, and below 768 px slides in as a sheet from a menu button in the top bar. It sits in the layout, so it stays while pages change, and each page rises in as it arrives (none of this for a person who asks for reduced motion). The console uses the same sidebar. Selling is not here: the counter stays in the app (design D8). Registers use tables with search and filters where a list passes 8 entries. Records are read-only views with Edit opening a form.
+
+Every signed-in page, here and in the console, ends in a footer: the business's name (Omari's logo in the console) on the left at the desk, and the copyright line, Terms, Privacy and Contact. Each person has a Profile, from the menu under their picture: their name, a new password (a texted code first; in the console the old password, and a code when they have an authenticator), two-step sign-in, and the browsers they are signed in on with a way out of the others. A new password signs every other phone and browser out. Email, phone number and role are not theirs to change there.
 
 ## 2.3 Operator console
 
@@ -319,7 +322,7 @@ Tags: **(App)** merchant app, **(Web)** owner web, **(Console)**, **(Pay)** paym
 
 **Web, owner (6)**
 
-38. **Sign in** (Web). Phone and password, and a code on a new browser for someone who has asked for that in Security.
+38. **Sign in** (Web). Phone and password, and a code on a new browser for someone who has asked for that in Profile.
 39. **Choose business** (Web).
 40. **Staff** (Web). Register and record.
 41. **Branches** (Web). Register and record.
@@ -337,7 +340,7 @@ Tags: **(App)** merchant app, **(Web)** owner web, **(Console)**, **(Pay)** paym
 50. **Business record** (Console). Read-only profile, staff, branches, devices, settlement, flags, notes. Sensitive parts ask for a reason.
 51. **Suspend or reinstate** (Console). Reason dialog, naming effects.
 52. **Reason prompt** (Console). Reused when opening a sensitive record.
-53. **Platform settings** (Console). Grouped, each with a description and effective date where money is involved.
+53. **Platform settings** (Console). Website holds the phone, WhatsApp, email, hours, address and map place the public site shows; the site shows stand-ins and stays out of search until they are set. Grouped, each with a description and effective date where money is involved.
 54. **Feature flags** (Console). Global and per business.
 55. **Operators** (Console). Register, invite, deactivate.
 56. **Operator roles** (Console). Permission matrix.

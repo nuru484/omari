@@ -13,6 +13,7 @@ import {
 export type RevokedReason =
   | "ACCOUNT_DELETED"
   | "LOCKED"
+  | "PASSWORD_CHANGED"
   | "PASSWORD_RESET"
   | "REFRESH_REUSED"
   | "REPLACED"
@@ -84,15 +85,20 @@ export async function openWebSession(
   return token;
 }
 
-/** Ends every session a person has, on phones and in browsers. */
+/** Ends every session a person has, on phones and in browsers, but the one kept. */
 export async function revokeAllSessions(
   tx: Tx,
   personId: string,
   reason: RevokedReason,
+  keep?: string,
 ): Promise<void> {
   const change = {
     data: { revokedAt: new Date(), revokedReason: reason },
-    where: { personId, revokedAt: null },
+    where: {
+      personId,
+      revokedAt: null,
+      ...(keep ? { id: { not: keep } } : {}),
+    },
   };
   await tx.deviceSession.updateMany(change);
   await tx.webSession.updateMany(change);

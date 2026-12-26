@@ -14,6 +14,7 @@ import type { Prisma } from "../../../generated/prisma/client";
 
 import { appendEvent } from "../../platform/outbox";
 import { moveBusiness } from "../businesses";
+import { monthOf } from "../messaging";
 import { planOf } from "../plans";
 import { auditAs, type OperatorContext, withOperatorScope } from "./operator";
 
@@ -81,6 +82,8 @@ export interface BusinessProfile extends BusinessRow {
   /** Whether a request to change the owner waits for an operator. */
   ownerChangePending: boolean;
   plan: { id: string; name: string };
+  /** Texts a month: whether agreed for it alone, and what is left of this month's. */
+  sms: { allowance: number; left: number; own: boolean };
   subscription: { paidThrough: null | string; status: SubscriptionStatus };
   phones: number;
   registration: BusinessRegistration;
@@ -127,6 +130,17 @@ export const businessProfile = (
         select: { smsPausedAt: true, smsPausedReason: true },
         where: { businessId },
       });
+      const plan = await planOf(tx, businessId);
+      const own =
+        (
+          await tx.subscription.findUnique({
+            select: { smsAllowance: true },
+            where: { businessId },
+          })
+        )?.smsAllowance ?? null;
+      const account = await tx.smsCreditAccount.findUnique({
+        where: { businessId },
+      });
       return {
         ...rest,
         branches: _count.branches,
@@ -147,10 +161,12 @@ export const businessProfile = (
         phones: await tx.device.count({
           where: { businessId, status: { not: "REVOKED" } },
         }),
-        plan: await planOf(tx, businessId).then(({ id, name }) => ({
-          id,
-          name,
-        })),
+        plan: { id: plan.id, name: plan.name },
+        sms: {
+          allowance: plan.smsAllowance,
+          left: monthOf(account)?.left ?? 0,
+          own: own !== null,
+        },
         subscription: await tx.subscription
           .findUnique({
             select: { paidThrough: true, status: true },

@@ -15,6 +15,7 @@ const member = (
   businessId,
   hasPin: true,
   membershipId: `m-${businessId}`,
+  myName: null,
   name: businessId,
   role: "OWNER",
   // The phone works the standing out itself, by its own clock.

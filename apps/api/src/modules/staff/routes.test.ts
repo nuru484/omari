@@ -498,6 +498,31 @@ describe("changing staff", () => {
   });
 });
 
+describe("a member's own name", () => {
+  it("is theirs to change in their own business, whatever their role, and nobody else's", async () => {
+    const shop = await shopWithOwner(app);
+    const cashier = await shop.join("CASHIER");
+    await cashier.as
+      .put(`${shop.path}/my-name`, { name: " Kofi Mensah " })
+      .expect(204);
+
+    const named = async (who: typeof cashier) =>
+      (
+        (await who.as.get("/me/businesses").expect(200)).body as {
+          businesses: { myName: null | string }[];
+        }
+      ).businesses[0]?.myName;
+    expect(await named(cashier)).toBe("Kofi Mensah");
+    expect(await named(shop.owner)).toBe("Adwoa");
+
+    await cashier.as.put(`${shop.path}/my-name`, { name: "K" }).expect(400);
+    const stranger = (await shopWithOwner(app)).owner;
+    await stranger.as
+      .put(`${shop.path}/my-name`, { name: "Someone" })
+      .expect(404);
+  });
+});
+
 describe("the staff PIN", () => {
   it("keeps a salt and SHA-256 of salt and PIN, never the PIN", async () => {
     const shop = await shopWithOwner(app);

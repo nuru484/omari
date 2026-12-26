@@ -3,6 +3,7 @@ import {
   newId,
   type SmsCreditEntryType,
   type SmsCreditsView,
+  type SmsMonthView,
   type SmsPackView,
 } from "@omari/core";
 
@@ -15,6 +16,9 @@ import { type Tx } from "../../platform/db";
  * account moves with it in the same transaction, under the account's row
  * lock: two things that spend at once take their turn, and the balance
  * never goes below nothing (INV-14). The database refuses it too.
+ *
+ * A plan's monthly texts are part of the same balance, marked as the
+ * month's: they are used before what was bought, and lapse at its end.
  */
 
 interface Session {
@@ -23,6 +27,10 @@ interface Session {
 }
 
 interface Account {
+  allowanceGiven: bigint;
+  /** What is unused of the month's allowance: part of the balance, used first. */
+  allowanceLeft: bigint;
+  allowanceMonth: null | string;
   balance: bigint;
   held: bigint;
 }
@@ -33,7 +41,9 @@ async function lock(tx: Tx, businessId: string): Promise<Account> {
     INSERT INTO sms_credit_account (business_id) VALUES (${businessId}::uuid)
     ON CONFLICT DO NOTHING`;
   const [account] = await tx.$queryRaw<Account[]>`
-    SELECT balance, held FROM sms_credit_account
+    SELECT balance, held, allowance_month AS "allowanceMonth",
+      allowance_given AS "allowanceGiven", allowance_left AS "allowanceLeft"
+    FROM sms_credit_account
     WHERE business_id = ${businessId}::uuid FOR UPDATE`;
   if (!account) throw new Error("sms credit account vanished under its lock");
   return account;
@@ -57,7 +67,7 @@ async function write(
   next: Account,
 ): Promise<void> {
   await tx.smsCreditAccount.update({
-    data: { balance: next.balance, held: next.held, updatedAt: new Date() },
+    data: { ...next, updatedAt: new Date() },
     where: { businessId: change.businessId },
   });
   await tx.smsCreditEntry.create({
@@ -99,8 +109,8 @@ export async function addCredits(
   const account = await lock(tx, change.businessId);
   if (await written(tx, type, change)) return false;
   await write(tx, type, change, {
+    ...account,
     balance: account.balance + change.credits,
-    held: account.held,
   });
   return true;
 }
@@ -115,7 +125,7 @@ export async function holdCredits(tx: Tx, change: Change): Promise<void> {
   if (account.balance - account.held < change.credits)
     throw new AppError("INSUFFICIENT_SMS_CREDITS");
   await write(tx, "HOLD", change, {
-    balance: account.balance,
+    ...account,
     held: account.held + change.credits,
   });
 }
@@ -130,7 +140,7 @@ export async function releaseCredits(tx: Tx, change: Change): Promise<void> {
     tx,
     "RELEASE",
     { ...change, credits },
-    { balance: account.balance, held: account.held - credits },
+    { ...account, held: account.held - credits },
   );
 }
 
@@ -152,10 +162,97 @@ export async function consumeCredits(
       : account.balance - account.held >= change.credits;
   if (!enough) return false;
   await write(tx, "CONSUME", change, {
+    ...account,
+    allowanceLeft:
+      account.allowanceLeft > change.credits
+        ? account.allowanceLeft - change.credits
+        : 0n,
     balance: account.balance - change.credits,
     held: from === "HOLD" ? account.held - change.credits : account.held,
   });
   return true;
+}
+
+/**
+ * Brings a business's month up to date: on a new month what was left of the
+ * last one lapses, and the plan's number for this one is given; when that
+ * number has changed since, only the difference is. What campaigns have set
+ * aside is never taken. Run again with nothing changed, it does nothing.
+ * Returns whether anything moved.
+ */
+export async function settleAllowance(
+  tx: Tx,
+  due: { allowance: number; businessId: string; month: string; note: string },
+): Promise<boolean> {
+  const { businessId, month, note } = due;
+  const allowance = BigInt(due.allowance);
+  let account = await lock(tx, businessId);
+  if (account.allowanceMonth === month && account.allowanceGiven === allowance)
+    return false;
+  const take = async (most: bigint, why: string) => {
+    const free = account.balance - account.held;
+    const credits = most < free ? most : free;
+    if (credits <= 0n) return;
+    account = { ...account, balance: account.balance - credits };
+    await write(
+      tx,
+      "EXPIRE",
+      { businessId, credits, note: why },
+      { ...account, allowanceLeft: 0n },
+    );
+  };
+  if (account.allowanceMonth !== month) {
+    await take(account.allowanceLeft, "Left over from the month before");
+    account = {
+      ...account,
+      allowanceGiven: 0n,
+      allowanceLeft: 0n,
+      allowanceMonth: month,
+    };
+  }
+  const more = allowance - account.allowanceGiven;
+  if (more > 0n) {
+    account = {
+      ...account,
+      allowanceGiven: allowance,
+      allowanceLeft: account.allowanceLeft + more,
+      balance: account.balance + more,
+    };
+    await write(tx, "GRANT", { businessId, credits: more, note }, account);
+    return true;
+  }
+  const less = account.allowanceLeft < -more ? account.allowanceLeft : -more;
+  await take(less, "The monthly number was made smaller");
+  await tx.smsCreditAccount.update({
+    data: {
+      ...account,
+      allowanceGiven: allowance,
+      allowanceLeft: account.allowanceLeft - less,
+      updatedAt: new Date(),
+    },
+    where: { businessId },
+  });
+  return true;
+}
+
+/** The month a moment falls in, as the account keeps it. Accra keeps UTC. */
+export const smsMonth = (now = new Date()): string =>
+  now.toISOString().slice(0, 7);
+
+/** What is left of this month's texts; null when the plan gives none. */
+export function monthOf(
+  account: null | Pick<
+    Account,
+    "allowanceGiven" | "allowanceLeft" | "allowanceMonth"
+  >,
+): null | SmsMonthView {
+  if (!account || account.allowanceGiven === 0n) return null;
+  const [year = 0, month = 1] = smsMonth().split("-").map(Number);
+  return {
+    allowance: Number(account.allowanceGiven),
+    left: Number(account.allowanceLeft),
+    renewsOn: new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10),
+  };
 }
 
 /** The packs Omari sells now, in the order it shows them. */
@@ -200,6 +297,7 @@ export const creditsOf = (
         type: row.type,
       })),
       held: held.toString(),
+      month: monthOf(account),
       next: rows.length > 50 ? (page.at(-1)?.id ?? null) : null,
       packs: await listPacks(tx),
     };

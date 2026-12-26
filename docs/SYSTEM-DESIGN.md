@@ -1015,7 +1015,7 @@ Each exception has an owner (operator or merchant), an age and a resolution code
 
 **Data:** `sms_credit_account`, `sms_credit_entry`, `sms_credit_pack`.
 
-**Rules:** credits are bought on web by mobile money through Omari's own provider account (A7). Entries are `PURCHASE`, `GRANT`, `HOLD`, `RELEASE`, `CONSUME` and `REFUND`, on Docavra's ledger pattern with holds under a per-business lock. A campaign holds its estimate on start, then consumes per accepted message and releases the remainder. Plans may include a monthly allowance. Credits are non-transferable and non-withdrawable (1.3). OTPs are Omari's cost and do not touch credits.
+**Rules:** credits are bought on web by mobile money through Omari's own provider account (A7). Entries are `PURCHASE`, `GRANT`, `HOLD`, `RELEASE`, `CONSUME`, `REFUND` and `EXPIRE`, on Docavra's ledger pattern with holds under a per-business lock. A campaign holds its estimate on start, then consumes per accepted message and releases the remainder. Plans may include a monthly number of texts, changed in the console at any time: a change counts at once for every business on the plan, and an operator can give one business a number of its own with a reason. The month's texts are part of the same balance, are used before bought ones, and lapse at the month's end (`EXPIRE`); bought credits never do, and nothing a campaign has set aside is taken. Credits are non-transferable and non-withdrawable (1.3). OTPs are Omari's cost and do not touch credits.
 
 **Invariants:** INV-14.
 

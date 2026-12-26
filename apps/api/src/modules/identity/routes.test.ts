@@ -956,6 +956,57 @@ describe("POST /v1/auth/web/sign-in", () => {
     );
   });
 
+  it("changes a password after a fresh code, and signs every other phone and browser out", async () => {
+    const owner = await account();
+    const web = await browser(owner);
+    const second = await browser(owner);
+    const as = (it: typeof web) => ({
+      Cookie: it.cookie,
+      "X-CSRF-Token": it.csrfToken,
+    });
+    const change = (password: string) =>
+      web.visitor.put("/auth/password", { password }, as(web));
+    expect(
+      ((await change("newer5678").expect(403)).body as { code: string }).code,
+    ).toBe("STEP_UP_REQUIRED");
+
+    await ageChallenges(owner.phone);
+    await web.visitor.post("/auth/step-up", undefined, as(web)).expect(202);
+    await web.visitor
+      .post("/auth/step-up/verify", { code: lastCode(owner.phone) }, as(web))
+      .expect(204);
+    await change("short").expect(400);
+    await change("newer5678").expect(204);
+
+    await web.visitor.get("/auth/me", as(web)).expect(200);
+    await second.visitor.get("/auth/me", as(second)).expect(401);
+    expect((await sessionRow(owner.session)).revokedReason).toBe(
+      "PASSWORD_CHANGED",
+    );
+    await web.visitor
+      .post("/auth/web/sign-in", { password: PASSWORD, phone: owner.phone })
+      .expect(401);
+  });
+
+  it("lists the browsers a person is signed in on, and signs the others out but no phone", async () => {
+    const owner = await account();
+    const web = await browser(owner);
+    await browser(owner);
+    const headers = { Cookie: web.cookie, "X-CSRF-Token": web.csrfToken };
+    const current = async () =>
+      (
+        (await web.visitor.get("/auth/browsers", headers).expect(200)).body as {
+          browsers: { current: boolean }[];
+        }
+      ).browsers.map((one) => one.current);
+    expect(await current()).toEqual([false, true]);
+    await web.visitor
+      .post("/auth/browsers/sign-out-others", undefined, headers)
+      .expect(204);
+    expect(await current()).toEqual([true]);
+    expect((await sessionRow(owner.session)).revokedAt).toBeNull();
+  });
+
   it("requires the CSRF token on a cookie request that changes something", async () => {
     const owner = await account();
     const web = await browser(owner);

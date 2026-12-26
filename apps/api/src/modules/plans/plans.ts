@@ -27,16 +27,24 @@ const TERMS = {
   smsAllowance: true,
 } as const;
 
-/** The plan a business is on: its own, or else the one new businesses start on. */
+/**
+ * The plan a business is on: its own, or else the one new businesses start
+ * on, with the monthly texts agreed for it alone where there are any.
+ */
 export async function planOf(tx: Tx, businessId: string): Promise<PlanTerms> {
   const own = await tx.subscription.findUnique({
-    select: { plan: { select: TERMS } },
+    select: { plan: { select: TERMS }, smsAllowance: true },
     where: { businessId },
   });
-  return (
-    own?.plan ??
-    tx.plan.findFirstOrThrow({ select: TERMS, where: { isDefault: true } })
-  );
+  if (!own)
+    return tx.plan.findFirstOrThrow({
+      select: TERMS,
+      where: { isDefault: true },
+    });
+  return {
+    ...own.plan,
+    smsAllowance: own.smsAllowance ?? own.plan.smsAllowance,
+  };
 }
 
 /**

@@ -87,11 +87,13 @@ export const SMS_CREDIT_ENTRY_TYPES = [
   "RELEASE",
   "CONSUME",
   "REFUND",
+  "EXPIRE",
 ] as const;
 export type SmsCreditEntryType = (typeof SMS_CREDIT_ENTRY_TYPES)[number];
 
 const CREDIT_WORDS: Record<SmsCreditEntryType, string> = {
   CONSUME: "Used by a message",
+  EXPIRE: "Not used in its month",
   GRANT: "Given by Omari",
   HOLD: "Set aside for a message to customers",
   PURCHASE: "Bought",
@@ -105,11 +107,13 @@ export const smsCreditWord = (type: SmsCreditEntryType): string =>
 export const smsCreditMoved = (type: SmsCreditEntryType): string =>
   type === "CONSUME"
     ? "used"
-    : type === "HOLD"
-      ? "set aside"
-      : type === "RELEASE"
-        ? "freed"
-        : "added";
+    : type === "EXPIRE"
+      ? "ended"
+      : type === "HOLD"
+        ? "set aside"
+        : type === "RELEASE"
+          ? "freed"
+          : "added";
 
 /** One line of a business's SMS credit ledger. */
 export interface SmsCreditEntryView {
@@ -130,6 +134,18 @@ export interface SmsPackView {
   price: string;
 }
 
+/** The texts a business's plan gives it each month, and what is left of this month's. */
+export interface SmsMonthView {
+  allowance: number;
+  left: number;
+  /** The day the next month's arrive and what is left of these ends. */
+  renewsOn: string;
+}
+
+/** "312 of 500 texts left this month". */
+export const smsMonthWord = (month: SmsMonthView): string =>
+  `${month.left.toLocaleString("en-GH")} of ${month.allowance.toLocaleString("en-GH")} ${month.allowance === 1 ? "text" : "texts"} left this month`;
+
 /** A business's SMS credits: what it can use, what is set aside, and the latest entries. */
 export interface SmsCreditsView {
   /** What can be used now: owned, less what is set aside. */
@@ -138,6 +154,8 @@ export interface SmsCreditsView {
   entries: SmsCreditEntryView[];
   /** Set aside for messages to customers that are under way. */
   held: string;
+  /** What its plan gives each month; null when the plan includes none. */
+  month: null | SmsMonthView;
   next: null | string;
   /** What can be bought. */
   packs: SmsPackView[];
@@ -176,6 +194,15 @@ export interface SmsPackRow extends SmsPackView {
   active: boolean;
   position: number;
 }
+
+/**
+ * How many texts a month one business has, whatever its plan says; null
+ * goes back to the plan's number. It counts at once.
+ */
+export const zSmsAllowanceChange = z.strictObject({
+  allowance: z.number().int().min(0).max(1_000_000).nullable(),
+  reason: z.string().trim().min(3).max(300),
+});
 
 /** A person at Omari gives a business credits, saying why. */
 export const zSmsCreditGrant = z.strictObject({

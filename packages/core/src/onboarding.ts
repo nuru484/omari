@@ -376,6 +376,8 @@ export interface MembershipView {
   hasPin: boolean;
   /** Their membership's id: what a sale names as its seller. */
   membershipId: string;
+  /** What colleagues call this person here; null shows their number. */
+  myName: null | string;
   name: string;
   role: MemberRole;
   /** Whether it may trade now, and if not, why. */

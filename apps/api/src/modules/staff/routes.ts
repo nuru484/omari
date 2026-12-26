@@ -1,6 +1,7 @@
 import {
   zId,
   zInviteStaff,
+  zMyName,
   zSetPin,
   zStaffStanding,
   zTransferOwnership,
@@ -23,7 +24,12 @@ import {
   requestOwnershipTransfer,
 } from "./ownership.usecase";
 import { resetPin, setMyPin } from "./pin.usecase";
-import { listStaff, setStanding, updateStaff } from "./staff.usecase";
+import {
+  listStaff,
+  renameMyself,
+  setStanding,
+  updateStaff,
+} from "./staff.usecase";
 
 const zBusiness = z.strictObject({ businessId: zId });
 const zMember = z.strictObject({ businessId: zId, membershipId: zId });
@@ -100,6 +106,17 @@ export function staffRoutes(): Router {
     async (req, res) => {
       const { businessId, membershipId } = zMember.parse(req.params);
       await resetPin(personOf(res), businessId, membershipId);
+      res.status(204).end();
+    },
+  );
+
+  router.put(
+    "/businesses/:businessId/my-name",
+    access("business.view"),
+    requirePerson,
+    async (req, res) => {
+      const { name } = zMyName.parse(req.body);
+      await renameMyself(personOf(res), businessOf(req), name);
       res.status(204).end();
     },
   );

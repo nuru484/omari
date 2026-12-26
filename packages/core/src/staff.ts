@@ -134,6 +134,9 @@ export const zBranchInput = z.strictObject({
 const zStaffRole = z.enum(["MANAGER", "CASHIER", "STOCK_KEEPER"]);
 const zPersonName = z.string().trim().min(2).max(80);
 
+/** A member's own name, as their colleagues see it. */
+export const zMyName = z.strictObject({ name: zPersonName });
+
 export const zInviteStaff = z.strictObject({
   allBranches: z.boolean(),
   branchIds: z.array(zId).max(50),

@@ -1,6 +1,12 @@
 import { AppError, newId, type PlanInput, type PlanRow } from "@omari/core";
 
-import { giveTime, planOf, recordPayment } from "../plans";
+import {
+  giveTime,
+  grantAllowances,
+  planOf,
+  recordPayment,
+  settleOwnAllowance,
+} from "../plans";
 import { auditAs, type OperatorContext, withOperatorScope } from "./operator";
 
 /*
@@ -52,7 +58,18 @@ export const listPlans = (operator: OperatorContext): Promise<PlanRow[]> =>
  * a mobile money payment already started keeps its fee. Making a plan the
  * default is the only way to stop another being it, so there is always one.
  */
-export const savePlan = (
+export async function savePlan(
+  operator: OperatorContext,
+  id: null | string,
+  input: PlanInput,
+): Promise<{ id: string }> {
+  const saved = await writePlan(operator, id, input);
+  // Its businesses have the new number of texts now, not next month.
+  await grantAllowances({ planId: saved.id });
+  return saved;
+}
+
+const writePlan = (
   operator: OperatorContext,
   id: null | string,
   input: PlanInput,
@@ -121,10 +138,48 @@ export const moveToPlan = (
         update: { planId: change.planId, updatedAt: new Date() },
         where: { businessId },
       });
+      await settleOwnAllowance(tx, businessId);
       await auditAs(tx, operator, {
         action: "plan.business_moved",
         after: { plan: plan.name },
         before: { plan: before.name },
+        reason: change.reason,
+        resource: { id: businessId, type: "business" },
+      });
+    },
+  );
+
+/**
+ * Sets how many texts a month one business has, whatever its plan says, or
+ * puts it back on the plan's number, saying why. It counts from now.
+ */
+export const setSmsAllowance = (
+  operator: OperatorContext,
+  businessId: string,
+  change: { allowance: null | number; reason: string },
+): Promise<void> =>
+  withOperatorScope(
+    operator,
+    { businessId, permission: "plan.manage" },
+    async (tx) => {
+      if ((await tx.business.count({ where: { id: businessId } })) === 0)
+        throw new AppError("NOT_FOUND", "no such business");
+      const before = await planOf(tx, businessId);
+      await tx.subscription.upsert({
+        create: {
+          businessId,
+          planId: before.id,
+          smsAllowance: change.allowance,
+        },
+        update: { smsAllowance: change.allowance, updatedAt: new Date() },
+        where: { businessId },
+      });
+      await settleOwnAllowance(tx, businessId);
+      const after = await planOf(tx, businessId);
+      await auditAs(tx, operator, {
+        action: "sms_allowance.changed",
+        after: { textsAMonth: after.smsAllowance },
+        before: { textsAMonth: before.smsAllowance },
         reason: change.reason,
         resource: { id: businessId, type: "business" },
       });

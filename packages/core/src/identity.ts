@@ -75,6 +75,16 @@ export const zSignInSecurity = z.strictObject({
 });
 export type SignInSecurity = z.output<typeof zSignInSecurity>;
 
+/** A new password for someone signed in, who has just confirmed a code. */
+export const zPasswordChange = zPasswordReset.pick({ password: true });
+
+/** One browser a person or an operator is signed in on. */
+export interface SignedInBrowser {
+  current: boolean;
+  id: string;
+  signedInAt: string;
+}
+
 export const zStepUpVerify = z.strictObject({ code: zOtpCode });
 
 /** When the code sent stops working, and when another may be asked for. */

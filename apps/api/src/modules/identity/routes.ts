@@ -2,6 +2,7 @@ import {
   type WebSession,
   zOtpCheck,
   zOtpRequest,
+  zPasswordChange,
   zPasswordReset,
   zRefresh,
   zSignIn,
@@ -17,6 +18,11 @@ import { access } from "../../platform/access";
 
 import { env } from "../../platform/config";
 import { BROWSER_COOKIE_TTL_MS, WEB_SESSION_TTL_MS } from "./domain/policy";
+import {
+  browsersOf,
+  changePassword,
+  signOutOtherBrowsers,
+} from "./profile.usecase";
 import { refreshSession } from "./refresh.usecase";
 import { checkCode, requestOtp } from "./request-otp.usecase";
 import {
@@ -152,6 +158,40 @@ export function identityRoutes(): Router {
         personOf(res),
         zSignInSecurity.parse(req.body),
       );
+      res.status(204).end();
+    },
+  );
+
+  // A new password takes a fresh code from their own phone.
+  router.put(
+    "/auth/password",
+    access("session"),
+    requirePerson,
+    requireStepUp,
+    async (req, res) => {
+      await changePassword(
+        personOf(res),
+        zPasswordChange.parse(req.body).password,
+      );
+      res.status(204).end();
+    },
+  );
+
+  router.get(
+    "/auth/browsers",
+    access("session"),
+    requirePerson,
+    async (_req, res) => {
+      res.json({ browsers: await browsersOf(personOf(res)) });
+    },
+  );
+
+  router.post(
+    "/auth/browsers/sign-out-others",
+    access("session"),
+    requirePerson,
+    async (_req, res) => {
+      await signOutOtherBrowsers(personOf(res));
       res.status(204).end();
     },
   );

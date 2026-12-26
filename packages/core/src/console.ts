@@ -100,6 +100,14 @@ export type VerificationCheckKind = z.output<typeof zVerificationCheck>["kind"];
 /** Turning an operator's own authenticator on: their password again. */
 export const zAuthenticatorStart = zConsoleSignIn.pick({ password: true });
 
+/** An operator's own name, as the rest of the console sees it. */
+export const zOperatorProfile = zOperatorCreate.pick({ name: true });
+
+/** A new password: the old one again, and a code when they have an authenticator. */
+export const zOperatorPasswordChange = zConsoleSignIn
+  .pick({ code: true, password: true })
+  .extend({ newPassword: zOperatorPassword });
+
 /** The first code from the authenticator being added. */
 export const zAuthenticatorConfirm = z.strictObject({ code: zOtpCode });
 

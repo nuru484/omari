@@ -1,5 +1,8 @@
 export {
   addCredits,
+  monthOf,
+  settleAllowance,
+  smsMonth,
   consumeCredits,
   holdCredits,
   listPacks,

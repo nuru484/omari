@@ -8,14 +8,20 @@ import { ownerDb } from "../../../test/db";
 import { signedUp } from "../../../test/person";
 import { onPlan, shopWithOwner, type TestShop } from "../../../test/shop";
 import { createApp } from "../../app";
-import { appDb, opsDb } from "../../platform/db";
+import { appDb, opsDb, type Tx } from "../../platform/db";
 import { mountRoutes } from "../../routes";
+import {
+  addCredits,
+  consumeCredits,
+  holdCredits,
+  settleAllowance,
+} from "../messaging";
 import { grantAllowances } from "./allowance";
 
 /*
  * Plans (design 7.25, build plan 8.1): data set in the console, limits on
  * branches, staff and phones held under competing requests, a monthly SMS
- * allowance given once, and Omari's fee read from the plan.
+ * allowance that starts again each month, and Omari's fee read from the plan.
  */
 const app = createApp({
   mount: mountRoutes,
@@ -160,8 +166,124 @@ describe("the monthly SMS allowance", () => {
     ).body as SmsCreditsView;
     expect(credits.available).toBe("50");
     expect(credits.entries[0]?.note).toBe(
-      `This month's allowance on the ${plan} plan`,
+      `This month's texts on the ${plan} plan`,
     );
+    expect(credits.month).toMatchObject({ allowance: 50, left: 50 });
+  });
+
+  const run = <T>(work: (tx: Tx) => Promise<T>) => opsDb.$transaction(work);
+  const books = (shop: TestShop) =>
+    opsDb.smsCreditAccount.findUniqueOrThrow({
+      select: { allowanceLeft: true, balance: true },
+      where: { businessId: shop.businessId },
+    });
+  const use = (shop: TestShop, credits: bigint) =>
+    run((tx) =>
+      consumeCredits(tx, { businessId: shop.businessId, credits }, "FREE"),
+    );
+
+  it("is used before what was bought, and what is left of it ends with the month", async () => {
+    const shop = await shopWithOwner(app);
+    const { businessId } = shop;
+    await run((tx) => addCredits(tx, "PURCHASE", { businessId, credits: 20n }));
+    const month = (name: string, allowance: number) =>
+      run((tx) =>
+        settleAllowance(tx, { allowance, businessId, month: name, note: "" }),
+      );
+    await month("2026-11", 50);
+    await use(shop, 30n);
+    expect(await books(shop)).toEqual({ allowanceLeft: 20n, balance: 40n });
+
+    // December: November's 20 end, the 20 that were bought stay.
+    await month("2026-12", 50);
+    expect(await books(shop)).toEqual({ allowanceLeft: 50n, balance: 70n });
+    expect(await month("2026-12", 50)).toBe(false);
+
+    await use(shop, 60n);
+    expect(await books(shop)).toEqual({ allowanceLeft: 0n, balance: 10n });
+    await month("2027-01", 0);
+    expect(await books(shop)).toEqual({ allowanceLeft: 0n, balance: 10n });
+  });
+
+  it("never takes what a message under way has set aside", async () => {
+    const shop = await shopWithOwner(app);
+    const { businessId } = shop;
+    const month = (name: string) =>
+      run((tx) =>
+        settleAllowance(tx, {
+          allowance: 50,
+          businessId,
+          month: name,
+          note: "",
+        }),
+      );
+    await month("2026-11");
+    await run((tx) => holdCredits(tx, { businessId, credits: 40n }));
+    await month("2026-12");
+    expect(await books(shop)).toEqual({ allowanceLeft: 50n, balance: 90n });
+  });
+
+  it("follows the plan at once when it is changed in the console", async () => {
+    const shop = await shopWithOwner(app);
+    const planId = await onPlan(shop.businessId, { smsAllowance: 50 });
+    await grantAllowances({ businessId: shop.businessId });
+    await use(shop, 30n);
+    const operator = await signedInOperator(app);
+    const plan = await opsDb.plan.findUniqueOrThrow({ where: { id: planId } });
+    const change = (smsAllowance: number) =>
+      operator.as
+        .put(`/plans/${planId}`, {
+          active: plan.active,
+          feeBasisPoints: plan.feeBasisPoints,
+          isDefault: plan.isDefault,
+          maxBranches: plan.maxBranches,
+          maxDevices: plan.maxDevices,
+          maxStaff: plan.maxStaff,
+          name: plan.name,
+          position: plan.position,
+          price: plan.price.toString(),
+          smsAllowance,
+        })
+        .expect(200);
+
+    await change(80);
+    expect(await books(shop)).toEqual({ allowanceLeft: 50n, balance: 50n });
+    // Made smaller than what is already used: nothing is left, nothing is owed.
+    await change(20);
+    expect(await books(shop)).toEqual({ allowanceLeft: 0n, balance: 0n });
+  });
+
+  it("can be one business's own, set in the console with a reason", async () => {
+    const shop = await shopWithOwner(app);
+    await onPlan(shop.businessId, { smsAllowance: 50 });
+    const operator = await signedInOperator(app);
+    const path = `/businesses/${shop.businessId}/sms-allowance`;
+    const month = async () =>
+      (
+        (await shop.owner.as.get(`${shop.path}/sms-credits`).expect(200))
+          .body as SmsCreditsView
+      ).month;
+
+    expect((await operator.as.put(path, { allowance: 200 })).status).toBe(400);
+    await operator.as
+      .put(path, { allowance: 200, reason: "Agreed with the owner" })
+      .expect(204);
+    expect(await month()).toMatchObject({ allowance: 200, left: 200 });
+    // The hourly run agrees, and leaves it alone.
+    expect(await grantAllowances({ businessId: shop.businessId })).toBe(0);
+
+    await operator.as
+      .put(path, { allowance: null, reason: "Back to the plan" })
+      .expect(204);
+    expect(await month()).toMatchObject({ allowance: 50, left: 50 });
+
+    const reader = await signedInOperator(
+      app,
+      await roleWith(["merchant.read"]),
+    );
+    expect(
+      (await reader.as.put(path, { allowance: 1, reason: "Test" })).status,
+    ).toBe(403);
   });
 });
 

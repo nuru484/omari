@@ -448,7 +448,7 @@ export const subscriptionView = (
         maxStaff: plan.maxStaff,
         name: plan.name,
         price: plan.price.toString(),
-        smsAllowance: plan.smsAllowance,
+        smsAllowance: sub?.smsAllowance ?? plan.smsAllowance,
       },
       status: sub?.status ?? "TRIAL",
       suspendsAt:
