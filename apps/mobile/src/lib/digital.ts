@@ -176,6 +176,7 @@ const zView = z.object({
       z.object({ count: z.string(), lineTotal: z.string(), name: z.string() }),
     )
     .default([]),
+  logoUrl: z.string().nullable().default(null),
   number: z.string(),
   paused: z.boolean().default(false),
   purpose: z.enum(["CREDIT_REPAYMENT", "SALE"]).default("SALE"),

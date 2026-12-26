@@ -11,6 +11,7 @@ import {
   type MemberRole,
 } from "@omari/core";
 
+import { pageSize } from "../../platform/page-size";
 import { writeAudit } from "../../platform/audit";
 import { requireTrading, withActor } from "../../platform/authz";
 import { type Db, opsDb, type Tx } from "../../platform/db";
@@ -134,13 +135,13 @@ async function readAccount(
       sale: { select: { id: true, number: true } },
       type: true,
     },
-    take: 51,
+    take: pageSize() + 1,
     where: { businessId, customerId: customer.id },
     ...(after
       ? { cursor: { businessId_id: { businessId, id: after } }, skip: 1 }
       : {}),
   });
-  const page = rows.slice(0, 50);
+  const page = rows.slice(0, pageSize());
   const writers = await tx.membership.findMany({
     select: { id: true, name: true, person: { select: { phone: true } } },
     where: {
@@ -165,7 +166,7 @@ async function readAccount(
       type: row.type,
       verified: row.evidenceClass === "PROVIDER_VERIFIED",
     })),
-    next: rows.length > 50 ? (page.at(-1)?.id ?? null) : null,
+    next: rows.length > pageSize() ? (page.at(-1)?.id ?? null) : null,
   };
 }
 

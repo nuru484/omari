@@ -13,6 +13,7 @@ import {
 import type { Prisma } from "../../../generated/prisma/client";
 
 import { writeAudit } from "../../platform/audit";
+import { pageSize } from "../../platform/page-size";
 import { type Actor, requireTrading, withActor } from "../../platform/authz";
 import { type Tx } from "../../platform/db";
 
@@ -189,12 +190,12 @@ export const listRecipes = (
           take: 1,
         },
       },
-      take: 51,
+      take: pageSize() + 1,
       where: { ...MADE, businessId, ...(after ? { id: { gt: after } } : {}) },
     });
-    const page = rows.slice(0, 50);
+    const page = rows.slice(0, pageSize());
     return {
-      next: rows.length > 50 ? (page.at(-1)?.id ?? null) : null,
+      next: rows.length > pageSize() ? (page.at(-1)?.id ?? null) : null,
       recipes: page.map((row) => ({
         baseUnit: row.baseUnit,
         components: row.recipeVersions[0]?._count.components ?? 0,

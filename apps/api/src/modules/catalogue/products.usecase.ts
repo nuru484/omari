@@ -12,6 +12,7 @@ import {
 import type { Prisma } from "../../../generated/prisma/client";
 
 import { writeAudit } from "../../platform/audit";
+import { pageSize } from "../../platform/page-size";
 import {
   type Actor,
   authorize,
@@ -152,7 +153,7 @@ export const listProducts = (
           where: ACTIVE,
         },
       },
-      take: 51,
+      take: pageSize() + 1,
       where: {
         businessId,
         status: filter.status ?? "ACTIVE",
@@ -176,9 +177,9 @@ export const listProducts = (
         ? { cursor: { businessId_id: { businessId, id: after } }, skip: 1 }
         : {}),
     });
-    const page = rows.slice(0, 50);
+    const page = rows.slice(0, pageSize());
     return {
-      next: rows.length > 50 ? (page.at(-1)?.id ?? null) : null,
+      next: rows.length > pageSize() ? (page.at(-1)?.id ?? null) : null,
       products: page.map((row) => {
         const prices = row.variants
           .flatMap((variant) => variant.units.map((unit) => unit.price))

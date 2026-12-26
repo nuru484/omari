@@ -8,6 +8,7 @@ import {
 } from "@omari/core";
 
 import type { PaymentException } from "../../../generated/prisma/client";
+import { pageSize } from "../../platform/page-size";
 import type { Tx } from "../../platform/db";
 
 import { closeException, refundThroughProvider } from "../payments";
@@ -63,7 +64,7 @@ export const exceptionQueue = (
     const rows = await tx.paymentException.findMany({
       include: { attempt: { select: { amount: true } } },
       orderBy: { id: oldestFirst ? "asc" : "desc" },
-      take: 51,
+      take: pageSize() + 1,
       where: {
         status,
         ...(filter.kind ? { kind: filter.kind } : {}),
@@ -84,13 +85,13 @@ export const exceptionQueue = (
           : {}),
       },
     });
-    const page = rows.slice(0, 50);
+    const page = rows.slice(0, pageSize());
     const names = await namesOf(
       tx,
       page.map((row) => row.businessId),
     );
     return {
-      next: rows.length > 50 ? (page.at(-1)?.id ?? null) : null,
+      next: rows.length > pageSize() ? (page.at(-1)?.id ?? null) : null,
       queue: page.map((row) => toRow(row, names.get(row.businessId) ?? "")),
     };
   });

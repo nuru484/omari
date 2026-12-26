@@ -13,6 +13,7 @@ import { randomInt } from "node:crypto";
 import type { DeviceContext } from "../devices";
 
 import { writeAudit } from "../../platform/audit";
+import { pictureUrl } from "../../platform/brand";
 import { authorize, requireTrading, withActor } from "../../platform/authz";
 import { opsDb, type Tx, withTenant } from "../../platform/db";
 import { currentContext } from "../../platform/logging";
@@ -166,7 +167,7 @@ async function shopOf(token: string) {
     select: {
       branch: {
         select: {
-          business: { select: { name: true, status: true } },
+          business: { select: { logoKey: true, name: true, status: true } },
           name: true,
           status: true,
         },
@@ -189,6 +190,7 @@ export async function shopView(token: string): Promise<ShopPayView> {
   return {
     branch: code.branch.name,
     business: code.branch.business.name,
+    logoUrl: pictureUrl(code.branch.business.logoKey),
     maxAmount: String((await setting("pay.shop_code_max_cedis")) * 100),
     minAmount: MIN_PESEWAS.toString(),
     paused: await providerPaused(),

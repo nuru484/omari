@@ -8,6 +8,7 @@ import {
 } from "@omari/core";
 
 import { withActor } from "../../platform/authz";
+import { pageSize } from "../../platform/page-size";
 import { type Tx } from "../../platform/db";
 
 /*
@@ -281,10 +282,10 @@ export const creditsOf = (
     });
     const rows = await tx.smsCreditEntry.findMany({
       orderBy: { id: "desc" },
-      take: 51,
+      take: pageSize() + 1,
       where: { businessId, ...(after ? { id: { lt: after } } : {}) },
     });
-    const page = rows.slice(0, 50);
+    const page = rows.slice(0, pageSize());
     const [balance, held] = [account?.balance ?? 0n, account?.held ?? 0n];
     return {
       available: (balance - held).toString(),
@@ -298,7 +299,7 @@ export const creditsOf = (
       })),
       held: held.toString(),
       month: monthOf(account),
-      next: rows.length > 50 ? (page.at(-1)?.id ?? null) : null,
+      next: rows.length > pageSize() ? (page.at(-1)?.id ?? null) : null,
       packs: await listPacks(tx),
     };
   });

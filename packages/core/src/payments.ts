@@ -60,6 +60,8 @@ export const zShopPay = z
 export interface ShopPayView {
   branch: string;
   business: string;
+  /** The shop's own logo, under the API's address; null while it has none. */
+  logoUrl: null | string;
   maxAmount: string;
   minAmount: string;
   /** Mobile money is paused across Omari: the page says so instead of asking. */
@@ -105,6 +107,8 @@ export interface PayView {
   business: string;
   /** What is being bought, as the cashier rang it up. Empty for an amount alone. */
   items: { count: string; lineTotal: string; name: string }[];
+  /** The shop's own logo, under the API's address; null while it has none. */
+  logoUrl: null | string;
   number: string;
   /**
    * Mobile money is paused across Omari (design 7.11): nothing new can be

@@ -12,6 +12,7 @@ import { randomInt } from "node:crypto";
 
 import type { Prisma } from "../../../generated/prisma/client";
 
+import { pageSize } from "../../platform/page-size";
 import { writeAudit } from "../../platform/audit";
 import {
   type Actor,
@@ -515,7 +516,7 @@ export const listTransfers = (
     const rows = await tx.stockTransfer.findMany({
       include: { ...BRANCHES, _count: { select: { lines: true } } },
       orderBy: { id: "desc" },
-      take: 51,
+      take: pageSize() + 1,
       where: {
         businessId,
         ...(branchId
@@ -527,9 +528,9 @@ export const listTransfers = (
         ...(filter.after ? { id: { lt: filter.after } } : {}),
       },
     });
-    const page = rows.slice(0, 50);
+    const page = rows.slice(0, pageSize());
     return {
-      next: rows.length > 50 ? (page.at(-1)?.id ?? null) : null,
+      next: rows.length > pageSize() ? (page.at(-1)?.id ?? null) : null,
       transfers: page.map((row) => ({
         closedAt: row.closedAt?.toISOString() ?? null,
         from: row.from,

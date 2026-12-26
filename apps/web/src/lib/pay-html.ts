@@ -56,57 +56,69 @@ const REFUSAL: Partial<Record<ErrorCode, string>> = {
 /** How often the waiting page asks again by itself. */
 export const REFRESH_SECONDS = 3;
 
-// Light only, the system's own font, one column. Colours are the kit's.
+// Light only, one column, in the look of the app: a white card on pale grey.
+// The two weights of its typeface are 10 KB each, and the page reads the
+// same before they come. Colours are the kit's.
 const CSS = `
+@font-face{font-family:"Host Grotesk";font-weight:400;font-display:swap;src:url(/fonts/host-grotesk-400.woff2) format("woff2")}
+@font-face{font-family:"Host Grotesk";font-weight:600 700;font-display:swap;src:url(/fonts/host-grotesk-600.woff2) format("woff2")}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:#faf7ef;color:#1a1a1a;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:420px;min-height:100vh;min-height:100dvh;margin:0 auto;padding:32px 16px;display:flex;flex-direction:column}
-.grow{flex:1}
-h1{margin:4px 0 0;font-size:24px;line-height:1.25;overflow-wrap:anywhere}
-h2{margin:0;font-size:16px;line-height:1.4}
+body{margin:0;background:#f6f6f8;color:#101114;font:15px/1.5 "Host Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:440px;min-height:100vh;min-height:100dvh;margin:0 auto;padding:24px 16px;display:flex;flex-direction:column}
+.grow{flex:1;display:flex;flex-direction:column;justify-content:center}
+.card{padding:24px 20px;border-radius:16px;background:#fff}
+h1{margin:2px 0 0;font-size:20px;line-height:1.3;font-weight:600;overflow-wrap:anywhere}
+h2{margin:0;font-size:15px;line-height:1.4;font-weight:600}
 p{margin:0}
-.help{font-size:13px;color:#5c5850}
-.amount{margin-top:24px;font-size:36px;font-weight:700;line-height:1.15}
+.help{font-size:13px;color:#5d6472}
+.head{display:flex;flex-direction:column;align-items:center;text-align:center}
+.logo{display:block;width:64px;height:64px;margin-bottom:12px;border-radius:16px;object-fit:contain}
+.mark{display:grid;place-items:center;width:64px;height:64px;margin-bottom:12px;border-radius:50%;background:#fef2d3;color:#8a5600;font-size:22px;font-weight:600}
+.amount{margin-top:20px;font-size:34px;font-weight:600;line-height:1.15;letter-spacing:-.02em}
 .id{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
-.verified{margin-top:6px;font-size:14px;font-weight:600;color:#067647}
-.box{margin-top:24px;padding:16px;border:1px solid #e7e1d2;border-radius:10px 10px 28px 10px;background:#fff}
-.box.wait{border-color:#b54708;background:#ffead9}
-.box.paid{padding:32px 20px;border:0;background:#067647;color:#fff;text-align:center}
-.box.paid h2{font-size:30px}
+.verified{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:3px 10px;border-radius:99px;background:#dcfae6;font-size:12px;font-weight:600;color:#067647}
+.verified:before{content:"";width:9px;height:5px;margin-top:-3px;border:solid;border-width:0 0 2px 2px;transform:rotate(-45deg)}
+.box{margin-top:20px;padding:16px;border:1px solid #e8e9ee;border-radius:14px;background:#fff}
+.box.wait{border:0;background:#fef2d3}
+.box.paid{margin-top:0;padding:32px 20px;border:0;background:#067647;color:#fff;text-align:center}
+.box.paid h2{font-size:26px}
 .box p{margin-top:8px}
-.alert{padding:12px 16px;border:1px solid #b42318;border-radius:8px;background:#fee4e2;color:#b42318}
+.alert{padding:12px 14px;border-radius:10px;background:#fee4e2;color:#b42318;font-size:14px}
 ul{margin:8px 0 0;padding:0;list-style:none}
-li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;border-bottom:1px solid #e7e1d2}
+li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;border-bottom:1px solid #f1f2f6}
+li:last-child{border-bottom:0}
 li span:first-child{min-width:0;overflow-wrap:anywhere}
 li span:last-child{flex:none;font-weight:600}
-li small{display:block;font-size:13px;color:#5c5850}
-form{margin-top:24px;display:flex;flex-direction:column;gap:20px}
-label,legend{font-weight:600}
+li small{display:block;font-size:13px;color:#5d6472}
+form{margin-top:24px;display:flex;flex-direction:column;gap:18px}
+label,legend{font-size:14px;font-weight:600}
 fieldset{margin:0;padding:0;border:0;min-width:0}
-input[type=tel],input[type=text]{display:block;width:100%;height:48px;margin-top:6px;padding:0 14px;border:1px solid #918b7e;border-radius:6px;background:#fff;color:inherit;font:inherit}
-input[type=tel]:focus-visible,input[type=text]:focus-visible{outline:2px solid #1a1a1a;outline-offset:0}
+input[type=tel],input[type=text]{display:block;width:100%;height:50px;margin-top:6px;padding:0 14px;border:1px solid #d0d3dc;border-radius:10px;background:#fff;color:inherit;font:inherit;font-size:16px}
+#amount{height:60px;font-size:24px;font-weight:600}
+input::placeholder{color:#8b91a0}
+input[type=tel]:focus-visible,input[type=text]:focus-visible{outline:2px solid #101114;outline-offset:-1px}
 input[aria-invalid=true]{border:2px solid #b42318}
-.error{margin-top:6px;font-size:14px;color:#b42318}
-.networks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
-.networks label{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 8px;border:1px solid #918b7e;border-radius:6px;background:#fff;cursor:pointer}
-.networks label:has(:checked){border:2px solid #f0a30a;background:#fef2d3}
-.check{display:flex;align-items:flex-start;gap:10px;font-weight:400}
-.check input{flex:none;width:20px;height:20px;margin:2px 0 0}
-button,.button{display:flex;align-items:center;justify-content:center;min-height:48px;padding:8px 16px;text-align:center;border:0;border-radius:6px 6px 20px 6px;background:#f0a30a;color:#1a1a1a;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
-button:hover,.button:hover{background:#1a1a1a;color:#f0a30a}
-button:focus-visible,.button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #1a1a1a;outline-offset:2px}
+.error{margin-top:6px;font-size:13px;color:#b42318}
+.networks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.networks label{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 8px;border:1px solid #d0d3dc;border-radius:10px;background:#fff;font-weight:400;cursor:pointer}
+.networks label:has(:checked){border-color:#f0a30a;background:#fef2d3}
+.check{display:flex;align-items:flex-start;gap:10px;font-size:13px;font-weight:400;color:#5d6472}
+.check input{flex:none;width:20px;height:20px;margin:0;accent-color:#f0a30a}
+button,.button{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;padding:8px 16px;text-align:center;border:0;border-radius:10px;background:#f0a30a;color:#101114;font:inherit;font-size:16px;font-weight:600;text-decoration:none;cursor:pointer}
+button:hover,.button:hover{background:#d99308}
+button:focus-visible,.button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #101114;outline-offset:2px}
 .box.paid .button{margin-top:16px;background:#fff;color:#067647}
 a{color:inherit}
 .link{display:inline-flex;align-items:center;min-height:44px;margin-top:4px;font-weight:600}
 details{margin-top:12px}
 summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
 .center{text-align:center}
-.foot{margin-top:40px}
+.foot{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:28px}
 `.replaceAll("\n", "");
 
 // The logo under the words, for whoever knows it by sight.
-const MARK = `<svg aria-hidden="true" viewBox="${LOGO.nameBox}" fill-rule="evenodd" style="display:block;height:22px;margin:10px auto 0"><path fill="${BRAND_GOLD}" d="${LOGO.gold}"/><path fill="${BRAND_BLACK}" d="${LOGO.arc}${LOGO.word}"/></svg>`;
+const MARK = `<svg aria-hidden="true" viewBox="${LOGO.nameBox}" fill-rule="evenodd" style="display:block;height:18px"><path fill="${BRAND_GOLD}" d="${LOGO.gold}"/><path fill="${BRAND_BLACK}" d="${LOGO.arc}${LOGO.word}"/></svg>`;
 
 /** A whole page: the document around a body, with what makes it refresh by itself. */
 function page(options: {
@@ -114,13 +126,31 @@ function page(options: {
   /** Reloads this path after a few seconds, with or without scripts. */
   refresh?: string;
   title: string;
+  /** Said in small print under the card. */
+  under?: string;
 }): string {
   return `<!doctype html><html lang="en-GH"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="light"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png"><link rel="apple-touch-icon" href="/icons/icon-192.png">${
     options.refresh
       ? `<meta http-equiv="refresh" content="${String(REFRESH_SECONDS)};url=${e(options.refresh)}">`
       : ""
-  }<title>${e(options.title)}</title><style>${CSS}</style></head><body><main><div class="grow">${options.body}</div><p class="help center foot">Secured by Omari</p>${MARK}</main></body></html>`;
+  }<title>${e(options.title)}</title><style>${CSS}</style></head><body><main><div class="grow"><div class="card">${options.body}</div>${options.under ?? ""}</div><p class="help foot">Secured by ${MARK}</p></main></body></html>`;
 }
+
+/** Who is being paid: their logo, or their initial until they have one, and their name. */
+const payee = (
+  said: string,
+  view: { branch?: string; business: string; logoUrl?: null | string },
+  verified: boolean,
+): string =>
+  `<header class="head">${
+    view.logoUrl
+      ? `<img class="logo" src="/api/v1${e(view.logoUrl)}" alt="">`
+      : `<span class="mark" aria-hidden="true">${e(Array.from(view.business.trim())[0]?.toUpperCase() ?? "")}</span>`
+  }<p class="help">${said}</p><h1>${e(view.business)}</h1>${
+    view.branch
+      ? `<p class="help" style="margin-top:2px;overflow-wrap:anywhere">${e(view.branch)}</p>`
+      : ""
+  }${verified ? '<p class="verified">Verified business</p>' : ""}</header>`;
 
 /** What is being bought: each line, and how the amount here relates to the whole sale. */
 function items(view: PayView): string {
@@ -195,11 +225,11 @@ export function shopPage(
   const badAmount = problem === "amount";
   if (view.paused)
     return page({
-      body: `<header><p class="help">Payment to</p><h1>${e(view.business)}</h1><p class="help" style="margin-top:4px;overflow-wrap:anywhere">${e(view.branch)}</p><p class="verified">Verified business</p></header>${PAUSED}`,
+      body: `${payee("Payment to", view, true)}${PAUSED}`,
       title: "Pay with Omari",
     });
   return page({
-    body: `<header><p class="help">You are paying</p><h1>${e(view.business)}</h1><p class="help" style="margin-top:4px;overflow-wrap:anywhere">${e(view.branch)}</p><p class="verified">Verified business</p></header><form method="post" action="/shop/${e(token)}/submit">${
+    body: `${payee("You are paying", view, true)}<form method="post" action="/shop/${e(token)}/submit">${
       refusal ? `<p class="alert" role="alert">${e(refusal)}</p>` : ""
     }<div><label for="amount">Amount to pay (GHS)</label><input id="amount" name="amount" type="text" inputmode="decimal" autocomplete="off" required maxlength="12" placeholder="0.00" aria-describedby="amount-help${
       badAmount ? " amount-error" : ""
@@ -209,10 +239,14 @@ export function shopPage(
       badAmount
         ? `<p class="error" id="amount-error">Enter an amount from ${e(least)} to ${e(most)}, like 25 or 12.50.</p>`
         : ""
-    }<p class="help" id="amount-help" style="margin-top:6px">Ask the shop how much to pay. From ${e(least)} to ${e(most)}.</p></div>${payerFields(view.business, problem === "number")}<button type="submit">Pay</button></form><p class="help center" style="margin-top:20px">You approve the amount on your own phone before anything is paid. Omari will never ask for your MoMo PIN.</p><p class="help center" style="margin-top:12px"><a href="/privacy">How Omari uses your number</a></p>`,
+    }<p class="help" id="amount-help" style="margin-top:6px">Ask the shop how much to pay. From ${e(least)} to ${e(most)}.</p></div>${payerFields(view.business, problem === "number")}<button type="submit">Pay</button></form>`,
     title: "Pay with Omari",
+    under: `<p class="help center" style="margin-top:16px">You approve the amount on your own phone before anything is paid. Omari will never ask for your MoMo PIN.</p>${PRIVACY}`,
   });
 }
+
+const PRIVACY =
+  '<p class="help center" style="margin-top:8px"><a href="/privacy">How Omari uses your number</a></p>';
 
 /** Shown in place of the form while mobile money is paused across Omari. */
 const PAUSED =
@@ -248,29 +282,29 @@ export function payPage(
         ? "That payment did not go through. You can try again."
         : null;
 
-  const head = `<header><p class="help">${
+  const head = payee(
     view.state === "PAID"
       ? "You paid"
       : view.state === "EXPIRED"
         ? "Payment to"
-        : "You are paying"
-  }</p><h1>${e(view.business)}</h1>${
-    toOmari ? "" : '<p class="verified">Verified business</p>'
-  }</header>`;
+        : "You are paying",
+    view,
+    !toOmari,
+  );
 
   let body: string;
   if (view.state === "PAID")
-    body = `<section class="box paid"><h2>Paid</h2><p class="amount" style="margin-top:8px">${amount}</p><p>${owed ? "For what you owed, reference" : toOmari ? "Purchase" : "Sale"} <span class="id">${e(view.number)}</span></p>${
+    body = `<section class="box paid" style="margin-top:20px"><h2>Paid</h2><p class="amount" style="margin-top:8px">${amount}</p><p>${owed ? "For what you owed, reference" : toOmari ? "Purchase" : "Sale"} <span class="id">${e(view.number)}</span></p>${
       view.receiptPath
         ? `<a class="button" href="${e(view.receiptPath)}">See your receipt</a>`
         : ""
-    }</section><p style="margin-top:20px">${
+    }</section><p class="center" style="margin-top:20px">${
       toOmari
         ? "What you paid for is on your Omari account now. You can close this page and go back to Omari."
         : "The shop has been told. You can close this page."
     }</p>`;
   else {
-    body = `<p class="amount">${amount}</p><p class="help" style="margin-top:4px">${what} <span class="id">${e(view.number)}</span></p>`;
+    body = `<p class="amount center">${amount}</p><p class="help center" style="margin-top:4px">${what} <span class="id">${e(view.number)}</span></p>`;
     if (view.state === "WAITING")
       body += `<section class="box wait"><h2>Approve on your phone</h2><p>A request for ${amount} is on its way to your phone. Approve it there with your PIN.</p><p>This page checks every few seconds. Keep it open.</p><a class="link" href="${path}">Check again</a>${MISSED_PROMPT}</section>`;
     if (view.state === "EXPIRED")
@@ -286,14 +320,15 @@ export function payPage(
       }${payerFields(view.business, badNumber, !toOmari, view.state === "FAILED")}<button type="submit">Pay ${amount}</button></form>`;
   }
 
-  const foot =
+  const under =
     (view.state === "PAID" || view.state === "EXPIRED"
       ? ""
-      : '<p class="help center" style="margin-top:20px">Omari will never ask for your MoMo PIN.</p>') +
-    '<p class="help center" style="margin-top:12px"><a href="/privacy">How Omari uses your number</a></p>';
+      : '<p class="help center" style="margin-top:16px">Omari will never ask for your MoMo PIN.</p>') +
+    PRIVACY;
 
   return page({
-    body: head + body + foot,
+    body: head + body,
+    under,
     ...(view.state === "WAITING" ? { refresh: `/pay/${token}` } : {}),
     title: view.state === "PAID" ? "Paid" : "Pay with Omari",
   });

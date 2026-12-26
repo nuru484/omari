@@ -19,6 +19,7 @@ import type { Prisma } from "../../../generated/prisma/client";
 import type { DeviceContext } from "../devices";
 
 import { type Actor, authorize, withActor } from "../../platform/authz";
+import { pageSize } from "../../platform/page-size";
 import { BRAND, toBrand } from "../../platform/brand";
 import { opsDb, type Tx, withTenant } from "../../platform/db";
 import { businessDate } from "./domain/business-date";
@@ -145,7 +146,7 @@ export const listSales = (
     const rows = await tx.sale.findMany({
       orderBy: { id: "desc" },
       select: ROW,
-      take: 51,
+      take: pageSize() + 1,
       where: {
         ...within(actor, filter.branchId),
         ...(filter.date ? { businessDate: dayOf(filter.date) } : {}),
@@ -164,9 +165,9 @@ export const listSales = (
         ...(filter.after ? { id: { lt: filter.after } } : {}),
       },
     });
-    const page = rows.slice(0, 50);
+    const page = rows.slice(0, pageSize());
     return {
-      next: rows.length > 50 ? (page.at(-1)?.id ?? null) : null,
+      next: rows.length > pageSize() ? (page.at(-1)?.id ?? null) : null,
       sales: page.map(toRow),
     };
   });

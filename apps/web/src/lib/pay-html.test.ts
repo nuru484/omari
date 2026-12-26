@@ -18,6 +18,7 @@ const view = (
 ): PayView => ({
   amount: "9000",
   business: "Ama's Provisions",
+  logoUrl: null,
   items: [{ count: "2000", lineTotal: "9000", name: "Milo 400g, piece" }],
   number: "K7-000123",
   paused: false,
@@ -314,6 +315,7 @@ describe("a shop's own QR page", () => {
   const shop: ShopPayView = {
     branch: "Main shop",
     business: "Ama's Provisions",
+    logoUrl: null,
     maxAmount: "200000",
     minAmount: "100",
     paused: false,
@@ -458,6 +460,7 @@ describe("while mobile money is paused across Omari", () => {
     const html = shopPage(TOKEN, {
       branch: "Main shop",
       business: "Ama's Provisions",
+      logoUrl: null,
       maxAmount: "200000",
       minAmount: "100",
       paused: true,

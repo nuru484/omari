@@ -13,6 +13,7 @@ import {
 import type { Prisma } from "../../../generated/prisma/client";
 
 import { appendEvent } from "../../platform/outbox";
+import { pageSize } from "../../platform/page-size";
 import { moveBusiness } from "../businesses";
 import { monthOf } from "../messaging";
 import { planOf } from "../plans";
@@ -59,16 +60,16 @@ export const listBusinesses = (
         name: true,
         status: true,
       },
-      take: 51,
+      take: pageSize() + 1,
       where,
     });
-    const page = rows.slice(0, 50);
+    const page = rows.slice(0, pageSize());
     return {
       businesses: page.map((row) => ({
         ...row,
         createdAt: row.createdAt.toISOString(),
       })),
-      next: rows.length > 50 ? (page.at(-1)?.id ?? null) : null,
+      next: rows.length > pageSize() ? (page.at(-1)?.id ?? null) : null,
     };
   });
 

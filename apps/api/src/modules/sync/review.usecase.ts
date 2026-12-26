@@ -7,6 +7,7 @@ import {
 import { z } from "zod";
 
 import { writeAudit } from "../../platform/audit";
+import { pageSize } from "../../platform/page-size";
 import { authorize, requireTrading, withActor } from "../../platform/authz";
 import { SaleAlreadyRecorded } from "../sales";
 import { applyOp, OperationUnknown } from "./apply-ops.usecase";
@@ -53,7 +54,7 @@ export const listAttention = (
         status: true,
         type: true,
       },
-      take: 51,
+      take: pageSize() + 1,
       where: {
         businessId,
         reviewedAt: null,
@@ -64,9 +65,9 @@ export const listAttention = (
         ...(filter.after ? { opId: { lt: filter.after } } : {}),
       },
     });
-    const page = rows.slice(0, 50);
+    const page = rows.slice(0, pageSize());
     return {
-      next: rows.length > 50 ? (page.at(-1)?.opId ?? null) : null,
+      next: rows.length > pageSize() ? (page.at(-1)?.opId ?? null) : null,
       ops: page.map((row) => {
         const about = zAbout.safeParse(row.payload);
         return {

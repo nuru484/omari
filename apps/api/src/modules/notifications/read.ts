@@ -9,6 +9,7 @@ import {
 import type { Prisma } from "../../../generated/prisma/client";
 
 import { type Actor, withActor } from "../../platform/authz";
+import { pageSize } from "../../platform/page-size";
 import { opsDb, type Tx } from "../../platform/db";
 
 interface Session {
@@ -31,12 +32,12 @@ async function page(
   const rows = await tx.notification.findMany({
     include: { reads: { select: { readerId: true }, where: { readerId } } },
     orderBy: { id: "desc" },
-    take: PAGE + 1,
+    take: pageSize(PAGE) + 1,
     where: { AND: [where, after ? { id: { lt: after } } : {}] },
   });
-  const shown = rows.slice(0, PAGE);
+  const shown = rows.slice(0, pageSize(PAGE));
   return {
-    next: rows.length > PAGE ? (shown.at(-1)?.id ?? null) : null,
+    next: rows.length > pageSize(PAGE) ? (shown.at(-1)?.id ?? null) : null,
     notifications: shown.map((row) => ({
       body: row.body,
       createdAt: row.createdAt.toISOString(),

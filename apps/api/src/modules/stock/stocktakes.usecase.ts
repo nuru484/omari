@@ -16,6 +16,7 @@ import {
 import { randomInt } from "node:crypto";
 
 import { Prisma } from "../../../generated/prisma/client";
+import { pageSize } from "../../platform/page-size";
 import { writeAudit } from "../../platform/audit";
 import { type Actor, authorize, withActor } from "../../platform/authz";
 import { type Tx } from "../../platform/db";
@@ -709,7 +710,7 @@ export const listStocktakes = (
         branch: { select: { id: true, name: true } },
       },
       orderBy: { id: "desc" },
-      take: 51,
+      take: pageSize() + 1,
       where: {
         businessId,
         ...(branchId
@@ -721,9 +722,9 @@ export const listStocktakes = (
         ...(filter.after ? { id: { lt: filter.after } } : {}),
       },
     });
-    const page = rows.slice(0, 50);
+    const page = rows.slice(0, pageSize());
     return {
-      next: rows.length > 50 ? (page.at(-1)?.id ?? null) : null,
+      next: rows.length > pageSize() ? (page.at(-1)?.id ?? null) : null,
       stocktakes: page.map((row) => ({
         branch: row.branch,
         closedAt: row.closedAt?.toISOString() ?? null,

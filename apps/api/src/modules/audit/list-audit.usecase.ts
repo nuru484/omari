@@ -6,6 +6,7 @@ import {
 
 import type { ActorType } from "../../../generated/prisma/client";
 
+import { pageSize } from "../../platform/page-size";
 import { withActor } from "../../platform/authz";
 
 const KIND: Record<ActorType, AuditActorKind> = {
@@ -43,7 +44,7 @@ export const listAudit = (
   withActor(session, businessId, "audit.view", async (tx) => {
     const rows = await tx.auditEvent.findMany({
       orderBy: { id: "desc" },
-      take: 51,
+      take: pageSize() + 1,
       where: {
         businessId,
         ...(filter.action ? { action: { startsWith: filter.action } } : {}),
@@ -51,7 +52,7 @@ export const listAudit = (
         ...(filter.who ? { actorType: TYPE[filter.who] } : {}),
       },
     });
-    const page = rows.slice(0, 50);
+    const page = rows.slice(0, pageSize());
     const people = page.flatMap((row) =>
       row.actorType === "PERSON" && row.actorId ? [row.actorId] : [],
     );
@@ -85,6 +86,6 @@ export const listAudit = (
           resource: { id: row.resourceId, type: row.resourceType },
         };
       }),
-      next: rows.length > 50 ? (page.at(-1)?.id ?? null) : null,
+      next: rows.length > pageSize() ? (page.at(-1)?.id ?? null) : null,
     };
   });

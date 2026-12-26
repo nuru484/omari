@@ -38,6 +38,7 @@ export async function readPayment(
     view: {
       amount: sale.tender.amount.toString(),
       business: sale.business,
+      logoUrl: sale.logoUrl,
       items: sale.lines.map((line) => ({
         count: line.count.toString(),
         lineTotal: line.lineTotal.toString(),

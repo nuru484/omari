@@ -135,6 +135,7 @@ describe("a customer pays what they owe by a link (S11)", () => {
       amount: "15000",
       business: "Hafsa Stores",
       items: [],
+      logoUrl: null,
       number: made.link?.number,
       paused: false,
       purpose: "CREDIT_REPAYMENT",

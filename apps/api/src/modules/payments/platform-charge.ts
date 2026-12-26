@@ -113,6 +113,7 @@ export async function readCharge(
       amount: charge.amount.toString(),
       // The money goes to Omari, and the page says so.
       business: "Omari",
+      logoUrl: null,
       items: [
         {
           count: "1000",

@@ -6,6 +6,8 @@ import {
   type OperatorPermission,
 } from "@omari/core";
 
+import { pictureUrl } from "../../platform/brand";
+import { pageSize } from "../../platform/page-size";
 import { hashToken } from "../../platform/auth";
 import { isUniqueViolation, opsDb, type Tx } from "../../platform/db";
 import { hashPassword } from "../../platform/password";
@@ -24,6 +26,7 @@ export interface OperatorRow {
   email: string;
   id: string;
   name: string;
+  photoUrl: null | string;
   roleId: string;
   roleName: string;
   status: "ACTIVE" | "DEACTIVATED" | "INVITED";
@@ -76,21 +79,23 @@ export const listOperators = (
         email: true,
         id: true,
         name: true,
+        photoKey: true,
         role: { select: { name: true } },
         roleId: true,
         status: true,
         totpConfirmedAt: true,
       },
-      take: 101,
+      take: pageSize(100) + 1,
       ...(after ? { where: { id: { gt: after } } } : {}),
     });
-    const page = rows.slice(0, 100);
+    const page = rows.slice(0, pageSize(100));
     return {
-      next: rows.length > 100 ? (page.at(-1)?.id ?? null) : null,
+      next: rows.length > pageSize(100) ? (page.at(-1)?.id ?? null) : null,
       operators: page.map((row) => ({
         email: row.email,
         id: row.id,
         name: row.name,
+        photoUrl: pictureUrl(row.photoKey),
         roleId: row.roleId,
         roleName: row.role.name,
         status: row.status,

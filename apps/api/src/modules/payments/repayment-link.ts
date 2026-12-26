@@ -1,6 +1,7 @@
 import type { PayView } from "@omari/core";
 
 import { opsDb, type Tx } from "../../platform/db";
+import { pictureUrl } from "../../platform/brand";
 import { setting } from "../../platform/settings";
 import { recordCreditPayment } from "../customers";
 import { type AttemptStatus, payState } from "./domain/pay-state";
@@ -71,7 +72,7 @@ export async function readRepayment(
   });
   if (!link) return null;
   const business = await tx.business.findFirstOrThrow({
-    select: { name: true },
+    select: { logoKey: true, name: true },
     where: { id: link.businessId },
   });
   const last = await lastAttemptOf(tx, repaymentId);
@@ -80,6 +81,7 @@ export async function readRepayment(
     view: {
       amount: link.amount.toString(),
       business: business.name,
+      logoUrl: pictureUrl(business.logoKey),
       items: [],
       number: link.number,
       paused: (await setting("pay.provider_paused")) === 1,

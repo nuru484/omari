@@ -4,6 +4,7 @@ import {
   type ReconciliationItemView,
   type ReconciliationRunView,
 } from "@omari/core";
+import { pageSize } from "../../platform/page-size";
 
 import type { ReconciliationRun } from "../../../generated/prisma/client";
 
@@ -38,12 +39,12 @@ export const reconciliationRuns = (
   withOperatorScope(operator, { permission: PERMISSION }, async (tx) => {
     const rows = await tx.reconciliationRun.findMany({
       orderBy: { id: "desc" },
-      take: 51,
+      take: pageSize() + 1,
       where: after ? { id: { lt: after } } : {},
     });
-    const page = rows.slice(0, 50);
+    const page = rows.slice(0, pageSize());
     return {
-      next: rows.length > 50 ? (page.at(-1)?.id ?? null) : null,
+      next: rows.length > pageSize() ? (page.at(-1)?.id ?? null) : null,
       runs: page.map(toView),
     };
   });

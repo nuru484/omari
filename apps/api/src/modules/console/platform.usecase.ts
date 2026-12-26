@@ -2,6 +2,7 @@ import { AppError } from "@omari/core";
 
 import type { ActorType, Prisma } from "../../../generated/prisma/client";
 
+import { pageSize } from "../../platform/page-size";
 import {
   forgetSettings,
   isSettingKey,
@@ -125,7 +126,7 @@ export const browseAudit = (
   withOperatorScope(operator, { permission: "audit.read" }, async (tx) => {
     const rows = await tx.auditEvent.findMany({
       orderBy: { id: "desc" },
-      take: 51,
+      take: pageSize() + 1,
       where: {
         ...(filter.businessId ? { businessId: filter.businessId } : {}),
         ...(filter.actorId ? { actorId: filter.actorId } : {}),
@@ -133,7 +134,7 @@ export const browseAudit = (
         ...(filter.after ? { id: { lt: filter.after } } : {}),
       },
     });
-    const page = rows.slice(0, 50);
+    const page = rows.slice(0, pageSize());
     return {
       entries: page.map((row) => ({
         action: row.action,
@@ -149,6 +150,6 @@ export const browseAudit = (
         resourceId: row.resourceId,
         resourceType: row.resourceType,
       })),
-      next: rows.length > 50 ? (page.at(-1)?.id ?? null) : null,
+      next: rows.length > pageSize() ? (page.at(-1)?.id ?? null) : null,
     };
   });

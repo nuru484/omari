@@ -16,6 +16,7 @@ import {
 import type { Prisma } from "../../../generated/prisma/client";
 
 import { writeAudit } from "../../platform/audit";
+import { pageSize } from "../../platform/page-size";
 import {
   type Actor,
   authorize,
@@ -399,7 +400,7 @@ export const listExpenses = (
     const rows = await tx.expense.findMany({
       include: WITH,
       orderBy: [{ spentOn: "desc" }, { id: "desc" }],
-      take: 51,
+      take: pageSize() + 1,
       where: last
         ? {
             AND: [
@@ -414,12 +415,12 @@ export const listExpenses = (
           }
         : where,
     });
-    const page = rows.slice(0, 50);
+    const page = rows.slice(0, pageSize());
     const names = await namesOf(tx, businessId, page);
     return {
       count: totals._count,
       expenses: page.map((row) => toView(row, names)),
-      next: rows.length > 50 ? (page.at(-1)?.id ?? null) : null,
+      next: rows.length > pageSize() ? (page.at(-1)?.id ?? null) : null,
       total: (totals._sum.amount ?? 0n).toString(),
     };
   });

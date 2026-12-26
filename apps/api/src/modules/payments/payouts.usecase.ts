@@ -9,6 +9,7 @@ import {
 
 import type { Prisma } from "../../../generated/prisma/client";
 
+import { pageSize } from "../../platform/page-size";
 import { type Actor, withActor } from "../../platform/authz";
 
 /*
@@ -115,7 +116,7 @@ export const listPayouts = (
     const rows = await tx.settlementBatch.findMany({
       orderBy: [{ paidAt: "desc" }, { id: "desc" }],
       select: BATCH,
-      take: 51,
+      take: pageSize() + 1,
       where: {
         businessId,
         // ponytail: pages by id, which follows the order payouts were read
@@ -123,10 +124,10 @@ export const listPayouts = (
         ...(after ? { id: { lt: after } } : {}),
       },
     });
-    const page = rows.slice(0, 50);
+    const page = rows.slice(0, pageSize());
     return {
       ...(await pendingOf(tx, businessId)),
-      next: rows.length > 50 ? (page.at(-1)?.id ?? null) : null,
+      next: rows.length > pageSize() ? (page.at(-1)?.id ?? null) : null,
       payouts: page.map(toRow),
     };
   });

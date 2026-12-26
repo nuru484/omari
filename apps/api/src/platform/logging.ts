@@ -42,6 +42,8 @@ Sentry.init({ beforeSend: scrubEvent, dsn: env.SENTRY_DSN });
 
 interface Context {
   ip?: string | undefined;
+  /** Rows a page, where the reader chose (see page-size). */
+  pageSize?: number;
   requestId: string;
 }
 

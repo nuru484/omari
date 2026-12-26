@@ -1,5 +1,6 @@
 import type { SaleStatus } from "../../../generated/prisma/client";
 import { opsDb, type Tx } from "../../platform/db";
+import { pictureUrl } from "../../platform/brand";
 
 /**
  * Finds the sale a pay token opens. The business is not known until the
@@ -19,6 +20,7 @@ export async function saleByPayToken(
 /** What the payments module may know of a sale that takes a digital payment. */
 export interface PayableSale {
   business: string;
+  logoUrl: null | string;
   expiresAt: Date | null;
   saleId: string;
   /**
@@ -46,7 +48,9 @@ export async function payableSale(
 ): Promise<PayableSale | null> {
   const sale = await tx.sale.findFirst({
     select: {
-      branch: { select: { business: { select: { name: true } } } },
+      branch: {
+        select: { business: { select: { logoKey: true, name: true } } },
+      },
       expiresAt: true,
       lines: {
         orderBy: { id: "asc" },
@@ -70,6 +74,7 @@ export async function payableSale(
   if (!sale || !tender) return null;
   return {
     business: sale.branch.business.name,
+    logoUrl: pictureUrl(sale.branch.business.logoKey),
     expiresAt: sale.expiresAt,
     giveBack: sale.tenders.flatMap((one) =>
       one.status === "ABANDONED" &&

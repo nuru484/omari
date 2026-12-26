@@ -4,6 +4,7 @@ import { clientAddress } from "./platform/client-address";
 import { env } from "./platform/config";
 import { errorHandler, notFound } from "./platform/errors";
 import { requestContext } from "./platform/logging";
+import { pageLimit } from "./platform/page-size";
 
 /** A webhook request, with the body exactly as it arrived. */
 export interface RawBodyRequest {
@@ -23,6 +24,7 @@ export function createApp({ mount, ready }: AppOptions): Express {
   app.set("trust proxy", env.TRUST_PROXY);
   app.use(clientAddress(env.WEB_PROXY_KEY));
   app.use(requestContext);
+  app.use(pageLimit);
   // What the API answers is what its type says, never guessed at by a browser.
   app.use((_req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");

@@ -20,6 +20,7 @@ import {
 
 import { Prisma } from "../../../generated/prisma/client";
 import { writeAudit } from "../../platform/audit";
+import { pageSize } from "../../platform/page-size";
 import { requireTrading, withActor } from "../../platform/authz";
 import { env } from "../../platform/config";
 import {
@@ -666,10 +667,10 @@ export const listCampaigns = (
   withActor(session, businessId, "campaign.manage", async (tx) => {
     const rows = await tx.campaign.findMany({
       orderBy: { id: "desc" },
-      take: 31,
+      take: pageSize(30) + 1,
       where: { businessId, ...(after ? { id: { lt: after } } : {}) },
     });
-    const page = rows.slice(0, 30);
+    const page = rows.slice(0, pageSize(30));
     const sent = await tx.campaignRecipient.groupBy({
       _count: true,
       by: ["campaignId"],
@@ -685,7 +686,7 @@ export const listCampaigns = (
       campaigns: page.map((row) =>
         toRow(row, sentOf.get(row.id) ?? 0, stopped),
       ),
-      next: rows.length > 30 ? (page.at(-1)?.id ?? null) : null,
+      next: rows.length > pageSize(30) ? (page.at(-1)?.id ?? null) : null,
     };
   });
 

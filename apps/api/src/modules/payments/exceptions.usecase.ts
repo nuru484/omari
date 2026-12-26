@@ -11,6 +11,7 @@ import {
 import type { PaymentException } from "../../../generated/prisma/client";
 
 import { writeAudit } from "../../platform/audit";
+import { pageSize } from "../../platform/page-size";
 import { authorize, requireTrading, withActor } from "../../platform/authz";
 import { type Tx, withTenant } from "../../platform/db";
 import { completeLateSale, lateSaleCanComplete } from "../sales";
@@ -156,7 +157,7 @@ export const listIssues = (
     const oldestFirst = status === "OPEN";
     const rows = await tx.paymentException.findMany({
       orderBy: { id: oldestFirst ? "asc" : "desc" },
-      take: 51,
+      take: pageSize() + 1,
       where: {
         businessId,
         status,
@@ -165,7 +166,7 @@ export const listIssues = (
           : {}),
       },
     });
-    const page = rows.slice(0, 50);
+    const page = rows.slice(0, pageSize());
     let seen = page;
     if (actor.branches !== "ALL") {
       const theirs = new Set(
@@ -186,7 +187,7 @@ export const listIssues = (
     for (const row of seen) issues.push(await toIssue(tx, row));
     return {
       issues,
-      next: rows.length > 50 ? (page.at(-1)?.id ?? null) : null,
+      next: rows.length > pageSize() ? (page.at(-1)?.id ?? null) : null,
     };
   });
 

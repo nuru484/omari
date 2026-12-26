@@ -10,6 +10,7 @@ import {
   type WriteOffInput,
 } from "@omari/core";
 
+import { pageSize } from "../../platform/page-size";
 import { writeAudit } from "../../platform/audit";
 import {
   type Actor,
@@ -297,7 +298,7 @@ export const batchBuyers = (
         },
         quantity: true,
       },
-      take: 51,
+      take: pageSize() + 1,
       where: {
         batchId,
         businessId,
@@ -307,7 +308,7 @@ export const batchBuyers = (
         ...(after ? { id: { lt: after } } : {}),
       },
     });
-    const page = rows.slice(0, 50);
+    const page = rows.slice(0, pageSize());
     const names = can(actor.role, "customer.view");
     return {
       buyers: page.map((row) => ({
@@ -322,7 +323,7 @@ export const batchBuyers = (
         quantity: row.quantity.toString(),
         sale: { id: row.line.sale.id, number: row.line.sale.number },
       })),
-      next: rows.length > 50 ? (page.at(-1)?.id ?? null) : null,
+      next: rows.length > pageSize() ? (page.at(-1)?.id ?? null) : null,
     };
   });
 

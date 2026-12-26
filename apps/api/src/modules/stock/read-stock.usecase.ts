@@ -13,6 +13,7 @@ import {
   type StockRow,
 } from "@omari/core";
 
+import { pageSize } from "../../platform/page-size";
 import { type Actor, authorize, withActor } from "../../platform/authz";
 import { readReceipt } from "./change-stock.usecase";
 
@@ -108,7 +109,7 @@ export const listStock = (
           where: { branchId },
         },
       },
-      take: 51,
+      take: pageSize() + 1,
       where: {
         businessId,
         ...COUNTED,
@@ -129,9 +130,9 @@ export const listStock = (
         ? { cursor: { businessId_id: { businessId, id: after } }, skip: 1 }
         : {}),
     });
-    const page = rows.slice(0, 50);
+    const page = rows.slice(0, pageSize());
     return {
-      next: rows.length > 50 ? (page.at(-1)?.id ?? null) : null,
+      next: rows.length > pageSize() ? (page.at(-1)?.id ?? null) : null,
       stock: page.map((row) => toRow(actor, row, row.stockPositions[0])),
     };
   });
@@ -207,7 +208,7 @@ export const listMovements = (
         },
         variantId: true,
       },
-      take: 51,
+      take: pageSize() + 1,
       where: {
         businessId,
         ...(branchId
@@ -220,7 +221,7 @@ export const listMovements = (
         ...(after ? { id: { lt: after } } : {}),
       },
     });
-    const page = rows.slice(0, 50);
+    const page = rows.slice(0, pageSize());
     return {
       movements: page.map((row) => ({
         branchId: row.branchId,
@@ -235,7 +236,7 @@ export const listMovements = (
         variantId: row.variantId,
         ...(costs ? { unitCost: row.unitCost?.toString() ?? null } : {}),
       })),
-      next: rows.length > 50 ? (page.at(-1)?.id ?? null) : null,
+      next: rows.length > pageSize() ? (page.at(-1)?.id ?? null) : null,
     };
   });
 
@@ -258,7 +259,7 @@ export const listReceipts = (
         receivedBy: true,
         supplier: true,
       },
-      take: 51,
+      take: pageSize() + 1,
       where: {
         businessId,
         ...(branchId
@@ -269,7 +270,7 @@ export const listReceipts = (
         ...(after ? { id: { lt: after } } : {}),
       },
     });
-    const page = rows.slice(0, 50);
+    const page = rows.slice(0, pageSize());
     const members = await tx.membership.findMany({
       select: { id: true, name: true, person: { select: { phone: true } } },
       where: {
@@ -278,7 +279,7 @@ export const listReceipts = (
       },
     });
     return {
-      next: rows.length > 50 ? (page.at(-1)?.id ?? null) : null,
+      next: rows.length > pageSize() ? (page.at(-1)?.id ?? null) : null,
       receipts: page.map((row) => {
         const by = members.find((member) => member.id === row.receivedBy);
         return {

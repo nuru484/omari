@@ -8,6 +8,7 @@ import {
   newId,
 } from "@omari/core";
 
+import { pageSize } from "../../platform/page-size";
 import { writeAudit } from "../../platform/audit";
 import { requireTrading, withActor } from "../../platform/authz";
 import { isUniqueViolation, type Tx } from "../../platform/db";
@@ -157,7 +158,7 @@ export const listCustomers = (
     const rows = await tx.customer.findMany({
       orderBy: [{ name: "asc" }, { id: "asc" }],
       select: { ...VIEW, balance: true },
-      take: 51,
+      take: pageSize() + 1,
       where: {
         // Someone who asked to be forgotten is in no list.
         anonymisedAt: null,
@@ -179,13 +180,13 @@ export const listCustomers = (
         ? { cursor: { businessId_id: { businessId, id: after } }, skip: 1 }
         : {}),
     });
-    const page = rows.slice(0, 50);
+    const page = rows.slice(0, pageSize());
     return {
       customers: page.map((row) => ({
         ...row,
         balance: row.balance.toString(),
       })),
-      next: rows.length > 50 ? (page.at(-1)?.id ?? null) : null,
+      next: rows.length > pageSize() ? (page.at(-1)?.id ?? null) : null,
     };
   });
 

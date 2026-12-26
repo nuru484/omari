@@ -108,6 +108,7 @@ describe("a branch's own code", () => {
     expect(view.body).toEqual({
       branch: first.branchName,
       business: "Ama's Provisions",
+      logoUrl: null,
       maxAmount: "200000",
       minAmount: "100",
       paused: false,

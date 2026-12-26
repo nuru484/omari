@@ -10,6 +10,7 @@ import {
 import { Prisma } from "../../../generated/prisma/client";
 
 import { forgetSettings } from "../../platform/settings";
+import { pageSize } from "../../platform/page-size";
 import { platformGateway, SMS_ROUTE_KEY, smsRoute } from "../../platform/sms";
 import { readBalance, smsMonth } from "../messaging";
 import {
@@ -147,6 +148,7 @@ export const smsUsage = (
   { page, search }: { page: number; search?: string | undefined },
 ): Promise<SmsUsagePage> =>
   withOperatorScope(operator, { permission: "plan.manage" }, async (tx) => {
+    const size = pageSize(PAGE);
     // Typed as it is: a percent sign or an underscore is looked for, not a wildcard.
     const like = `%${(search ?? "").replace(/[\\%_]/g, "\\$&")}%`;
     const rows = await tx.$queryRaw<
@@ -167,7 +169,7 @@ export const smsUsage = (
     >`${usage(monthStart())}
       SELECT * FROM rows WHERE name ILIKE ${like}
       ORDER BY used + own_sent DESC, name, id
-      LIMIT ${PAGE} OFFSET ${(page - 1) * PAGE}`;
+      LIMIT ${size} OFFSET ${(page - 1) * size}`;
     const total = await tx.business.count({
       where: {
         status: { not: "CLOSED" },

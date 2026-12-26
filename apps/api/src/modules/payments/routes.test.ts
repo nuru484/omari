@@ -200,6 +200,7 @@ describe("the payment page's API", () => {
       amount: "9000",
       business: "Ama's Provisions",
       items: [{ count: "2000", lineTotal: "9000", name: "Milo 400g" }],
+      logoUrl: null,
       number: sale.number,
       paused: false,
       purpose: "SALE",
