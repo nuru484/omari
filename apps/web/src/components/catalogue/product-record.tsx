@@ -11,7 +11,9 @@ import {
 import Link from "next/link";
 import { type SubmitEvent, useId, useRef, useState } from "react";
 
+import { BackTo, Part } from "@/components/business/detail";
 import {
+  ConfirmButton,
   ChangeError,
   Confirm,
   ListState,
@@ -231,16 +233,17 @@ function Picture({
                 : "Add a picture"}
           </Button>
           {product.imageUrl ? (
-            <Button
+            <ConfirmButton
               variant="ghost"
               size="sm"
               disabled={removing.isLoading}
-              onClick={() => {
-                void removeImage(at);
-              }}
+              title="Remove this picture?"
+              ask="The product keeps everything else. To have a picture again you will need to add one."
+              confirmLabel="Remove picture"
+              onConfirm={async () => (await removeImage(at)).error}
             >
               Remove picture
-            </Button>
+            </ConfirmButton>
           ) : null}
         </div>
       ) : null}
@@ -261,7 +264,7 @@ function PriceHistory({
   const branchName = (id: string) =>
     branches.data?.find((branch) => branch.id === id)?.name ?? "A branch";
   return (
-    <section className="grid gap-3">
+    <section className="panel grid content-start gap-3">
       <h2 className="type-section-title">Price history</h2>
       <ListState
         error={history.error}
@@ -339,11 +342,7 @@ export function ProductRecord({
 
   return (
     <section className="grid gap-6">
-      <p className="type-help">
-        <ButtonLink variant="link" size="sm" href={base}>
-          All products
-        </ButtonLink>
-      </p>
+      <BackTo href={base}>Back to products</BackTo>
       {archived ? (
         <Alert variant="warning">
           <AlertDescription>
@@ -352,7 +351,7 @@ export function ProductRecord({
           </AlertDescription>
         </Alert>
       ) : null}
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="panel flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-wrap gap-4">
           <Picture
             businessId={businessId}
@@ -403,10 +402,7 @@ export function ProductRecord({
         ) : null}
       </div>
 
-      <section className="grid gap-4">
-        <h2 className="type-section-title">
-          {product.variants.length > 1 ? "Variants" : "How it is sold"}
-        </h2>
+      <Part title={product.variants.length > 1 ? "Variants" : "How it is sold"}>
         <ul className="grid gap-4">
           {product.variants.map((variant) => (
             <li
@@ -483,7 +479,7 @@ export function ProductRecord({
             </li>
           ))}
         </ul>
-      </section>
+      </Part>
 
       {prices ? (
         <PriceHistory businessId={businessId} productId={product.id} />

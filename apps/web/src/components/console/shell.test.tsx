@@ -21,12 +21,14 @@ describe("the console's sections", () => {
     ]);
     expect(labels("wallet.review", "merchant.read")).toEqual([
       "Wallet changes",
+      "Support",
       "Businesses",
       "Pilot",
       "Reports",
       "Profile",
     ]);
     expect(labels("payment.reconcile", "audit.read", "merchant.read")).toEqual([
+      "Support",
       "Businesses",
       "Pilot",
       "Reports",
@@ -49,7 +51,12 @@ describe("the console's sections", () => {
 
   it("always hold Profile, an operator's own record", () => {
     expect(labels("refund.initiate")).toEqual(["Profile"]);
-    expect(labels("plan.manage")).toEqual(["Plans", "SMS packs", "Profile"]);
+    expect(labels("plan.manage")).toEqual([
+      "Fees",
+      "Plans",
+      "SMS packs",
+      "Profile",
+    ]);
   });
 });
 

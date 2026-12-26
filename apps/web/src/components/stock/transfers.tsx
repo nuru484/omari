@@ -17,6 +17,13 @@ import { dayWord } from "@/lib/day";
 import { useParams } from "next/navigation";
 import { type SubmitEvent, useId, useState } from "react";
 
+import { Truck } from "lucide-react";
+import {
+  BackTo,
+  FactList,
+  Part,
+  RecordHead,
+} from "@/components/business/detail";
 import {
   ChangeError,
   ListState,
@@ -496,20 +503,9 @@ export function TransferRecord({ me }: { me: MembershipView }) {
   const onItsWay = transfer?.status === "SENT";
   return (
     <section className="grid gap-5">
-      <div className="grid gap-1">
-        <Link
-          href={`/app/b/${businessId}/stock/transfers`}
-          className="type-help w-fit hover:underline"
-        >
-          Back to transfers
-        </Link>
-        <h1 className="type-page-title">
-          Transfer{" "}
-          {transfer ? (
-            <span className="type-identifier">{transfer.number}</span>
-          ) : null}
-        </h1>
-      </div>
+      <BackTo href={`/app/b/${businessId}/stock/transfers`}>
+        Back to transfers
+      </BackTo>
       <ListState
         error={found.error}
         loading={found.isLoading}
@@ -517,40 +513,60 @@ export function TransferRecord({ me }: { me: MembershipView }) {
       />
       {transfer ? (
         <>
-          <div className="grid max-w-prose gap-2">
-            <p className="type-body font-semibold [overflow-wrap:anywhere]">
-              {route(transfer)}
+          <RecordHead
+            icon={Truck}
+            title={route(transfer)}
+            badge={standing(transfer.status)}
+            subtitle={
+              <span className="type-identifier">{transfer.number}</span>
+            }
+          >
+            {onItsWay && doing !== "arrival" ? (
+              <>
+                {can(me.role, "transfer.receive") ? (
+                  <Button
+                    onClick={() => {
+                      setDoing("arrival");
+                    }}
+                  >
+                    Confirm what arrived
+                  </Button>
+                ) : null}
+                {can(me.role, "stock.adjust") ? (
+                  <Button
+                    variant="outline"
+                    className="text-destructive"
+                    onClick={() => {
+                      setDoing("call-back");
+                    }}
+                  >
+                    Call it back
+                  </Button>
+                ) : null}
+              </>
+            ) : null}
+          </RecordHead>
+          {onItsWay ? (
+            <p className="type-help">
+              On its way: it is in neither branch&apos;s count until{" "}
+              {transfer.to.name} confirms what arrived.
             </p>
-            <div>{standing(transfer.status)}</div>
-            <p className="type-help [overflow-wrap:anywhere]">
-              Sent {when(transfer.sentAt)}
-              {transfer.sentBy ? ` by ${transfer.sentBy}` : ""}
-            </p>
-            {transfer.status === "RECEIVED" ? (
-              <p className="type-help [overflow-wrap:anywhere]">
-                Confirmed {when(transfer.closedAt)}
-                {transfer.closedBy ? ` by ${transfer.closedBy}` : ""}
-              </p>
-            ) : null}
-            {transfer.status === "CANCELLED" ? (
-              <p className="type-body [overflow-wrap:anywhere]">
-                Called back {when(transfer.closedAt)}
-                {transfer.closedBy ? ` by ${transfer.closedBy}` : ""}
-                {transfer.cancelReason ? `: ${transfer.cancelReason}` : ""}
-              </p>
-            ) : null}
-            {transfer.note ? (
-              <p className="type-body [overflow-wrap:anywhere]">
-                {transfer.note}
-              </p>
-            ) : null}
-            {onItsWay ? (
-              <p className="type-help">
-                On its way: it is in neither branch&apos;s count until{" "}
-                {transfer.to.name} confirms what arrived.
-              </p>
-            ) : null}
-          </div>
+          ) : null}
+          <Part title="About it">
+            <FactList
+              rows={[
+                ["Sent", when(transfer.sentAt)],
+                ["Sent by", transfer.sentBy],
+                [
+                  transfer.status === "RECEIVED" ? "Confirmed" : "Called back",
+                  when(transfer.closedAt),
+                ],
+                ["By", transfer.closedBy],
+                ["Why", transfer.cancelReason],
+                ["Note", transfer.note],
+              ]}
+            />
+          </Part>
 
           {doing === "arrival" ? (
             <Arrival
@@ -562,9 +578,8 @@ export function TransferRecord({ me }: { me: MembershipView }) {
             />
           ) : (
             <>
-              <div className="grid gap-2">
-                <h2 className="type-section-title">What was sent</h2>
-                <ul className="grid gap-3 sm:max-w-2xl">
+              <Part title="What was sent">
+                <ul className="grid gap-3">
                   {transfer.lines.map((line) => (
                     <li key={line.id} className="grid gap-0.5 border-b pb-3">
                       <p className="type-body font-semibold [overflow-wrap:anywhere]">
@@ -592,31 +607,7 @@ export function TransferRecord({ me }: { me: MembershipView }) {
                     </li>
                   ))}
                 </ul>
-              </div>
-              {onItsWay ? (
-                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                  {can(me.role, "transfer.receive") ? (
-                    <Button
-                      onClick={() => {
-                        setDoing("arrival");
-                      }}
-                    >
-                      Confirm what arrived
-                    </Button>
-                  ) : null}
-                  {can(me.role, "stock.adjust") ? (
-                    <Button
-                      variant="outline"
-                      className="text-destructive"
-                      onClick={() => {
-                        setDoing("call-back");
-                      }}
-                    >
-                      Call it back
-                    </Button>
-                  ) : null}
-                </div>
-              ) : null}
+              </Part>
             </>
           )}
           {doing === "call-back" ? (

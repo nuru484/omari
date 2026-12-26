@@ -189,6 +189,11 @@ describe("the payment page", () => {
 
 describe("the receipt", () => {
   const receipt: SaleReceiptView = {
+    brand: {
+      contactPhone: "+233302123456",
+      logoUrl: "/images/b/x.png",
+      tagline: "Fresh <daily>",
+    },
     branch: "Makola Market Main Shop",
     business: "Ama's <b>Provisions</b>",
     footer: null,
@@ -206,8 +211,12 @@ describe("the receipt", () => {
   };
 
   it("shows the shop, what was bought and how it was paid, with no script", () => {
-    const html = receiptPage(receipt);
+    const html = receiptPage(receipt, "tok");
     const page = dom(html);
+    expect(receiptPage(receipt, "tok")).toContain(
+      'src="/api/v1/images/b/x.png"',
+    );
+    expect(receiptPage(receipt, "tok")).toContain("Fresh &lt;daily&gt;");
     expect(html).not.toMatch(/<script/i);
     expect(page.querySelector("b")).toBeNull();
     expect(page.querySelector("h1")?.textContent).toBe(
@@ -221,31 +230,37 @@ describe("the receipt", () => {
   });
 
   it("shows part of the customer's number and the shop's own line, where there are any", () => {
-    expect(text(receiptPage(receipt))).not.toContain("For the customer");
-    const html = receiptPage({
-      ...receipt,
-      footer: "No returns after 7 days <script>",
-      phone: "024 *** 4567",
-    });
+    expect(text(receiptPage(receipt, "tok"))).not.toContain("For the customer");
+    const html = receiptPage(
+      {
+        ...receipt,
+        footer: "No returns after 7 days <script>",
+        phone: "024 *** 4567",
+      },
+      "tok",
+    );
     expect(text(html)).toContain("For the customer on 024 *** 4567");
     expect(text(html)).toContain("No returns after 7 days <script>");
     expect(html).not.toMatch(/<script/i);
   });
 
   it("shows the tax by rule with the TIN, on a sale that carried tax", () => {
-    expect(text(receiptPage(receipt))).not.toContain("Tax in all");
-    const html = receiptPage({
-      ...receipt,
-      tax: {
-        inclusive: false,
-        parts: [
-          { amount: "3125", name: "VAT <i>", rateBp: 1500 },
-          { amount: "521", name: "NHIL", rateBp: 250 },
-        ],
-        total: "3646",
+    expect(text(receiptPage(receipt, "tok"))).not.toContain("Tax in all");
+    const html = receiptPage(
+      {
+        ...receipt,
+        tax: {
+          inclusive: false,
+          parts: [
+            { amount: "3125", name: "VAT <i>", rateBp: 1500 },
+            { amount: "521", name: "NHIL", rateBp: 250 },
+          ],
+          total: "3646",
+        },
+        tin: "C0012345679",
       },
-      tin: "C0012345679",
-    });
+      "tok",
+    );
     expect(dom(html).querySelector("i")).toBeNull();
     expect(text(html)).toContain("VAT <i>, 15%");
     expect(text(html)).toContain("GHS 31.25");
@@ -256,12 +271,15 @@ describe("the receipt", () => {
   });
 
   it("says so when there was nothing to pay or nothing listed", () => {
-    const html = receiptPage({
-      ...receipt,
-      lines: [],
-      tenders: [],
-      total: "0",
-    });
+    const html = receiptPage(
+      {
+        ...receipt,
+        lines: [],
+        tenders: [],
+        total: "0",
+      },
+      "tok",
+    );
     expect(text(html)).toContain("There was nothing to pay.");
     expect(text(html)).not.toContain("What you bought");
   });

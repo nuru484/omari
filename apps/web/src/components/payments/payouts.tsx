@@ -6,6 +6,13 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
+import { Landmark } from "lucide-react";
+import {
+  BackTo,
+  FigureRow,
+  Part,
+  RecordHead,
+} from "@/components/business/detail";
 import { ListState, Pager, when } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
 import {
@@ -191,15 +198,7 @@ export function PayoutRecord({ me }: { me: MembershipView }) {
   const payout = found.data;
   return (
     <section className="grid gap-5">
-      <div className="grid gap-1">
-        <Link
-          href={`/app/b/${businessId}/payouts`}
-          className="type-help w-fit hover:underline"
-        >
-          Back to payouts
-        </Link>
-        <h1 className="type-page-title">Payout</h1>
-      </div>
+      <BackTo href={`/app/b/${businessId}/payouts`}>Back to payouts</BackTo>
       <ListState
         error={found.error}
         loading={found.isLoading}
@@ -207,27 +206,28 @@ export function PayoutRecord({ me }: { me: MembershipView }) {
       />
       {payout ? (
         <>
-          <div className="grid gap-1">
-            <p className="text-3xl font-bold">{money(payout.amount)}</p>
-            <p className="type-body">
-              Paid out {when(payout.paidAt)} to wallet {payout.wallet}
-            </p>
-            <p className="type-help">
-              {count(payout.payments)}. Customers paid {money(payout.gross)},
-              fees {money(payout.fees)}
-            </p>
-            {difference(payout) ? (
-              <p className="type-body">{difference(payout)}</p>
-            ) : null}
-          </div>
-          <div className="grid gap-2">
-            <h2 className="type-section-title">The payments it covered</h2>
+          <RecordHead
+            icon={Landmark}
+            title={`${money(payout.amount)} paid out`}
+            subtitle={`${when(payout.paidAt)}, to wallet ${payout.wallet}`}
+          />
+          <FigureRow
+            items={[
+              { label: "Customers paid", value: money(payout.gross) },
+              { label: "Fees", value: money(payout.fees) },
+              { label: "Payments", value: String(payout.payments) },
+            ]}
+          />
+          {difference(payout) ? (
+            <p className="type-body">{difference(payout)}</p>
+          ) : null}
+          <Part title="The payments it covered">
             {payout.covered.length === 0 ? (
               <p className="type-help">
                 None that Omari could match. Omari is checking this payout.
               </p>
             ) : (
-              <ul className="grid gap-3 sm:max-w-xl">
+              <ul className="grid gap-3">
                 {payout.covered.map((payment) => (
                   <li
                     key={
@@ -264,7 +264,7 @@ export function PayoutRecord({ me }: { me: MembershipView }) {
                 ))}
               </ul>
             )}
-          </div>
+          </Part>
         </>
       ) : null}
     </section>

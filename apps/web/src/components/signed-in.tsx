@@ -1,9 +1,10 @@
 "use client";
 
 import { localPhone } from "@omari/core";
-import { useRouter } from "next/navigation";
-import { type ReactNode, useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { type ReactNode, useEffect, useState } from "react";
 
+import { ConfirmSignOut } from "@/components/business/shared";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,6 +21,7 @@ const SIGN_IN = "/app/sign-in";
  */
 export function SignedIn({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { data, error, isFetching, refetch } = useMeQuery();
   const refused =
     error !== undefined && "status" in error && error.status === 401;
@@ -27,7 +29,9 @@ export function SignedIn({ children }: { children: ReactNode }) {
     if (refused) router.replace(SIGN_IN);
   }, [refused, router]);
 
-  if (data) return children;
+  // A business's pages draw their own frame and hold its places while they
+  // wait, so it stands still from the first paint.
+  if (data || (!error && pathname.startsWith("/app/b/"))) return children;
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-6">
@@ -65,6 +69,7 @@ export function AccountBar() {
   const router = useRouter();
   const { data } = useMeQuery();
   const [signOut, signingOut] = useSignOutMutation();
+  const [leaving, setLeaving] = useState(false);
   if (!data) return null;
   return (
     <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 border-b bg-card px-4 py-1.5">
@@ -79,13 +84,22 @@ export function AccountBar() {
         size="sm"
         disabled={signingOut.isLoading}
         onClick={() => {
-          void signOut().then(() => {
-            router.replace(SIGN_IN);
-          });
+          setLeaving(true);
         }}
       >
         Sign out
       </Button>
+      {leaving ? (
+        <ConfirmSignOut
+          onClose={() => {
+            setLeaving(false);
+          }}
+          onSignOut={async () => {
+            await signOut();
+            router.replace(SIGN_IN);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

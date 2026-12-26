@@ -35,6 +35,8 @@ import { CustomerRecordPage } from "@/components/customers/record";
 import { Expenses } from "@/components/expenses/expenses";
 import { Home } from "@/components/home/home";
 import { CampaignRecord, NewCampaign } from "@/components/messages/campaigns";
+import { Texts } from "@/components/messages/texts";
+import { NotificationsList } from "@/components/notifications";
 import { Messages } from "@/components/messages/messages";
 import { ReportsHub } from "@/components/reports/overview";
 import { ReportPage as Report } from "@/components/reports/reports";
@@ -44,10 +46,13 @@ import { StocktakeRecord, Stocktakes } from "@/components/stock/stocktakes";
 import { TransferRecord, Transfers } from "@/components/stock/transfers";
 
 import { AuditTrail } from "./audit-trail";
+import { Branding } from "./branding";
 import { BranchRegister } from "./branch-register";
 import { BusinessShell, tabsFor } from "./business-shell";
 import { ShopQr } from "./shop-qr";
+import { PhoneApp } from "./phone-app";
 import { Profile } from "./profile";
+import { Support } from "./support";
 import { WalletSettings } from "./wallet";
 import { DeviceRegister } from "./device-register";
 import { Help } from "./help";
@@ -295,7 +300,56 @@ export function ReportPage() {
 
 export function HelpPage() {
   return (
-    <BusinessShell businessId={useBusinessId()}>{() => <Help />}</BusinessShell>
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => (
+        <div className="grid gap-6">
+          <Support businessId={me.businessId} />
+          <Help />
+        </div>
+      )}
+    </BusinessShell>
+  );
+}
+
+export function TextsPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <Texts me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function NotificationsPage() {
+  const businessId = useBusinessId();
+  const pages = `/app/b/${businessId}`;
+  return (
+    <BusinessShell businessId={businessId}>
+      {() => (
+        <NotificationsList
+          side={{
+            api: `/businesses/${businessId}`,
+            list: `${pages}/notifications`,
+            pages,
+          }}
+        />
+      )}
+    </BusinessShell>
+  );
+}
+
+export function BrandingPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <Branding me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function PhoneAppPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <PhoneApp businessId={me.businessId} />}
+    </BusinessShell>
   );
 }
 

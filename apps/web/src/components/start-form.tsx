@@ -26,6 +26,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import {
   InputOTP,
   InputOTPGroup,
@@ -203,7 +204,6 @@ export function StartForm({
   const [sent, setSent] = useState<null | OtpSent>(null);
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
-  const [shown, setShown] = useState(false);
   const [name, setName] = useState("");
   const [category, setCategory] = useState<BusinessCategory | null>(null);
   const [network, setNetwork] = useState<null | PayerNetwork>(null);
@@ -442,13 +442,10 @@ export function StartForm({
             <FieldLabel htmlFor={`${id}-password`}>
               Choose a password
             </FieldLabel>
-            <Input
+            <PasswordInput
               id={`${id}-password`}
               name="password"
-              type={shown ? "text" : "password"}
               autoComplete="new-password"
-              autoCapitalize="none"
-              spellCheck={false}
               value={password}
               onChange={(event) => {
                 setPassword(event.target.value);
@@ -463,16 +460,6 @@ export function StartForm({
                 mobile money PIN: Omari never asks for that.
               </FieldDescription>
             )}
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id={`${id}-show`}
-                checked={shown}
-                onCheckedChange={(checked) => {
-                  setShown(checked);
-                }}
-              />
-              <Label htmlFor={`${id}-show`}>Show password</Label>
-            </div>
           </Field>
           <Button type="submit" disabled={busy}>
             {busy ? "Creating your account" : "Create my account"}

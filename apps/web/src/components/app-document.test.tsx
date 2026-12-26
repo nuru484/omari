@@ -6,6 +6,7 @@ import { Providers } from "./providers";
 
 const request = vi.hoisted(() => ({ headers: new Headers() }));
 vi.mock("next/headers", () => ({
+  cookies: () => Promise.resolve({ get: () => undefined }),
   headers: () => Promise.resolve(request.headers),
 }));
 vi.mock("@/lib/fonts", () => ({ fontVariables: "fonts" }));

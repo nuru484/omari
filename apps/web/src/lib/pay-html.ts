@@ -5,6 +5,7 @@ import {
   CONSENT_WORDING,
   type ErrorCode,
   ERRORS,
+  localPhone,
   methodWord,
   rateWord,
   Money,
@@ -304,7 +305,7 @@ const when = (iso: string) => {
  * A sale's receipt, for whoever holds its link (design 7.19): the shop,
  * what was bought and how it was paid. Nothing of who bought.
  */
-export function receiptPage(receipt: SaleReceiptView): string {
+export function receiptPage(receipt: SaleReceiptView, token: string): string {
   const lines =
     receipt.lines.length > 0
       ? `<section style="margin-top:24px"><h2>What you bought</h2><ul>${receipt.lines
@@ -328,7 +329,20 @@ export function receiptPage(receipt: SaleReceiptView): string {
           )
           .join("")}</ul>`;
   return page({
-    body: `<header><p class="help">Receipt from</p><h1>${e(receipt.business)}</h1><p class="help" style="margin-top:4px;overflow-wrap:anywhere">${e(receipt.branch)}</p></header><p class="amount">${e(money(receipt.total))}</p><p class="help" style="margin-top:4px">Sale <span class="id">${e(receipt.number)}</span>, ${e(when(receipt.occurredAt))}</p>${
+    body: `<header>${
+      receipt.brand.logoUrl
+        ? `<img src="/api/v1${e(receipt.brand.logoUrl)}" alt="" style="display:block;max-width:160px;max-height:72px;margin-bottom:14px">`
+        : ""
+    }<p class="help">Receipt from</p><h1>${e(receipt.business)}</h1><p class="help" style="margin-top:4px;overflow-wrap:anywhere">${[
+      receipt.brand.tagline,
+      receipt.branch,
+      receipt.brand.contactPhone && localPhone(receipt.brand.contactPhone),
+    ]
+      .filter((line) => line !== null)
+      .map(e)
+      .join(
+        "<br>",
+      )}</p></header><p class="amount">${e(money(receipt.total))}</p><p class="help" style="margin-top:4px">Sale <span class="id">${e(receipt.number)}</span>, ${e(when(receipt.occurredAt))}</p>${
       receipt.phone
         ? `<p class="help" style="margin-top:4px">For the customer on <span class="id">${e(receipt.phone)}</span></p>`
         : ""
@@ -353,7 +367,7 @@ export function receiptPage(receipt: SaleReceiptView): string {
       receipt.footer
         ? `<p style="margin-top:24px;overflow-wrap:anywhere">${e(receipt.footer)}</p>`
         : ""
-    }<p class="help" style="margin-top:24px">Keep this link: it is your receipt. For anything about this sale, show it to the shop.</p>`,
+    }<a class="button" style="margin-top:24px" href="/r/${e(token)}/pdf">Download PDF</a>`,
     title: "Your receipt",
   });
 }

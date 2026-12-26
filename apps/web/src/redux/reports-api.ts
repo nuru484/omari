@@ -1,4 +1,4 @@
-import type { ReportName, Reports } from "@omari/core";
+import type { HistoryPeriod, ReportName, Reports } from "@omari/core";
 
 import { apiSlice } from "./api-slice";
 
@@ -23,6 +23,17 @@ export const reportsApi = apiSlice.injectEndpoints({
         url: `/businesses/${businessId}/reports/${name}/exports`,
       }),
     }),
+    /** Where the sales history of these days is downloaded, as an Excel file. */
+    salesHistory: build.mutation<
+      { path: string },
+      HistoryPeriod & { businessId: string }
+    >({
+      query: ({ businessId, ...body }) => ({
+        body,
+        method: "POST",
+        url: `/businesses/${businessId}/sales-history`,
+      }),
+    }),
     report: build.query<Reports[ReportName], ReportQuery>({
       // Figures move as sales arrive: a report is read again each time it is opened.
       keepUnusedDataFor: 0,
@@ -34,4 +45,8 @@ export const reportsApi = apiSlice.injectEndpoints({
   }),
 });
 
-export const { useRecordReportExportMutation, useReportQuery } = reportsApi;
+export const {
+  useRecordReportExportMutation,
+  useReportQuery,
+  useSalesHistoryMutation,
+} = reportsApi;

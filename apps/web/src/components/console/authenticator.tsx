@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { PasswordInput as Password } from "@/components/ui/password-input";
 import { qrPath } from "@/lib/qr";
 import {
   useConfirmAuthenticatorMutation,
@@ -44,9 +45,8 @@ function PasswordInput({
   return (
     <Field>
       <FieldLabel htmlFor={id}>Your password</FieldLabel>
-      <Input
+      <Password
         id={id}
-        type="password"
         autoComplete="current-password"
         value={value}
         onChange={(event) => {

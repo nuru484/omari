@@ -85,7 +85,7 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-faint-foreground: var(--faint-foreground);
-  --color-placeholder: var(--faint-foreground);
+  --color-placeholder: var(--placeholder);
   --color-accent: var(--muted);
   --color-accent-foreground: var(--foreground);
   --color-link: var(--link);
@@ -150,8 +150,10 @@
   --link: #875400;
   --muted: #f5f1e6;
   --muted-foreground: #5c5850;
-  /* Disabled text and placeholders only, never body text. */
+  /* Disabled text only, never body text. */
   --faint-foreground: #7a756a;
+  /* An example in an empty field: plainly not something typed. */
+  --placeholder: #b0aa9c;
   --destructive: #b42318;
   --destructive-foreground: #ffffff;
   --destructive-tint: #fee4e2;
@@ -189,6 +191,7 @@
   --muted: #292929;
   --muted-foreground: #b5b0a5;
   --faint-foreground: #8a8479;
+  --placeholder: #67625a;
   --destructive: #f97066;
   --destructive-foreground: #1a0b0a;
   --destructive-tint: #3b1614;
@@ -443,6 +446,10 @@ body:has(.site) .app-topbar {
     @apply border-border outline-ring/50;
   }
   html {
+    /* The bar is there from the first paint: a page that fills in does not
+       jump sideways when it grows past the screen. */
+    overflow-y: scroll;
+    scrollbar-gutter: stable;
     font-variant-numeric: tabular-nums;
     @apply font-sans;
   }
@@ -454,7 +461,7 @@ body:has(.site) .app-topbar {
   }
   input::placeholder,
   textarea::placeholder {
-    color: var(--faint-foreground);
+    color: var(--placeholder);
     opacity: 1;
   }
   button:not(:disabled),
@@ -1076,7 +1083,7 @@ body:has(.site) .app-topbar {
   box-shadow: 0 0 0 1px var(--site-accent);
 }
 .site :is(input, textarea)::placeholder {
-  color: #77736a;
+  color: #b0aa9c;
 }
 .site [aria-invalid="true"] {
   border-color: var(--destructive);

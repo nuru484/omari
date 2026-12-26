@@ -17,6 +17,13 @@ import {
 } from "@omari/core";
 import { useState } from "react";
 
+import { ReceiptText } from "lucide-react";
+import {
+  BackTo,
+  FactList,
+  Part,
+  RecordHead,
+} from "@/components/business/detail";
 import { ListState, when } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
 import { useBranch } from "@/components/stock/shared";
@@ -141,15 +148,7 @@ export function SaleRecord({
     can(me.role, "sale.return_within_limit") && me.status === "APPROVED";
   return (
     <section className="grid gap-4">
-      <p className="type-help">
-        <ButtonLink
-          variant="link"
-          size="sm"
-          href={`/app/b/${businessId}/sales`}
-        >
-          Sales
-        </ButtonLink>
-      </p>
+      <BackTo href={`/app/b/${businessId}/sales`}>Back to sales</BackTo>
       <ListState
         error={found.error}
         loading={found.isLoading}
@@ -157,23 +156,36 @@ export function SaleRecord({
       />
       {sale ? (
         <>
-          <div className="grid gap-1">
-            <h1 className="type-page-title">
-              Sale <span className="font-mono">{sale.number}</span>
-            </h1>
-            <p className="type-amount">{money(sale.total)}</p>
-            <p className="type-help [overflow-wrap:anywhere]">
-              {when(sale.occurredAt)} at {name(sale.branchId)}
-              {sale.byCustomer
-                ? ", paid by the customer from your Shop QR"
-                : sale.seller
-                  ? `, sold by ${sale.seller}`
-                  : ""}
-            </p>
-            {sale.status !== "COMPLETED" ? (
-              <Badge variant="secondary">{statusWord(sale.status)}</Badge>
+          <RecordHead
+            icon={ReceiptText}
+            title={money(sale.total)}
+            badge={
+              <Badge
+                variant={sale.status === "COMPLETED" ? "success" : "secondary"}
+              >
+                {sale.status === "COMPLETED"
+                  ? "Completed"
+                  : statusWord(sale.status)}
+              </Badge>
+            }
+            subtitle={
+              <>
+                Sale <span className="font-mono">{sale.number}</span>,{" "}
+                {when(sale.occurredAt)}
+              </>
+            }
+          >
+            {returns && canStillReturn(sale) ? (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setReturning(true);
+                }}
+              >
+                Take a return
+              </Button>
             ) : null}
-          </div>
+          </RecordHead>
           {sale.flags.length > 0 ? (
             <Alert variant="warning" folding={false}>
               <AlertTitle>This sale needs a look</AlertTitle>
@@ -206,16 +218,21 @@ export function SaleRecord({
               </AlertDescription>
             </Alert>
           ) : null}
-          {sale.customer ? (
-            <div className="grid gap-1">
-              <h2 className="type-section-title">Customer</h2>
-              <p className="type-body [overflow-wrap:anywhere]">
-                {sale.customer}
-              </p>
-            </div>
-          ) : null}
-          <div className="grid gap-2">
-            <h2 className="type-section-title">What was sold</h2>
+          <Part title="About it">
+            <FactList
+              rows={[
+                ["Branch", name(sale.branchId)],
+                [
+                  "Sold by",
+                  sale.byCustomer
+                    ? "Paid by the customer from your Shop QR"
+                    : sale.seller,
+                ],
+                ["Customer", sale.customer],
+              ]}
+            />
+          </Part>
+          <Part title="What was sold">
             {sale.kind === "AMOUNT_ONLY" ? (
               <p className="type-body max-w-prose [overflow-wrap:anywhere]">
                 {sale.note ??
@@ -240,11 +257,10 @@ export function SaleRecord({
                 the day of the sale.
               </p>
             ) : null}
-          </div>
+          </Part>
           {sale.tax ? (
-            <div className="grid gap-2">
-              <h2 className="type-section-title">Tax</h2>
-              <ul className="grid gap-1 sm:max-w-xl">
+            <Part title="Tax">
+              <ul className="grid gap-1">
                 {sale.tax.parts.map((part) => (
                   <li
                     key={part.name}
@@ -270,14 +286,13 @@ export function SaleRecord({
                   ? "It is inside the prices: the total already holds it."
                   : "It was added on top of the prices, and is part of the total."}
               </p>
-            </div>
+            </Part>
           ) : null}
-          <div className="grid gap-2">
-            <h2 className="type-section-title">How it was paid</h2>
+          <Part title="How it was paid">
             {sale.tenders.length === 0 ? (
               <p className="type-help">There was nothing to pay.</p>
             ) : (
-              <ul className="grid gap-3 sm:max-w-xl">
+              <ul className="grid gap-3">
                 {sale.tenders.map((tender) => (
                   <li key={tender.id} className="grid gap-1 border-b pb-3">
                     <div className="flex items-baseline justify-between gap-3">
@@ -325,26 +340,13 @@ export function SaleRecord({
               paid. Paid out means that money has reached your wallet, which
               comes later. Recorded is the shop's own word.
             </p>
-          </div>
-          {sale.returns.length > 0 || (returns && canStillReturn(sale)) ? (
-            <div className="grid gap-2">
-              <div className="flex flex-wrap items-center justify-between gap-2 sm:max-w-xl">
-                <h2 className="type-section-title">Returns</h2>
-                {returns && canStillReturn(sale) ? (
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setReturning(true);
-                    }}
-                  >
-                    Take a return
-                  </Button>
-                ) : null}
-              </div>
+          </Part>
+          {sale.returns.length > 0 ? (
+            <Part title="Returns">
               {sale.returns.length === 0 ? (
                 <p className="type-help">Nothing has come back.</p>
               ) : (
-                <ul className="grid gap-3 sm:max-w-xl">
+                <ul className="grid gap-3">
                   {sale.returns.map((back) => (
                     <li key={back.id} className="grid gap-1 border-b pb-3">
                       <div className="flex items-baseline justify-between gap-3">
@@ -393,7 +395,7 @@ export function SaleRecord({
                   ))}
                 </ul>
               )}
-            </div>
+            </Part>
           ) : null}
           {returning ? (
             <ReturnDialog

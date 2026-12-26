@@ -30,7 +30,7 @@ import { Badge } from "@/components/ui/badge";
 import { useMeQuery, useSignOutMutation } from "@/redux/auth-api";
 import { useMembershipsQuery } from "@/redux/business-api";
 
-import { ListState, roleWord } from "./shared";
+import { BusinessLogo, ListState, roleWord } from "./shared";
 
 const STATUS_WORDS: Record<MembershipView["status"], string> = {
   APPROVED: "Verified",
@@ -220,6 +220,7 @@ const MENU: {
         permission: "customer.view",
       },
       { href: "messages", label: "Messages", permission: "campaign.manage" },
+      { href: "texts", label: "Buy texts", permission: "sms_credits.buy" },
     ],
   },
   {
@@ -265,7 +266,13 @@ const MENU: {
         label: "Plan and billing",
         permission: "subscription.manage",
       },
+      { href: "branding", label: "Branding", permission: "settings.business" },
       { href: "tax", label: "Tax", permission: "settings.business" },
+      {
+        href: "phone-app",
+        label: "Phone app",
+        permission: "settings.business",
+      },
       { href: "audit", label: "Audit trail", permission: "audit.view" },
       { href: "profile", label: "Profile", permission: "business.view" },
     ],
@@ -273,8 +280,8 @@ const MENU: {
   {
     colour: "#0a93d1",
     icon: LifeBuoy,
-    label: "Help",
-    pages: [{ href: "help", label: "Help", permission: "business.view" }],
+    label: "Support",
+    pages: [{ href: "help", label: "Support", permission: "business.view" }],
   },
 ];
 
@@ -314,7 +321,16 @@ export function BusinessFrame({
     <AppShell
       home={me ? base : "/app"}
       navLabel={me?.name ?? "Omari"}
-      {...(me ? { owner: me.name } : {})}
+      {...(me
+        ? {
+            notices: {
+              api: `/businesses/${businessId}`,
+              list: `${base}/notifications`,
+              pages: base,
+            },
+            owner: me.name,
+          }
+        : {})}
       loading={memberships.isLoading}
       groups={(me ? menuFor(me) : []).map(({ pages, ...group }) => ({
         ...group,
@@ -333,20 +349,27 @@ export function BusinessFrame({
       }
       context={
         me ? (
-          <>
-            <p
-              title={me.name}
-              className="type-body line-clamp-2 font-semibold [overflow-wrap:anywhere]"
-            >
-              {me.name}
-            </p>
-            <p className="type-help">
-              {roleWord(me.role)}.{" "}
-              <Link href="/app" className="underline underline-offset-4">
-                Switch business
-              </Link>
-            </p>
-          </>
+          <div className="flex min-w-0 items-center gap-3">
+            <BusinessLogo
+              brand={me.brand}
+              name={me.name}
+              className="size-11 text-lg"
+            />
+            <div className="grid min-w-0 gap-0.5">
+              <p
+                title={me.name}
+                className="type-body line-clamp-2 font-semibold [overflow-wrap:anywhere]"
+              >
+                {me.name}
+              </p>
+              <p className="type-help">
+                {roleWord(me.role)}.{" "}
+                <Link href="/app" className="underline underline-offset-4">
+                  Switch business
+                </Link>
+              </p>
+            </div>
+          </div>
         ) : undefined
       }
       notice={
@@ -360,10 +383,9 @@ export function BusinessFrame({
         person ? `Signed in as ${me?.myName ?? localPhone(person.phone)}` : null
       }
       signingOut={signingOut.isLoading}
-      onSignOut={() => {
-        void signOut().then(() => {
-          router.replace("/app/sign-in");
-        });
+      onSignOut={async () => {
+        await signOut();
+        router.replace("/app/sign-in");
       }}
     >
       {children}

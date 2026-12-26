@@ -187,7 +187,11 @@ export function OperatorProfile({ operator }: { operator: OperatorView }) {
         help="A sign-in to the console lasts twelve hours."
         onRetry={refresh}
         signingOut={signingOut.isLoading}
-        onSignOutOthers={() => void signOutOthers().then(refresh)}
+        onSignOutOthers={async () => {
+          const { error } = await signOutOthers();
+          refresh();
+          return error;
+        }}
       />
     </ProfilePage>
   );

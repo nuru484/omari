@@ -6,7 +6,6 @@ import { type SubmitEvent, useEffect, useId, useState } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Field,
   FieldDescription,
@@ -14,12 +13,12 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import {
   InputOTP,
   InputOTPGroup,
   InputOTPSlot,
 } from "@/components/ui/input-otp";
-import { Label } from "@/components/ui/label";
 import { shownError } from "@/lib/api-error";
 import { useSignInMutation } from "@/redux/auth-api";
 
@@ -48,7 +47,6 @@ export function SignInForm() {
   const [signIn, { isLoading }] = useSignInMutation();
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
-  const [shown, setShown] = useState(false);
   const [sent, setSent] = useState<null | OtpSent>(null);
   const [code, setCode] = useState("");
   const [phoneProblem, setPhoneProblem] = useState<string>();
@@ -197,28 +195,15 @@ export function SignInForm() {
           </Field>
           <Field>
             <FieldLabel htmlFor={`${id}-password`}>Password</FieldLabel>
-            <Input
+            <PasswordInput
               id={`${id}-password`}
               name="password"
-              type={shown ? "text" : "password"}
               autoComplete="current-password"
-              autoCapitalize="none"
-              spellCheck={false}
               value={password}
               onChange={(event) => {
                 setPassword(event.target.value);
               }}
             />
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id={`${id}-show`}
-                checked={shown}
-                onCheckedChange={(checked) => {
-                  setShown(checked);
-                }}
-              />
-              <Label htmlFor={`${id}-show`}>Show password</Label>
-            </div>
           </Field>
           <Button type="submit" disabled={isLoading}>
             {isLoading ? "Signing in" : "Sign in"}

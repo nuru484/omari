@@ -7,6 +7,7 @@ import { Provider } from "react-redux";
 
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { MenuFolded } from "@/lib/menu-folded";
 import { makeStore } from "@/redux/store";
 
 /** Pages drawn in the public site's frame, which has no dark side. */
@@ -23,9 +24,11 @@ const LIGHT_ONLY = [
  */
 export function Providers({
   children,
+  menuFolded = false,
   nonce,
 }: {
   children: ReactNode;
+  menuFolded?: boolean;
   nonce: string | undefined;
 }) {
   const [store] = useState(makeStore);
@@ -41,7 +44,7 @@ export function Providers({
     >
       <Provider store={store}>
         <TooltipProvider>
-          {children}
+          <MenuFolded value={menuFolded}>{children}</MenuFolded>
           <Toaster />
         </TooltipProvider>
       </Provider>

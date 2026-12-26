@@ -12,6 +12,13 @@ import {
 } from "@omari/core";
 import Link from "next/link";
 import { dayWord } from "@/lib/day";
+import { PackageCheck } from "lucide-react";
+import {
+  BackTo,
+  FactList,
+  Part,
+  RecordHead,
+} from "@/components/business/detail";
 import { DateField } from "@/components/ui/date-field";
 import { type SubmitEvent, useId, useState } from "react";
 
@@ -226,28 +233,23 @@ export function ReceiptRecord({
   const receipt = found.data;
   return (
     <section className="grid gap-4">
-      <p className="type-help">
-        <ButtonLink variant="link" size="sm" href={`${base}/receipts`}>
-          Stock receipts
-        </ButtonLink>
-      </p>
+      <BackTo href={`${base}/receipts`}>Back to receipts</BackTo>
       {receipt ? (
         <>
-          <div className="grid gap-1">
-            <h1 className="type-page-title [overflow-wrap:anywhere]">
-              {receipt.supplier ?? "Stock received"}
-            </h1>
-            <p className="type-help [overflow-wrap:anywhere]">
-              At {name(receipt.branchId)}, {when(receipt.receivedAt)}
-              {receipt.by ? `, by ${receipt.by}` : ""}
-            </p>
-            {receipt.note ? (
-              <p className="type-body [overflow-wrap:anywhere]">
-                {receipt.note}
-              </p>
-            ) : null}
-          </div>
-          <Lines receipt={receipt} />
+          <RecordHead
+            icon={PackageCheck}
+            title={receipt.supplier ?? "Stock received"}
+            subtitle={`${when(receipt.receivedAt)}, at ${name(receipt.branchId)}`}
+          />
+          <Part title="What came in">
+            <FactList
+              rows={[
+                ["Received by", receipt.by],
+                ["Note", receipt.note],
+              ]}
+            />
+            <Lines receipt={receipt} />
+          </Part>
         </>
       ) : (
         <ListState

@@ -32,6 +32,7 @@ import type {
   WalletQueueRow,
   SignedInBrowser,
   SiteContact,
+  SupportQueueRow,
 } from "@omari/core";
 
 import { apiSlice } from "./api-slice";
@@ -207,6 +208,7 @@ const tagged = apiSlice.enhanceEndpoints({
     "ConsoleBusinesses",
     "ConsoleBusiness",
     "Settings",
+    "Support",
     "Operators",
     "Roles",
     "Audit",
@@ -330,6 +332,21 @@ export const consoleApi = tagged.injectEndpoints({
     }),
     signOutOtherOperatorBrowsers: build.mutation<null, void>({
       query: () => post("/console/auth/browsers/sign-out-others"),
+    }),
+    supportQueue: build.query<
+      { more: boolean; requests: SupportQueueRow[] },
+      boolean
+    >({
+      providesTags: ["Support"],
+      query: (answered) => `/console/support${answered ? "?answered=1" : ""}`,
+    }),
+    answerSupport: build.mutation<
+      null,
+      { businessId: string; id: string; reply: string }
+    >({
+      invalidatesTags: ["Support"],
+      query: ({ businessId, id, reply }) =>
+        post(`/console/support/${businessId}/${id}/reply`, { reply }),
     }),
     siteContact: build.query<null | SiteContact, void>({
       providesTags: ["Settings"],
@@ -712,6 +729,8 @@ export const consoleApi = tagged.injectEndpoints({
 /* eslint-enable @typescript-eslint/no-invalid-void-type */
 
 export const {
+  useAnswerSupportMutation,
+  useSupportQueueQuery,
   useChangeOperatorPasswordMutation,
   useOperatorBrowsersQuery,
   useRenameOperatorMutation,

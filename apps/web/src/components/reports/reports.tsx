@@ -43,6 +43,7 @@ import { cn } from "@/lib/utils";
 import {
   useRecordReportExportMutation,
   useReportQuery,
+  useSalesHistoryMutation,
 } from "@/redux/reports-api";
 
 export const cedis = (wire: string) => Money.format(Money.fromWire(wire));
@@ -1055,9 +1056,10 @@ export function ReportPage({ me }: { me: MembershipView }) {
   const [from, setFrom] = useState(single ? today : `${today.slice(0, 8)}01`);
   const [to, setTo] = useState(today);
   const [picked, setPicked] = useState("");
-  const [taking, setTaking] = useState<"CSV" | "PRINT" | null>(null);
+  const [taking, setTaking] = useState<"CSV" | "PRINT" | "XLSX" | null>(null);
   const { open } = useBranch(me, "");
   const [recordExport] = useRecordReportExportMutation();
+  const [history] = useSalesHistoryMutation();
   const allowed = name !== undefined && mayOpenReport(me.role, name);
   const period = {
     ...(picked ? { branchId: picked } : {}),
@@ -1093,7 +1095,13 @@ export function ReportPage({ me }: { me: MembershipView }) {
     : null;
   const live = name === "stock" || name === "payments" || name === "credit";
 
-  const take = async (format: "CSV" | "PRINT") => {
+  const take = async (format: "CSV" | "PRINT" | "XLSX") => {
+    if (format === "XLSX") {
+      const made = await history({ businessId: me.businessId, ...period });
+      if (made.error) return made.error;
+      window.location.assign(`/api/v1${made.data.path}`);
+      return undefined;
+    }
     const result = await recordExport({
       businessId: me.businessId,
       format,
@@ -1198,6 +1206,15 @@ export function ReportPage({ me }: { me: MembershipView }) {
           <State live={live} state={found.data.state} />
           {body.view}
           <div className="flex flex-col gap-2 sm:flex-row print:hidden">
+            {name === "sales" ? (
+              <Button
+                onClick={() => {
+                  setTaking("XLSX");
+                }}
+              >
+                Excel: every sale and payment
+              </Button>
+            ) : null}
             <Button
               variant="outline"
               onClick={() => {
@@ -1220,11 +1237,13 @@ export function ReportPage({ me }: { me: MembershipView }) {
       {taking ? (
         <Confirm
           title={
-            taking === "CSV"
-              ? `Download ${info.title} as a sheet?`
-              : `Print ${info.title}?`
+            taking === "XLSX"
+              ? "Download every sale and payment?"
+              : taking === "CSV"
+                ? `Download ${info.title} as a sheet?`
+                : `Print ${info.title}?`
           }
-          confirmLabel={taking === "CSV" ? "Download" : "Print"}
+          confirmLabel={taking === "PRINT" ? "Print" : "Download"}
           onClose={() => {
             setTaking(null);
           }}

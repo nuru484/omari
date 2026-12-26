@@ -140,7 +140,11 @@ export function Profile({ me }: { me: MembershipView }) {
         help="Browsers only. The shop's phones are under Phones."
         onRetry={refresh}
         signingOut={signingOut.isLoading}
-        onSignOutOthers={() => void signOutOthers().then(refresh)}
+        onSignOutOthers={async () => {
+          const { error } = await signOutOthers();
+          refresh();
+          return error;
+        }}
       />
     </ProfilePage>
   );

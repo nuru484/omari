@@ -12,8 +12,15 @@ import {
 } from "@omari/core";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { dayWord } from "@/lib/day";
 import { type SubmitEvent, useId, useState } from "react";
 
+import {
+  BackTo,
+  FigureRow,
+  Part,
+  RecordHead,
+} from "@/components/business/detail";
 import {
   ChangeError,
   errorCode,
@@ -47,7 +54,7 @@ import {
 } from "@/redux/customers-api";
 
 import { CreditSection } from "./credit";
-import { CustomerFields, customerProblems, owesWords } from "./customers";
+import { CustomerFields, customerProblems } from "./customers";
 
 function EditCustomer({
   businessId,
@@ -277,7 +284,7 @@ function Messages({
     });
   };
   return (
-    <section className="grid gap-3 sm:max-w-2xl">
+    <section className="panel grid content-start gap-3">
       <h2 className="type-section-title">Messages</h2>
       <div className="grid gap-1">
         <p className="type-body [overflow-wrap:anywhere]">
@@ -423,7 +430,7 @@ function Notes({
     });
   };
   return (
-    <section className="grid gap-3 sm:max-w-2xl">
+    <section className="panel grid content-start gap-3">
       <h2 className="type-section-title">Notes</h2>
       {customer.notes.length === 0 ? (
         <p className="type-body text-muted-foreground">No notes yet.</p>
@@ -486,17 +493,7 @@ export function CustomerRecordPage({ me }: { me: MembershipView }) {
   const base = `/app/b/${businessId}`;
   return (
     <section className="grid gap-5">
-      <div className="grid gap-1">
-        <Link
-          href={`${base}/customers`}
-          className="type-help w-fit hover:underline"
-        >
-          Back to customers
-        </Link>
-        <h1 className="type-page-title [overflow-wrap:anywhere]">
-          {customer?.name ?? "Customer"}
-        </h1>
-      </div>
+      <BackTo href={`${base}/customers`}>Back to customers</BackTo>
       <ListState
         error={found.error}
         loading={found.isLoading}
@@ -513,110 +510,119 @@ export function CustomerRecordPage({ me }: { me: MembershipView }) {
               </AlertDescription>
             </Alert>
           ) : null}
-          <div className="grid max-w-prose gap-2">
-            {customer.anonymised ? null : (
-              <p className="type-body">{localPhone(customer.phone)}</p>
-            )}
-            <p
-              className={customer.balance === "0" ? "type-body" : "type-amount"}
-            >
-              {owesWords(customer.balance)}
-            </p>
-            <p className="type-help">
-              {customer.sales === 0
-                ? "No completed sales yet"
-                : `${String(customer.sales)} ${customer.sales === 1 ? "sale" : "sales"}, ${money(customer.spent)} in all`}
-              . A customer since {when(customer.createdAt)}.
-            </p>
-          </div>
-          {customer.anonymised ? null : (
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-              {writes ? (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setDoing("edit");
-                  }}
-                >
-                  Change name or number
-                </Button>
-              ) : null}
-              {forgets ? (
-                <Button
-                  variant="outline"
-                  className="text-destructive"
-                  onClick={() => {
-                    setDoing("forget");
-                  }}
-                >
-                  Forget this customer
-                </Button>
-              ) : null}
-            </div>
-          )}
-
-          <CreditSection
-            customerId={customer.id}
-            forgotten={customer.anonymised}
-            me={me}
-          />
-
-          <section className="grid gap-3 sm:max-w-2xl">
-            <h2 className="type-section-title">What they bought</h2>
-            {customer.purchases.length === 0 ? (
-              <p className="type-body text-muted-foreground">
-                Nothing yet at the branches you work at.
-              </p>
-            ) : (
-              <ul className="grid gap-3">
-                {customer.purchases.map((sale) => (
-                  <li
-                    key={sale.id}
-                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b pb-3"
-                  >
-                    <div className="grid min-w-0 gap-0.5">
-                      <Link
-                        href={`${base}/sales/${sale.id}`}
-                        className="type-identifier w-fit font-semibold underline underline-offset-4"
-                      >
-                        {sale.number}
-                      </Link>
-                      <p className="type-help">{when(sale.occurredAt)}</p>
-                    </div>
-                    <div className="flex flex-none items-center gap-2">
-                      {sale.status === "COMPLETED" ? null : (
-                        <Badge variant="secondary">
-                          {statusWord(sale.status)}
-                        </Badge>
-                      )}
-                      <span className="type-body font-semibold">
-                        {money(sale.total)}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {customer.sales > customer.purchases.length ? (
-              <p className="type-help">The latest 20 are shown.</p>
+          <RecordHead
+            title={customer.name}
+            subtitle={
+              customer.anonymised ? undefined : localPhone(customer.phone)
+            }
+          >
+            {writes && !customer.anonymised ? (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setDoing("edit");
+                }}
+              >
+                Edit
+              </Button>
             ) : null}
-          </section>
+            {forgets && !customer.anonymised ? (
+              <Button
+                variant="ghost"
+                className="text-destructive"
+                onClick={() => {
+                  setDoing("forget");
+                }}
+              >
+                Forget this customer
+              </Button>
+            ) : null}
+          </RecordHead>
+          <FigureRow
+            items={[
+              {
+                label: customer.balance.startsWith("-")
+                  ? "You owe them"
+                  : "Owes you",
+                tone:
+                  customer.balance === "0" || customer.balance.startsWith("-")
+                    ? "plain"
+                    : "wait",
+                value: money(customer.balance.replace("-", "")),
+              },
+              { label: "Spent in all", value: money(customer.spent) },
+              { label: "Sales", value: String(customer.sales) },
+              {
+                label: "Customer since",
+                value: dayWord(customer.createdAt.slice(0, 10)),
+              },
+            ]}
+          />
+          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
+            <div className="grid min-w-0 gap-5">
+              <CreditSection
+                customerId={customer.id}
+                forgotten={customer.anonymised}
+                me={me}
+              />
 
-          {customer.anonymised ? null : (
-            <>
-              <Messages
-                business={me.name}
-                businessId={businessId}
-                customer={customer}
-                writes={writes}
-              />
-              <Notes
-                businessId={businessId}
-                customer={customer}
-                writes={writes}
-              />
-            </>
-          )}
+              <Part title="What they bought">
+                {customer.purchases.length === 0 ? (
+                  <p className="type-body text-muted-foreground">
+                    Nothing yet at the branches you work at.
+                  </p>
+                ) : (
+                  <ul className="grid gap-3">
+                    {customer.purchases.map((sale) => (
+                      <li
+                        key={sale.id}
+                        className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b pb-3"
+                      >
+                        <div className="grid min-w-0 gap-0.5">
+                          <Link
+                            href={`${base}/sales/${sale.id}`}
+                            className="type-identifier w-fit font-semibold underline underline-offset-4"
+                          >
+                            {sale.number}
+                          </Link>
+                          <p className="type-help">{when(sale.occurredAt)}</p>
+                        </div>
+                        <div className="flex flex-none items-center gap-2">
+                          {sale.status === "COMPLETED" ? null : (
+                            <Badge variant="secondary">
+                              {statusWord(sale.status)}
+                            </Badge>
+                          )}
+                          <span className="type-body font-semibold">
+                            {money(sale.total)}
+                          </span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {customer.sales > customer.purchases.length ? (
+                  <p className="type-help">The latest 20 are shown.</p>
+                ) : null}
+              </Part>
+            </div>
+
+            {customer.anonymised ? null : (
+              <div className="grid min-w-0 gap-5">
+                <Messages
+                  business={me.name}
+                  businessId={businessId}
+                  customer={customer}
+                  writes={writes}
+                />
+                <Notes
+                  businessId={businessId}
+                  customer={customer}
+                  writes={writes}
+                />
+              </div>
+            )}
+          </div>
 
           {doing === "edit" ? (
             <EditCustomer

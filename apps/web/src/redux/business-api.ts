@@ -16,6 +16,11 @@ import type {
   StaffView,
   SubscriptionView,
   WalletView,
+  AppSettings,
+  BrandingInput,
+  BrandingView,
+  SupportRequestInput,
+  SupportRequestView,
 } from "@omari/core";
 
 import { apiSlice } from "./api-slice";
@@ -36,6 +41,8 @@ export interface StaffInput {
 
 const tagged = apiSlice.enhanceEndpoints({
   addTagTypes: [
+    "AppSettings",
+    "Support",
     "Memberships",
     "Branches",
     "Staff",
@@ -200,6 +207,66 @@ export const businessApi = tagged.injectEndpoints({
       transformResponse: (body: { businesses: MembershipView[] }) =>
         body.businesses,
     }),
+    appSettings: build.query<AppSettings, string>({
+      providesTags: ["AppSettings"],
+      query: (businessId) => `/businesses/${businessId}/app-settings`,
+    }),
+    removeLogo: build.mutation<BrandingView, string>({
+      invalidatesTags: ["Memberships"],
+      query: (businessId) => ({
+        method: "POST",
+        url: `/businesses/${businessId}/branding/logo/remove`,
+      }),
+    }),
+    saveBranding: build.mutation<
+      BrandingView,
+      BrandingInput & { businessId: string }
+    >({
+      invalidatesTags: ["Memberships"],
+      query: ({ businessId, ...body }) => ({
+        body,
+        method: "PUT",
+        url: `/businesses/${businessId}/branding`,
+      }),
+    }),
+    /** The body is the picture itself; the API reads what it is from its bytes. */
+    setLogo: build.mutation<BrandingView, { businessId: string; file: File }>({
+      invalidatesTags: ["Memberships"],
+      query: ({ businessId, file }) => ({
+        body: file,
+        headers: { "Content-Type": "application/octet-stream" },
+        method: "PUT",
+        url: `/businesses/${businessId}/branding/logo`,
+      }),
+    }),
+    saveAppSettings: build.mutation<
+      null,
+      { businessId: string; settings: AppSettings }
+    >({
+      invalidatesTags: ["AppSettings"],
+      query: ({ businessId, settings }) => ({
+        body: settings,
+        method: "PUT",
+        url: `/businesses/${businessId}/app-settings`,
+      }),
+    }),
+    supportRequests: build.query<SupportRequestView[], string>({
+      providesTags: ["Support"],
+      query: (businessId) => `/businesses/${businessId}/support`,
+      transformResponse: (body: { requests: SupportRequestView[] }) =>
+        body.requests,
+    }),
+    askSupport: build.mutation<
+      null,
+      { businessId: string; request: SupportRequestInput }
+    >({
+      invalidatesTags: ["Support"],
+      query: ({ businessId, request }) => ({
+        body: request,
+        method: "POST",
+        url: `/businesses/${businessId}/support`,
+      }),
+    }),
     renameMyself: build.mutation<null, { businessId: string; name: string }>({
       invalidatesTags: ["Memberships", "Staff"],
       query: ({ businessId, name }) => ({
@@ -315,7 +382,14 @@ export const {
   useMembershipsQuery,
   usePayCodeQuery,
   useRenameDeviceMutation,
+  useAppSettingsQuery,
+  useAskSupportMutation,
   useRenameMyselfMutation,
+  useRemoveLogoMutation,
+  useSaveAppSettingsMutation,
+  useSaveBrandingMutation,
+  useSetLogoMutation,
+  useSupportRequestsQuery,
   useRequestStepUpMutation,
   useResetPinMutation,
   useRevokeDeviceMutation,

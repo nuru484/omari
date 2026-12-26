@@ -14,6 +14,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import {
   InputOTP,
   InputOTPGroup,
@@ -155,9 +156,8 @@ export function StaffSignInForm({
           </Field>
           <Field>
             <FieldLabel htmlFor={`${id}-password`}>Password</FieldLabel>
-            <Input
+            <PasswordInput
               id={`${id}-password`}
-              type="password"
               autoComplete="current-password"
               value={password}
               onChange={(event) => {
@@ -291,9 +291,8 @@ export function StaffSetupForm({
       ) : null}
       <Field {...(problem.password ? { "data-invalid": true } : {})}>
         <FieldLabel htmlFor={`${id}-password`}>New password</FieldLabel>
-        <Input
+        <PasswordInput
           id={`${id}-password`}
-          type="password"
           autoComplete="new-password"
           value={password}
           aria-invalid={problem.password ? true : undefined}
@@ -309,9 +308,8 @@ export function StaffSetupForm({
       </Field>
       <Field {...(problem.again ? { "data-invalid": true } : {})}>
         <FieldLabel htmlFor={`${id}-again`}>The same password again</FieldLabel>
-        <Input
+        <PasswordInput
           id={`${id}-again`}
-          type="password"
           autoComplete="new-password"
           value={again}
           aria-invalid={problem.again ? true : undefined}

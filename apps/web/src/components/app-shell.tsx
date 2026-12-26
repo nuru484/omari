@@ -9,9 +9,16 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useState, useSyncExternalStore } from "react";
+import {
+  type ReactNode,
+  useContext,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { BrandLogo, BrandMark } from "@/components/brand-mark";
+import { ConfirmSignOut } from "@/components/business/shared";
+import { type NoticeSide, NotificationsBell } from "@/components/notifications";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
   DropdownMenu,
@@ -28,6 +35,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import { MENU_COOKIE } from "@/lib/menu-cookie";
+import { MenuFolded } from "@/lib/menu-folded";
 import { cn } from "@/lib/utils";
 
 export interface ShellItem {
@@ -63,7 +72,6 @@ export function currentPage(
   return best;
 }
 
-const KEY = "omari.menu";
 const listeners = new Set<() => void>();
 const subscribe = (heard: () => void) => {
   listeners.add(heard);
@@ -71,20 +79,10 @@ const subscribe = (heard: () => void) => {
     listeners.delete(heard);
   };
 };
-/** The menu stands open until this device folds it. */
-const isOpen = () => {
-  try {
-    return window.localStorage.getItem(KEY) !== "folded";
-  } catch {
-    return true;
-  }
-};
+/** The menu stands open until this device folds it: a cookie, so the first paint knows. */
+const isOpen = () => !document.cookie.includes(`${MENU_COOKIE}=folded`);
 function keep(open: boolean) {
-  try {
-    window.localStorage.setItem(KEY, open ? "open" : "folded");
-  } catch {
-    // Kept until the page reloads.
-  }
+  document.cookie = `${MENU_COOKIE}=${open ? "open" : "folded"}; path=/; max-age=31536000; samesite=lax`;
   for (const heard of listeners) heard();
 }
 
@@ -198,19 +196,13 @@ function AppFooter({ owner }: { owner?: string }) {
   return (
     <footer className="border-t bg-card print:hidden">
       <div className="mx-auto flex w-full max-w-7xl flex-col items-center gap-3 px-4 py-4 lg:flex-row lg:justify-between lg:px-6">
-        <div className="grid min-w-0 gap-0.5 leading-tight max-lg:hidden">
-          {owner ? (
-            <span
-              title={owner}
-              className="line-clamp-1 max-w-80 text-sm font-semibold [overflow-wrap:anywhere]"
-            >
-              {owner}
-            </span>
-          ) : (
-            <BrandLogo className="h-5 w-auto" />
-          )}
-          <span className="text-xs text-muted-foreground">
-            {owner ? "On Omari" : "Sales, stock and mobile money"}
+        <div className="flex min-w-0 items-center gap-3">
+          <BrandLogo className="h-6 w-auto flex-none" />
+          <span
+            title={owner}
+            className="line-clamp-1 max-w-80 border-l pl-3 text-xs text-muted-foreground [overflow-wrap:anywhere]"
+          >
+            {owner ?? "Sales, stock and mobile money"}
           </span>
         </div>
         <div className="flex flex-col items-center gap-1 text-xs text-muted-foreground lg:flex-row lg:gap-4">
@@ -257,6 +249,7 @@ export function AppShell({
   loading = false,
   navLabel,
   notice,
+  notices,
   onSignOut,
   owner,
   side,
@@ -275,7 +268,9 @@ export function AppShell({
   navLabel: string;
   /** Said above every page, such as a suspension. */
   notice?: ReactNode;
-  onSignOut: () => void;
+  /** Whose notifications the bell shows; none until that is known. */
+  notices?: NoticeSide;
+  onSignOut: () => Promise<unknown>;
   /** Whose pages these are, named at the foot; Omari's own when absent. */
   owner?: string;
   /** Which side of Omari this is, after its name. */
@@ -284,8 +279,10 @@ export function AppShell({
   who: ReactNode;
 }) {
   const pathname = usePathname();
-  const docked = useSyncExternalStore(subscribe, isOpen, () => true);
+  const folded = useContext(MenuFolded);
+  const docked = useSyncExternalStore(subscribe, isOpen, () => !folded);
   const [drawer, setDrawer] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   // The heading opened by hand; until then, the one the page is under. "" is all shut.
   const [chosen, setChosen] = useState<string>();
   const current = currentPage(groups, pathname);
@@ -314,7 +311,7 @@ export function AppShell({
       >
         Skip to the page
       </a>
-      <header className="fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-1 bg-bar pr-2 pl-1.5 text-foreground shadow-(--shadow-raised) md:pl-3.5 print:hidden">
+      <header className="fixed inset-x-0 top-0 z-30 flex h-17 items-center gap-1.5 bg-bar pr-2 pl-1.5 text-foreground shadow-(--shadow-raised) md:pl-3.5 print:hidden">
         <button
           type="button"
           aria-label="Open the menu"
@@ -341,14 +338,16 @@ export function AppShell({
           aria-label="Omari, home"
           className="ml-1.5 flex-none rounded-control outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:hidden"
         >
-          <BrandLogo className="h-7 w-auto" />
+          <BrandLogo className="h-8 w-auto" />
         </Link>
         <span
           aria-hidden
           className="mx-3 h-6 w-px flex-none bg-foreground/20 max-md:hidden"
         />
-        <p className="min-w-0 flex-1 truncate px-1.5 text-lg font-medium">
-          {current?.item.label ?? navLabel}
+        <p className="min-w-0 flex-1 truncate px-1.5 text-xl font-semibold">
+          {pathname === notices?.list
+            ? "Notifications"
+            : (current?.item.label ?? navLabel)}
           {side ? (
             <span className="ml-3 align-middle text-xs font-normal text-foreground/75 max-sm:hidden">
               {side}
@@ -358,12 +357,13 @@ export function AppShell({
         <div className="[&_button]:size-11 [&_button]:rounded-full [&_button]:text-foreground [&_button:hover]:bg-foreground/10">
           <ThemeToggle />
         </div>
+        {notices ? <NotificationsBell side={notices} /> : null}
         <DropdownMenu>
           <DropdownMenuTrigger
             aria-label="Your account"
             className={cn(BAR_BUTTON, "cursor-pointer")}
           >
-            <span className="grid size-8 place-items-center rounded-full bg-card text-foreground">
+            <span className="grid size-9 place-items-center rounded-full bg-card text-foreground">
               <UserRound aria-hidden className="size-4.5" />
             </span>
           </DropdownMenuTrigger>
@@ -380,7 +380,12 @@ export function AppShell({
                 {item.label}
               </DropdownMenuItem>
             ))}
-            <DropdownMenuItem disabled={signingOut} onClick={onSignOut}>
+            <DropdownMenuItem
+              disabled={signingOut}
+              onClick={() => {
+                setLeaving(true);
+              }}
+            >
               <LogOut aria-hidden />
               Sign out
             </DropdownMenuItem>
@@ -391,7 +396,7 @@ export function AppShell({
       {/* The desk's menu: whole, or a rail of the headings' icons. */}
       <aside
         className={cn(
-          "no-scrollbar fixed bottom-0 left-0 z-20 overflow-y-auto bg-card pt-14 text-foreground shadow-(--shadow-raised) transition-[width] duration-200 max-md:hidden print:hidden",
+          "no-scrollbar fixed bottom-0 left-0 z-20 overflow-y-auto bg-card pt-17 text-foreground shadow-(--shadow-raised) transition-[width] duration-200 max-md:hidden print:hidden",
           docked ? "w-64 lg:w-68" : "w-18",
           "top-0",
         )}
@@ -460,6 +465,15 @@ export function AppShell({
         )}
       </aside>
 
+      {leaving ? (
+        <ConfirmSignOut
+          onClose={() => {
+            setLeaving(false);
+          }}
+          onSignOut={onSignOut}
+        />
+      ) : null}
+
       <Sheet open={drawer} onOpenChange={setDrawer}>
         <SheetContent
           side="left"
@@ -486,7 +500,7 @@ export function AppShell({
 
       <div
         className={cn(
-          "flex min-h-dvh min-w-0 flex-col pt-14 transition-[padding] duration-200 print:p-0",
+          "flex min-h-dvh min-w-0 flex-col pt-17 transition-[padding] duration-200 print:p-0",
           docked ? "md:pl-64 lg:pl-68" : "md:pl-18",
         )}
       >

@@ -6,11 +6,14 @@ import { ExceptionCase, ExceptionQueue } from "./exceptions";
 import { LegalVersions } from "./legal";
 import { Operators, Roles } from "./operators";
 import { OperatorProfile } from "./profile";
+import { SupportQueue } from "./support";
 import { Website } from "./website";
 import { ConsoleGate } from "./shell";
 import { VerificationCase, VerificationQueue } from "./verification";
 import { ReconciliationRunRecord, ReconciliationRuns } from "./reconciliation";
 import { SenderIdQueue } from "./sender-ids";
+import { NotificationsList } from "@/components/notifications";
+import { Pricing } from "./pricing";
 import { Plans } from "./plans";
 import { PilotMeasures, StalePhones } from "./pilot";
 import { PlatformReports } from "./reports";
@@ -30,6 +33,20 @@ export const CasePage = () => (
 );
 export const SenderIdQueuePage = () => (
   <ConsoleGate>{() => <SenderIdQueue />}</ConsoleGate>
+);
+export const PricingPage = () => <ConsoleGate>{() => <Pricing />}</ConsoleGate>;
+export const ConsoleNotificationsPage = () => (
+  <ConsoleGate>
+    {() => (
+      <NotificationsList
+        side={{
+          api: "/console",
+          list: "/console/notifications",
+          pages: "/console",
+        }}
+      />
+    )}
+  </ConsoleGate>
 );
 export const PlansPage = () => <ConsoleGate>{() => <Plans />}</ConsoleGate>;
 export const RevenuePage = () => <ConsoleGate>{() => <Revenue />}</ConsoleGate>;
@@ -78,6 +95,9 @@ export const SettingsPage = () => (
       </div>
     )}
   </ConsoleGate>
+);
+export const SupportPage = () => (
+  <ConsoleGate>{() => <SupportQueue />}</ConsoleGate>
 );
 export const WebsitePage = () => <ConsoleGate>{() => <Website />}</ConsoleGate>;
 export const ProfilePage = () => (

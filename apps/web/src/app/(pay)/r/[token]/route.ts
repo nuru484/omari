@@ -15,7 +15,7 @@ export async function GET(
   try {
     const receipt = await readReceipt(token);
     if (!receipt) return htmlResponse(notFoundPage("receipt"), 404);
-    return htmlResponse(receiptPage(receipt));
+    return htmlResponse(receiptPage(receipt, token));
   } catch {
     return htmlResponse(troublePage(`/r/${token}`), 502);
   }

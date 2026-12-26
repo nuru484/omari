@@ -633,7 +633,7 @@ export function CreditSection({
     setDoing(null);
   };
   return (
-    <section className="grid gap-3 sm:max-w-3xl">
+    <section className="panel grid content-start gap-3">
       <h2 className="type-section-title">Credit book</h2>
       <ListState
         error={found.error}

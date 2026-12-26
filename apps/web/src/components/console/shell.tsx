@@ -58,6 +58,11 @@ const MENU: {
         permission: "wallet.review",
       },
       {
+        href: "/console/support",
+        label: "Support",
+        permission: "merchant.read",
+      },
+      {
         href: "/console/exceptions",
         label: "Exceptions",
         permission: "payment.resolve",
@@ -107,8 +112,9 @@ const MENU: {
   {
     colour: "#42a5f5",
     icon: CreditCard,
-    label: "Plans and packs",
+    label: "Pricing",
     pages: [
+      { href: "/console/pricing", label: "Fees", permission: "plan.manage" },
       { href: "/console/plans", label: "Plans", permission: "plan.manage" },
       {
         href: "/console/sms-packs",
@@ -185,12 +191,20 @@ export function ConsoleFrame({ children }: { children: ReactNode }) {
         ({ pages, ...group }) => ({ ...group, items: pages }),
       )}
       account={[{ href: PROFILE, label: "Profile" }]}
+      {...(data
+        ? {
+            notices: {
+              api: "/console",
+              list: "/console/notifications",
+              pages: "/console",
+            },
+          }
+        : {})}
       who={data ? `${data.operator.name}, ${data.operator.role}` : null}
       signingOut={signingOut.isLoading}
-      onSignOut={() => {
-        void signOut().then(() => {
-          router.replace(SIGN_IN);
-        });
+      onSignOut={async () => {
+        await signOut();
+        router.replace(SIGN_IN);
       }}
     >
       {children}

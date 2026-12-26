@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 export default function OwnerLayout({ children }: { children: ReactNode }) {
   return (
     <AppDocument>
-      <header className="app-topbar flex h-14 items-center justify-between border-b bg-card px-4">
+      <header className="app-topbar flex h-17 items-center justify-between border-b bg-card px-4">
         <span className="flex items-center gap-2 font-display text-lg font-bold">
           <BrandLogo className="h-7 w-auto" />
         </span>

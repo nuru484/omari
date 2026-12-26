@@ -38,11 +38,19 @@ describe("the menu of a business", () => {
         "Expiry",
         "Movements",
       ],
-      ["Customers", "Customers", "Credit book", "Messages"],
+      ["Customers", "Customers", "Credit book", "Messages", "Buy texts"],
       ["Money", "Expenses", "Payouts", "Payment issues", "Payout wallet"],
       ["Team and branches", "Staff", "Branches", "Phones"],
-      ["Settings", "Plan and billing", "Tax", "Audit trail", "Profile"],
-      ["Help", "Help"],
+      [
+        "Settings",
+        "Plan and billing",
+        "Branding",
+        "Tax",
+        "Phone app",
+        "Audit trail",
+        "Profile",
+      ],
+      ["Support", "Support"],
     ]);
   });
 
@@ -51,7 +59,9 @@ describe("the menu of a business", () => {
     for (const kept of [
       "Payout wallet",
       "Plan and billing",
+      "Branding",
       "Tax",
+      "Phone app",
       "Audit trail",
     ])
       expect(shown).not.toContain(kept);
@@ -77,7 +87,7 @@ describe("the menu of a business", () => {
       "Credit book",
       "Branches",
       "Profile",
-      "Help",
+      "Support",
     ]);
     const keeper = labels("STOCK_KEEPER");
     for (const kept of ["Sales", "Customers", "Expenses", "Payouts", "Staff"])

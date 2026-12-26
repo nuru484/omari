@@ -12,6 +12,14 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useId, useState } from "react";
 
+import { CircleCheck, TriangleAlert } from "lucide-react";
+import {
+  BackTo,
+  FactList,
+  Part,
+  RecordHead,
+} from "@/components/business/detail";
+import { ButtonLink } from "@/components/ui/button";
 import {
   type CallError,
   ChangeError,
@@ -249,17 +257,9 @@ export function PaymentIssueRecord({ me }: { me: MembershipView }) {
 
   return (
     <section className="grid gap-5">
-      <div className="grid gap-1">
-        <Link
-          href={`/app/b/${businessId}/issues`}
-          className="type-help w-fit hover:underline"
-        >
-          Back to payment issues
-        </Link>
-        <h1 className="type-page-title">
-          {issue ? issueWords(issue.kind).title : "Payment issue"}
-        </h1>
-      </div>
+      <BackTo href={`/app/b/${businessId}/issues`}>
+        Back to payment issues
+      </BackTo>
       <ListState
         error={found.error}
         loading={found.isLoading}
@@ -267,33 +267,41 @@ export function PaymentIssueRecord({ me }: { me: MembershipView }) {
       />
       {issue ? (
         <>
-          <div className="grid max-w-prose gap-2">
-            {hasAbout(issue) ? (
-              <p className="type-body font-semibold [overflow-wrap:anywhere]">
-                <About issue={issue} />
-              </p>
-            ) : null}
-            <p className="type-body">{issueWords(issue.kind).means}</p>
-            <p className="type-help">Since {when(issue.createdAt)}</p>
-            <div>{standing(issue)}</div>
-            {issue.status === "RESOLVED" && issue.resolution ? (
-              <p className="type-body">
-                {resolutionWord(issue.resolution)}, {when(issue.resolvedAt)}.
-              </p>
-            ) : null}
+          <RecordHead
+            icon={issue.status === "RESOLVED" ? CircleCheck : TriangleAlert}
+            title={issueWords(issue.kind).title}
+            badge={standing(issue)}
+            subtitle={hasAbout(issue) ? <About issue={issue} /> : undefined}
+          >
             {issue.sale ? (
-              <Link
+              <ButtonLink
+                variant="outline"
                 href={`/app/b/${businessId}/sales/${issue.sale.id}`}
-                className="type-body w-fit underline underline-offset-4"
               >
-                Open sale {issue.sale.number}
-              </Link>
+                Open the sale
+              </ButtonLink>
             ) : null}
-          </div>
+          </RecordHead>
+          <Part title="What happened">
+            <p className="type-body max-w-prose">
+              {issueWords(issue.kind).means}
+            </p>
+            <FactList
+              rows={[
+                ["Since", when(issue.createdAt)],
+                [
+                  "What was done",
+                  issue.status === "RESOLVED" && issue.resolution
+                    ? resolutionWord(issue.resolution)
+                    : null,
+                ],
+                ["Settled", when(issue.resolvedAt)],
+              ]}
+            />
+          </Part>
 
           {issue.kind === "LATE_SUCCESS" && issue.status === "OPEN" ? (
-            <div className="grid gap-3">
-              <h2 className="type-section-title">What do you want to do?</h2>
+            <Part title="What do you want to do?">
               {!decides ? (
                 <p className="type-help max-w-prose">
                   A manager or the owner decides this.
@@ -364,7 +372,7 @@ export function PaymentIssueRecord({ me }: { me: MembershipView }) {
                   </div>
                 </div>
               )}
-            </div>
+            </Part>
           ) : null}
         </>
       ) : null}

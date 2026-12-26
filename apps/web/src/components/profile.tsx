@@ -5,6 +5,7 @@ import type { SignedInBrowser } from "@omari/core";
 import { type ReactNode, type SubmitEvent, useId, useState } from "react";
 
 import {
+  ConfirmButton,
   type CallError,
   ChangeError,
   ListState,
@@ -19,6 +20,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 
 /*
  * What a profile page is made of, on both sides of Omari: who the person
@@ -185,9 +187,8 @@ export function PasswordField({
   return (
     <Field {...(problem ? { "data-invalid": true } : {})}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input
+      <PasswordInput
         id={id}
-        type="password"
         autoComplete={autoComplete}
         value={value}
         aria-invalid={problem ? true : undefined}
@@ -219,7 +220,7 @@ export function Browsers({
   help: string;
   loading: boolean;
   onRetry: () => void;
-  onSignOutOthers: () => void;
+  onSignOutOthers: () => Promise<CallError>;
   signingOut: boolean;
 }) {
   return (
@@ -238,13 +239,16 @@ export function Browsers({
       </ul>
       {(browsers?.length ?? 0) > 1 ? (
         <div>
-          <Button
+          <ConfirmButton
             variant="outline"
             disabled={signingOut}
-            onClick={onSignOutOthers}
+            title="Sign out the other browsers?"
+            ask="Every browser but this one is signed out at once, and needs the password to come back."
+            confirmLabel="Sign them out"
+            onConfirm={onSignOutOthers}
           >
             {signingOut ? "Signing out" : "Sign out the other browsers"}
-          </Button>
+          </ConfirmButton>
         </div>
       ) : null}
     </ProfileCard>

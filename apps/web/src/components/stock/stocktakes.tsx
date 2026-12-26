@@ -16,6 +16,14 @@ import { dayWord } from "@/lib/day";
 import { useParams } from "next/navigation";
 import { useId, useState } from "react";
 
+import { ClipboardCheck } from "lucide-react";
+import {
+  BackTo,
+  FactList,
+  FigureRow,
+  Part,
+  RecordHead,
+} from "@/components/business/detail";
 import {
   ChangeError,
   ListState,
@@ -549,18 +557,9 @@ export function StocktakeRecord({ me }: { me: MembershipView }) {
       : take?.status === "IN_REVIEW" && posts;
   return (
     <section className="grid gap-5">
-      <div className="grid gap-1">
-        <Link
-          href={`/app/b/${businessId}/stock/stocktakes`}
-          className="type-help w-fit hover:underline"
-        >
-          Back to stocktakes
-        </Link>
-        <h1 className="type-page-title">
-          Stocktake{" "}
-          {take ? <span className="type-identifier">{take.number}</span> : null}
-        </h1>
-      </div>
+      <BackTo href={`/app/b/${businessId}/stock/stocktakes`}>
+        Back to stocktakes
+      </BackTo>
       <ListState
         error={found.error}
         loading={found.isLoading}
@@ -568,52 +567,96 @@ export function StocktakeRecord({ me }: { me: MembershipView }) {
       />
       {take ? (
         <>
-          <div className="grid max-w-prose gap-2">
-            <p className="type-body font-semibold [overflow-wrap:anywhere]">
-              {take.branch.name}
-            </p>
-            <div>{standing(take.status)}</div>
-            <p className="type-body [overflow-wrap:anywhere]">
-              {take.whole
-                ? "Covers the whole branch"
-                : `Covers ${take.categories.map((one) => one.name).join(", ") || "categories since removed"}`}
-              . {counts(take.counted)}
-              {take.closedAt ? "" : " so far"}; it covers {take.inScope}{" "}
-              {take.inScope === 1 ? "item" : "items"}.
-            </p>
-            <p className="type-help [overflow-wrap:anywhere]">
-              Started {when(take.startedAt)}
-              {take.startedBy ? ` by ${take.startedBy}` : ""}
-            </p>
-            {take.status === "POSTED" ? (
-              <p className="type-help [overflow-wrap:anywhere]">
-                Posted {when(take.closedAt)}
-                {take.closedBy ? ` by ${take.closedBy}` : ""}
-              </p>
+          <RecordHead
+            icon={ClipboardCheck}
+            title={take.branch.name}
+            badge={standing(take.status)}
+            subtitle={<span className="type-identifier">{take.number}</span>}
+          >
+            {take.status === "IN_REVIEW" && posts ? (
+              <Button
+                onClick={() => {
+                  setDoing("post");
+                }}
+              >
+                Post the differences
+              </Button>
             ) : null}
-            {take.status === "CANCELLED" ? (
-              <p className="type-body [overflow-wrap:anywhere]">
-                Cancelled {when(take.closedAt)}
-                {take.closedBy ? ` by ${take.closedBy}` : ""}
-                {take.cancelReason ? `: ${take.cancelReason}` : ""}
-              </p>
+            {take.status === "COUNTING" &&
+            take.counted > 0 &&
+            can(me.role, "stock.count") ? (
+              <Button
+                disabled={submitting.isLoading}
+                onClick={() => {
+                  void submit({ businessId, stocktakeId: take.id });
+                }}
+              >
+                {submitting.isLoading
+                  ? "Sending"
+                  : "Counting is done: send for review"}
+              </Button>
             ) : null}
-            {take.note ? (
-              <p className="type-body [overflow-wrap:anywhere]">{take.note}</p>
+            {mayCancel ? (
+              <Button
+                variant="outline"
+                className="text-destructive"
+                onClick={() => {
+                  setDoing("cancel");
+                }}
+              >
+                Cancel the count
+              </Button>
             ) : null}
+          </RecordHead>
+          <FigureRow
+            items={[
+              { label: "Counted", value: String(take.counted) },
+              { label: "To count", value: String(take.inScope) },
+              ...(take.summary
+                ? [
+                    {
+                      label: "Differ",
+                      tone:
+                        take.summary.differ === 0
+                          ? ("good" as const)
+                          : ("wait" as const),
+                      value: String(take.summary.differ),
+                    },
+                  ]
+                : []),
+            ]}
+          />
+          <Part title="About it">
+            <FactList
+              rows={[
+                [
+                  "Covers",
+                  take.whole
+                    ? "The whole branch"
+                    : take.categories.map((one) => one.name).join(", ") ||
+                      "Categories since removed",
+                ],
+                ["Started", when(take.startedAt)],
+                ["Started by", take.startedBy],
+                [
+                  take.status === "POSTED" ? "Posted" : "Cancelled",
+                  when(take.closedAt),
+                ],
+                ["By", take.closedBy],
+                ["Why", take.cancelReason],
+                ["Note", take.note],
+              ]}
+            />
             {take.status === "COUNTING" ? (
               <p className="type-help">
-                Counting is done in the Omari app on a phone at the branch.
-                Selling can go on: each count is set against the book as it
-                stood when the shelf was looked at.
+                Counted in the Omari app at the branch. Selling can go on.
               </p>
-            ) : null}
-            {take.status === "IN_REVIEW" && !posts ? (
+            ) : take.status === "IN_REVIEW" && !posts ? (
               <p className="type-help">
                 A manager reviews the count and posts it.
               </p>
             ) : null}
-          </div>
+          </Part>
 
           {take.summary && take.counted > 0 ? (
             <Alert
@@ -632,49 +675,9 @@ export function StocktakeRecord({ me }: { me: MembershipView }) {
           ) : null}
 
           <ChangeError error={submitting.error} />
-          {mayCancel || (take.status === "IN_REVIEW" && posts) ? (
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-              {take.status === "IN_REVIEW" && posts ? (
-                <Button
-                  onClick={() => {
-                    setDoing("post");
-                  }}
-                >
-                  Post the differences
-                </Button>
-              ) : null}
-              {take.status === "COUNTING" &&
-              take.counted > 0 &&
-              can(me.role, "stock.count") ? (
-                <Button
-                  disabled={submitting.isLoading}
-                  onClick={() => {
-                    void submit({ businessId, stocktakeId: take.id });
-                  }}
-                >
-                  {submitting.isLoading
-                    ? "Sending"
-                    : "Counting is done: send for review"}
-                </Button>
-              ) : null}
-              {mayCancel ? (
-                <Button
-                  variant="outline"
-                  className="text-destructive"
-                  onClick={() => {
-                    setDoing("cancel");
-                  }}
-                >
-                  Cancel the count
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
-
-          <div className="grid gap-2">
-            <h2 className="type-section-title">
-              {take.summary ? "Counts and differences" : "What was counted"}
-            </h2>
+          <Part
+            title={take.summary ? "Counts and differences" : "What was counted"}
+          >
             {take.lines.length === 0 ? (
               <p className="type-body text-muted-foreground">
                 Nothing has been counted yet.
@@ -682,7 +685,7 @@ export function StocktakeRecord({ me }: { me: MembershipView }) {
             ) : (
               <Lines businessId={businessId} take={take} />
             )}
-          </div>
+          </Part>
 
           {doing === "post" ? (
             <Post

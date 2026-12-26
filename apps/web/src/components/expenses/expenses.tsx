@@ -14,7 +14,12 @@ import { dayWord } from "@/lib/day";
 import { DateField } from "@/components/ui/date-field";
 import { type SubmitEvent, useId, useRef, useState } from "react";
 
-import { ChangeError, ListState, Pager } from "@/components/business/shared";
+import {
+  ConfirmButton,
+  ChangeError,
+  ListState,
+  Pager,
+} from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
 import { SelectField } from "@/components/ui/select-field";
 import {
@@ -461,16 +466,19 @@ function ExpenseRecord({
                       : "Add a photo"}
                 </Button>
                 {expense.hasPhoto ? (
-                  <Button
+                  <ConfirmButton
                     variant="ghost"
                     size="sm"
                     disabled={removing.isLoading}
-                    onClick={() => {
-                      void removePhoto({ businessId, id: expense.id });
-                    }}
+                    title="Remove this photo?"
+                    ask="The expense stays, without its receipt. The photo cannot be brought back."
+                    confirmLabel="Remove the photo"
+                    onConfirm={async () =>
+                      (await removePhoto({ businessId, id: expense.id })).error
+                    }
                   >
                     Remove the photo
-                  </Button>
+                  </ConfirmButton>
                 ) : null}
               </div>
             ) : null}

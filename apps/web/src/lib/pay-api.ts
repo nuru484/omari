@@ -36,6 +36,17 @@ export async function readReceipt(
   return (await response.json()) as SaleReceiptView;
 }
 
+/** A picture the API keeps, or nothing when there is none or it does not come. */
+export async function readPicture(
+  path: null | string,
+): Promise<Uint8Array | undefined> {
+  if (!path) return undefined;
+  const response = await fetch(`${API}/v1${path}`).catch(() => null);
+  return response?.ok
+    ? new Uint8Array(await response.arrayBuffer())
+    : undefined;
+}
+
 /** Starts a payment. Returns the API's refusal code, or null when it began. */
 export async function startPay(
   request: Request,

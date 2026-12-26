@@ -1,11 +1,17 @@
 "use client";
 
-import type { DeviceStatus, MemberRole } from "@omari/core";
+import type { BrandingView, DeviceStatus, MemberRole } from "@omari/core";
 import type { SerializedError } from "@reduxjs/toolkit";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 
 import { ChevronRight, ChevronsLeft, Inbox } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -86,9 +92,9 @@ export function ListState({
   if (loading)
     return (
       <div role="status" aria-label="Loading" className="grid gap-2">
-        <Skeleton className="h-12 w-full" />
-        <Skeleton className="h-12 w-full" />
-        <Skeleton className="h-12 w-full" />
+        {Array.from({ length: 8 }, (_, at) => (
+          <Skeleton key={at} className="h-12 w-full" />
+        ))}
       </div>
     );
   return empty ? (
@@ -172,6 +178,100 @@ export function Confirm({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** A business's own logo, or its first letter until it has one. */
+export function BusinessLogo({
+  brand,
+  className,
+  name,
+}: {
+  brand: BrandingView | undefined;
+  className?: string;
+  name: string;
+}) {
+  return brand?.logoUrl ? (
+    // Kept by the API at the size it is shown; nothing for next/image to do.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={`/api/v1${brand.logoUrl}`}
+      alt={`${name}'s logo`}
+      className={cn("flex-none rounded-control object-contain", className)}
+    />
+  ) : (
+    <span
+      aria-hidden
+      className={cn(
+        "grid flex-none place-items-center rounded-control bg-primary-tint font-display font-bold text-primary-strong",
+        className,
+      )}
+    >
+      {name.trim().charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
+/** A button that asks before it does what cannot be taken back. */
+export function ConfirmButton({
+  ask,
+  confirmLabel,
+  onConfirm,
+  title,
+  ...button
+}: Omit<ComponentProps<typeof Button>, "onClick" | "title"> & {
+  /** What will happen, in a sentence. */
+  ask: string;
+  confirmLabel: string;
+  onConfirm: () => Promise<CallError>;
+  title: string;
+}) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <Button
+        {...button}
+        onClick={() => {
+          setAsking(true);
+        }}
+      />
+      {asking ? (
+        <Confirm
+          title={title}
+          confirmLabel={confirmLabel}
+          destructive
+          onClose={() => {
+            setAsking(false);
+          }}
+          onConfirm={onConfirm}
+        >
+          {ask}
+        </Confirm>
+      ) : null}
+    </>
+  );
+}
+
+/** Asks before signing out, wherever that is offered. */
+export function ConfirmSignOut({
+  onClose,
+  onSignOut,
+}: {
+  onClose: () => void;
+  onSignOut: () => Promise<unknown>;
+}) {
+  return (
+    <Confirm
+      title="Sign out of Omari?"
+      confirmLabel="Sign out"
+      onClose={onClose}
+      onConfirm={async () => {
+        await onSignOut();
+        return undefined;
+      }}
+    >
+      You will need your password to sign in again on this browser.
+    </Confirm>
   );
 }
 
