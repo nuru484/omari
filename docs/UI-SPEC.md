@@ -58,14 +58,15 @@ Give the developer the same list alongside the designs, so both refer to identic
 
 This section wins over older wording about shells below. The phone app, the owner's web and the console share one pattern:
 
-- A bar on top holds the logo and the name of the page: light gold on the web. The page does not repeat it as a visible heading; the heading stays for screen readers.
-- On the web, a grouped menu with coloured icons sits on the left. It folds to icons, and is a drawer on a phone. White on both sides; the console says "Operator console" beside the page's name.
+- A bar on top holds the logo and the name of the page: white on the web, with a thin line under it. The page does not repeat it as a visible heading; the heading stays for screen readers.
+- On the web, a grouped menu sits on the left, its icons in one deep gold. It folds to icons, and is a drawer on a phone. White on both sides; the console says "Operator console" beside the page's name.
 - No browser-drawn dropdown or date picker: `SelectField`, `DateField` and `PeriodChip` in `components/ui`. The days a page is about are a chip above its card, with an arrow each side. In a card, the main button is on the left and the filters on the right of one row (`.list-filters`); what the menu already links to is not repeated there.
 - Light unless the person switches it; the computer's own setting is not followed.
 - The phone app follows its own look (26 December 2026), taken from the Grey app: white pages for lists and forms, pale grey pages with white cards for one thing and its details, a back arrow over a large title, small light type, no shadows. Home has the person or the shop at the top left and the bell at the top right. Tabs along the bottom: Home, Sales, Sell, Stock, More. Tabs follow the role of whoever holds the phone. More opens Your profile, which holds the PIN, fingerprint unlocking and closing the account.
 - In the phone app, choices and questions come up in a drawer from the bottom that follows the finger: pulled up, a long one opens further; pulled down, it closes.
 - In a list on the phone, a line that opens a page keeps to one line for its name and one for its detail, cut short where it would meet the amount. The page it opens says everything in full. An icon stands in a list only where it differs from line to line and helps tell them apart.
-- Flat white cards on a pale grey page, corners of 3 to 4 px, one soft shadow. Fields are underlined. Buttons are upper case: gold when they are the main action, plain gold words otherwise.
+- On the web the consoles keep this frame and wear the phone app's look (26 December 2026): Host Grotesk, small and light; white cards on pale grey with 14 px corners and no shadow; boxed fields; buttons in sentence case; filters as pills, black when chosen. A list page has its tools on the grey page and its rows on one white card (`.list-line`, or a table). The public site and the sign-in pages keep their own look.
+- A page about one thing is `RecordPage`: on the left a slip that stays in sight, with its mark, name or amount, status, buttons and facts under a dashed line; on the right its parts, each on a card. A phone has them one under another.
 - On the public site at phone width, section headings, steps, prices and the closing call are centred; anything read in lines or lists starts at the left; main buttons run the full width. The menu shuts when a page is chosen, on Escape, and on a press outside it.
 - The counter is a grid of coloured product tiles with category tabs, and Basket and Charge at the bottom.
 
@@ -152,7 +153,7 @@ A starting direction, chosen for sunlight, low-end screens and trust.
 
 **Theme:** the app and payment page are light only. Web and console follow Docavra's kit, with light and dark.
 
-**Type.** On the phone, Host Grotesk for everything, light and small. On the web, Poppins for everything that is read, Balsamiq Sans for what is announced (names, titles and the large amounts), and Atkinson Hyperlegible Mono for sale numbers, codes and references, where a zero must not pass for an O. Changed 25 December 2026 to the owner's reference; Figtree and Bricolage Grotesque before it.
+**Type.** On the phone, Host Grotesk for everything, light and small. In the consoles too. On the public site, Poppins for everything that is read, Balsamiq Sans for what is announced (names, titles and the large amounts), and Atkinson Hyperlegible Mono for sale numbers, codes and references, where a zero must not pass for an O. Changed 25 December 2026 to the owner's reference; Figtree and Bricolage Grotesque before it.
 
 | Role                                 | App | Web |
 | ------------------------------------ | --- | --- |
