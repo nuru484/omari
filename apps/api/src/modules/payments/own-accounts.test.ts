@@ -228,6 +228,18 @@ describe("adding an account of one's own", () => {
     );
     expect(row?.credentialsEnc).not.toContain(SECRET);
     expect(sentSms.at(-1)?.text).toMatch(/now goes to your own Paystack/);
+
+    // Other keys on the account in use send the money elsewhere: said again.
+    const told = sentSms.length;
+    const other = { ...PAYSTACK, secretKey: "sk_test_anotheraccount99" };
+    expect((await add(asked, other)).status).toBe(200);
+    expect(
+      sentSms
+        .slice(told)
+        .some(({ text }) =>
+          text.includes("now goes to your own Paystack account, with new keys"),
+        ),
+    ).toBe(true);
   });
 
   it("keeps one in use at a time, which the owner chooses", async () => {

@@ -167,7 +167,7 @@ export async function saveOwnAccount(
     live,
     updatedAt: new Date(),
   };
-  const { started, view } = await withActor(
+  const { first, taking, view } = await withActor(
     session,
     businessId,
     OWNER,
@@ -175,19 +175,20 @@ export async function saveOwnAccount(
       await allowed(tx, actor);
       // Two adding at once take turns, so one is in use, not both or none.
       await tx.$queryRaw`SELECT 1 FROM business WHERE id = ${businessId}::uuid FOR UPDATE`;
-      const inUse =
+      const first =
         (await tx.ownPaymentAccount.count({
           where: { businessId, inUse: true },
         })) === 0;
-      await tx.ownPaymentAccount.upsert({
+      const { inUse } = await tx.ownPaymentAccount.upsert({
         create: {
           ...data,
           businessId,
-          inUse,
+          inUse: first,
           provider,
           webhookToken: newToken(),
         },
-        update: { ...data, ...(inUse ? { inUse } : {}) },
+        select: { inUse: true },
+        update: { ...data, ...(first ? { inUse: true } : {}) },
         where: { businessId_provider: { businessId, provider } },
       });
       await audit(tx, actor, "payment_account.saved", {
@@ -195,10 +196,16 @@ export async function saveOwnAccount(
         live,
         provider,
       });
-      return { started: inUse, view: await read(tx, businessId) };
+      return { first, taking: inUse, view: await read(tx, businessId) };
     },
   );
-  if (started) await tellOwner(businessId, session, goesTo(provider));
+  // New keys on the account in use may be another account altogether.
+  if (taking)
+    await tellOwner(
+      businessId,
+      session,
+      `${goesTo(provider)}${first ? "" : ", with new keys"}`,
+    );
   return view;
 }
 
