@@ -51,6 +51,7 @@ describe("finding what the phone holds", () => {
       category: null,
       counted: 1,
       factor: "24000",
+      imageUrl: null,
       name: "Milo Tin 400g",
       onHand: "12000",
       price: "10000",

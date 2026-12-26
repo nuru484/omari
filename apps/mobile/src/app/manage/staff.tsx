@@ -60,6 +60,7 @@ export default function Staff() {
               <Row
                 key={member.id}
                 dot
+                picture={member.photoUrl}
                 title={member.name ?? localPhone(member.phone)}
                 detail={roleWord(member.role)}
                 {...(member.status === "SUSPENDED"

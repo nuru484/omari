@@ -12,6 +12,8 @@ export interface LocalItem {
   counted: number;
   /** Thousandths of the base unit one of the unit holds. */
   factor: string;
+  /** Its product's photo, as a path under the API; null while it has none. */
+  imageUrl: null | string;
   name: string;
   /** The server's last figure less what this phone has sold and not yet synced. */
   onHand: string;
@@ -28,6 +30,7 @@ export interface LocalItem {
 const ITEM = `
   SELECT u.id AS unitId, u.name AS unit, u.factor, u.price, u.barcode,
          v.id AS variantId, v.name, v.base_unit AS baseUnit, p.id AS productId,
+         p.image_url AS imageUrl,
          p.tax_category_id AS taxCategoryId,
          (p.kind = 'STOCKED') AS counted,
          (SELECT c.name FROM categories c WHERE c.id = p.category_id) AS category,

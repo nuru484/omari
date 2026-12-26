@@ -33,6 +33,44 @@ export async function pickPdf(): Promise<Blob | null> {
   return (await fetch(asset.uri)).blob();
 }
 
+/** A photo on this phone, ready to send. */
+export interface SquarePhoto {
+  blob: Blob;
+  /** Where it is kept meanwhile, to show it. */
+  uri: string;
+}
+
+/** Takes or picks a photo and shrinks it to a JPEG whose longest side is `side`. */
+async function take(
+  source: Exclude<CaptureSource, "pdf">,
+  side: number,
+  options: ImagePicker.ImagePickerOptions,
+): Promise<null | SquarePhoto> {
+  if (source === "camera") {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) throw new CameraRefused();
+  }
+  const asked = { mediaTypes: ["images" as const], quality: 1, ...options };
+  const picked =
+    source === "camera"
+      ? await ImagePicker.launchCameraAsync(asked)
+      : await ImagePicker.launchImageLibraryAsync(asked);
+  const asset = picked.canceled ? undefined : picked.assets[0];
+  if (!asset) return null;
+
+  const context = ImageManipulator.manipulate(asset.uri);
+  if (Math.max(asset.width, asset.height) > side)
+    context.resize(
+      asset.width >= asset.height ? { width: side } : { height: side },
+    );
+  const image = await context.renderAsync();
+  const { uri } = await image.saveAsync({
+    compress: 0.7,
+    format: SaveFormat.JPEG,
+  });
+  return { blob: await (await fetch(uri)).blob(), uri };
+}
+
 /**
  * Takes a photo or picks one, then shrinks it to a JPEG of about a quarter
  * of a megabyte, because data costs money and uploads must survive a weak
@@ -42,39 +80,20 @@ export async function pickPdf(): Promise<Blob | null> {
  * frame. A frame needs a camera view inside the app (expo-camera); add it
  * when the designed screen calls for one.
  */
-export async function capturePhoto(
+export const capturePhoto = async (
   source: Exclude<CaptureSource, "pdf">,
   options: { front?: boolean } = {},
-): Promise<Blob | null> {
-  if (source === "camera") {
-    const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) throw new CameraRefused();
-  }
-  const picked =
-    source === "camera"
-      ? await ImagePicker.launchCameraAsync({
-          cameraType: options.front
-            ? ImagePicker.CameraType.front
-            : ImagePicker.CameraType.back,
-          mediaTypes: ["images"],
-          quality: 1,
-        })
-      : await ImagePicker.launchImageLibraryAsync({
-          mediaTypes: ["images"],
-          quality: 1,
-        });
-  const asset = picked.canceled ? undefined : picked.assets[0];
-  if (!asset) return null;
+): Promise<Blob | null> =>
+  (
+    await take(source, MAX_SIDE, {
+      cameraType: options.front
+        ? ImagePicker.CameraType.front
+        : ImagePicker.CameraType.back,
+    })
+  )?.blob ?? null;
 
-  const context = ImageManipulator.manipulate(asset.uri);
-  if (Math.max(asset.width, asset.height) > MAX_SIDE)
-    context.resize(
-      asset.width >= asset.height ? { width: MAX_SIDE } : { height: MAX_SIDE },
-    );
-  const image = await context.renderAsync();
-  const saved = await image.saveAsync({
-    compress: 0.7,
-    format: SaveFormat.JPEG,
-  });
-  return (await fetch(saved.uri)).blob();
-}
+/** A photo of a person or a product, framed as a square on the phone's own screen. */
+export const takeSquarePhoto = (
+  source: Exclude<CaptureSource, "pdf">,
+): Promise<null | SquarePhoto> =>
+  take(source, 1024, { allowsEditing: true, aspect: [1, 1] });

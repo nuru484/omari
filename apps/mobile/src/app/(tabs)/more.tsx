@@ -47,7 +47,12 @@ export default function More() {
         }}
         style={({ pressed }) => [s.me, pressed && { opacity: 0.7 }]}
       >
-        <Avatar name={name} size={48} />
+        <Avatar
+          name={name}
+          size={48}
+          // Another member may be at the counter: the photo is the one signed in.
+          photoUrl={name === me?.myName ? me.myPhotoUrl : null}
+        />
         <View style={s.words}>
           <Text style={s.name} numberOfLines={1}>
             {name}

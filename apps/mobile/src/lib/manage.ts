@@ -21,6 +21,7 @@ import type {
   MemberRole,
   MembershipStatus,
   MembershipView,
+  MyProfileInput,
   LateChoice,
   OtpSent,
   PayerNetwork,
@@ -63,6 +64,9 @@ export interface StaffInput {
   name: string;
   role: Exclude<MemberRole, "OWNER">;
 }
+
+const photoPath = (memberId: string | undefined) =>
+  memberId ? `/staff/${memberId}/photo` : "/my-photo";
 
 /** The server's side of a business's staff, branches and phones, as the signed-in member. */
 export function createManage(session: Pick<Session, "request">) {
@@ -136,9 +140,14 @@ export function createManage(session: Pick<Session, "request">) {
       businessId: string,
       input: { branchId: string; name: string },
     ) => (await post(at(businessId, "/devices"), input)) as DeviceView,
-    /** What colleagues call the person signed in. */
-    renameMyself: (businessId: string, name: string) =>
-      put(at(businessId, "/my-name"), { name }),
+    /** What colleagues call the person signed in, and their email. */
+    saveMyProfile: (businessId: string, profile: MyProfileInput) =>
+      put(at(businessId, "/my-name"), profile),
+    /** A member's photo: one's own where nobody is named. */
+    setPhoto: (businessId: string, photo: Blob, memberId?: string) =>
+      put(at(businessId, photoPath(memberId)), photo),
+    removePhoto: (businessId: string, memberId?: string) =>
+      post(at(businessId, `${photoPath(memberId)}/remove`)),
     renameDevice: async (businessId: string, deviceId: string, name: string) =>
       (await put(at(businessId, `/devices/${deviceId}`), {
         name,

@@ -45,6 +45,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 
 import { BrandLogo, BrandMark } from "./brand";
+import { Pic } from "./pic";
 import { Text, TextInput } from "./text";
 import { color, font, radius, space, touch } from "./theme";
 
@@ -794,6 +795,7 @@ export function Row({
   endTone = "plain",
   icon: Icon,
   onPress,
+  picture,
   tint,
   title,
 }: {
@@ -810,6 +812,8 @@ export function Row({
   icon?: LucideIcon;
   /** None for a line that is only read. */
   onPress?: () => void;
+  /** Its photo in place of the initials, as a path under the API. */
+  picture?: null | string | undefined;
   /** The icon's colour, where each row's stands for something of its own. */
   tint?: string;
   title: string;
@@ -843,9 +847,15 @@ export function Row({
           <Icon size={20} color={danger ? color.danger : color.link} />
         </View>
       ) : dot ? (
-        <View style={s.mark}>
-          <Text style={s.initialsText}>{initials(title) || "#"}</Text>
-        </View>
+        <Pic
+          path={picture}
+          style={s.mark}
+          instead={
+            <View style={s.mark}>
+              <Text style={s.initialsText}>{initials(title) || "#"}</Text>
+            </View>
+          }
+        />
       ) : null}
       <View style={s.rowText}>
         <Text style={[s.rowTitle, danger && s.tone_bad]} {...line}>
@@ -1035,6 +1045,7 @@ export function ProductTile({
   name,
   onAdd,
   onRemove,
+  picture,
   price,
   width,
   warn = false,
@@ -1045,6 +1056,8 @@ export function ProductTile({
   name: string;
   onAdd: () => void;
   onRemove: () => void;
+  /** Its photo, as a path under the API. */
+  picture?: null | string;
   price: string;
   width: number;
   /** The book says less than nothing is left: said in words, not colour alone. */
@@ -1065,11 +1078,19 @@ export function ProductTile({
           { minHeight: width * 1.16 },
         ]}
       >
-        <View style={[s.sellMark, { backgroundColor: `${dotColour(hue)}1F` }]}>
-          <Text style={[s.sellLetters, { color: dotColour(hue) }]}>
-            {initials(name) || name.slice(0, 2)}
-          </Text>
-        </View>
+        <Pic
+          path={picture}
+          style={s.sellPicture}
+          instead={
+            <View
+              style={[s.sellMark, { backgroundColor: `${dotColour(hue)}1F` }]}
+            >
+              <Text style={[s.sellLetters, { color: dotColour(hue) }]}>
+                {initials(name) || name.slice(0, 2)}
+              </Text>
+            </View>
+          }
+        />
         <Text style={s.sellName} numberOfLines={2}>
           {name}
         </Text>
@@ -1760,6 +1781,13 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginBottom: space.sm,
+  },
+  sellPicture: {
+    width: "100%",
+    aspectRatio: 1.25,
+    borderRadius: 10,
+    marginBottom: space.sm,
+    backgroundColor: color.quiet,
   },
   sellLetters: { fontSize: font.small, fontWeight: "700" },
   sellName: {

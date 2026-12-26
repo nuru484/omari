@@ -14,8 +14,10 @@ import { roleWord, type StaffInput } from "../../lib/manage";
 import { manage } from "../../lib/runtime";
 import { confirm } from "../../ui/confirm";
 import { Head, Heading } from "../../ui/detail";
+import { Avatar } from "../../ui/avatar";
 import {
   Ban,
+  Camera,
   CircleCheck,
   MessageCircle,
   Phone,
@@ -38,6 +40,7 @@ import {
   useRemote,
   useStepUp,
 } from "../../ui/manage";
+import { PhotoSheet } from "../../ui/photo";
 import { toast } from "../../ui/toast";
 
 const toInput = (member: StaffView): StaffInput => ({
@@ -106,6 +109,7 @@ function Editor({
   const [form, setForm] = useState<StaffInput>(() => toInput(member));
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [picturing, setPicturing] = useState(false);
   const stepUp = useStepUp();
   const back = () => {
     router.back();
@@ -174,6 +178,9 @@ function Editor({
         <>
           <Head
             name={name}
+            picture={
+              <Avatar name={name} photoUrl={member.photoUrl} size={72} />
+            }
             title={name}
             subtitle={localPhone(member.phone)}
             badge={
@@ -214,6 +221,33 @@ function Editor({
             </Body>
           ) : (
             <>
+              <Group>
+                <Row
+                  icon={Camera}
+                  title={member.photoUrl ? "Change photo" : "Add a photo"}
+                  onPress={() => {
+                    setPicturing(true);
+                  }}
+                />
+              </Group>
+              <PhotoSheet
+                round
+                title={`${name}'s photo`}
+                has={member.photoUrl !== null}
+                open={picturing}
+                removeAsk="Their initials show in its place."
+                onClose={() => {
+                  setPicturing(false);
+                }}
+                onSend={async (photo) => {
+                  await manage.setPhoto(id, photo, member.id);
+                  await reload();
+                }}
+                onRemove={async () => {
+                  await manage.removePhoto(id, member.id);
+                  await reload();
+                }}
+              />
               <Heading>Their work</Heading>
               <StaffFields
                 branches={branches}

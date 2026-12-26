@@ -273,6 +273,7 @@ const Sellable = memo(function Sellable({
   return (
     <ProductTile
       width={width}
+      picture={item.imageUrl}
       hue={item.category ?? item.name}
       name={item.factor === "1000" ? item.name : `${item.name}, ${item.unit}`}
       price={Money.format(Money.fromWire(item.price))}

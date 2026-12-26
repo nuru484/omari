@@ -165,6 +165,7 @@ export default function Products() {
             <Row
               key={row.id}
               dot
+              picture={row.imageUrl}
               title={row.name}
               {...(row.kind === "STOCKED"
                 ? {}

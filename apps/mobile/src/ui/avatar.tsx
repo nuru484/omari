@@ -3,6 +3,7 @@ import { Image, StyleSheet, View } from "react-native";
 
 import { API_URL } from "../lib/runtime";
 import { initials } from "./kit";
+import { Pic } from "./pic";
 import { Text } from "./text";
 import { color } from "./theme";
 
@@ -10,10 +11,13 @@ import { color } from "./theme";
 export function Avatar({
   brand,
   name,
+  photoUrl,
   size,
 }: {
   brand?: BrandingView | undefined;
   name: string;
+  /** A person's photo, as a path under the API. */
+  photoUrl?: null | string | undefined;
   size: number;
 }) {
   const round = { borderRadius: size / 2, height: size, width: size };
@@ -25,11 +29,17 @@ export function Avatar({
       accessibilityIgnoresInvertColors
     />
   ) : (
-    <View style={[round, s.mark]}>
-      <Text style={[s.letters, { fontSize: size * 0.36 }]}>
-        {initials(name) || "#"}
-      </Text>
-    </View>
+    <Pic
+      path={photoUrl}
+      style={round}
+      instead={
+        <View style={[round, s.mark]}>
+          <Text style={[s.letters, { fontSize: size * 0.36 }]}>
+            {initials(name) || "#"}
+          </Text>
+        </View>
+      }
+    />
   );
 }
 

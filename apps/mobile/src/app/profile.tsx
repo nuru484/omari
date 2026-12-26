@@ -1,4 +1,4 @@
-import { localPhone, zMyName } from "@omari/core";
+import { can, localPhone, type MembershipView, zMyProfile } from "@omari/core";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Switch, View } from "react-native";
@@ -16,9 +16,18 @@ import {
   useShop,
 } from "../lib/runtime";
 import { Avatar } from "../ui/avatar";
-import { Fingerprint, Lock } from "../ui/icons";
-import { Button, Field, Group, ListTitle, Row, Screen } from "../ui/kit";
+import { Camera, Fingerprint, Lock } from "../ui/icons";
+import {
+  Banner,
+  Button,
+  Field,
+  Group,
+  ListTitle,
+  Row,
+  Screen,
+} from "../ui/kit";
 import { useBusiness } from "../ui/manage";
+import { PhotoSheet } from "../ui/photo";
 import { Text } from "../ui/text";
 import { color, font, radius, space } from "../ui/theme";
 import { toast } from "../ui/toast";
@@ -84,6 +93,76 @@ function Biometrics() {
   );
 }
 
+/** Their name, and their email where they have one. */
+function Edit({ me, onDone }: { me: MembershipView; onDone: () => void }) {
+  const [name, setName] = useState(me.myName ?? "");
+  const [email, setEmail] = useState(me.myEmail ?? "");
+  const [problems, setProblems] = useState<{ email?: string; name?: string }>(
+    {},
+  );
+  const [failure, setFailure] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const save = () => {
+    const read = zMyProfile.safeParse({ email: email.trim() || null, name });
+    if (!read.success) {
+      const about = (field: string) =>
+        read.error.issues.some((issue) => issue.path[0] === field);
+      setProblems({
+        ...(about("name") ? { name: "Enter your name." } : {}),
+        ...(about("email")
+          ? { email: "Enter an email address, such as ama@example.com." }
+          : {}),
+      });
+      return;
+    }
+    setProblems({});
+    setFailure(undefined);
+    setBusy(true);
+    manage
+      .saveMyProfile(me.businessId, read.data)
+      .then(async () => {
+        await refreshMemberships();
+        toast("Saved.");
+        onDone();
+      })
+      .catch((error: unknown) => {
+        setFailure(failureText(error));
+      })
+      .finally(() => {
+        setBusy(false);
+      });
+  };
+  return (
+    <Screen
+      title="Personal details"
+      onBack={onDone}
+      footer={<Button label="Save changes" busy={busy} onPress={save} />}
+    >
+      {failure ? <Banner tone="danger" text={failure} /> : null}
+      <Field
+        label="Name"
+        value={name}
+        onChangeText={setName}
+        error={problems.name}
+        placeholder="Ama Mensah"
+        autoCapitalize="words"
+        maxLength={80}
+      />
+      <Field
+        label="Email, if you have one"
+        value={email}
+        onChangeText={setEmail}
+        error={problems.email}
+        placeholder="ama@example.com"
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="email-address"
+        maxLength={254}
+      />
+    </Screen>
+  );
+}
+
 /** The person signed in: who they are, how the phone is locked, and leaving. */
 export default function Profile() {
   const person = usePerson();
@@ -92,58 +171,21 @@ export default function Profile() {
   const phone = person ? localPhone(person.phone) : "";
   const name = me?.myName ?? phone;
   const [editing, setEditing] = useState(false);
-  const [typed, setTyped] = useState("");
-  const [problem, setProblem] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  const [picturing, setPicturing] = useState(false);
+  // Everyone else is named and pictured by whoever manages them.
+  const mine = me !== null && can(me.role, "profile.edit");
 
-  const save = () => {
-    if (!me) return;
-    const read = zMyName.safeParse({ name: typed });
-    if (!read.success) {
-      setProblem("Enter your name.");
-      return;
-    }
-    setBusy(true);
-    manage
-      .renameMyself(me.businessId, read.data.name)
-      .then(async () => {
-        await refreshMemberships();
-        setEditing(false);
-        toast("Saved.");
-      })
-      .catch((error: unknown) => {
-        setProblem(failureText(error));
-      })
-      .finally(() => {
-        setBusy(false);
-      });
-  };
-
-  if (editing)
+  if (editing && me)
     return (
-      <Screen
-        title="Your name"
-        onBack={() => {
+      <Edit
+        me={me}
+        onDone={() => {
           setEditing(false);
         }}
-        footer={<Button label="Save" busy={busy} onPress={save} />}
-      >
-        <Field
-          label="Name"
-          value={typed}
-          onChangeText={(text) => {
-            setTyped(text);
-            setProblem(undefined);
-          }}
-          error={problem}
-          placeholder="Ama Mensah"
-          autoCapitalize="words"
-          autoFocus
-          maxLength={80}
-        />
-      </Screen>
+      />
     );
 
+  const face = <Avatar name={name} photoUrl={me?.myPhotoUrl} size={64} />;
   return (
     <Screen
       quiet
@@ -160,17 +202,54 @@ export default function Profile() {
           </Text>
           <Text style={s.phone}>{phone}</Text>
         </View>
-        <Avatar name={name} size={54} />
+        {mine ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              me.myPhotoUrl ? "Change your photo" : "Add your photo"
+            }
+            hitSlop={8}
+            onPress={() => {
+              setPicturing(true);
+            }}
+            style={({ pressed }) => pressed && { opacity: 0.7 }}
+          >
+            {face}
+            <View style={s.camera}>
+              <Camera size={14} color={color.onPrimary} />
+            </View>
+          </Pressable>
+        ) : (
+          face
+        )}
       </View>
+      {mine ? (
+        <PhotoSheet
+          round
+          title="Your photo"
+          has={Boolean(me.myPhotoUrl)}
+          open={picturing}
+          removeAsk="Your initials show in its place."
+          onClose={() => {
+            setPicturing(false);
+          }}
+          onSend={async (photo) => {
+            await manage.setPhoto(me.businessId, photo);
+            await refreshMemberships();
+          }}
+          onRemove={async () => {
+            await manage.removePhoto(me.businessId);
+            await refreshMemberships();
+          }}
+        />
+      ) : null}
 
       <ListTitle
-        {...(me
+        {...(mine
           ? {
               act: {
                 label: "Edit",
                 onPress: () => {
-                  setTyped(me.myName ?? "");
-                  setProblem(undefined);
                   setEditing(true);
                 },
               },
@@ -183,6 +262,9 @@ export default function Profile() {
         rows={[
           ["Name", me?.myName ?? "Not added"],
           ["Phone number", phone],
+          ...(mine
+            ? ([["Email", me.myEmail ?? "Not added"]] as [string, string][])
+            : []),
         ]}
       />
 
@@ -246,6 +328,19 @@ const s = StyleSheet.create({
     color: color.text,
   },
   phone: { fontSize: font.body, color: color.muted },
+  camera: {
+    position: "absolute",
+    right: -2,
+    bottom: -2,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 2,
+    borderColor: color.bg,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: color.primary,
+  },
   card: {
     gap: space.lg,
     padding: space.lg,

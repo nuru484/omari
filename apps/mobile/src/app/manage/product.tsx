@@ -10,7 +10,6 @@ import { Fragment, useCallback, useState } from "react";
 import { Image } from "react-native";
 
 import { failureText } from "../../lib/auth-form";
-import { CameraRefused, capturePhoto } from "../../lib/capture";
 import { API_URL, catalogue } from "../../lib/runtime";
 import { confirm } from "../../ui/confirm";
 import { Figures, Head, Heading } from "../../ui/detail";
@@ -18,13 +17,12 @@ import {
   Archive,
   ArchiveRestore,
   Camera,
-  Image as ImageIcon,
   NotebookPen,
   Pencil,
-  Trash2,
 } from "../../ui/icons";
 import { Banner, Button, Group, Loading, Row, Screen } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
+import { PhotoSheet } from "../../ui/photo";
 import { toast } from "../../ui/toast";
 
 const cedis = (wire: string) => Money.format(Money.fromWire(wire));
@@ -52,6 +50,7 @@ export default function ProductRecord() {
   const [changed, setChanged] = useState<null | ProductView>(null);
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [picturing, setPicturing] = useState(false);
   const product = changed?.id === productId ? changed : data;
   const manages =
     business !== null &&
@@ -88,24 +87,6 @@ export default function ProductRecord() {
       )
       .finally(() => {
         setBusy(false);
-      });
-  };
-  const picture = (source: "camera" | "gallery") => {
-    setFailure(undefined);
-    capturePhoto(source, {})
-      .then(async (photo) => {
-        // Closed without choosing one.
-        if (!photo) return;
-        toast("Sending the picture.", "info");
-        setChanged(await catalogue.setImage(id, product.id, photo));
-        toast("Picture saved.");
-      })
-      .catch((error: unknown) => {
-        setFailure(
-          error instanceof CameraRefused
-            ? "Omari cannot use the camera. Allow it in your phone's settings, or choose from the gallery."
-            : failureText(error),
-        );
       });
   };
   const archive = async () => {
@@ -228,44 +209,30 @@ export default function ProductRecord() {
       ))}
       {manages && !archived ? (
         <>
-          <Heading>Picture</Heading>
+          <PhotoSheet
+            title={product.name}
+            has={product.imageUrl !== null}
+            open={picturing}
+            removeAsk="The product keeps everything else, and shows its initials again."
+            onClose={() => {
+              setPicturing(false);
+            }}
+            onSend={async (photo) => {
+              setChanged(await catalogue.setImage(id, product.id, photo));
+            }}
+            onRemove={async () => {
+              setChanged(await catalogue.removeImage(id, product.id));
+            }}
+          />
+          <Heading>Manage</Heading>
           <Group>
             <Row
               icon={Camera}
-              title="Take a photo"
+              title={product.imageUrl ? "Change photo" : "Add a photo"}
               onPress={() => {
-                picture("camera");
+                setPicturing(true);
               }}
             />
-            <Row
-              icon={ImageIcon}
-              title="Choose from the gallery"
-              onPress={() => {
-                picture("gallery");
-              }}
-            />
-            {product.imageUrl ? (
-              <Row
-                danger
-                icon={Trash2}
-                title="Remove the picture"
-                onPress={() => {
-                  void confirm({
-                    title: "Remove this picture?",
-                    body: "The product keeps everything else.",
-                    confirm: "Remove it",
-                    cancel: "Keep it",
-                    tone: "danger",
-                  }).then((sure) => {
-                    if (sure)
-                      change(
-                        () => catalogue.removeImage(id, product.id),
-                        "Picture removed.",
-                      );
-                  });
-                }}
-              />
-            ) : null}
             <Row
               danger
               icon={Archive}
