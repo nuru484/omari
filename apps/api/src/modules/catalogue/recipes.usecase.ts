@@ -105,7 +105,7 @@ async function readRecipe(
   });
   if (!variant) throw new AppError("NOT_FOUND", "no such made-to-order item");
 
-  const costs = can(actor.role, "cost.view")
+  const costs = can(actor, "cost.view")
     ? await costsOf(tx, businessId, [
         ...new Set(
           variant.recipeVersions.flatMap((version) =>

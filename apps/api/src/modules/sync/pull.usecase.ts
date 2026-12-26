@@ -1,4 +1,5 @@
 import {
+  type Access as MemberAccess,
   AppError,
   can,
   localPhone,
@@ -11,6 +12,7 @@ import { z } from "zod";
 
 import type { DeviceContext } from "../devices";
 
+import { ACCESS, permissionsIn } from "../../platform/authz";
 import { type Tx, withTenant } from "../../platform/db";
 import { setting } from "../../platform/settings";
 import { phoneTax } from "../tax";
@@ -236,9 +238,9 @@ function place(
 async function staffFor(
   tx: Tx,
   device: DeviceContext,
-): Promise<{ role: StaffOnPhone["role"]; staff: StaffOnPhone[] }> {
+): Promise<{ me: MemberAccess; staff: StaffOnPhone[] }> {
   const signedIn = await tx.membership.findUniqueOrThrow({
-    select: { role: true },
+    select: ACCESS,
     where: {
       businessId_id: { businessId: device.businessId, id: device.membershipId },
     },
@@ -251,7 +253,7 @@ async function staffFor(
       person: { select: { phone: true } },
       pinSalt: true,
       pinVerifier: true,
-      role: true,
+      ...ACCESS,
     },
     take: 200,
     where: {
@@ -269,13 +271,22 @@ async function staffFor(
       status: "ACTIVE",
     },
   });
+  const me = { permissions: permissionsIn(signedIn) };
   return {
-    role: signedIn.role,
+    me,
     staff: members
-      .filter((member) => !outranks(member.role, signedIn.role))
+      .map((member) => ({ ...member, permissions: permissionsIn(member) }))
+      // Nor anyone who may approve what the member signed in may not.
+      .filter(
+        (member) =>
+          !outranks(member.role, signedIn.role) &&
+          (can(me, "sale.approve_override") ||
+            !can(member, "sale.approve_override")),
+      )
       .map((member) => ({
         id: member.id,
         name: member.name ?? localPhone(member.person.phone),
+        permissions: member.permissions,
         pinSalt: member.pinSalt ?? "",
         pinVerifier: member.pinVerifier ?? "",
         role: member.role,
@@ -313,7 +324,7 @@ export async function pull(
         where: { id: device.branchId },
       }),
     ];
-    const { role, staff } = await staffFor(tx, device);
+    const { me, staff } = await staffFor(tx, device);
     const settings = await tx.businessSettings.findUnique({
       select: {
         appStockTools: true,
@@ -323,8 +334,8 @@ export async function pull(
       where: { businessId: device.businessId },
     });
     const allowed: Access = {
-      costs: can(role, "cost.view"),
-      customers: can(role, "customer.view"),
+      costs: can(me, "cost.view"),
+      customers: can(me, "customer.view"),
     };
     const access = accessKey(allowed);
     const now = stampOf(new Date());

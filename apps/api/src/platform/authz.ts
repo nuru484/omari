@@ -1,4 +1,5 @@
 import {
+  accessOf,
   AppError,
   type BusinessStanding,
   businessStanding,
@@ -21,6 +22,7 @@ export interface Actor {
   businessStanding: BusinessStanding;
   businessStatus: BusinessStatus;
   membershipId: string;
+  permissions: readonly Permission[];
   personId: string;
   role: MemberRole;
   via: "APP" | "WEB";
@@ -36,7 +38,7 @@ const BEFORE_APPROVAL = new Set<Permission>([
 ]);
 
 /**
- * Fails closed (design 6.3): the actor's role must hold the permission, the
+ * Fails closed (design 6.3): the actor must hold the permission, the
  * thing acted on must belong to the actor's business and, when it sits in a
  * branch, to one of the actor's branches, and the business must not be
  * closed. A business that may not trade keeps its permissions here, so it
@@ -51,7 +53,7 @@ export function authorize(
   const refuse = (why: string) =>
     new AppError("FORBIDDEN", `${permission}: ${why}`);
   if (resource.businessId !== actor.businessId) throw refuse("other business");
-  if (!can(actor.role, permission)) throw refuse(`${actor.role} lacks it`);
+  if (!can(actor, permission)) throw refuse(`${actor.role} lacks it`);
   if (
     resource.branchId !== undefined &&
     actor.branches !== "ALL" &&
@@ -83,6 +85,21 @@ export function requireTrading(actor: Actor): void {
   refuseUnlessTrading(actor.businessStanding);
 }
 
+/** What a read must bring for `permissionsIn` to work out what a member may do. */
+export const ACCESS = {
+  business: { select: { rolePermissions: true } },
+  permissions: true,
+  role: true,
+} as const;
+
+/** What a member may do, from their row and their business's. */
+export const permissionsIn = (row: {
+  business: { rolePermissions: unknown };
+  permissions: unknown;
+  role: MemberRole;
+}): Permission[] =>
+  accessOf(row.role, row.business.rolePermissions, row.permissions);
+
 /** The member a person is in a business, read in a transaction scoped to it. */
 export async function actorIn(
   tx: Tx,
@@ -93,8 +110,15 @@ export async function actorIn(
     select: {
       allBranches: true,
       branches: { select: { branchId: true } },
-      business: { select: { status: true, verificationDueAt: true } },
+      business: {
+        select: {
+          rolePermissions: true,
+          status: true,
+          verificationDueAt: true,
+        },
+      },
       id: true,
+      permissions: true,
       role: true,
       status: true,
     },
@@ -118,6 +142,7 @@ export async function actorIn(
     ),
     businessStatus: membership.business.status,
     membershipId: membership.id,
+    permissions: permissionsIn(membership),
     personId: session.personId,
     role: membership.role,
     via: session.via,

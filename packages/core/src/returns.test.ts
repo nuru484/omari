@@ -1,3 +1,5 @@
+import { usualAccess } from "./access";
+import type { MemberRole } from "./onboarding";
 import { describe, expect, it } from "vitest";
 
 import { Money, Quantity } from "./amounts";
@@ -203,18 +205,17 @@ describe("who may return", () => {
   const now = new Date("2026-11-10T12:00:00.000Z");
   const daysAgo = (days: number) =>
     new Date(now.getTime() - days * 24 * 60 * 60_000);
-  const ask = (
-    role: Parameters<typeof returnNeedsApproval>[0],
-    total: number,
-    soldAt: Date,
-  ) =>
-    returnNeedsApproval(role, {
-      limit: m(20000),
-      now,
-      soldAt,
-      total: m(total),
-      windowDays: 7,
-    });
+  const ask = (role: MemberRole, total: number, soldAt: Date) =>
+    returnNeedsApproval(
+      { permissions: usualAccess(role) },
+      {
+        limit: m(20000),
+        now,
+        soldAt,
+        total: m(total),
+        windowDays: 7,
+      },
+    );
 
   it("lets a cashier return within the window and the limit, and a manager anything", () => {
     expect(ask("CASHIER", 20000, daysAgo(7))).toBe(false);

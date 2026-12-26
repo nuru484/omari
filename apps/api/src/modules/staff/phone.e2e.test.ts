@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 
-import { newId, Quantity } from "@omari/core";
+import { newId, Quantity, usualAccess } from "@omari/core";
 import { createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -109,6 +109,7 @@ describe("an owner and a cashier on their phones", () => {
     expect(await activeStaff(owner.db)).toEqual({
       id: first.membership.membershipId,
       name: "Adwoa",
+      permissions: usualAccess("OWNER"),
       role: "OWNER",
     });
 

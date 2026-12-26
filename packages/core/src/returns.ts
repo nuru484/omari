@@ -2,9 +2,8 @@ import { z } from "zod";
 
 import { Money, type Quantity } from "./amounts";
 import type { ErrorCode } from "./errors";
-import type { MemberRole } from "./onboarding";
 import { zId, zMoney, zQuantity } from "./schemas";
-import { can } from "./staff";
+import { type Access, can } from "./staff";
 
 /*
  * Returns and refunds (design 7.16). A return points at lines of a sale
@@ -183,7 +182,7 @@ export function checkRefunds(
  * than its limit.
  */
 export function returnNeedsApproval(
-  role: MemberRole,
+  who: Access,
   input: {
     limit: Money;
     now: Date;
@@ -192,8 +191,8 @@ export function returnNeedsApproval(
     windowDays: number;
   },
 ): boolean {
-  if (can(role, "sale.return_any")) return false;
-  if (!can(role, "sale.return_within_limit")) return true;
+  if (can(who, "sale.return_any")) return false;
+  if (!can(who, "sale.return_within_limit")) return true;
   const age = input.now.getTime() - input.soldAt.getTime();
   return age > input.windowDays * 24 * 60 * 60_000 || input.total > input.limit;
 }

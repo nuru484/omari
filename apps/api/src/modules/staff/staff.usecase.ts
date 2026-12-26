@@ -1,15 +1,25 @@
 import {
+  accessOf,
   AppError,
+  beyond,
   canManageRole,
   type MemberRole,
   type MembershipStatus,
   type MyProfileInput,
   scopeIsValid,
+  type StaffRole,
   type StaffView,
 } from "@omari/core";
 
+import { Prisma } from "../../../generated/prisma/client";
 import { writeAudit } from "../../platform/audit";
-import { type Actor, requireTrading, withActor } from "../../platform/authz";
+import {
+  ACCESS,
+  type Actor,
+  permissionsIn,
+  requireTrading,
+  withActor,
+} from "../../platform/authz";
 import { pictureUrl } from "../../platform/brand";
 import type { Tx } from "../../platform/db";
 
@@ -21,21 +31,23 @@ export interface Session {
 const MEMBER = {
   allBranches: true,
   branches: { select: { branchId: true } },
+  ...ACCESS,
   id: true,
   name: true,
   person: { select: { phone: true } },
   personId: true,
   photoKey: true,
   pinVerifier: true,
-  role: true,
   status: true,
 } as const;
 
 interface MemberRow {
   allBranches: boolean;
   branches: { branchId: string }[];
+  business: { rolePermissions: unknown };
   id: string;
   name: null | string;
+  permissions: unknown;
   person: { phone: string };
   personId: string;
   photoKey: null | string;
@@ -44,12 +56,14 @@ interface MemberRow {
   status: MembershipStatus;
 }
 
-const toView = (row: MemberRow): StaffView => ({
+export const toView = (row: MemberRow): StaffView => ({
   allBranches: row.allBranches,
   branchIds: row.branches.map(({ branchId }) => branchId),
   hasPin: row.pinVerifier !== null,
   id: row.id,
   name: row.name,
+  ownAccess: row.role !== "OWNER" && row.permissions !== null,
+  permissions: permissionsIn(row),
   phone: row.person.phone,
   photoUrl: pictureUrl(row.photoKey),
   role: row.role,
@@ -96,6 +110,26 @@ export function requireManageable(actor: Actor, target: MemberRow): void {
       "FORBIDDEN",
       `${actor.role} cannot manage ${target.role}`,
     );
+}
+
+/**
+ * Nobody hands out what they do not hold: a Manager whose access was cut
+ * does not bring in, or make, someone who may do more (as the owner made
+ * that role).
+ */
+export async function requireMayGrant(
+  tx: Tx,
+  actor: Actor,
+  role: StaffRole,
+): Promise<void> {
+  if (actor.role === "OWNER") return;
+  const { rolePermissions } = await tx.business.findUniqueOrThrow({
+    select: { rolePermissions: true },
+    where: { id: actor.businessId },
+  });
+  const more = beyond(accessOf(role, rolePermissions, null), actor.permissions);
+  if (more.length > 0)
+    throw new AppError("FORBIDDEN", `cannot give ${more.join(", ")}`);
 }
 
 /** The named branches must be this business's open ones, and within the actor's own. */
@@ -184,6 +218,7 @@ export const updateStaff = (
     requireManageable(actor, before);
     if (!canManageRole(actor.role, change.role))
       throw new AppError("FORBIDDEN", `cannot grant ${change.role}`);
+    await requireMayGrant(tx, actor, change.role);
     if (
       change.role === "MANAGER" &&
       before.role !== "MANAGER" &&
@@ -206,6 +241,8 @@ export const updateStaff = (
         allBranches: change.allBranches,
         name: change.name,
         role: change.role,
+        // Access of their own was chosen for the role they had.
+        ...(change.role === before.role ? {} : { permissions: Prisma.DbNull }),
         updatedAt: new Date(),
         version: { increment: 1 },
       },

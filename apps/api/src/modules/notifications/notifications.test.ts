@@ -109,7 +109,7 @@ describe("notifications", () => {
     await stranger.as.get(`${shop.path}/notifications`).expect(404);
   });
 
-  it("stop being shown when their time is up, and are swept away", async () => {
+  it("ask for nothing once their time is up, stay to look back at, and are swept away long after", async () => {
     const shop = await shopWithOwner(app);
     await notifyFromEvent({
       aggregateId: shop.businessId,
@@ -119,19 +119,19 @@ describe("notifications", () => {
       type: "business.approved",
     });
     expect((await seen(shop.owner)).unread).toBe(1);
-    await ownerDb.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT set_config('app.business_id', ${shop.businessId}, true)`;
-      await tx.$executeRaw`UPDATE notification SET expires_at = now() - interval '1 minute' WHERE business_id = ${shop.businessId}::uuid`;
-    });
+    const ended = (daysAgo: number) =>
+      ownerDb.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT set_config('app.business_id', ${shop.businessId}, true)`;
+        await tx.$executeRaw`UPDATE notification SET expires_at = now() - make_interval(days => ${daysAgo}::int) WHERE business_id = ${shop.businessId}::uuid`;
+      });
+    await ended(1);
+    await sweepNotifications();
     expect(await seen(shop.owner)).toMatchObject({
-      notifications: [],
+      notifications: [{ read: true }],
       unread: 0,
     });
+    await ended(91);
     await sweepNotifications();
-    expect(
-      await opsDb.notification.count({
-        where: { businessId: shop.businessId },
-      }),
-    ).toBe(0);
+    expect(await seen(shop.owner)).toMatchObject({ notifications: [] });
   });
 });

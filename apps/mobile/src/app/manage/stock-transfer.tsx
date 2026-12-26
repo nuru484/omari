@@ -90,13 +90,12 @@ export default function Transfer() {
   const today = new Date().toISOString().slice(0, 10);
   const onItsWay = transfer.status === "SENT";
   const here = device?.branchId ?? "";
-  const role = business?.role;
   const receives =
     onItsWay &&
     here === transfer.to.id &&
-    role !== undefined &&
-    can(role, "transfer.receive");
-  const callsBack = onItsWay && role !== undefined && can(role, "stock.adjust");
+    business &&
+    can(business, "transfer.receive");
+  const callsBack = onItsWay && business && can(business, "stock.adjust");
   const run = (work: () => Promise<unknown>, done: string) => {
     setBusy(true);
     setFailure(undefined);

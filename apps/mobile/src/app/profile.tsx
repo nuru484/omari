@@ -173,7 +173,7 @@ export default function Profile() {
   const [editing, setEditing] = useState(false);
   const [picturing, setPicturing] = useState(false);
   // Everyone else is named and pictured by whoever manages them.
-  const mine = me !== null && can(me.role, "profile.edit");
+  const mine = me !== null && can(me, "profile.edit");
 
   if (editing && me)
     return (

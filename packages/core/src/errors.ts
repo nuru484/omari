@@ -213,6 +213,10 @@ export const ERRORS = {
       "Mobile money is not working right now. Try again soon, or take cash.",
     status: 503,
   },
+  HUMAN_CHECK_REQUIRED: {
+    message: "Confirm that you are a person, then try again.",
+    status: 403,
+  },
   RATE_LIMITED: {
     message: "Too many tries. Wait a few minutes and try again.",
     status: 429,

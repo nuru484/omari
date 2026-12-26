@@ -108,6 +108,11 @@ export const zOperatorPasswordChange = zConsoleSignIn
   .pick({ code: true, password: true })
   .extend({ newPassword: zOperatorPassword });
 
+/** A new address to sign in with: the password, and a code where there is an authenticator. */
+export const zOperatorEmailChange = zConsoleSignIn
+  .pick({ code: true, password: true })
+  .extend({ newEmail: zEmail });
+
 /** The first code from the authenticator being added. */
 export const zAuthenticatorConfirm = z.strictObject({ code: zOtpCode });
 

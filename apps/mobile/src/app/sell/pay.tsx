@@ -312,7 +312,9 @@ function Paying({ counter }: { counter: Counter }) {
       {totals.total === 0n ? null : (
         <>
           <View style={s.ways} accessibilityRole="radiogroup">
-            {WAYS.map(({ icon: Icon, label, way: one }) => {
+            {WAYS.filter(
+              (one) => one.way !== "CREDIT" || counter.mayCredit,
+            ).map(({ icon: Icon, label, way: one }) => {
               const on = one === way;
               return (
                 <Pressable

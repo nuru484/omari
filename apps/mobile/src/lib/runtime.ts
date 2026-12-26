@@ -1,9 +1,11 @@
 import type {
   CurrentDevice,
   MembershipView,
+  Permission,
   OnboardingView,
   PersonView,
 } from "@omari/core";
+import { usualAccess } from "@omari/core";
 import NetInfo from "@react-native-community/netinfo";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
@@ -240,7 +242,15 @@ async function rememberedMemberships(
     const stored = JSON.parse(
       (await getMeta(await openDb(), MEMBERSHIPS_ITEM)) ?? "null",
     ) as { list: MembershipView[]; personId: string } | null;
-    return stored?.personId === personId ? stored.list : null;
+    return stored?.personId === personId
+      ? stored.list.map((one) => ({
+          ...one,
+          // Absent from what an older app kept: the role's usual, until asked again.
+          permissions:
+            (one.permissions as Permission[] | undefined) ??
+            usualAccess(one.role),
+        }))
+      : null;
   } catch {
     return null;
   }

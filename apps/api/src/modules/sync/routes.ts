@@ -63,6 +63,7 @@ export function syncRoutes(): Router {
     res.json(
       await listAttention(personOf(res), businessId, {
         ...(filter.after ? { after: filter.after } : {}),
+        ...(filter.status ? { status: filter.status } : {}),
       }),
     );
   });

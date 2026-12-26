@@ -1,5 +1,6 @@
 import {
   AppError,
+  can,
   checkSaleRecord2,
   discountNeedsApproval,
   evidenceOf,
@@ -130,7 +131,13 @@ export async function completeSale(
   // Refuses a line that names goods the business does not have.
   await variantsOf(tx, businessId, record.saleId, record.lines);
 
-  const seller = await sellerOf(tx, device, record.staffId, vouched);
+  const seller = await sellerOf(
+    tx,
+    device,
+    record.staffId,
+    "sale.create",
+    vouched,
+  );
   const customerId = record.customerId
     ? await resolveCustomer(tx, businessId, record.customerId)
     : null;
@@ -160,7 +167,7 @@ export async function completeSale(
   }));
   const over = lines.some((line) =>
     discountNeedsApproval(
-      seller.role,
+      seller,
       line.amounts.gross,
       line.discount,
       settings?.discountLimitBp ?? 500,
@@ -176,6 +183,8 @@ export async function completeSale(
   const onCredit = record.tenders
     .filter((tender) => tender.method === "CREDIT")
     .reduce((sum, tender) => sum + tender.amount, 0n);
+  if (onCredit > 0n && !can(seller, "credit.give"))
+    flags.add("CREDIT_NOT_ALLOWED");
   if (
     customerId &&
     onCredit > 0n &&

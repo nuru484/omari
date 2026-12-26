@@ -57,7 +57,7 @@ export default function StockItem() {
   const adjusts =
     tools &&
     business !== null &&
-    can(business.role, "stock.adjust") &&
+    can(business, "stock.adjust") &&
     business.status === "APPROVED";
   const row = data?.row;
   const today = new Date().toISOString().slice(0, 10);

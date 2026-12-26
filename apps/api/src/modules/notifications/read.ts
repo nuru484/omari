@@ -1,10 +1,4 @@
-import {
-  can,
-  type NotificationPage,
-  type OperatorPermission,
-  PERMISSIONS,
-  type Permission,
-} from "@omari/core";
+import type { NotificationPage, OperatorPermission } from "@omari/core";
 
 import type { Prisma } from "../../../generated/prisma/client";
 
@@ -25,8 +19,12 @@ async function page(
   readerId: string,
   after: string | undefined,
 ): Promise<NotificationPage> {
+  // One past its time is kept to look back at, and asks for nothing.
+  const now = new Date();
   const unread = await tx.notification.count({
-    where: { AND: [where, { reads: { none: { readerId } } }] },
+    where: {
+      AND: [where, { expiresAt: { gt: now }, reads: { none: { readerId } } }],
+    },
   });
   // An id is made in time order, so the newest is the largest.
   const rows = await tx.notification.findMany({
@@ -44,7 +42,7 @@ async function page(
       id: row.id,
       kind: row.kind,
       link: row.link,
-      read: row.reads.length > 0,
+      read: row.reads.length > 0 || row.expiresAt <= now,
       title: row.title,
     })),
     unread,
@@ -100,12 +98,7 @@ async function mine(
     ],
     businessId: actor.businessId,
     createdAt: { gte: createdAt },
-    expiresAt: { gt: new Date() },
-    permission: {
-      in: (Object.keys(PERMISSIONS) as Permission[]).filter((permission) =>
-        can(actor.role, permission),
-      ),
-    },
+    permission: { in: [...actor.permissions] },
     realm: "BUSINESS",
   };
 }
@@ -133,7 +126,6 @@ interface Reader {
   permissions: ReadonlySet<OperatorPermission>;
 }
 const operators = ({ permissions }: Reader): Prisma.NotificationWhereInput => ({
-  expiresAt: { gt: new Date() },
   permission: { in: [...permissions] },
   realm: "CONSOLE",
 });

@@ -112,7 +112,7 @@ function within(actor: Actor, branchId: string | undefined) {
       },
       // A seller reads their own sales, and those customers started
       // themselves, which are nobody's until someone says what they were for.
-      ...(can(actor.role, "sale.view_all")
+      ...(can(actor, "sale.view_all")
         ? []
         : [
             {
@@ -300,7 +300,7 @@ export const getSale = (
     saleWhole(
       tx,
       { ...within(actor, undefined), id: saleId },
-      can(actor.role, "cost.view"),
+      can(actor, "cost.view"),
     ),
   );
 

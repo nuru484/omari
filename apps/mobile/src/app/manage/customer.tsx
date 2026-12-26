@@ -102,7 +102,7 @@ export default function Customer() {
 
   const writes =
     business !== null &&
-    can(business.role, "customer.create") &&
+    can(business, "customer.create") &&
     business.status === "APPROVED" &&
     !customer.anonymised;
   const run = (work: () => Promise<CustomerRecord>, done: string) => {

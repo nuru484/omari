@@ -121,10 +121,9 @@ export default function Stocktake() {
     );
   if (take === null) return <Loading label="Opening the stocktake" />;
 
-  const role = business?.role;
   const here = device?.branchId === take.branch.id;
-  const counts = role !== undefined && can(role, "stock.count") && here;
-  const posts = role !== undefined && can(role, "stocktake.post");
+  const counts = business && can(business, "stock.count") && here;
+  const posts = business && can(business, "stocktake.post");
   const counting = take.status === "COUNTING";
   const inReview = take.status === "IN_REVIEW";
   const mayCancel = counting ? counts : inReview && posts;

@@ -1,3 +1,4 @@
+import type { Permission } from "./staff";
 import type { BrandingView } from "./branding";
 import { z } from "zod";
 
@@ -385,6 +386,8 @@ export interface MembershipView {
   myEmail?: null | string;
   myPhotoUrl?: null | string;
   name: string;
+  /** What they may do here: their role's, unless the owner chose otherwise. */
+  permissions: Permission[];
   role: MemberRole;
   /** Whether it may trade now, and if not, why. */
   standing: BusinessStanding;

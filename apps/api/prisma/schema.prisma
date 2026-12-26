@@ -493,6 +493,9 @@ model Business {
   category          BusinessCategory     @default(OTHER)
   registration      BusinessRegistration @default(INFORMAL)
   tin               String?              @db.VarChar(20)
+  /// What the owner changed roles to allow here: { "CASHIER": [...] }. A role
+  /// left out, or null, keeps its usual permissions.
+  rolePermissions   Json?                @map("role_permissions")
   version           Int                  @default(1)
   createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
   /// When a business that has sent no verification details stops trading
@@ -534,6 +537,9 @@ model Membership {
   photoKey    String?          @map("photo_key") @db.VarChar(80)
   /// False limits the member to the branches in membership_branch.
   allBranches Boolean          @default(true) @map("all_branches")
+  /// Access the owner gave this person alone: a list of permissions. Null
+  /// follows their role.
+  permissions Json?
   /// The six-digit PIN that switches staff on a shared phone: a random salt
   /// and SHA-256 of "<salt>:<pin>". Phones of the branch hold a copy in
   /// their encrypted store to check it offline (design 6.2).

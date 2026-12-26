@@ -39,7 +39,7 @@ export default function Transfers() {
   );
   const sends =
     business !== null &&
-    can(business.role, "transfer.create") &&
+    can(business, "transfer.create") &&
     business.status === "APPROVED";
 
   return (

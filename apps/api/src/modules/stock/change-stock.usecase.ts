@@ -84,7 +84,7 @@ export async function readReceipt(
     select: { name: true, person: { select: { phone: true } } },
     where: { businessId_id: { businessId, id: receipt.receivedBy } },
   });
-  const costs = can(actor.role, "cost.view");
+  const costs = can(actor, "cost.view");
   return {
     branchId: receipt.branchId,
     by: by ? (by.name ?? localPhone(by.person.phone)) : null,

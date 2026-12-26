@@ -4,7 +4,6 @@ import {
   Cost,
   localPhone,
   Money,
-  PERMISSIONS,
   Quantity,
   type StocktakeCounts,
   type StocktakeInput,
@@ -18,7 +17,13 @@ import { randomInt } from "node:crypto";
 import { Prisma } from "../../../generated/prisma/client";
 import { pageSize } from "../../platform/page-size";
 import { writeAudit } from "../../platform/audit";
-import { type Actor, authorize, withActor } from "../../platform/authz";
+import {
+  ACCESS,
+  type Actor,
+  authorize,
+  permissionsIn,
+  withActor,
+} from "../../platform/authz";
 import { type Tx } from "../../platform/db";
 import { appendEvent } from "../../platform/outbox";
 import { moveStock } from "./ledger";
@@ -175,8 +180,7 @@ async function readStocktake(
 
   // Counting is blind: the book and the differences are for who may post.
   // A cancelled count posted nothing, so it has no figures to show.
-  const figures =
-    can(actor.role, "stocktake.post") && take.status !== "CANCELLED";
+  const figures = can(actor, "stocktake.post") && take.status !== "CANCELLED";
   // Until it is posted the book is read as it stands: a sale made before a
   // count may still arrive.
   const live =
@@ -303,14 +307,17 @@ async function readStocktake(
     figures &&
     take.lines.length > 0 &&
     take.lines.every((line) => line.countedBy === actor.membershipId) &&
-    (await tx.membership.count({
-      where: {
-        businessId,
-        id: { not: actor.membershipId },
-        role: { in: [...PERMISSIONS["stock.count"]] },
-        status: "ACTIVE",
-      },
-    })) > 0;
+    (
+      await tx.membership.findMany({
+        select: ACCESS,
+        take: 200,
+        where: {
+          businessId,
+          id: { not: actor.membershipId },
+          status: "ACTIVE",
+        },
+      })
+    ).some((member) => permissionsIn(member).includes("stock.count"));
 
   return {
     branch: take.branch,

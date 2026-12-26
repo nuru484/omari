@@ -270,7 +270,7 @@ export default function Customers() {
             ) : (
               <>
                 {business?.status === "APPROVED" &&
-                can(business.role, "credit.collect") ? (
+                can(business, "credit.collect") ? (
                   <Button
                     label="Remind everyone who owes"
                     tone="secondary"

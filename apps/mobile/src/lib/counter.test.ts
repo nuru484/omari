@@ -1,3 +1,4 @@
+import { usualAccess } from "@omari/core";
 import {
   checkSaleRecord2,
   Money,
@@ -162,10 +163,16 @@ describe("the basket", () => {
     const line = draft.lines[0]?.id ?? "";
     // 5% of 12.05 is 60.25 pesewas.
     draft = changeLine(draft, line, { discount: "60" });
-    expect(approvalNeeded(draft, "CASHIER", 500)).toBe(false);
+    expect(
+      approvalNeeded(draft, { permissions: usualAccess("CASHIER") }, 500),
+    ).toBe(false);
     draft = changeLine(draft, line, { discount: "61" });
-    expect(approvalNeeded(draft, "CASHIER", 500)).toBe(true);
-    expect(approvalNeeded(draft, "MANAGER", 500)).toBe(false);
+    expect(
+      approvalNeeded(draft, { permissions: usualAccess("CASHIER") }, 500),
+    ).toBe(true);
+    expect(
+      approvalNeeded(draft, { permissions: usualAccess("MANAGER") }, 500),
+    ).toBe(false);
     // An approval is for the basket as it was: a change ends it.
   });
 

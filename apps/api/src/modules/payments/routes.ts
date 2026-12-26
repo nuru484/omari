@@ -11,6 +11,7 @@ import {
   zWalletVerify,
 } from "@omari/core";
 import { Router } from "express";
+import { requireHumanWhenBusy } from "../../platform/human";
 import { access } from "../../platform/access";
 import { z } from "zod";
 
@@ -68,21 +69,31 @@ export function paymentRoutes(): Router {
   router.get("/pay/:token", access("public"), async (req, res) => {
     res.json(await viewByToken(token(req.params.token)));
   });
-  router.post("/pay/:token/attempts", access("public"), async (req, res) => {
-    const payToken = token(req.params.token);
-    res
-      .status(202)
-      .json(await startAttempt(payToken, zPayStart.parse(req.body)));
-  });
+  router.post(
+    "/pay/:token/attempts",
+    access("public"),
+    requireHumanWhenBusy,
+    async (req, res) => {
+      const payToken = token(req.params.token);
+      res
+        .status(202)
+        .json(await startAttempt(payToken, zPayStart.parse(req.body)));
+    },
+  );
 
   // A shop's own QR: the customer types what they are paying.
   router.get("/shop/:token", access("public"), async (req, res) => {
     res.json(await shopView(token(req.params.token)));
   });
-  router.post("/shop/:token/payments", access("public"), async (req, res) => {
-    const shopToken = token(req.params.token);
-    res.status(201).json(await payShop(shopToken, zShopPay.parse(req.body)));
-  });
+  router.post(
+    "/shop/:token/payments",
+    access("public"),
+    requireHumanWhenBusy,
+    async (req, res) => {
+      const shopToken = token(req.params.token);
+      res.status(201).json(await payShop(shopToken, zShopPay.parse(req.body)));
+    },
+  );
   // The QR of the branch a counter phone is at, to show or share.
   router.get(
     "/pay-code",
@@ -217,7 +228,7 @@ export function paymentRoutes(): Router {
 
   // Where the business is paid out (design 7.12): the owner's alone.
   const wallet = "/businesses/:businessId/wallet";
-  const OWNER = access("settings.business");
+  const OWNER = access("settlement.manage");
   router.get(wallet, OWNER, requirePerson, async (req, res) => {
     const { businessId } = zBusiness.parse(req.params);
     res.json(await walletView(personOf(res), businessId));

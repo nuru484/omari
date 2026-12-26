@@ -32,7 +32,7 @@ export default function Stocktakes() {
   );
   const starts =
     business !== null &&
-    can(business.role, "stock.count") &&
+    can(business, "stock.count") &&
     business.status === "APPROVED" &&
     data !== null &&
     !open;

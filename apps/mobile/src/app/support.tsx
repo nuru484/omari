@@ -55,8 +55,7 @@ export default function Support() {
   const business = useBusiness();
   const id = business?.businessId ?? "";
   const { supportPhone } = useRelease();
-  const seesMoney =
-    business !== null && can(business.role, "report.view_financial");
+  const seesMoney = business !== null && can(business, "report.view_financial");
   const asked = useRemote(
     () => (id ? manage.supportRequests(id) : Promise.resolve([])),
     id,

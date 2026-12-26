@@ -50,7 +50,7 @@ function toRow(
     reorderAt: position?.reorderAt?.toString() ?? null,
     variant: variant.name,
     variantId: variant.id,
-    ...(can(actor.role, "cost.view")
+    ...(can(actor, "cost.view")
       ? {
           averageCost: average?.toString() ?? null,
           value:
@@ -191,7 +191,7 @@ export const listMovements = (
   withActor(session, businessId, "stock.view", async (tx, actor) => {
     const { after, branchId, type, variantId } = filter;
     if (branchId) authorize(actor, "stock.view", { branchId, businessId });
-    const costs = can(actor.role, "cost.view");
+    const costs = can(actor, "cost.view");
     const rows = await tx.stockMovement.findMany({
       orderBy: { id: "desc" },
       select: {

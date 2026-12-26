@@ -1,8 +1,10 @@
 import {
   type MemberRole,
+  type Permission,
   PIN_MAX_TRIES,
   pinMaterial,
   type StaffOnPhone,
+  usualAccess,
 } from "@omari/core";
 
 import type { Db } from "./db/db";
@@ -14,6 +16,7 @@ export const ACTIVE_STAFF = "active_staff";
 export interface LocalStaff {
   id: string;
   name: string;
+  permissions: Permission[];
   role: MemberRole;
 }
 
@@ -38,14 +41,16 @@ export async function saveStaff(
   for (const member of staff) {
     const mine = member.id === me;
     await db.run(
-      `INSERT INTO staff (id, name, role, pin_salt, pin_verifier) VALUES (?, ?, ?, ?, ?)
+      `INSERT INTO staff (id, name, role, permissions, pin_salt, pin_verifier) VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET name = excluded.name, role = excluded.role,
+         permissions = excluded.permissions,
          failures = CASE WHEN staff.pin_verifier = excluded.pin_verifier THEN staff.failures ELSE 0 END,
          pin_salt = excluded.pin_salt, pin_verifier = excluded.pin_verifier`,
       [
         member.id,
         member.name,
         member.role,
+        JSON.stringify(member.permissions),
         mine ? member.pinSalt : "",
         mine ? member.pinVerifier : "",
       ],
@@ -57,12 +62,17 @@ export async function saveStaff(
 /** Whoever sells on this phone: the person signed in, once it has synced. */
 export async function activeStaff(db: Db): Promise<LocalStaff | null> {
   const id = await getMeta(db, ACTIVE_STAFF);
-  return id
-    ? ((await db.get<LocalStaff>(
-        "SELECT id, name, role FROM staff WHERE id = ?",
-        [id],
-      )) ?? null)
-    : null;
+  if (!id) return null;
+  const row = await db.get<
+    { permissions: null | string } & Omit<LocalStaff, "permissions">
+  >("SELECT id, name, role, permissions FROM staff WHERE id = ?", [id]);
+  if (!row) return null;
+  return {
+    ...row,
+    permissions: row.permissions
+      ? (JSON.parse(row.permissions) as Permission[])
+      : usualAccess(row.role),
+  };
 }
 
 interface OwnLock {

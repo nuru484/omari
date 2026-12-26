@@ -1,6 +1,8 @@
 import {
   AppError,
   type ErrorCode,
+  type MemberRole,
+  type Permission,
   SALE_RECORD_VERSION,
   type SyncOpResult,
   zCreditRepaymentOp,
@@ -20,6 +22,7 @@ import {
   SaleAlreadyRecorded,
   SellerNotActive,
 } from "../sales";
+import { ACCESS, permissionsIn } from "../../platform/authz";
 import { isUniqueViolation, type Tx, withTenant } from "../../platform/db";
 
 /** The phone sent a kind or a version of operation this server does not know. */
@@ -96,28 +99,48 @@ async function settle(
 /** What applying an operation told the phone beyond that it was applied. */
 type Told = Pick<SyncOpResult, "mergedInto" | "receiptSms">;
 
+/**
+ * The member signed in on the phone, who may still do this. One whose
+ * access was taken since is not refused: it happened, so a manager decides,
+ * and `vouched` is their yes.
+ */
+async function writerOf(
+  tx: Tx,
+  device: DeviceContext,
+  permission: Permission,
+  vouched: boolean,
+): Promise<{ permissions: Permission[]; role: MemberRole }> {
+  const member = await tx.membership.findUniqueOrThrow({
+    select: ACCESS,
+    where: {
+      businessId_id: { businessId: device.businessId, id: device.membershipId },
+    },
+  });
+  const permissions = permissionsIn(member);
+  if (permissions.includes(permission))
+    return { permissions, role: member.role };
+  if (!vouched) throw new SellerNotActive();
+  return { permissions: [...permissions, permission], role: member.role };
+}
+
 /** A customer the phone added, as the member signed in on it. */
 async function upsertCustomer(
   tx: Tx,
   device: DeviceContext,
   op: Op,
+  vouched: boolean,
 ): Promise<Told> {
   const input = zCustomerInput.safeParse(op.payload);
   if (!input.success)
     throw new AppError("VALIDATION_FAILED", `customer.upsert ${op.opId}`);
-  const member = await tx.membership.findUniqueOrThrow({
-    select: { role: true },
-    where: {
-      businessId_id: { businessId: device.businessId, id: device.membershipId },
-    },
-  });
+  const member = await writerOf(tx, device, "customer.create", vouched);
   const { mergedInto } = await saveCustomer(
     tx,
     {
       businessId: device.businessId,
       membershipId: device.membershipId,
       personId: device.personId,
-      role: member.role,
+      ...member,
       via: "APP",
     },
     input.data,
@@ -135,16 +158,12 @@ async function repayCredit(
   tx: Tx,
   device: DeviceContext,
   op: Op,
+  vouched: boolean,
 ): Promise<Told> {
   const input = zCreditRepaymentOp.safeParse(op.payload);
   if (!input.success)
     throw new AppError("VALIDATION_FAILED", `credit.repayment ${op.opId}`);
-  const member = await tx.membership.findUniqueOrThrow({
-    select: { role: true },
-    where: {
-      businessId_id: { businessId: device.businessId, id: device.membershipId },
-    },
-  });
+  const member = await writerOf(tx, device, "credit.collect", vouched);
   const taken = new Date(op.occurredAt);
   const now = new Date();
   await payCredit(
@@ -153,7 +172,7 @@ async function repayCredit(
       businessId: device.businessId,
       membershipId: device.membershipId,
       personId: device.personId,
-      role: member.role,
+      ...member,
       via: "APP",
     },
     input.data.customerId,
@@ -208,9 +227,9 @@ export async function applyOp(
 ): Promise<Told> {
   if (op.type === "sale.record") return saleRecord(tx, device, op, vouched);
   if (op.type === "customer.upsert" && op.schemaVersion === 1)
-    return upsertCustomer(tx, device, op);
+    return upsertCustomer(tx, device, op, vouched);
   if (op.type === "credit.repayment" && op.schemaVersion === 1)
-    return repayCredit(tx, device, op);
+    return repayCredit(tx, device, op, vouched);
   // A newer app than this server, or a kind it has never heard of: kept,
   // never dropped.
   throw new OperationUnknown();

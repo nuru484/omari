@@ -36,7 +36,7 @@ interface Session {
 }
 
 /** Only the owner sees or changes where the money goes. */
-const OWNER = "settings.business";
+const OWNER = "settlement.manage";
 
 const ACCOUNT = {
   accountName: true,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { MEMBER_ROLES, type MemberRole } from "./onboarding";
+import { usualAccess } from "./access";
 import {
   can,
   canManageRole,
@@ -43,7 +44,7 @@ const APPENDIX_A: [string, string][] = [
   ["branch.manage settings.business", "O"],
   ["settlement.manage subscription.manage business.close", "O"],
   // Not in the appendix's extract: what onboarding, branches and phones need.
-  ["business.onboard ownership.transfer", "O"],
+  ["business.onboard ownership.transfer access.manage", "O"],
   // The business's own audit trail, operator reads included (design 3.6).
   ["audit.view", "O"],
   ["business.view device.register", "OMCS"],
@@ -61,7 +62,9 @@ const EXPECTED = APPENDIX_A.flatMap(([names, roles]) =>
 describe("the permission catalogue", () => {
   it.each(EXPECTED)("%s is held by %s and nobody else", (permission, roles) => {
     for (const role of MEMBER_ROLES)
-      expect(can(role, permission)).toBe(roles.includes(LETTER[role]));
+      expect(can({ permissions: usualAccess(role) }, permission)).toBe(
+        roles.includes(LETTER[role]),
+      );
   });
 
   it("holds exactly the permissions written out above", () => {

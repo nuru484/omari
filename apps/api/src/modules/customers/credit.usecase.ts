@@ -9,6 +9,7 @@ import {
   type CreditWriteOff,
   localPhone,
   type MemberRole,
+  type Permission,
 } from "@omari/core";
 
 import { pageSize } from "../../platform/page-size";
@@ -34,6 +35,7 @@ interface Session {
 export interface Bookkeeper {
   businessId: string;
   membershipId: string;
+  permissions: readonly Permission[];
   personId: string;
   role: MemberRole;
   via: "APP" | "WEB";
@@ -193,7 +195,7 @@ export async function payCredit(
   payment: Pick<CreditPayment, "amount" | "id"> & { note?: null | string },
   occurredAt: Date,
 ): Promise<void> {
-  if (!can(by.role, "credit.collect"))
+  if (!can(by, "credit.collect"))
     throw new AppError("FORBIDDEN", `credit.collect: ${by.role} lacks it`);
   const { businessId } = by;
   const customer = await debtor(tx, businessId, customerId);

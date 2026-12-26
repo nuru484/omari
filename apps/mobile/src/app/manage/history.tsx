@@ -30,7 +30,7 @@ export default function History() {
   };
 
   if (!business) return <Loading kind="detail" label="Opening the history" />;
-  if (!can(business.role, "report.view_financial"))
+  if (!can(business, "report.view_financial"))
     return (
       <Screen title="Sales history" onBack={back}>
         <Empty text="This is not for your role." />

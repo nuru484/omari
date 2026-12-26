@@ -90,7 +90,6 @@ export default function CustomerCredit() {
   }>({});
   // One id a write-off being made: sent twice, it is written off once.
   const [writeOffId, setWriteOffId] = useState(newId);
-  const role = business?.role;
   const approved = business?.status === "APPROVED";
 
   const back = () => {
@@ -159,7 +158,7 @@ export default function CustomerCredit() {
       <Screen title="Customer" onBack={back}>
         <LoadProblem text={problem} onRetry={() => void reload()} />
         <Body muted>Just added? They show here once the phone has synced.</Body>
-        {approved && role !== undefined && can(role, "credit.collect") ? (
+        {approved && can(business, "credit.collect") ? (
           <Button
             label="Record cash they paid"
             tone="secondary"
@@ -175,7 +174,7 @@ export default function CustomerCredit() {
 
   const { balance, customer, link } = data;
   const owes = BigInt(balance) > 0n;
-  const collects = business !== null && can(business.role, "credit.collect");
+  const collects = business !== null && can(business, "credit.collect");
   const run = (work: () => Promise<unknown>) => {
     setBusy(true);
     setFailure(undefined);
@@ -398,7 +397,7 @@ export default function CustomerCredit() {
                 },
               ]
             : []),
-          ...(approved && role !== undefined && can(role, "credit.terms")
+          ...(approved && can(business, "credit.terms")
             ? [
                 {
                   icon: CalendarClock,
@@ -410,10 +409,7 @@ export default function CustomerCredit() {
                 },
               ]
             : []),
-          ...(approved &&
-          owes &&
-          role !== undefined &&
-          can(role, "credit.write_off")
+          ...(approved && owes && can(business, "credit.write_off")
             ? [
                 {
                   icon: Ban,

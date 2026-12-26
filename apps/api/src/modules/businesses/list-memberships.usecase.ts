@@ -1,6 +1,7 @@
 import { businessStanding, type MembershipView } from "@omari/core";
 
 import { BRAND, pictureUrl, toBrand } from "../../platform/brand";
+import { permissionsIn } from "../../platform/authz";
 import { withPerson } from "../../platform/db";
 
 /**
@@ -20,6 +21,7 @@ export async function listMemberships(
             ...BRAND,
             id: true,
             name: true,
+            rolePermissions: true,
             status: true,
             verificationDueAt: true,
           },
@@ -27,6 +29,7 @@ export async function listMemberships(
         id: true,
         name: true,
         person: { select: { email: true } },
+        permissions: true,
         photoKey: true,
         pinVerifier: true,
         role: true,
@@ -38,7 +41,16 @@ export async function listMemberships(
     }),
   );
   return rows.map(
-    ({ business, id, name, person, photoKey, pinVerifier, role }) => ({
+    ({
+      business,
+      id,
+      name,
+      permissions,
+      person,
+      photoKey,
+      pinVerifier,
+      role,
+    }) => ({
       brand: toBrand(business),
       businessId: business.id,
       hasPin: pinVerifier !== null,
@@ -47,6 +59,7 @@ export async function listMemberships(
       myName: name,
       myPhotoUrl: pictureUrl(photoKey),
       name: business.name,
+      permissions: permissionsIn({ business, permissions, role }),
       role,
       standing: businessStanding(business.status, business.verificationDueAt),
       status: business.status,

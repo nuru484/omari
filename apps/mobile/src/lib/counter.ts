@@ -6,7 +6,7 @@ import {
   discountNeedsApproval,
   leftToPay,
   lineAmounts,
-  type MemberRole,
+  type Access,
   Money,
   newId,
   newToken,
@@ -301,11 +301,11 @@ export function draftTotals(
 /** Whether this sale's discount is more than the seller's role may give it (design 6.4). */
 export const approvalNeeded = (
   draft: SaleDraft,
-  role: MemberRole,
+  seller: Access,
   limitBasisPoints: number,
 ): boolean =>
   draftTotals(draft).lines.some((line) =>
-    discountNeedsApproval(role, line.gross, line.discount, limitBasisPoints),
+    discountNeedsApproval(seller, line.gross, line.discount, limitBasisPoints),
   );
 
 /**
@@ -481,6 +481,8 @@ export interface Counter {
   seller: null | string;
   /** Whoever is selling may approve what a cashier cannot do alone. */
   mayApprove: boolean;
+  /** Whoever is selling may put a sale on credit. */
+  mayCredit: boolean;
   /** Mobile money was paused across Omari when this phone last synced. */
   momoPaused: boolean;
   /** Selling has stopped until the phone reaches the server again. */
@@ -512,9 +514,10 @@ export async function readCounter(db: Db): Promise<Counter> {
     // Before anyone has unlocked the phone the server takes the person
     // signed in, and decides for itself.
     needsApproval: staff
-      ? approvalNeeded(draft, staff.role, Number(limit ?? "500"))
+      ? approvalNeeded(draft, staff, Number(limit ?? "500"))
       : false,
-    mayApprove: staff ? can(staff.role, "sale.approve_override") : false,
+    mayApprove: staff ? can(staff, "sale.approve_override") : false,
+    mayCredit: staff ? can(staff, "credit.give") : true,
     momoPaused: (await getMeta(db, PROVIDER_PAUSED)) === "1",
     seller: staff?.name ?? null,
     stopped: await sellingStopped(db),

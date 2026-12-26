@@ -66,7 +66,7 @@ export default function Payouts() {
         </>
       ) : null}
 
-      {business && can(business.role, "settings.business") ? (
+      {business && can(business, "settlement.manage") ? (
         <Row
           icon={Wallet}
           title="Payout wallet"

@@ -35,10 +35,9 @@ const icon = (Icon: LucideIcon) =>
 export default function TabsLayout() {
   const business = useBusiness();
   const insets = useSafeAreaInsets();
-  const role = business?.role;
-  const sells = role !== undefined && can(role, "sale.create");
+  const sells = business !== null && can(business, "sale.create");
   // A cashier sees what is left as they sell; the shelves are not theirs.
-  const stocks = role !== undefined && can(role, "stock.receive");
+  const stocks = business !== null && can(business, "stock.receive");
   return (
     <InTabs.Provider value={true}>
       <Tabs

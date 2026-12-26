@@ -178,12 +178,17 @@ describe("a revoked phone (S21)", () => {
       about: kept.payload.number,
       amount: "9000",
       code: "DEVICE_REVOKED",
+      items: [{ total: "9000" }],
       member: "cashier",
       occurredAt: kept.occurredAt,
       status: "HELD",
       type: "sale.record",
     });
     expect(waiting[0]?.device).toContain("Phone");
+    const rejected = await shop.owner.as
+      .get(`${shop.path}/sync/attention?status=REJECTED`)
+      .expect(200);
+    expect(rejected.body).toMatchObject({ ops: [] });
 
     // Accepted: the sale stands as the phone made it, under who made it.
     expect(

@@ -5,6 +5,7 @@ import {
   type SaleRecordWire,
   type SyncOpResult,
   type SyncOpWire,
+  usualAccess,
 } from "@omari/core";
 import request from "supertest";
 import { afterAll, describe, expect, it } from "vitest";
@@ -429,7 +430,7 @@ describe("POST /v1/sync/push", () => {
     ]);
   });
 
-  it("refuses a sale by someone who may not sell here, holds one by someone suspended, and moves no stock", async () => {
+  it("refuses a sale by someone who is not of this branch, holds one by someone suspended or no longer allowed to sell, and moves no stock", async () => {
     const shop = await createDemoShop(opsDb);
     const other = await createDemoShop(opsDb);
     const keeper = await addMember(shop, "STOCK_KEEPER");
@@ -443,14 +444,15 @@ describe("POST /v1/sync/push", () => {
       ),
     ).expect(200);
 
-    // Someone suspended did sell: a manager decides what to make of it.
+    // Someone suspended, or whose access was taken since, did sell: a
+    // manager decides what to make of it.
     expect(
       (res.body.results as SyncOpResult[]).map((result) => [
         result.status,
         result.code,
       ]),
     ).toEqual([
-      ["REJECTED", "FORBIDDEN"],
+      ["HELD", "FORBIDDEN"],
       ["HELD", "FORBIDDEN"],
       ["REJECTED", "FORBIDDEN"],
       ["REJECTED", "FORBIDDEN"],
@@ -595,6 +597,7 @@ describe("GET /v1/sync/pull", () => {
         {
           id: got.me,
           name: expect.any(String) as string,
+          permissions: usualAccess("OWNER"),
           pinSalt: "",
           pinVerifier: "",
           role: "OWNER",
@@ -632,6 +635,7 @@ describe("GET /v1/sync/pull", () => {
       {
         id: cashier,
         name: "cashier",
+        permissions: usualAccess("CASHIER"),
         pinSalt: "a".repeat(32),
         pinVerifier: "b".repeat(64),
         role: "CASHIER",
@@ -639,6 +643,7 @@ describe("GET /v1/sync/pull", () => {
       {
         id: keeper,
         name: "stock_keeper",
+        permissions: usualAccess("STOCK_KEEPER"),
         pinSalt: "a".repeat(32),
         pinVerifier: "b".repeat(64),
         role: "STOCK_KEEPER",

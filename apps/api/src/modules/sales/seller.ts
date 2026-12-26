@@ -1,17 +1,23 @@
-import { AppError, can, type MemberRole } from "@omari/core";
+import { AppError, can, type MemberRole, type Permission } from "@omari/core";
 
 import type { DeviceContext } from "../devices";
+import { ACCESS, permissionsIn } from "../../platform/authz";
 import type { Tx } from "../../platform/db";
 
-/** The seller exists and may sell here, but is not active now: suspended, or gone. */
-export class SellerNotActive extends Error {}
+/** The seller exists, but may not do this now: suspended, gone, or no longer allowed to. */
+export class SellerNotActive extends AppError {
+  constructor() {
+    super("FORBIDDEN", "may not sell here now");
+  }
+}
 
 /**
  * The member a sale belongs to: whoever was active on the phone when it was
  * made, or the person signed in on it when the sale names nobody. They must
  * be an active member who may sell, in the phone's branch (design 6.2).
  *
- * A sale by someone no longer active is not refused: it throws
+ * A sale by someone no longer active, or whose access was taken since, is
+ * not refused: it throws
  * `SellerNotActive`, and the sale is held for a manager (design 7.10).
  * `vouched` is that manager accepting it: the sale stands under the
  * member who made it, whatever their status now.
@@ -21,8 +27,14 @@ export async function sellerOf(
   tx: Tx,
   device: DeviceContext,
   staffId: string | undefined,
+  permission: Permission,
   vouched = false,
-): Promise<{ membershipId: string; personId: string; role: MemberRole }> {
+): Promise<{
+  membershipId: string;
+  permissions: readonly Permission[];
+  personId: string;
+  role: MemberRole;
+}> {
   const id = staffId ?? device.membershipId;
   const member = await tx.membership.findUnique({
     select: {
@@ -31,8 +43,8 @@ export async function sellerOf(
         select: { branchId: true },
         where: { branchId: device.branchId },
       },
+      ...ACCESS,
       personId: true,
-      role: true,
       status: true,
     },
     where: { businessId_id: { businessId: device.businessId, id } },
@@ -41,7 +53,17 @@ export async function sellerOf(
   if (!member) throw refused;
   const inBranch =
     member.allBranches || member.role === "OWNER" || member.branches.length > 0;
-  if (!can(member.role, "sale.create") || !inBranch) throw refused;
-  if (member.status !== "ACTIVE" && !vouched) throw new SellerNotActive();
-  return { membershipId: id, personId: member.personId, role: member.role };
+  if (!inBranch) throw refused;
+  const permissions = permissionsIn(member);
+  if (
+    !vouched &&
+    (member.status !== "ACTIVE" || !can({ permissions }, permission))
+  )
+    throw new SellerNotActive();
+  return {
+    membershipId: id,
+    permissions,
+    personId: member.personId,
+    role: member.role,
+  };
 }

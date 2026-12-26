@@ -1,7 +1,6 @@
 import { Money, Quantity } from "./amounts";
 import { AppError, type ErrorCode } from "./errors";
-import type { MemberRole } from "./onboarding";
-import { can } from "./staff";
+import { type Access, can } from "./staff";
 import { toBaseQuantity } from "./stock";
 
 /*
@@ -187,14 +186,14 @@ export function spreadDiscount(
  * discount is a larger share of the line than the business allows.
  */
 export function discountNeedsApproval(
-  role: MemberRole,
+  who: Access,
   gross: Money,
   discount: Money,
   limitBasisPoints: number,
 ): boolean {
   if (discount === 0n) return false;
-  if (can(role, "sale.discount_any")) return false;
-  if (!can(role, "sale.discount_within_limit")) return true;
+  if (can(who, "sale.discount_any")) return false;
+  if (!can(who, "sale.discount_within_limit")) return true;
   return discount * 10_000n > gross * BigInt(limitBasisPoints);
 }
 

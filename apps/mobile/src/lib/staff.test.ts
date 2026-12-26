@@ -1,11 +1,12 @@
 /// <reference types="node" />
-import { pinMaterial, type StaffOnPhone } from "@omari/core";
+import { pinMaterial, type StaffOnPhone, usualAccess } from "@omari/core";
 import { createHash } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
 
 import { testDb } from "../../test/node-db";
 import { queuedOps, recordCashSale } from "./sales";
+import { readCounter } from "./counter";
 import {
   activeStaff,
   hasLock,
@@ -25,9 +26,30 @@ const member = (
   id: string,
   name: string,
   role: StaffOnPhone["role"] = "CASHIER",
-): StaffOnPhone => ({ id, name, pinSalt: "s", pinVerifier: "v", role });
+): StaffOnPhone => ({
+  id,
+  name,
+  permissions: usualAccess(role),
+  pinSalt: "s",
+  pinVerifier: "v",
+  role,
+});
 
 describe("who sells on a phone", () => {
+  it("offers credit only to someone the owner lets give it", async () => {
+    const db = await testDb();
+    const kofi = member(KOFI, "Kofi");
+    await saveStaff(db, KOFI, [kofi]);
+    expect((await readCounter(db)).mayCredit).toBe(true);
+    await saveStaff(db, KOFI, [
+      {
+        ...kofi,
+        permissions: kofi.permissions.filter((one) => one !== "credit.give"),
+      },
+    ]);
+    expect((await readCounter(db)).mayCredit).toBe(false);
+  });
+
   it("is whoever is signed in on it, and only their own PIN is kept", async () => {
     const db = await testDb();
     expect(await activeStaff(db)).toBeNull();
@@ -40,6 +62,7 @@ describe("who sells on a phone", () => {
     expect(await activeStaff(db)).toEqual({
       id: KOFI,
       name: "Kofi",
+      permissions: usualAccess("CASHIER"),
       role: "CASHIER",
     });
     expect(

@@ -32,6 +32,7 @@ x-api: &api
     SMS_WEBHOOK_SECRET: ${SMS_WEBHOOK_SECRET:-}
     TRUST_PROXY: "1"
     WEB_PROXY_KEY: ${WEB_PROXY_KEY:?}
+    TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
 
 services:
   omari-migrate:

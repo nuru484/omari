@@ -1,5 +1,6 @@
 import { AppError, newId } from "@omari/core";
 
+import { Prisma } from "../../../generated/prisma/client";
 import { writeAudit } from "../../platform/audit";
 import { requireTrading, withActor } from "../../platform/authz";
 import { type Db, isUniqueViolation, opsDb } from "../../platform/db";
@@ -99,7 +100,12 @@ export async function confirmOwnershipTransfer(
       where: { businessId, id: transfer.id, status: "PENDING" },
     });
     if (used.count === 0) throw new AppError("CONFLICT", "already decided");
-    const now = { updatedAt: new Date(), version: { increment: 1 } };
+    // Access chosen for either before is not carried into their new role.
+    const now = {
+      permissions: Prisma.DbNull,
+      updatedAt: new Date(),
+      version: { increment: 1 },
+    };
     // Demote first: the index allows one owner at a time, never two.
     const demoted = await tx.membership.updateMany({
       data: { ...now, role: "MANAGER" },

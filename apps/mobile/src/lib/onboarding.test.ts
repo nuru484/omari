@@ -1,3 +1,4 @@
+import { usualAccess } from "@omari/core";
 import { type MembershipView, type OnboardingView } from "@omari/core";
 import { describe, expect, it } from "vitest";
 
@@ -17,6 +18,7 @@ const member = (
   membershipId: `m-${businessId}`,
   myName: null,
   name: businessId,
+  permissions: usualAccess("OWNER"),
   role: "OWNER",
   // The phone works the standing out itself, by its own clock.
   standing: "OPEN",

@@ -20,7 +20,7 @@ interface Event {
 interface Notice {
   body: string;
   branchId?: string;
-  /** Days before it stops being shown. */
+  /** Days it asks to be read; it is kept after, among the old ones. */
   days?: number;
   /** What makes it the same notice; the event's own id when absent. */
   key?: string;
@@ -423,10 +423,15 @@ export async function notifyFromEvent(
   ).count;
 }
 
-/** Drops what is past its time; who had read it goes with it. */
+/** How long a notification is kept to look back at, once its time is past. */
+const KEPT_DAYS = 90;
+
+/** Drops what is long past its time; who had read it goes with it. */
 export const sweepNotifications = async (db: Db = opsDb): Promise<number> =>
   (
     await db.notification.deleteMany({
-      where: { expiresAt: { lt: new Date() } },
+      where: {
+        expiresAt: { lt: new Date(Date.now() - KEPT_DAYS * DAY_MS) },
+      },
     })
   ).count;

@@ -1,7 +1,6 @@
 import {
   AppError,
   type AttachInput,
-  can,
   checkAttachment,
   lineAmounts,
   Money,
@@ -173,9 +172,7 @@ export const attachAtCounter = (
   staffId: string | undefined,
 ): Promise<void> =>
   withTenant(device.businessId, async (tx) => {
-    const seller = await sellerOf(tx, device, staffId);
-    if (!can(seller.role, PERMISSION))
-      throw new AppError("FORBIDDEN", "may not attach products");
+    const seller = await sellerOf(tx, device, staffId, PERMISSION);
     await attachDetails(
       tx,
       device.businessId,

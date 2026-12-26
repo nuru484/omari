@@ -1,6 +1,6 @@
 import { AppError, newToken, type SignedInBrowser } from "@omari/core";
 
-import { opsDb } from "../../platform/db";
+import { isUniqueViolation, opsDb } from "../../platform/db";
 import { hashPassword } from "../../platform/password";
 import { FACE_SIDE, keptPicture } from "../../platform/picture";
 import { scan } from "../../platform/scanner";
@@ -10,9 +10,9 @@ import { auditAs, type OperatorContext } from "./operator";
 import { operatorStore } from "./sign-in.usecase";
 
 /*
- * An operator's own record: their name, their password and the browsers
- * they are signed in on. Their email and role are another operator's to
- * change, so nobody raises their own.
+ * An operator's own record: their name, the email and password they sign
+ * in with, and the browsers they are signed in on. Their role is another
+ * operator's to change, so nobody raises their own.
  */
 
 export const renameOperator = (
@@ -91,6 +91,40 @@ export async function changeOperatorPassword(
       resource: { id: operator.id, type: "operator" },
     });
   });
+}
+
+/**
+ * Changes the address they sign in with, once their password, and a code
+ * when there is an authenticator, prove who is asking.
+ */
+export async function changeOperatorEmail(
+  operator: OperatorContext,
+  input: { code?: string | undefined; newEmail: string; password: string },
+): Promise<void> {
+  const checked = await verifyStaff(operatorStore, {
+    code: input.code,
+    email: operator.email,
+    password: input.password,
+  });
+  if ("step" in checked) throw new AppError("OTP_INVALID", "a code is needed");
+  try {
+    await opsDb.$transaction(async (tx) => {
+      await tx.operator.update({
+        data: { email: input.newEmail },
+        where: { id: operator.id },
+      });
+      await auditAs(tx, operator, {
+        action: "operator.email_changed",
+        after: { email: input.newEmail },
+        before: { email: operator.email },
+        resource: { id: operator.id, type: "operator" },
+      });
+    });
+  } catch (error) {
+    if (isUniqueViolation(error))
+      throw new AppError("CONFLICT", "another operator has this email");
+    throw error;
+  }
 }
 
 /** The browsers they are signed in on, the newest first. */

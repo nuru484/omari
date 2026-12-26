@@ -121,7 +121,12 @@ export async function createDigitalSale(
         record.saleId,
         record.lines,
       );
-      const seller = await sellerOf(tx, device, record.staffId);
+      const seller = await sellerOf(
+        tx,
+        device,
+        record.staffId,
+        "sale.collect_digital",
+      );
       const customerId = record.customerId
         ? await resolveCustomer(tx, businessId, record.customerId)
         : null;
@@ -136,10 +141,15 @@ export async function createDigitalSale(
         ...line,
         amounts: lineAmounts(line),
       }));
+      if (
+        record.tenders.some((tender) => tender.method === "CREDIT") &&
+        !can(seller, "credit.give")
+      )
+        throw new AppError("FORBIDDEN", "may not sell on credit");
       const flags = new Set<string>();
       const over = lines.some((line) =>
         discountNeedsApproval(
-          seller.role,
+          seller,
           line.amounts.gross,
           line.discount,
           settings?.discountLimitBp ?? 500,
@@ -148,7 +158,7 @@ export async function createDigitalSale(
       // Online, someone who cannot approve an override may not sell stock
       // past its date alone (design 7.6): a manager's PIN lets it through.
       let stale = false;
-      if (!can(seller.role, "sale.approve_override"))
+      if (!can(seller, "sale.approve_override"))
         for (const line of lines) {
           if (known.get(line.variantId)?.product.kind !== "STOCKED") continue;
           stale ||= await wouldSellExpired(

@@ -4,6 +4,7 @@ import {
   checkRefunds,
   localPhone,
   type MemberRole,
+  type Permission,
   Money,
   newId,
   Quantity,
@@ -40,6 +41,7 @@ export interface Returner {
   /** Throws unless they may act at the sale's branch. */
   mayActAt: (branchId: string) => void;
   membershipId: string;
+  permissions: readonly Permission[];
   personId: string;
   role: MemberRole;
   via: "APP" | "WEB";
@@ -298,7 +300,7 @@ export async function returnSale(
   });
   let approvedBy: null | string = null;
   if (
-    returnNeedsApproval(by.role, {
+    returnNeedsApproval(by, {
       limit: Money.of(settings?.returnLimit ?? 20_000n),
       now,
       soldAt: sale.occurredAt,
@@ -389,7 +391,7 @@ export async function returnSale(
       ? line.ingredientsBack
       : line.restock && line.sold.variant.product.kind === "STOCKED",
   );
-  if (back.some(made) && !can(by.role, "sale.return_any"))
+  if (back.some(made) && !can(by, "sale.return_any"))
     throw new AppError(
       "FORBIDDEN",
       "only a manager puts a made item's ingredients back",
@@ -526,9 +528,7 @@ export const returnAtCounter = (
   staffId: string | undefined,
 ): Promise<ReturnView> =>
   withTenant(device.businessId, async (tx) => {
-    const seller = await sellerOf(tx, device, staffId);
-    if (!can(seller.role, "sale.return_within_limit"))
-      throw new AppError("FORBIDDEN", "may not take returns");
+    const seller = await sellerOf(tx, device, staffId, PERMISSION);
     return returnSale(
       tx,
       device.businessId,
@@ -540,6 +540,7 @@ export const returnAtCounter = (
         },
         membershipId: seller.membershipId,
         personId: seller.personId,
+        permissions: seller.permissions,
         role: seller.role,
         via: "APP",
       },
@@ -566,6 +567,7 @@ export const returnByMember = (
         },
         membershipId: actor.membershipId,
         personId: actor.personId,
+        permissions: actor.permissions,
         role: actor.role,
         via: actor.via,
       },

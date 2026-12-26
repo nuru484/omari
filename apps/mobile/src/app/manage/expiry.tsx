@@ -64,7 +64,7 @@ export default function Expiry() {
   const today = new Date().toISOString().slice(0, 10);
   const writesOff =
     business !== null &&
-    can(business.role, "stock.write_off") &&
+    can(business, "stock.write_off") &&
     business.status === "APPROVED";
 
   const back = () => {

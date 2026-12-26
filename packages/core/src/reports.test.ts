@@ -1,3 +1,4 @@
+import { usualAccess } from "./access";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -24,7 +25,9 @@ describe("a report's period", () => {
 describe("who may open a report", () => {
   it("is the owner or a manager for all, a cashier for their own day, a stock keeper for stock", () => {
     const open = (role: MemberRole) =>
-      REPORTS.filter((name) => mayOpenReport(role, name));
+      REPORTS.filter((name) =>
+        mayOpenReport({ permissions: usualAccess(role) }, name),
+      );
     expect(open("OWNER")).toEqual([...REPORTS]);
     expect(open("MANAGER")).toEqual([...REPORTS]);
     expect(open("CASHIER")).toEqual(["daily"]);

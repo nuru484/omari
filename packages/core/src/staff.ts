@@ -20,11 +20,14 @@ const MANAGERS: readonly MemberRole[] = ["OWNER", "MANAGER"];
 const OWNER: readonly MemberRole[] = ["OWNER"];
 
 /**
- * What each fixed role may do (design Appendix A). The server enforces it
+ * What each fixed role usually may do (design Appendix A); an owner may
+ * change it for their own business (`access.ts`). The server enforces it
  * in every use case; the phone reads the same table so that what a person
  * cannot do is absent from their screens, online or not.
  */
 export const PERMISSIONS = {
+  /** Say what each role, and each person, may do. Never given to anyone else. */
+  "access.manage": OWNER,
   /** Read the business's audit trail, operator reads included. */
   "audit.view": OWNER,
   "branch.manage": OWNER,
@@ -94,8 +97,16 @@ export const PERMISSIONS = {
 
 export type Permission = keyof typeof PERMISSIONS;
 
-export const can = (role: MemberRole, permission: Permission): boolean =>
-  PERMISSIONS[permission].includes(role);
+/**
+ * What someone may do here, worked out by the server on every request
+ * (`accessOf`): the usual of their role unless the owner chose otherwise.
+ */
+export interface Access {
+  permissions: readonly Permission[];
+}
+
+export const can = (who: Access, permission: Permission): boolean =>
+  who.permissions.includes(permission);
 
 /**
  * Whether a member may invite, change or remove someone of a role. Nobody
@@ -174,6 +185,15 @@ export const scopeIsValid = (scope: {
   branchIds: readonly string[];
 }): boolean => scope.allBranches || scope.branchIds.length > 0;
 
+/** What a role or a person may do; null goes back to the usual. */
+export const zAccess = z.strictObject({
+  permissions: z
+    .array(z.enum(Object.keys(PERMISSIONS) as [Permission, ...Permission[]]))
+    .max(80)
+    .nullable(),
+});
+export const zAccessRole = zStaffRole;
+
 export const zStaffStanding = z.strictObject({
   status: z.enum(["ACTIVE", "SUSPENDED", "REMOVED"]),
 });
@@ -224,6 +244,9 @@ export interface StaffView {
   id: string;
   /** What colleagues call them; null shows the phone number. */
   name: null | string;
+  /** Whether they have access of their own, instead of their role's. */
+  ownAccess: boolean;
+  permissions: Permission[];
   phone: string;
   /** Under the API's own address; null while they have none. */
   photoUrl: null | string;
@@ -269,6 +292,7 @@ export interface CurrentDevice {
 export interface StaffOnPhone {
   id: string;
   name: string;
+  permissions: Permission[];
   pinSalt: string;
   pinVerifier: string;
   role: MemberRole;

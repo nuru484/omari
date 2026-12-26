@@ -106,6 +106,12 @@ const Env = z.object({
    * serves one. Unset, no screen or sticker mentions USSD.
    */
   USSD_DIAL_CODE: optional(z.string().regex(/^\*\d{2,4}(\*\d{1,4})*#$/)),
+  /**
+   * Cloudflare Turnstile's secret, for the check that a person is behind a
+   * public form. Its site key is the web's NEXT_PUBLIC_TURNSTILE_SITE_KEY:
+   * set both or neither. Unset, nobody is checked.
+   */
+  TURNSTILE_SECRET_KEY: optional(z.string().min(20)),
   /** Proxy hops in front of the API, so req.ip is the client's address. */
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   /**

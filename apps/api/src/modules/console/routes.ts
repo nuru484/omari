@@ -9,6 +9,7 @@ import {
   zLegalPublish,
   zOperatorChange,
   zOperatorCreate,
+  zOperatorEmailChange,
   zOperatorPasswordChange,
   zOperatorProfile,
   zOperatorRole,
@@ -39,6 +40,7 @@ import {
 import express, { type CookieOptions, type Request, Router } from "express";
 import { z } from "zod";
 
+import { demandHuman } from "../../platform/human";
 import { access } from "../../platform/access";
 import { env } from "../../platform/config";
 import { MAX_PICTURE_BYTES } from "../../platform/picture";
@@ -91,6 +93,7 @@ import {
 import { setPersonLocked } from "./lock-person.usecase";
 import { pilotMeasures, stalePhones } from "./pilot.usecase";
 import {
+  changeOperatorEmail,
   changeOperatorPassword,
   operatorBrowsers,
   renameOperator,
@@ -188,6 +191,7 @@ export function consoleRoutes(): Router {
   const OPERATORS = access("operator.manage");
 
   router.post("/console/auth/sign-in", access("public"), async (req, res) => {
+    await demandHuman(req);
     const result = await consoleSignIn(zConsoleSignIn.parse(req.body));
     if (result.step !== "DONE") {
       res.json(result);
@@ -286,6 +290,18 @@ export function consoleRoutes(): Router {
       await changeOperatorPassword(
         operatorOf(res),
         zOperatorPasswordChange.parse(req.body),
+      );
+      res.status(204).end();
+    },
+  );
+  router.put(
+    "/console/auth/email",
+    OPERATOR,
+    requireOperator,
+    async (req, res) => {
+      await changeOperatorEmail(
+        operatorOf(res),
+        zOperatorEmailChange.parse(req.body),
       );
       res.status(204).end();
     },

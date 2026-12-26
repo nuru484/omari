@@ -102,6 +102,11 @@ export const MIGRATIONS: string[] = [
   `
   ALTER TABLE products ADD COLUMN tax_category_id TEXT;
   `,
+  // What each member may do here, as the server last worked it out: a list
+  // of permissions. Null until the next sync, when their role's usual holds.
+  `
+  ALTER TABLE staff ADD COLUMN permissions TEXT;
+  `,
 ];
 
 export async function migrate(

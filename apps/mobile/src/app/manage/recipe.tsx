@@ -87,7 +87,7 @@ export default function Recipe() {
 
   const manages =
     business !== null &&
-    can(business.role, "recipe.manage") &&
+    can(business, "recipe.manage") &&
     business.status === "APPROVED";
   const [current, ...older] = recipe.versions;
 

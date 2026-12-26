@@ -23,9 +23,7 @@ const ICONS = {
 export default function Reports() {
   const business = useBusiness();
   if (!business) return <Loading label="Opening your reports" />;
-  const open = PHONE_REPORTS.filter((name) =>
-    mayOpenReport(business.role, name),
-  );
+  const open = PHONE_REPORTS.filter((name) => mayOpenReport(business, name));
   return (
     <Screen
       title="Reports"
@@ -38,7 +36,7 @@ export default function Reports() {
       ) : (
         <Enter>
           <Group>
-            {can(business.role, "report.view_financial") ? (
+            {can(business, "report.view_financial") ? (
               <Row
                 icon={FileSpreadsheet}
                 title="Sales history"

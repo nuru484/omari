@@ -1,4 +1,6 @@
 import {
+  zAccess,
+  zAccessRole,
   zId,
   zInviteStaff,
   zMyProfile,
@@ -13,6 +15,7 @@ import { z } from "zod";
 import { access } from "../../platform/access";
 import { MAX_PICTURE_BYTES } from "../../platform/picture";
 import { hasSteppedUp, personOf, requirePerson } from "../identity";
+import { listRoles, setMemberAccess, setRoleAccess } from "./access.usecase";
 import {
   acceptInvitation,
   cancelInvitation,
@@ -36,6 +39,7 @@ import {
 const zBusiness = z.strictObject({ businessId: zId });
 const zMember = z.strictObject({ businessId: zId, membershipId: zId });
 const zInvitation = z.strictObject({ businessId: zId, invitationId: zId });
+const zRoleIn = z.strictObject({ businessId: zId, role: zAccessRole });
 const zPage = z.strictObject({ after: zId.optional() });
 
 const businessOf = (req: Request) => zBusiness.parse(req.params).businessId;
@@ -98,6 +102,37 @@ export function staffRoutes(): Router {
       const { status } = zStaffStanding.parse(req.body);
       await setStanding(personOf(res), businessId, membershipId, status);
       res.status(204).end();
+    },
+  );
+
+  // What each role allows here, and one person's own access: the owner's to say.
+  const roles = "/businesses/:businessId/roles";
+  const ACCESS = access("access.manage");
+  router.get(roles, ACCESS, requirePerson, async (req, res) => {
+    res.json({ roles: await listRoles(personOf(res), businessOf(req)) });
+  });
+  router.put(`${roles}/:role`, ACCESS, requirePerson, async (req, res) => {
+    const { businessId, role } = zRoleIn.parse(req.params);
+    const { permissions } = zAccess.parse(req.body);
+    res.json({
+      roles: await setRoleAccess(steppedOf(res), businessId, role, permissions),
+    });
+  });
+  router.put(
+    `${staff}/:membershipId/access`,
+    ACCESS,
+    requirePerson,
+    async (req, res) => {
+      const { businessId, membershipId } = zMember.parse(req.params);
+      const { permissions } = zAccess.parse(req.body);
+      res.json(
+        await setMemberAccess(
+          steppedOf(res),
+          businessId,
+          membershipId,
+          permissions,
+        ),
+      );
     },
   );
 

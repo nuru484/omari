@@ -67,7 +67,7 @@ export default function Stock() {
   const receives =
     tools &&
     business !== null &&
-    can(business.role, "stock.receive") &&
+    can(business, "stock.receive") &&
     business.status === "APPROVED";
 
   const loadMore = () => {

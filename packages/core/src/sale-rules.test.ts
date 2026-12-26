@@ -1,3 +1,5 @@
+import { usualAccess } from "./access";
+import type { MemberRole } from "./onboarding";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
@@ -32,6 +34,8 @@ const line = (change: Partial<LineInput> = {}): LineInput => ({
   unitPrice: m("45.00"),
   ...change,
 });
+
+const as = (role: MemberRole) => ({ permissions: usualAccess(role) });
 
 describe("a line", () => {
   it("is price times count less its discount, and takes base units out of stock", () => {
@@ -184,18 +188,24 @@ describe("spreadDiscount", () => {
 describe("who may discount", () => {
   it("lets a manager give any discount, and a cashier up to the limit", () => {
     // The limit is 5% here.
-    expect(discountNeedsApproval("OWNER", m("100"), m("90"), 500)).toBe(false);
-    expect(discountNeedsApproval("MANAGER", m("100"), m("90"), 500)).toBe(
+    expect(discountNeedsApproval(as("OWNER"), m("100"), m("90"), 500)).toBe(
       false,
     );
-    expect(discountNeedsApproval("CASHIER", m("100"), m("5"), 500)).toBe(false);
-    expect(discountNeedsApproval("CASHIER", m("100"), m("5.01"), 500)).toBe(
+    expect(discountNeedsApproval(as("MANAGER"), m("100"), m("90"), 500)).toBe(
+      false,
+    );
+    expect(discountNeedsApproval(as("CASHIER"), m("100"), m("5"), 500)).toBe(
+      false,
+    );
+    expect(discountNeedsApproval(as("CASHIER"), m("100"), m("5.01"), 500)).toBe(
       true,
     );
-    expect(discountNeedsApproval("CASHIER", m("100"), m("0"), 0)).toBe(false);
-    expect(discountNeedsApproval("STOCK_KEEPER", m("100"), m("1"), 500)).toBe(
-      true,
+    expect(discountNeedsApproval(as("CASHIER"), m("100"), m("0"), 0)).toBe(
+      false,
     );
+    expect(
+      discountNeedsApproval(as("STOCK_KEEPER"), m("100"), m("1"), 500),
+    ).toBe(true);
   });
 });
 

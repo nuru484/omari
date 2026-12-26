@@ -34,7 +34,7 @@ export default function More() {
       (item) =>
         part.pages.includes(item.title) &&
         me !== null &&
-        can(me.role, item.permission),
+        can(me, item.permission),
     ),
   })).filter((part) => part.pages.length > 0);
   return (

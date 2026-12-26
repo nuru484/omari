@@ -5,6 +5,7 @@ import {
   type CustomerRow,
   type CustomerSaved,
   type MemberRole,
+  type Permission,
   newId,
 } from "@omari/core";
 
@@ -36,6 +37,7 @@ export async function saveCustomer(
   by: {
     businessId: string;
     membershipId: string;
+    permissions: readonly Permission[];
     personId: string;
     role: MemberRole;
     via: "APP" | "WEB";
@@ -70,13 +72,14 @@ async function keepCustomer(
   by: {
     businessId: string;
     membershipId: string;
+    permissions: readonly Permission[];
     personId: string;
     role: MemberRole;
     via: "APP" | "WEB";
   },
   input: Omit<CustomerInput, "consent">,
 ): Promise<CustomerSaved> {
-  if (!can(by.role, "customer.create"))
+  if (!can(by, "customer.create"))
     throw new AppError("FORBIDDEN", `customer.create: ${by.role} lacks it`);
   const { businessId } = by;
   const canonical = await resolveCustomer(tx, businessId, input.id);
@@ -132,7 +135,7 @@ export async function createCustomer(
   const save = () =>
     withActor(session, businessId, "customer.create", async (tx, actor) => {
       requireTrading(actor);
-      return saveCustomer(tx, { ...actor, role: actor.role }, input);
+      return saveCustomer(tx, actor, input);
     });
   try {
     return await save();

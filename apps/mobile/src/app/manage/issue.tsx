@@ -56,7 +56,7 @@ export default function PaymentIssue() {
   const words = issueWords(issue.kind);
   const late = issue.kind === "LATE_SUCCESS" && issue.status === "OPEN";
   const decides =
-    late && business !== null && can(business.role, "sale.approve_override");
+    late && business !== null && can(business, "sale.approve_override");
   const send = (choice: LateChoice, done: string) => {
     setBusy(true);
     setFailure(undefined);

@@ -59,6 +59,7 @@ export {
   zConsoleSignIn,
   zOperatorChange,
   zOperatorCreate,
+  zOperatorEmailChange,
   zOperatorPasswordChange,
   zOperatorProfile,
   zOperatorPassword,
@@ -358,6 +359,20 @@ export type {
 export { zId, zMoney, zPhone, zQuantity } from "./schemas";
 export { isVersionBelow, zAppVersion } from "./versions";
 export {
+  ACCESS_GROUPS,
+  type AccessItem,
+  accessOf,
+  beyond,
+  holdsItem,
+  type RoleAccess,
+  type RoleView,
+  type StaffRole,
+  tidyAccess,
+  usualAccess,
+  withItem,
+} from "./access";
+export {
+  type Access,
   AUDIT_ACTOR_KINDS,
   type AuditActorKind,
   type AuditEntryView,
@@ -379,6 +394,8 @@ export {
   scopeIsValid,
   type StaffOnPhone,
   type StaffView,
+  zAccess,
+  zAccessRole,
   zAuditFilter,
   zBranchInput,
   zInviteStaff,

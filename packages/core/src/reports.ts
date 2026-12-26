@@ -2,8 +2,7 @@ import { z } from "zod";
 
 import type { TenderMethod } from "./sale-rules";
 import { zId } from "./schemas";
-import type { MemberRole } from "./onboarding";
-import { can, type Permission } from "./staff";
+import { type Access, can, type Permission } from "./staff";
 
 /*
  * Reports (design 7.24). Each reads a period of days, for one branch or
@@ -121,7 +120,7 @@ const REPORT_INFO: Record<
   },
   profit: {
     about: "What you sold, what it cost, what you spent, and what is left.",
-    permission: "report.view_financial",
+    permission: "profit.view",
     title: "Expenses and profit",
   },
   sales: {
@@ -149,13 +148,17 @@ const REPORT_INFO: Record<
 export const reportInfo = (name: ReportName) => REPORT_INFO[name];
 
 /**
- * Whether a role may open a report (design Appendix A): the owner and a
- * manager all of them; a cashier their own day; a stock keeper stock.
+ * Whether someone may open a report (design Appendix A): the day's by
+ * whoever sees sales, stock's by whoever works with it, and the rest by
+ * whoever may see the business's money.
  */
-export const mayOpenReport = (role: MemberRole, name: ReportName): boolean =>
-  can(role, REPORT_INFO[name].permission) &&
-  (role !== "CASHIER" || name === "daily") &&
-  (role !== "STOCK_KEEPER" || name === "stock");
+export const mayOpenReport = (who: Access, name: ReportName): boolean =>
+  can(who, REPORT_INFO[name].permission) &&
+  (name !== "daily" || can(who, "sale.view_own")) &&
+  (name !== "stock" ||
+    can(who, "stock.receive") ||
+    can(who, "stock.count") ||
+    can(who, "stock.adjust"));
 
 export interface DailyReport {
   byMethod: {

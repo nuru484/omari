@@ -206,7 +206,7 @@ const sum = <T>(rows: T[], pick: (row: T) => bigint): bigint =>
 /** One day: sales, how they were paid, returns, and who sold. A cashier sees their own. */
 async function daily(tx: Tx, scope: Scope): Promise<DailyReport> {
   const day = { ...scope, to: scope.from };
-  const own = scope.actor.role === "CASHIER";
+  const own = !can(scope.actor, "sale.view_all");
   const pendingOf = async () => {
     const [waiting] = await tx.$queryRaw<{ amount: bigint; n: number }[]>`
       SELECT count(*)::int AS n, coalesce(sum(s.total), 0)::bigint AS amount
@@ -372,7 +372,7 @@ async function payments(tx: Tx, scope: Scope): Promise<PaymentsReport> {
 
 /** What sold: the 100 that brought in most, and counted items that sold nothing. */
 async function products(tx: Tx, scope: Scope): Promise<ProductsReport> {
-  const costs = can(scope.actor.role, "cost.view");
+  const costs = can(scope.actor, "cost.view");
   const rows = await tx.$queryRaw<
     {
       base_unit: string;
@@ -450,7 +450,7 @@ async function products(tx: Tx, scope: Scope): Promise<ProductsReport> {
 
 /** Stock as it stands now, with what moved and what was counted in the period. Read live. */
 async function stock(tx: Tx, scope: Scope): Promise<StockReport> {
-  const costs = can(scope.actor.role, "cost.view");
+  const costs = can(scope.actor, "cost.view");
   const counted = Prisma.sql`
     FROM stock_position sp
     JOIN variant v ON v.business_id = sp.business_id AND v.id = sp.variant_id
@@ -815,7 +815,7 @@ export const recordExport = (
     businessId,
     reportInfo(name).permission,
     async (tx, actor) => {
-      if (!mayOpenReport(actor.role, name))
+      if (!mayOpenReport(actor, name))
         throw new AppError("FORBIDDEN", `${actor.role} may not open ${name}`);
       if (
         taken.branchId &&
@@ -865,7 +865,7 @@ export const readReport = <K extends ReportName>(
     businessId,
     reportInfo(name).permission,
     async (tx, actor) => {
-      if (!mayOpenReport(actor.role, name))
+      if (!mayOpenReport(actor, name))
         throw new AppError("FORBIDDEN", `${actor.role} may not open ${name}`);
       if (
         period.branchId &&

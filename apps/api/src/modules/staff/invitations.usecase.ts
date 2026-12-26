@@ -7,13 +7,14 @@ import {
   newId,
 } from "@omari/core";
 
+import { Prisma } from "../../../generated/prisma/client";
 import { writeAudit } from "../../platform/audit";
 import { requireTrading, withActor } from "../../platform/authz";
 import { isUniqueViolation, withPerson, withTenant } from "../../platform/db";
 import { setting } from "../../platform/settings";
 import { sendSms } from "../../platform/sms";
 import { requireRoom } from "../plans";
-import { requireScope, type Session } from "./staff.usecase";
+import { requireMayGrant, requireScope, type Session } from "./staff.usecase";
 import { appendEvent } from "../../platform/outbox";
 
 const DAY = 24 * 3_600_000;
@@ -83,6 +84,7 @@ export async function inviteStaff(
       requireTrading(actor);
       if (!canManageRole(actor.role, input.role))
         throw new AppError("FORBIDDEN", `cannot invite a ${input.role}`);
+      await requireMayGrant(tx, actor, input.role);
       const branchIds = await requireScope(tx, actor, input);
       const here = await tx.membership.count({
         where: {
@@ -228,6 +230,8 @@ export function acceptInvitation(
     const standing = {
       allBranches: offer.allBranches,
       name: offer.name,
+      // Whoever comes back starts as their role is now.
+      permissions: Prisma.DbNull,
       role: offer.role,
       status: "ACTIVE" as const,
     };

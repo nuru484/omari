@@ -17,6 +17,7 @@ import { z } from "zod";
 import { access } from "../../platform/access";
 
 import { env } from "../../platform/config";
+import { demandHuman } from "../../platform/human";
 import { BROWSER_COOKIE_TTL_MS, WEB_SESSION_TTL_MS } from "./domain/policy";
 import {
   browsersOf,
@@ -57,7 +58,10 @@ export function identityRoutes(): Router {
   const router = Router();
 
   router.post("/auth/otp", access("public"), async (req, res) => {
-    res.status(202).json(await requestOtp(zOtpRequest.parse(req.body)));
+    const input = zOtpRequest.parse(req.body);
+    // The app names its install; a browser has none, and is checked.
+    if (!input.installationId) await demandHuman(req);
+    res.status(202).json(await requestOtp(input));
   });
 
   router.post("/auth/otp/check", access("public"), async (req, res) => {
@@ -105,6 +109,7 @@ export function identityRoutes(): Router {
   });
 
   router.post("/auth/web/sign-in", access("public"), async (req, res) => {
+    await demandHuman(req);
     const result = await signInWeb(
       zWebSignIn.parse(req.body),
       cookieOf(req, BROWSER_COOKIE),

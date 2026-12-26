@@ -1,6 +1,5 @@
 import {
   AppError,
-  can,
   localPhone,
   newId,
   type OverrideGiven,
@@ -11,6 +10,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import type { DeviceContext } from "../devices";
 
 import { writeAudit } from "../../platform/audit";
+import { ACCESS, permissionsIn } from "../../platform/authz";
 import { withTenant } from "../../platform/db";
 import { sellerOf } from "./seller";
 
@@ -43,7 +43,7 @@ export async function giveOverride(
 ): Promise<OverrideGiven> {
   const { branchId, businessId, deviceId } = device;
   const found = await withTenant(businessId, async (tx) => {
-    const seller = await sellerOf(tx, device, input.staffId);
+    const seller = await sellerOf(tx, device, input.staffId, "sale.create");
     const wrong = await tx.auditEvent.count({
       where: {
         action: "sale.override_refused",
@@ -62,7 +62,7 @@ export async function giveOverride(
         personId: true,
         pinSalt: true,
         pinVerifier: true,
-        role: true,
+        ...ACCESS,
       },
       take: 100,
       where: {
@@ -78,7 +78,7 @@ export async function giveOverride(
     });
     const manager = managers.find(
       (member) =>
-        can(member.role, "sale.approve_override") &&
+        permissionsIn(member).includes("sale.approve_override") &&
         member.pinSalt !== null &&
         member.pinVerifier !== null &&
         matches(member.pinVerifier, member.pinSalt, input.pin),

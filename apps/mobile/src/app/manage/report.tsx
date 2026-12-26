@@ -72,7 +72,7 @@ export default function Report() {
   };
 
   if (!business) return <Loading kind="detail" label="Opening the report" />;
-  if (!mayOpenReport(business.role, kind))
+  if (!mayOpenReport(business, kind))
     return (
       <Screen title={info.title} onBack={back}>
         <Empty text="This report is not for your role." />

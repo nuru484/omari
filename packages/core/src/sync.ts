@@ -1,6 +1,7 @@
 import type { ReceiptSmsState } from "./sales-view";
 import { z } from "zod";
 
+import { isPermission, usualAccess } from "./access";
 import { Money } from "./amounts";
 import type { ErrorCode } from "./errors";
 import { zId, zMoney, zQuantity } from "./schemas";
@@ -125,7 +126,10 @@ export const zOpReview = z.strictObject({
     .nullable(),
 });
 
-export const zAttentionFilter = z.strictObject({ after: zId.optional() });
+export const zAttentionFilter = z.strictObject({
+  after: zId.optional(),
+  status: z.enum(["HELD", "REJECTED"]).optional(),
+});
 
 /** An operation waiting for a person: held for a decision, or rejected and not yet seen. */
 export interface AttentionRow {
@@ -137,8 +141,12 @@ export interface AttentionRow {
   member: null | string;
   /** A sale's number, or a customer's name: what the operation is about. */
   about: null | string;
-  /** A sale's total in pesewas. */
+  /** A sale's total, or what a customer paid back, in pesewas. */
   amount: null | string;
+  /** What a sale was of, as the phone sent it. */
+  items: { count: null | string; name: string; total: null | string }[];
+  /** How a sale was paid. */
+  paid: { amount: string; method: string }[];
   occurredAt: null | string;
   opId: string;
   receivedAt: string;
@@ -248,13 +256,21 @@ export const zPullPage = z.object({
     tax: zPhoneTax.default(NO_PHONE_TAX),
   }),
   staff: z.array(
-    z.object({
-      id: zId,
-      name: z.string(),
-      pinSalt: z.string(),
-      pinVerifier: z.string(),
-      role: z.enum(["OWNER", "MANAGER", "CASHIER", "STOCK_KEEPER"]),
-    }),
+    z
+      .object({
+        id: zId,
+        name: z.string(),
+        /** Absent from an older server; one this app does not know is left out. */
+        permissions: z.array(z.string()).optional(),
+        pinSalt: z.string(),
+        pinVerifier: z.string(),
+        role: z.enum(["OWNER", "MANAGER", "CASHIER", "STOCK_KEEPER"]),
+      })
+      .transform((member) => ({
+        ...member,
+        permissions:
+          member.permissions?.filter(isPermission) ?? usualAccess(member.role),
+      })),
   ),
 });
 export type PullPage = z.infer<typeof zPullPage>;

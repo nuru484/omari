@@ -222,7 +222,7 @@ describe("a customer added on a phone with no network", () => {
     });
   });
 
-  it("is refused when it does not read, or the member signed in may not add customers", async () => {
+  it("is refused when it does not read, and held when the member signed in may no longer add customers", async () => {
     const shop = await createDemoShop(opsDb);
     expect(
       await result(push(shop, customer({ phone: "12345" }))),
@@ -238,7 +238,7 @@ describe("a customer added on a phone with no network", () => {
     });
     expect(await result(push(shop, customer()))).toMatchObject({
       code: "FORBIDDEN",
-      status: "REJECTED",
+      status: "HELD",
     });
     expect(
       await opsDb.customer.count({ where: { businessId: shop.businessId } }),

@@ -55,9 +55,9 @@ export default function Home() {
   const shop = useShop();
   const state = useSync();
   const me = useBusiness();
-  const sells = me !== null && can(me.role, "sale.create");
+  const sells = me !== null && can(me, "sale.create");
   const manageable = me
-    ? MANAGE.filter((item) => can(me.role, item.permission))
+    ? MANAGE.filter((item) => can(me, item.permission))
     : [];
   // Until Omari has verified the business, its owner is shown what is due.
   const verify = me ? verifyNotice(me) : null;
@@ -73,7 +73,7 @@ export default function Home() {
     manageable.some((item) => item.permission === "catalogue.manage");
 
   const name = shop?.business ?? me?.name ?? "Omari";
-  const sees = me !== null && mayOpenReport(me.role, "sales");
+  const sees = me !== null && mayOpenReport(me, "sales");
   const day = useToday(sees ? me.businessId : "");
   const quick: { href: Href; icon: LucideIcon; label: string }[] = [
     ...(sells

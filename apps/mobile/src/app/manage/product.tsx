@@ -54,7 +54,7 @@ export default function ProductRecord() {
   const product = changed?.id === productId ? changed : data;
   const manages =
     business !== null &&
-    can(business.role, "catalogue.manage") &&
+    can(business, "catalogue.manage") &&
     business.status === "APPROVED";
   const back = () => {
     router.back();

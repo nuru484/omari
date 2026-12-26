@@ -271,6 +271,23 @@ describe("console sign-in", () => {
     await remove(OPERATOR_PASSWORD, recoveryCodes[1]).expect(409);
   });
 
+  it("changes the email an operator signs in with, for their password alone, and never to another's", async () => {
+    const { anyone, as, credentials } = await plainOperator();
+    const other = await plainOperator();
+    const newEmail = `new-${credentials.email}`;
+    const ask = (body: object) => as.put("/auth/email", body);
+    await ask({ newEmail, password: "wrong-one-12" }).expect(401);
+    await ask({
+      newEmail: other.credentials.email,
+      password: OPERATOR_PASSWORD,
+    }).expect(409);
+    await ask({ newEmail, password: OPERATOR_PASSWORD }).expect(204);
+    await anyone.post("/auth/sign-in", credentials).expect(401);
+    await anyone
+      .post("/auth/sign-in", { ...credentials, email: newEmail })
+      .expect(200);
+  });
+
   it("lets an operator change their own name, and their password with the old one, which signs their other browsers out", async () => {
     const { anyone, as, credentials, id } = await plainOperator();
     await as.put("/auth/profile", { name: " Esi Boateng " }).expect(204);

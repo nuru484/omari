@@ -102,7 +102,7 @@ export const listBatches = (
             : {}),
       },
     });
-    const costs = can(actor.role, "cost.view");
+    const costs = can(actor, "cost.view");
     return {
       batches: rows.slice(0, MOST).map((row) => ({
         ...(costs
@@ -309,7 +309,7 @@ export const batchBuyers = (
       },
     });
     const page = rows.slice(0, pageSize());
-    const names = can(actor.role, "customer.view");
+    const names = can(actor, "customer.view");
     return {
       buyers: page.map((row) => ({
         customer:

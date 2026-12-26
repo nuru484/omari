@@ -23,8 +23,22 @@ const REVIEW = "sale.approve_override";
 // What an operation is about, read from whatever shape it came in: a held
 // one may be of a version this server does not know.
 const zAbout = z.looseObject({
+  amount: z.string().regex(/^\d+$/).optional(),
+  lines: z
+    .array(
+      z.looseObject({
+        count: z.string().optional(),
+        lineTotal: z.string().optional(),
+        name: z.string(),
+        quantity: z.string().optional(),
+      }),
+    )
+    .catch([]),
   name: z.string().optional(),
   number: z.string().optional(),
+  tenders: z
+    .array(z.looseObject({ amount: z.string(), method: z.string() }))
+    .catch([]),
   total: z.string().regex(/^\d+$/).optional(),
 });
 
@@ -36,7 +50,7 @@ const zAbout = z.looseObject({
 export const listAttention = (
   session: Session,
   businessId: string,
-  filter: { after?: string },
+  filter: { after?: string; status?: "HELD" | "REJECTED" },
 ): Promise<{ next: null | string; ops: AttentionRow[] }> =>
   withActor(session, businessId, REVIEW, async (tx, actor) => {
     const rows = await tx.syncOp.findMany({
@@ -58,7 +72,7 @@ export const listAttention = (
       where: {
         businessId,
         reviewedAt: null,
-        status: { in: ["HELD", "REJECTED"] },
+        status: filter.status ?? { in: ["HELD", "REJECTED"] },
         ...(actor.branches === "ALL"
           ? {}
           : { device: { branchId: { in: [...actor.branches] } } }),
@@ -74,16 +88,31 @@ export const listAttention = (
           about: about.success
             ? (about.data.number ?? about.data.name ?? null)
             : null,
-          amount: about.success ? (about.data.total ?? null) : null,
+          amount: about.success
+            ? (about.data.total ?? about.data.amount ?? null)
+            : null,
           code: row.code,
           device: row.device.name
             ? `${row.device.code}, ${row.device.name}`
             : row.device.code,
+          items: about.success
+            ? about.data.lines.map((line) => ({
+                count: line.count ?? line.quantity ?? null,
+                name: line.name,
+                total: line.lineTotal ?? null,
+              }))
+            : [],
           member: row.member
             ? (row.member.name ?? localPhone(row.member.person.phone))
             : null,
           occurredAt: row.occurredAt?.toISOString() ?? null,
           opId: row.opId,
+          paid: about.success
+            ? about.data.tenders.map(({ amount, method }) => ({
+                amount,
+                method,
+              }))
+            : [],
           receivedAt: row.receivedAt.toISOString(),
           status: row.status === "HELD" ? "HELD" : "REJECTED",
           type: row.type,
