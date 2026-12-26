@@ -2,12 +2,12 @@
 
 Companion to `SYSTEM-DESIGN.md` v0.1 and `BUILD-PLAN.md` v0.1. This document is written for a designer, human or AI, and for the developer who will implement the designs. It defines the shells, the design system, the components with every state, and the full screen inventory by build phase.
 
-| Field | Value |
-|---|---|
-| Version | 0.1 |
-| Visual identity | Section 3.1 is a starting direction chosen for this product. Claude Design may refine it. The constraints in 3.1 stay |
-| Screen count | 271 numbered items across phases 0 to 10 (screens, sheets and dialogs, with some closely related ones grouped under one number) |
-| Surfaces | Native merchant app, owner and manager web, operator console, customer payment page, USSD, and later the bank portal |
+| Field           | Value                                                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Version         | 0.1                                                                                                                             |
+| Visual identity | Section 3.1 is a starting direction chosen for this product. Claude Design may refine it. The constraints in 3.1 stay           |
+| Screen count    | 271 numbered items across phases 0 to 10 (screens, sheets and dialogs, with some closely related ones grouped under one number) |
+| Surfaces        | Native merchant app, owner and manager web, operator console, customer payment page, USSD, and later the bank portal            |
 
 ## How to use this document with Claude Design
 
@@ -42,13 +42,13 @@ Give the developer the same list alongside the designs, so both refer to identic
 
 **Environment:**
 
-| Surface | Used on | Character |
-|---|---|---|
-| Merchant app | Android 7 and up from about 360 px wide, and iPhone. Light theme only, for outdoor legibility | Native-feeling, bottom tabs, sheets, large targets |
-| Owner web | Laptop first, working down to 344 px | Calm, dense where useful, tables for registers |
-| Operator console | Desktop first, working down to 344 px | Dense and exact, a work queue tool |
-| Payment page | Any phone browser, including old ones and slow networks | Almost nothing but the essentials, one column, very light |
-| USSD | Any phone | Text only, plain words, short lines |
+| Surface          | Used on                                                                                       | Character                                                 |
+| ---------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Merchant app     | Android 7 and up from about 360 px wide, and iPhone. Light theme only, for outdoor legibility | Native-feeling, bottom tabs, sheets, large targets        |
+| Owner web        | Laptop first, working down to 344 px                                                          | Calm, dense where useful, tables for registers            |
+| Operator console | Desktop first, working down to 344 px                                                         | Dense and exact, a work queue tool                        |
+| Payment page     | Any phone browser, including old ones and slow networks                                       | Almost nothing but the essentials, one column, very light |
+| USSD             | Any phone                                                                                     | Text only, plain words, short lines                       |
 
 ---
 
@@ -58,11 +58,13 @@ Give the developer the same list alongside the designs, so both refer to identic
 
 This section wins over older wording about shells below. The phone app, the owner's web and the console share one pattern:
 
-- A bar on top holds the logo and the name of the page: light gold on the web, black in the phone app. The page does not repeat it as a visible heading; the heading stays for screen readers.
+- A bar on top holds the logo and the name of the page: light gold on the web. The page does not repeat it as a visible heading; the heading stays for screen readers.
 - On the web, a grouped menu with coloured icons sits on the left. It folds to icons, and is a drawer on a phone. White on both sides; the console says "Operator console" beside the page's name.
 - No browser-drawn dropdown or date picker: `SelectField`, `DateField` and `PeriodChip` in `components/ui`. The days a page is about are a chip above its card, with an arrow each side. In a card, the main button is on the left and the filters on the right of one row (`.list-filters`); what the menu already links to is not repeated there.
 - Light unless the person switches it; the computer's own setting is not followed.
-- In the phone app, tabs along the bottom: Home, Sales, Sell (raised, gold), Stock, More. Tabs follow the role of whoever holds the phone.
+- The phone app follows its own look (26 December 2026), taken from the Grey app: white pages for lists and forms, pale grey pages with white cards for one thing and its details, a back arrow over a large title, small light type, no shadows. Home has the person or the shop at the top left and the bell at the top right. Tabs along the bottom: Home, Sales, Sell, Stock, More. Tabs follow the role of whoever holds the phone. More opens Your profile, which holds the PIN, fingerprint unlocking and closing the account.
+- In the phone app, choices and questions come up in a drawer from the bottom that follows the finger: pulled up, a long one opens further; pulled down, it closes.
+- In a list on the phone, a line that opens a page keeps to one line for its name and one for its detail, cut short where it would meet the amount. The page it opens says everything in full. An icon stands in a list only where it differs from line to line and helps tell them apart.
 - Flat white cards on a pale grey page, corners of 3 to 4 px, one soft shadow. Fields are underlined. Buttons are upper case: gold when they are the main action, plain gold words otherwise.
 - On the public site at phone width, section headings, steps, prices and the closing call are centred; anything read in lines or lists starts at the left; main buttons run the full width. The menu shuts when a page is chosen, on Escape, and on a press outside it.
 - The counter is a grid of coloured product tiles with category tabs, and Basket and Charge at the bottom.
@@ -73,11 +75,11 @@ This section wins over older wording about shells below. The phone app, the owne
 
 Tabs depend on role. The first tab listed is where that role lands.
 
-| Role | Tabs |
-|---|---|
+| Role           | Tabs                               |
+| -------------- | ---------------------------------- |
 | Owner, Manager | Home, Sell, Stock, Customers, More |
-| Cashier | Sell, Sales, Customers, More |
-| Stock keeper | Stock, Receive, Count, More |
+| Cashier        | Sell, Sales, Customers, More       |
+| Stock keeper   | Stock, Receive, Count, More        |
 
 **Top bar:** 56 px. Root screens show the title on the left and the sync status and notifications on the right. Stacked screens show a back chevron, the title and at most one action. The branch name appears under the title when the person works in more than one.
 
@@ -131,34 +133,34 @@ A starting direction, chosen for sunlight, low-end screens and trust.
 
 **Colour.** One intentional primary, used for what you can press. Status colours carry the money story and must not be borrowed for decoration.
 
-| Token | Value | Use |
-|---|---|---|
-| `primary` | `#F0A30A` brand gold | Primary actions and the active tab, with `text` black on it (8:1). The two change places under a pointer; a thumb gets a deeper gold |
-| `link` | `#875400` | Words in gold: the primary is too light to read as text |
-| `leaf` | `#FBE3AC` | Pale gold: blocks of the public site; the tile behind an icon |
-| `primary-soft` | `#FEF2D3` | Selected rows, quiet emphasis |
-| `text` | `#1A1A1A` | Body |
-| `muted` | `#5C5850` | Secondary text. Must still pass 4.5:1 on `surface` |
-| `line` | `#E7E1D2` | Borders and dividers |
-| `bg` | `#FAF7EF` | Screen background |
-| `surface` | `#FFFFFF` | Cards, sheets, fields |
-| `paid` / `paid-soft` | `#067647` / `#DCFAE6` | Paid, Confirmed, Paid out |
-| `waiting` / `waiting-soft` | `#B54708` / `#FFEAD9` | Waiting, Checking, low stock, expiring |
-| `danger` / `danger-soft` | `#B42318` / `#FEE4E2` | Failed, expired, negative stock, destructive actions |
+| Token                      | Value                 | Use                                                                                                                                  |
+| -------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `primary`                  | `#F0A30A` brand gold  | Primary actions and the active tab, with `text` black on it (8:1). The two change places under a pointer; a thumb gets a deeper gold |
+| `link`                     | `#875400`             | Words in gold: the primary is too light to read as text                                                                              |
+| `leaf`                     | `#FBE3AC`             | Pale gold: blocks of the public site; the tile behind an icon                                                                        |
+| `primary-soft`             | `#FEF2D3`             | Selected rows, quiet emphasis                                                                                                        |
+| `text`                     | `#1A1A1A`             | Body                                                                                                                                 |
+| `muted`                    | `#5C5850`             | Secondary text. Must still pass 4.5:1 on `surface`                                                                                   |
+| `line`                     | `#E7E1D2`             | Borders and dividers                                                                                                                 |
+| `bg`                       | `#FAF7EF`             | Screen background                                                                                                                    |
+| `surface`                  | `#FFFFFF`             | Cards, sheets, fields                                                                                                                |
+| `paid` / `paid-soft`       | `#067647` / `#DCFAE6` | Paid, Confirmed, Paid out                                                                                                            |
+| `waiting` / `waiting-soft` | `#B54708` / `#FFEAD9` | Waiting, Checking, low stock, expiring                                                                                               |
+| `danger` / `danger-soft`   | `#B42318` / `#FEE4E2` | Failed, expired, negative stock, destructive actions                                                                                 |
 
 **Constraints that stay if the palette is refined:** the brand is gold and black (the client's logo, 25 December 2026), so waiting is orange, never gold, and green and red stay with money. Contrast to WCAG AA on all text, and higher on money. The palette lives in `globals.css` and `ui/theme.ts`. Status is never shown by colour alone: always a word, usually with an icon. No gradients. No shadows: depth comes from borders and background contrast. No illustrations in working screens. Avoid beige, brass, or purple gradient clichés.
 
 **Theme:** the app and payment page are light only. Web and console follow Docavra's kit, with light and dark.
 
-**Type.** Poppins for everything that is read, Balsamiq Sans for what is announced (names, titles and the large amounts), and Atkinson Hyperlegible Mono for sale numbers, codes and references, where a zero must not pass for an O. Changed 25 December 2026 to the owner's reference; Figtree and Bricolage Grotesque before it.
+**Type.** On the phone, Host Grotesk for everything, light and small. On the web, Poppins for everything that is read, Balsamiq Sans for what is announced (names, titles and the large amounts), and Atkinson Hyperlegible Mono for sale numbers, codes and references, where a zero must not pass for an O. Changed 25 December 2026 to the owner's reference; Figtree and Bricolage Grotesque before it.
 
-| Role | App | Web |
-|---|---|---|
-| Hero amount (Paid, QR, Basket total) | 40 | 36 |
-| Screen title | 22 | 22 |
-| Section | 18 | 16 |
-| Body | 16 | 14 |
-| Small | 14 | 13 |
+| Role                                 | App | Web |
+| ------------------------------------ | --- | --- |
+| Hero amount (Paid, QR, Basket total) | 40  | 36  |
+| Screen title                         | 22  | 22  |
+| Section                              | 18  | 16  |
+| Body                                 | 16  | 14  |
+| Small                                | 14  | 13  |
 
 **Logo:** drawn from `packages/core/src/brand.ts` on the web, the phone and the payment page. The whole name where there is room (site header and footer, sidebar, sign-in, welcome, QR sticker, payment page); the O alone where there is not or where the name is beside it (collapsed sidebar, loading and PIN screens, section headings, app icon, favicon). Its gold never changes; its black turns white on a dark ground.
 
@@ -172,43 +174,43 @@ A starting direction, chosen for sunlight, low-end screens and trust.
 
 Plain English at about a primary school reading level in the app and on the payment page. Short sentences. Name the next step. Never blame the user. Show amounts as `GHS 1,250.50`, dates as `9 Nov 2026`, times as `14:05`. No emoji. All strings live in a catalogue so languages can follow.
 
-| In the system | Word on screen |
-|---|---|
-| Provider-verified | Confirmed |
-| Merchant-reported | Recorded |
-| Payment attempt | Payment |
-| Settlement | Payout |
-| Paid out | Paid out |
-| Tender | Payment method |
-| Credit tender | On credit |
+| In the system     | Word on screen          |
+| ----------------- | ----------------------- |
+| Provider-verified | Confirmed               |
+| Merchant-reported | Recorded                |
+| Payment attempt   | Payment                 |
+| Settlement        | Payout                  |
+| Paid out          | Paid out                |
+| Tender            | Payment method          |
+| Credit tender     | On credit               |
 | `EXTERNAL` tender | Direct MoMo or transfer |
-| Amount-only sale | Quick sale |
-| Selling unit | Sold as |
-| On-hand | In stock |
-| Reservation | Held for a sale |
-| Exception | Needs attention |
-| Campaign | Message to customers |
-| Consent | Agreed to messages |
-| Sale code | Sale code |
-| Merchant code | Shop code |
+| Amount-only sale  | Quick sale              |
+| Selling unit      | Sold as                 |
+| On-hand           | In stock                |
+| Reservation       | Held for a sale         |
+| Exception         | Needs attention         |
+| Campaign          | Message to customers    |
+| Consent           | Agreed to messages      |
+| Sale code         | Sale code               |
+| Merchant code     | Shop code               |
 
 ## 3.4 The status language
 
 This matters more than any other part of the system. Each must be recognisable from arm's length, in sunlight.
 
-| State | Treatment |
-|---|---|
-| **Not paid yet** | White screen, QR and amount, "Waiting for the customer". No green anywhere |
-| **Checking** | Amber band: "Checking this payment. Do not hand over goods yet." |
-| **Paid** | Full-screen green with a large check icon, white amount at 40, the word Paid, a sound and a haptic. Comes only from the server. Holds until dismissed |
-| **Failed** | Red band with the reason in plain words and two choices: try again, or use another method |
-| **Expired** | Neutral with an explanation. Cash tendered must be returned, said clearly |
-| **Confirmed badge** | Green soft pill with shield-check icon and the word Confirmed |
-| **Recorded badge** | Neutral outline pill with pencil icon and the word Recorded |
-| **Paid out** | Green text on a payment row. Before it, "Payout pending" in muted text. Paid never implies money has reached the wallet |
-| **Needs attention** | Amber tag with a count on any list that has them |
-| **Negative stock** | Red figure with a minus sign and "Check this item" |
-| **Waiting to sync** | Small cloud-off icon and the word Waiting on the row |
+| State               | Treatment                                                                                                                                             |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Not paid yet**    | White screen, QR and amount, "Waiting for the customer". No green anywhere                                                                            |
+| **Checking**        | Amber band: "Checking this payment. Do not hand over goods yet."                                                                                      |
+| **Paid**            | Full-screen green with a large check icon, white amount at 40, the word Paid, a sound and a haptic. Comes only from the server. Holds until dismissed |
+| **Failed**          | Red band with the reason in plain words and two choices: try again, or use another method                                                             |
+| **Expired**         | Neutral with an explanation. Cash tendered must be returned, said clearly                                                                             |
+| **Confirmed badge** | Green soft pill with shield-check icon and the word Confirmed                                                                                         |
+| **Recorded badge**  | Neutral outline pill with pencil icon and the word Recorded                                                                                           |
+| **Paid out**        | Green text on a payment row. Before it, "Payout pending" in muted text. Paid never implies money has reached the wallet                               |
+| **Needs attention** | Amber tag with a count on any list that has them                                                                                                      |
+| **Negative stock**  | Red figure with a minus sign and "Check this item"                                                                                                    |
+| **Waiting to sync** | Small cloud-off icon and the word Waiting on the row                                                                                                  |
 
 ## 3.5 Components and their states
 
@@ -402,9 +404,9 @@ Tags: **(App)** merchant app, **(Web)** owner web, **(Console)**, **(Pay)** paym
 97. **Direct MoMo or transfer** (App). Amount, reference, note that it counts as Recorded.
 98. **Mixed payment** (App). Add methods until the total is met. One digital method at most.
 99. **Manager approval.** Removed 26 Dec 2026: a discount over the person's limit is refused at the counter.
-100. **Sale complete** (App). Amount, number, Recorded or Confirmed, share the receipt as a PDF, New sale as the main action.
-101. **Stock warning** (App). Sheet: not enough in stock by the book, sell anyway or change.
-102. **Not enough credit limit** (App). Sheet with Manager override.
+100.  **Sale complete** (App). Amount, number, Recorded or Confirmed, share the receipt as a PDF, New sale as the main action.
+101.  **Stock warning** (App). Sheet: not enough in stock by the book, sell anyway or change.
+102.  **Not enough credit limit** (App). Sheet with Manager override.
 
 **Sales, app (9)**
 
@@ -678,7 +680,7 @@ Omari never asks for your PIN here.
 260. **Help** (Web). Same for owners.
 261. **Pilot measures** (Console). The targets in design 1.7, per week.
 262. **Stale devices** (Console). Devices with old queues, with contact details.
-262a. **Platform reports** (Console, 12 November 2026). Every business together for the days chosen, for an operator who may read businesses: what was sold and by how many businesses, the mobile money that went through and Omari's fee on it, sales over the days, who sold most, mobile money by network, messages sent, and where businesses stand now. Read from the same rollups a business's own reports read.
+     262a. **Platform reports** (Console, 12 November 2026). Every business together for the days chosen, for an operator who may read businesses: what was sold and by how many businesses, the mobile money that went through and Omari's fee on it, sales over the days, who sold most, mobile money by network, messages sent, and where businesses stand now. Read from the same rollups a business's own reports read.
 
 ## 4.11 Phase 10: Bank assessment access
 
