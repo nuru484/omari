@@ -3,15 +3,31 @@
 import { PageBody } from "@/components/page-skeletons";
 import {
   digitalAddressPlace,
+  DOCUMENT_KINDS,
   type DocumentKind,
   localPhone,
   mapLink,
   ONBOARDING_STEPS,
   type OnboardingStep,
+  type ReviewCheck,
+  reviewChecks,
   type VerificationCheckKind,
 } from "@omari/core";
-import { BackTo, Part, RecordPage } from "@/components/business/detail";
-import { Eye, EyeOff } from "lucide-react";
+import {
+  BackTo,
+  FactList,
+  Part,
+  RecordPage,
+} from "@/components/business/detail";
+import {
+  Check,
+  Circle,
+  Eye,
+  EyeOff,
+  FileText,
+  Image as ImageIcon,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { type SubmitEvent, useId, useState } from "react";
@@ -23,7 +39,7 @@ import {
   ListState,
 } from "@/components/business/shared";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -62,6 +78,7 @@ import {
   statusWord,
   when,
 } from "./shared";
+import { cn } from "@/lib/utils";
 
 /** Which district and region a digital address is in, as a sentence, or nothing. */
 const addressPlace = (address: null | string): string => {
@@ -135,7 +152,7 @@ export function VerificationQueue() {
             <TableHeader>
               <TableRow>
                 <TableHead>Business</TableHead>
-                <TableHead>Sells</TableHead>
+                <TableHead>Type</TableHead>
                 <TableHead>Registered</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Waiting</TableHead>
@@ -186,25 +203,37 @@ const DOCUMENT_WORDS: Record<DocumentKind, string> = {
   TRADING_PLACE: "Where they trade",
 };
 
-const CHECKS: { kind: VerificationCheckKind; label: string }[] = [
-  {
-    kind: "GHANA_CARD_READABLE",
+const CHECK_WORDS: Record<
+  VerificationCheckKind,
+  { help: string; label: string }
+> = {
+  BUSINESS_DOCUMENT_VALID: {
+    help: "It names this business, and is not out of date.",
+    label: "The business document is valid",
+  },
+  GHANA_CARD_READABLE: {
+    help: "Both sides are whole and sharp, and the card is not out of date.",
     label: "The Ghana Card is readable, both sides",
   },
-  { kind: "SELFIE_MATCHES_CARD", label: "The selfie matches the card's photo" },
-  { kind: "NAME_MATCHES_WALLET", label: "The wallet's name matches the card" },
-  { kind: "BUSINESS_DOCUMENT_VALID", label: "The business document is valid" },
-  { kind: "TRADING_PLACE_PLAUSIBLE", label: "The trading place looks real" },
-];
-const checkLabel = (kind: string) =>
-  CHECKS.find((check) => check.kind === kind)?.label ??
-  (kind === "WALLET_OTP"
-    ? "The code texted to the wallet came back"
-    : kind === "WALLET_NAME"
-      ? "The network's name for the wallet"
-      : kind === "OWNER_OTHER_BUSINESSES"
-        ? "The owner owns no other business on Omari"
-        : kind);
+  NAME_MATCHES_WALLET: {
+    help: "The card, the owner and the wallet name the same person.",
+    label: "The wallet's name matches the card",
+  },
+  SELFIE_MATCHES_CARD: {
+    help: "The same face is in both photos.",
+    label: "The selfie matches the card's photo",
+  },
+  TRADING_PLACE_PLAUSIBLE: {
+    help: "It looks like a place where this business sells.",
+    label: "The trading place looks real",
+  },
+};
+/** What Omari found out by itself, when it left no words of its own. */
+const AUTOMATIC_WORDS: Record<string, string> = {
+  OWNER_OTHER_BUSINESSES: "The owner owns no other business on Omari",
+  WALLET_NAME: "The network's name for the wallet",
+  WALLET_OTP: "The code texted to the wallet came back",
+};
 
 const STEP_WORDS: Record<OnboardingStep, string> = {
   BRANCH: "First branch",
@@ -214,23 +243,88 @@ const STEP_WORDS: Record<OnboardingStep, string> = {
   SELFIE: "Selfie",
 };
 
+type CaseDocument = CaseView["documents"][number];
+
 /**
- * One document, shown from the API each time it is opened, so each view is
- * audited (design 6.12). A photo can be turned and enlarged; a PDF opens in
- * the browser's own viewer.
+ * One document, read from the API each time it is opened, so each view is
+ * audited (design 6.12): nothing here loads a photo before it is asked
+ * for. A photo can be turned and enlarged; a PDF opens in the browser.
  */
+function DocumentPhoto({
+  businessId,
+  document,
+}: {
+  businessId: string;
+  document: CaseDocument;
+}) {
+  const [turns, setTurns] = useState(0);
+  const [large, setLarge] = useState(false);
+  const src = `/api/v1/console/verification/${businessId}/documents/${document.id}`;
+  if (document.contentType === "application/pdf")
+    return (
+      <div>
+        <ButtonLink
+          variant="outline"
+          href={src}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Open the PDF in a new tab
+        </ButtonLink>
+      </div>
+    );
+  return (
+    <figure className="grid min-w-0 content-start gap-2">
+      <div className="grid h-[min(22rem,45dvh)] place-items-center overflow-auto rounded-control border bg-muted">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a private, audited file: never cached or optimised */}
+        <img
+          src={src}
+          alt={DOCUMENT_WORDS[document.kind]}
+          className={cn(
+            "block",
+            large ? "w-[200%] max-w-none" : "max-h-full max-w-full",
+          )}
+          style={{ transform: `rotate(${String(turns * 90)}deg)` }}
+        />
+      </div>
+      <figcaption className="flex flex-wrap items-center justify-between gap-2">
+        <span className="type-help">{DOCUMENT_WORDS[document.kind]}</span>
+        <span className="flex gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setTurns((now) => (now + 1) % 4);
+            }}
+          >
+            Turn
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setLarge((now) => !now);
+            }}
+          >
+            {large ? "Fit" : "Enlarge"}
+          </Button>
+        </span>
+      </figcaption>
+    </figure>
+  );
+}
+
 function DocumentViewer({
   businessId,
   document,
   onClose,
 }: {
   businessId: string;
-  document: CaseView["documents"][number];
+  document: CaseDocument;
   onClose: () => void;
 }) {
-  const [turns, setTurns] = useState(0);
-  const [large, setLarge] = useState(false);
-  const src = `/api/v1/console/verification/${businessId}/documents/${document.id}`;
   return (
     <Dialog
       open
@@ -247,57 +341,304 @@ function DocumentViewer({
             recorded.
           </DialogDescription>
         </DialogHeader>
-        {document.contentType === "application/pdf" ? (
-          <a
-            href={src}
-            target="_blank"
-            rel="noreferrer"
-            className="type-body font-medium underline-offset-4 hover:underline"
-          >
-            Open the PDF in a new tab
-          </a>
-        ) : (
-          <>
-            <div className="max-h-[60dvh] overflow-auto rounded-control border bg-muted">
-              {/* eslint-disable-next-line @next/next/no-img-element -- a private, audited file: never cached or optimised */}
-              <img
-                src={src}
-                alt={DOCUMENT_WORDS[document.kind]}
-                className="mx-auto block"
-                style={{
-                  maxWidth: large ? "none" : "100%",
-                  transform: `rotate(${String(turns * 90)}deg)`,
-                  width: large ? "200%" : undefined,
-                }}
-              />
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setTurns((now) => (now + 1) % 4);
-                }}
-              >
-                Turn
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setLarge((now) => !now);
-                }}
-              >
-                {large ? "Fit" : "Enlarge"}
-              </Button>
-            </div>
-          </>
-        )}
+        <DocumentPhoto businessId={businessId} document={document} />
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>Close</DialogClose>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * One check, with the photos and the words it is made against side by
+ * side, so nothing has to be remembered from another window. Answered, it
+ * hands over the next one that waits.
+ */
+function CheckDialog({
+  check,
+  onClose,
+  onNext,
+  place,
+  view,
+}: {
+  check: ReviewCheck;
+  onClose: () => void;
+  onNext: () => void;
+  /** Where it stands among the checks, "2 of 4". */
+  place: string;
+  view: CaseView;
+}) {
+  const { id: businessId } = view.business;
+  const [addCheck, adding] = useAddCheckMutation();
+  const photos = check.documents.flatMap(
+    (kind) =>
+      view.documents.find(
+        (document) => document.current && document.kind === kind,
+      ) ?? [],
+  );
+  const answer = (passed: boolean) => {
+    void addCheck({ businessId, check: { kind: check.kind, passed } }).then(
+      (result) => {
+        if (!result.error) onNext();
+      },
+    );
+  };
+  const facts: [string, string][] =
+    check.kind === "NAME_MATCHES_WALLET"
+      ? [
+          ["Owner's name, as given", view.ownerName ?? "Not given"],
+          [
+            "Payout wallet",
+            view.checks.filter(({ kind }) => kind === "WALLET_NAME").at(-1)
+              ?.detail ?? "The network gave no name",
+          ],
+        ]
+      : check.kind === "GHANA_CARD_READABLE"
+        ? [["Card number, as typed", view.ghanaCard ?? "None given"]]
+        : check.kind === "BUSINESS_DOCUMENT_VALID"
+          ? [
+              ["Business name", view.business.name],
+              ["TIN", view.business.tin ?? "None given"],
+            ]
+          : check.kind === "TRADING_PLACE_PLAUSIBLE"
+            ? [
+                ["Business type", categoryWord(view.business.category)],
+                ["Where", view.branch?.location ?? "Not said"],
+              ]
+            : [];
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !adding.isLoading) onClose();
+      }}
+    >
+      <DialogContent className="sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>{CHECK_WORDS[check.kind].label}</DialogTitle>
+          <DialogDescription>
+            Check {place}. {CHECK_WORDS[check.kind].help}
+          </DialogDescription>
+        </DialogHeader>
+        <ChangeError error={adding.error} />
+        {photos.length > 0 ? (
+          <div
+            className={cn("grid gap-4", photos.length > 1 && "sm:grid-cols-2")}
+          >
+            {photos.map((document) => (
+              <DocumentPhoto
+                key={document.id}
+                businessId={businessId}
+                document={document}
+              />
+            ))}
+          </div>
+        ) : (
+          <p className="type-help rounded-control border border-dashed p-6 text-center">
+            No photo was sent for this.
+          </p>
+        )}
+        {facts.length > 0 ? <FactList rows={facts} /> : null}
+        <DialogFooter>
+          <Button
+            variant="destructive-outline"
+            disabled={adding.isLoading}
+            onClick={() => {
+              answer(false);
+            }}
+          >
+            Fails
+          </Button>
+          <Button
+            disabled={adding.isLoading}
+            onClick={() => {
+              answer(true);
+            }}
+          >
+            Passes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const STANDING = {
+  FAILED: { badge: "destructive", icon: X, word: "Failed" },
+  PASSED: { badge: "success", icon: Check, word: "Passed" },
+  WAITING: { badge: "outline", icon: Circle, word: "Not checked" },
+} as const;
+
+/** The checks a person makes, then what Omari found out by itself. */
+function Checklist({
+  checks,
+  onCheck,
+  open,
+  view,
+}: {
+  checks: readonly ReviewCheck[];
+  onCheck: (check: ReviewCheck) => void;
+  /** Whether the application is in review, so a check may be made. */
+  open: boolean;
+  view: CaseView;
+}) {
+  const passed = checks.filter(({ standing }) => standing === "PASSED").length;
+  const waiting = checks.find(({ standing }) => standing === "WAITING");
+  const automatic = view.checks.filter(({ by }) => by === null);
+  return (
+    <>
+      <Part
+        title="Needs your review"
+        actions={
+          open && waiting ? (
+            <Button
+              size="sm"
+              onClick={() => {
+                onCheck(waiting);
+              }}
+            >
+              {passed === 0 ? "Start checking" : "Next check"}
+            </Button>
+          ) : null
+        }
+      >
+        <div className="grid gap-2">
+          <div
+            role="meter"
+            aria-label="Checks passed"
+            aria-valuemin={0}
+            aria-valuemax={checks.length}
+            aria-valuenow={passed}
+            className="h-2 overflow-hidden rounded-full bg-muted"
+          >
+            <div
+              className="bar-stretch h-full rounded-full bg-success"
+              style={{ width: `${String((passed * 100) / checks.length)}%` }}
+            />
+          </div>
+          <p className="type-help">
+            {passed} of {checks.length} passed
+          </p>
+        </div>
+        <ul className="grid">
+          {checks.map((check) => {
+            const { badge, icon: Icon, word } = STANDING[check.standing];
+            return (
+              <li
+                key={check.kind}
+                className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-secondary py-3 last:border-b-0"
+              >
+                <span className="type-body min-w-0 flex-1 basis-56 font-medium">
+                  {CHECK_WORDS[check.kind].label}
+                </span>
+                <Badge variant={badge}>
+                  <Icon aria-hidden />
+                  {word}
+                </Badge>
+                {open ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={`${check.standing === "WAITING" ? "Check" : "Check again"}: ${CHECK_WORDS[check.kind].label}`}
+                    onClick={() => {
+                      onCheck(check);
+                    }}
+                  >
+                    {check.standing === "WAITING" ? "Check" : "Again"}
+                  </Button>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      </Part>
+      {automatic.length > 0 ? (
+        <Part title="Checked automatically">
+          <ul className="grid">
+            {automatic.map((check) => (
+              <li
+                key={`${check.kind}-${check.at}`}
+                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-secondary py-3 last:border-b-0"
+              >
+                <span className="type-body min-w-0 flex-1 basis-56 [overflow-wrap:anywhere]">
+                  {check.detail ?? AUTOMATIC_WORDS[check.kind] ?? check.kind}
+                </span>
+                <Badge variant={check.passed ? "success" : "warning"}>
+                  {check.passed ? "Passed" : "Look at this"}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        </Part>
+      ) : null}
+    </>
+  );
+}
+
+/** The files, in the order they are read, the ones replaced since at the end. */
+function Documents({
+  documents,
+  onOpen,
+  submittedAt,
+}: {
+  documents: readonly CaseDocument[];
+  onOpen: (document: CaseDocument) => void;
+  submittedAt: null | string;
+}) {
+  const ordered = [...documents].sort(
+    (a, b) =>
+      Number(b.current) - Number(a.current) ||
+      DOCUMENT_KINDS.indexOf(a.kind) - DOCUMENT_KINDS.indexOf(b.kind),
+  );
+  return (
+    <Part title="Documents">
+      {ordered.length === 0 ? (
+        <p className="type-help">No document was sent.</p>
+      ) : (
+        <ul className="grid gap-3 @[44rem]/main:grid-cols-2">
+          {ordered.map((document) => (
+            <li key={document.id}>
+              <button
+                type="button"
+                onClick={() => {
+                  onOpen(document);
+                }}
+                className="flex w-full items-center gap-3 rounded-control border p-3 text-left transition-surface outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span
+                  aria-hidden
+                  className="grid size-10 flex-none place-items-center rounded-control bg-primary-tint text-primary-strong"
+                >
+                  {document.contentType === "application/pdf" ? (
+                    <FileText className="size-5" />
+                  ) : (
+                    <ImageIcon className="size-5" />
+                  )}
+                </span>
+                <span className="grid min-w-0 flex-1 gap-0.5">
+                  <span className="type-body font-medium">
+                    {DOCUMENT_WORDS[document.kind]}
+                  </span>
+                  <span className="type-help">
+                    {when(document.uploadedAt)}
+                    {document.current
+                      ? submittedAt && document.uploadedAt > submittedAt
+                        ? ", after the application"
+                        : ""
+                      : ", replaced since"}
+                  </span>
+                </span>
+                <Eye
+                  aria-hidden
+                  className="size-4 flex-none text-muted-foreground"
+                />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Part>
   );
 }
 
@@ -397,7 +738,8 @@ function RequestInformation({
 }
 
 type Action =
-  | { document: CaseView["documents"][number]; kind: "document" }
+  | { check: VerificationCheckKind; kind: "check" }
+  | { document: CaseDocument; kind: "document" }
   | { kind: "approve" | "more" | "reject" };
 
 /**
@@ -410,7 +752,6 @@ export function VerificationCase() {
   const [decide, deciding] = useDecideMutation();
   const [reveal, revealed] = useRevealCardMutation();
   const [whole, setWhole] = useState(false);
-  const [addCheck, adding] = useAddCheckMutation();
   const [action, setAction] = useState<Action | null>(null);
   const close = () => {
     setAction(null);
@@ -432,9 +773,17 @@ export function VerificationCase() {
 
   const { status } = view.business;
   const failed = (result: { error?: CallError }) => result.error;
-  const recorded = new Map(
-    view.checks.map((check) => [check.kind, check] as const),
-  );
+  const checks = reviewChecks({
+    checks: view.checks,
+    documents: view.documents,
+    registration: view.business.registration,
+  });
+  const undone = checks.filter(({ standing }) => standing !== "PASSED");
+  const failing = checks.some(({ standing }) => standing === "FAILED");
+  const checking =
+    action?.kind === "check"
+      ? checks.findIndex(({ kind }) => kind === action.check)
+      : -1;
 
   return (
     <section className="grid gap-4">
@@ -456,7 +805,6 @@ export function VerificationCase() {
         }
         actions={
           <>
-            {" "}
             {status === "SUBMITTED" ? (
               <Button
                 disabled={deciding.isLoading}
@@ -470,12 +818,21 @@ export function VerificationCase() {
             {status === "IN_REVIEW" ? (
               <>
                 <Button
+                  disabled={undone.length > 0}
+                  aria-describedby="approve-when"
                   onClick={() => {
                     setAction({ kind: "approve" });
                   }}
                 >
                   Approve
                 </Button>
+                {undone.length > 0 ? (
+                  <p id="approve-when" className="type-help text-center">
+                    {failing
+                      ? "A check failed. Ask for more, or decline."
+                      : `Opens when the ${undone.length === 1 ? "last check passes" : `${String(undone.length)} checks left pass`}.`}
+                  </p>
+                ) : null}
                 <Button
                   variant="outline"
                   onClick={() => {
@@ -497,8 +854,11 @@ export function VerificationCase() {
           </>
         }
         facts={[
-          ["Sells", <>{categoryWord(view.business.category)}</>],
-          ["Registered", <>{registrationWord(view.business.registration)}</>],
+          ["Business type", <>{categoryWord(view.business.category)}</>],
+          [
+            "Company registration",
+            <>{registrationWord(view.business.registration)}</>,
+          ],
           [
             "Merchant code",
             <>
@@ -539,6 +899,7 @@ export function VerificationCase() {
               ) : null}
             </>,
           ],
+          ["Owner", <>{view.ownerName ?? "No name given"}</>],
           [
             "Owner's phone",
             <>{view.ownerPhone ? localPhone(view.ownerPhone) : "Unknown"}</>,
@@ -588,111 +949,38 @@ export function VerificationCase() {
         }
       >
         <ChangeError error={deciding.error ?? revealed.error} />
-        <Part title="Documents">
-          {view.documents.length === 0 ? (
-            <p className="type-help">No document was sent.</p>
-          ) : (
-            <ul className="grid gap-3">
-              {view.documents.map((document) => (
-                <li
-                  key={document.id}
-                  className="list-line flex flex-wrap items-center justify-between gap-2"
-                >
-                  <div className="min-w-0">
-                    <p className="type-body font-semibold">
-                      {DOCUMENT_WORDS[document.kind]}
-                    </p>
-                    <p className="type-help">
-                      {when(document.uploadedAt)}.{" "}
-                      {document.current ? "On file now" : "Replaced since"}
-                    </p>
-                  </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setAction({ document, kind: "document" });
-                    }}
-                  >
-                    View
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Part>
-        <Part title="Checklist">
-          <ul className="grid gap-3">
-            {CHECKS.map((check) => {
-              const last = recorded.get(check.kind);
-              return (
-                <li
-                  key={check.kind}
-                  className="list-line flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="type-body min-w-0">{check.label}</span>
-                    {last ? (
-                      <Badge variant={last.passed ? "success" : "destructive"}>
-                        {last.passed ? "Passed" : "Failed"}
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline">Not checked</Badge>
-                    )}
-                  </div>
-                  {status === "IN_REVIEW" ? (
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={adding.isLoading}
-                        onClick={() => {
-                          void addCheck({
-                            businessId,
-                            check: { kind: check.kind, passed: true },
-                          });
-                        }}
-                      >
-                        Passes
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={adding.isLoading}
-                        onClick={() => {
-                          void addCheck({
-                            businessId,
-                            check: { kind: check.kind, passed: false },
-                          });
-                        }}
-                      >
-                        Fails
-                      </Button>
-                    </div>
-                  ) : null}
-                </li>
-              );
-            })}
-            {view.checks
-              .filter((check) => check.by === null)
-              .map((check) => (
-                <li
-                  key={`${check.kind}-${check.at}`}
-                  className="list-line flex flex-wrap items-center justify-between gap-2"
-                >
-                  <span className="type-body min-w-0 [overflow-wrap:anywhere]">
-                    {check.detail ?? checkLabel(check.kind)}
-                  </span>
-                  <Badge variant={check.passed ? "success" : "warning"}>
-                    {check.passed ? "Passed" : "Look at this"}
-                  </Badge>
-                </li>
-              ))}
-          </ul>
-          <ChangeError error={adding.error} />
-        </Part>
+        <Checklist
+          checks={checks}
+          open={status === "IN_REVIEW"}
+          view={view}
+          onCheck={({ kind }) => {
+            setAction({ check: kind, kind: "check" });
+          }}
+        />
+        <Documents
+          documents={view.documents}
+          submittedAt={view.submittedAt}
+          onOpen={(document) => {
+            setAction({ document, kind: "document" });
+          }}
+        />
       </RecordPage>
 
+      {checks[checking] ? (
+        <CheckDialog
+          key={checks[checking].kind}
+          check={checks[checking]}
+          place={`${String(checking + 1)} of ${String(checks.length)}`}
+          view={view}
+          onClose={close}
+          onNext={() => {
+            const next = checks.find(
+              ({ standing }, at) => at !== checking && standing === "WAITING",
+            );
+            setAction(next ? { check: next.kind, kind: "check" } : null);
+          }}
+        />
+      ) : null}
       {action?.kind === "document" ? (
         <DocumentViewer
           businessId={businessId}
@@ -707,8 +995,8 @@ export function VerificationCase() {
           onClose={close}
           onConfirm={() => decide({ businessId, kind: "approve" }).then(failed)}
         >
-          The business can then set up its phones and start selling. Approve
-          only when every check that applies has passed.
+          Every check has passed. The limit on its mobile money before
+          verification is lifted, and its owner is told.
         </Confirm>
       ) : null}
       {action?.kind === "more" ? (

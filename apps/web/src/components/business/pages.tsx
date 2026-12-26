@@ -52,7 +52,7 @@ import { BranchRegister } from "./branch-register";
 import { BusinessShell, tabsFor } from "./business-shell";
 import { BusinessRoles } from "./roles";
 import { PaymentAccounts } from "./payment-account";
-import { ShopQr, ShopQrs } from "./shop-qr";
+import { ShopQrs } from "./shop-qr";
 import { PhoneApp } from "./phone-app";
 import { Profile } from "./profile";
 import { Support } from "./support";
@@ -79,10 +79,10 @@ export function PaymentAccountPage() {
   );
 }
 
-export function ShopQrsPage() {
+export function ShopQrPage({ branchId }: { branchId: string }) {
   return (
     <BusinessShell businessId={useBusinessId()}>
-      {(me) => <ShopQrs me={me} />}
+      {(me) => <ShopQrs key={branchId} first={branchId} me={me} />}
     </BusinessShell>
   );
 }
@@ -99,15 +99,6 @@ export function BranchesPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <BranchRegister me={me} />}
-    </BusinessShell>
-  );
-}
-
-export function ShopQrPage() {
-  const { branchId } = useParams<{ branchId: string }>();
-  return (
-    <BusinessShell businessId={useBusinessId()}>
-      {(me) => <ShopQr branchId={branchId} me={me} />}
     </BusinessShell>
   );
 }

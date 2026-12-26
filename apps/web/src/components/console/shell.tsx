@@ -1,6 +1,10 @@
 "use client";
 
-import type { ConsoleSession, OperatorPermission } from "@omari/core";
+import type {
+  ConsoleSession,
+  ConsoleWaiting,
+  OperatorPermission,
+} from "@omari/core";
 
 import {
   ChartColumn,
@@ -23,6 +27,7 @@ import { shownError } from "@/lib/api-error";
 import {
   useConsoleMeQuery,
   useConsoleSignOutMutation,
+  useWaitingQuery,
 } from "@/redux/console-api";
 
 const SIGN_IN = "/console/sign-in";
@@ -201,6 +206,7 @@ export function ConsoleFrame({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { data, isLoading } = useConsoleMeQuery();
   const [signOut, signingOut] = useConsoleSignOutMutation();
+  const { data: waiting } = useWaitingQuery(undefined, { skip: !data });
   return (
     <AppShell
       home="/console"
@@ -209,7 +215,14 @@ export function ConsoleFrame({ children }: { children: ReactNode }) {
       loading={isLoading}
       title={titleAt(usePathname())}
       groups={(data ? consoleMenuFor(data.operator.permissions) : []).map(
-        ({ pages, ...group }) => ({ ...group, items: pages }),
+        ({ pages, ...group }) => ({
+          ...group,
+          items: pages.map((page) => {
+            const count =
+              waiting?.[page.href.split("/").at(-1) as keyof ConsoleWaiting];
+            return { ...page, ...(count ? { count } : {}) };
+          }),
+        }),
       )}
       account={[{ href: PROFILE, label: "Profile" }]}
       settings={data ? consoleSettingsFor(data.operator.permissions) : []}

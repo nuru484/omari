@@ -83,15 +83,21 @@ const Buttons = ({ widths }: { widths: readonly string[] }) => (
   </div>
 );
 
-/** The words over a shop's QR, and the poster itself. */
-export const ShopQrSkeleton = () => (
-  <div className="mx-auto grid w-full max-w-md gap-5">
-    <div className="grid justify-items-center gap-2.5">
-      <Skeleton className="h-6 w-28" />
-      <Skeleton className="h-3 w-full" />
-      <Skeleton className="h-3 w-4/5" />
+/** The words and the buttons at the left of a shop's QR, the poster at its right. */
+const ShopQrSkeleton = () => (
+  <div className="mx-auto grid w-full max-w-md items-start gap-5 @[42rem]/main:max-w-4xl @[42rem]/main:grid-cols-[minmax(0,1fr)_21rem] @[42rem]/main:grid-rows-[auto_1fr] @[42rem]/main:gap-x-8">
+    <div className="grid gap-4 max-@[42rem]/main:justify-items-center">
+      <Skeleton className="h-7 w-28" />
+      <Words />
+      <Filter width="w-full @[42rem]/main:max-w-64" />
     </div>
-    <PosterSkeleton />
+    <div className="@[42rem]/main:col-start-2 @[42rem]/main:row-span-2 @[42rem]/main:row-start-1">
+      <PosterSkeleton />
+    </div>
+    <div className="grid gap-4">
+      <Buttons widths={["w-20", "w-40"]} />
+      <Listed rows={2} />
+    </div>
   </div>
 );
 
@@ -597,7 +603,6 @@ const BUSINESS: Record<string, Shape> = {
       <Told lines={1} />
     </RecordSkeleton>,
   ),
-  "branches/:id/qr": { bar: <Back />, body: <ShopQrSkeleton /> },
   "customers/credit-book": {
     bar: (
       <>
@@ -1043,11 +1048,6 @@ const BUSINESS: Record<string, Shape> = {
     ),
   },
   "shop-qr": {
-    bar: (
-      <div className="mx-auto w-full max-w-md">
-        <Filter width="w-full" />
-      </div>
-    ),
     body: <ShopQrSkeleton />,
   },
   sms: {
@@ -1354,28 +1354,30 @@ const CONSOLE: Record<string, Shape> = {
     ),
     body: (
       <TableSkeleton
-        columns={["Business", "Merchant code", "Sells", "Status", "Since"]}
+        columns={["Business", "Merchant code", "Type", "Status", "Since"]}
         end="badge"
       />
     ),
   },
   "businesses/:id": recordOf(
-    <RecordSkeleton buttons={0} facts={10}>
-      <PanelSkeleton>
-        <Buttons
-          widths={[
-            "w-22",
-            "w-34",
-            "w-40",
-            "w-32",
-            "w-40",
-            "w-28",
-            "w-36",
-            "w-24",
-          ]}
-        />
-      </PanelSkeleton>
-      <Told buttons={["w-32"]} />
+    <RecordSkeleton buttons={0} facts={7}>
+      <div className="grid items-start gap-4 @[80rem]/main:grid-cols-2">
+        <PanelSkeleton action>
+          <div className="grid gap-3">
+            <Skeleton className="h-7 w-52" />
+            <Skeleton className="h-3 w-40" />
+          </div>
+        </PanelSkeleton>
+        <PanelSkeleton action>
+          <div className="grid gap-3">
+            <Skeleton className="h-7 w-48" />
+            <Skeleton className="h-2 w-full rounded-full" />
+            <Skeleton className="h-3 w-24" />
+          </div>
+        </PanelSkeleton>
+      </div>
+      <Told buttons={["w-36"]} />
+      <Lines rows={4} />
     </RecordSkeleton>,
   ),
   exceptions: {
@@ -1756,16 +1758,40 @@ const CONSOLE: Record<string, Shape> = {
     bar: <Words lines={1} />,
     body: (
       <TableSkeleton
-        columns={["Business", "Sells", "Registered", "Status", "Waiting"]}
+        columns={["Business", "Type", "Registered", "Status", "Waiting"]}
         end="badge"
         rows={5}
       />
     ),
   },
   "verification/:id": recordOf(
-    <RecordSkeleton buttons={3} facts={7}>
-      <Lines rows={4} end="button" />
-      <Lines rows={5} end="button" />
+    <RecordSkeleton buttons={3} facts={8}>
+      <PanelSkeleton action>
+        <div className="grid gap-4">
+          <Skeleton className="h-2 w-full rounded-full" />
+          <Skeleton className="h-3 w-24" />
+          <ListSkeleton bare rows={4} lines={1} end="button" />
+        </div>
+      </PanelSkeleton>
+      <PanelSkeleton>
+        <ListSkeleton bare rows={3} lines={1} end="badge" />
+      </PanelSkeleton>
+      <PanelSkeleton>
+        <div className="grid gap-3 @[44rem]/main:grid-cols-2">
+          {[0, 1, 2, 3].map((at) => (
+            <div
+              key={at}
+              className="flex items-center gap-3 rounded-control border p-3"
+            >
+              <Skeleton className="size-10 flex-none" />
+              <div className="grid flex-1 gap-2">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-3 w-40 max-w-full" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </PanelSkeleton>
     </RecordSkeleton>,
   ),
   wallets: {
@@ -1775,11 +1801,8 @@ const CONSOLE: Record<string, Shape> = {
     ),
   },
   "wallets/:id/:id": recordOf(
-    <RecordSkeleton buttons={3} facts={4}>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Listed rows={4} />
-        <Listed rows={3} />
-      </div>
+    <RecordSkeleton buttons={2} facts={6}>
+      <Rows columns={3} rows={3} />
       <Lines rows={2} end="none" />
     </RecordSkeleton>,
   ),

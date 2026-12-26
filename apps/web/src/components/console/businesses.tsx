@@ -2,7 +2,18 @@
 
 import { PageBody } from "@/components/page-skeletons";
 import { usePageSize } from "@/hooks/use-page-size";
-import { BUSINESS_STATUSES, localPhone } from "@omari/core";
+import {
+  BUSINESS_STATUSES,
+  localPhone,
+  type OperatorPermission,
+} from "@omari/core";
+import { ChevronDown } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -155,7 +166,7 @@ export function BusinessList() {
               <TableRow>
                 <TableHead>Business</TableHead>
                 <TableHead>Merchant code</TableHead>
-                <TableHead>Sells</TableHead>
+                <TableHead>Type</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Since</TableHead>
               </TableRow>
@@ -360,24 +371,111 @@ function Record({
   );
 }
 
-/** Where a business's paying stands, in a few words. */
-function billingWords({
-  paidThrough,
-  status,
-}: BusinessProfile["subscription"]): string {
-  if (status === "CANCELLED") return "Ended: the business closed";
-  if (!paidThrough) return "Trial starts at approval";
-  const until = when(paidThrough);
-  switch (status) {
-    case "TRIAL":
-      return `Trial until ${until}`;
-    case "ACTIVE":
-      return `Paid until ${until}`;
-    case "PAST_DUE":
-      return `Past due since ${until}`;
-    case "SUSPENDED":
-      return `Suspended: unpaid since ${until}`;
+const DAY = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+  year: "numeric",
+});
+const day = (iso: string) => DAY.format(new Date(iso));
+
+const BILLING: Record<
+  BusinessProfile["subscription"]["status"],
+  {
+    badge: "destructive" | "info" | "secondary" | "success";
+    date: string;
+    word: string;
   }
+> = {
+  ACTIVE: { badge: "success", date: "Paid until", word: "Paid" },
+  CANCELLED: { badge: "secondary", date: "Ended", word: "Ended" },
+  PAST_DUE: { badge: "destructive", date: "Due since", word: "Past due" },
+  SUSPENDED: {
+    badge: "destructive",
+    date: "Unpaid since",
+    word: "Stopped, unpaid",
+  },
+  TRIAL: { badge: "info", date: "Trial until", word: "Trial" },
+};
+
+/** What an operator did, as a line of the business's history. */
+const DONE: Record<string, string> = {
+  "business.approved": "Approved the business",
+  "payment_account.mode_changed": "Changed whose account takes its payments",
+  "business.in_review": "Started the review",
+  "business.needs_info": "Asked for more information",
+  "business.reinstated": "Reinstated the business",
+  "business.rejected": "Turned the business away",
+  "business.suspended": "Suspended the business",
+  "merchant.record_opened": "Opened its staff, phones and wallet",
+  "messages.paused": "Stopped its messages to customers",
+  "messages.resumed": "Allowed its messages to customers",
+  "ownership.transferred": "Changed the owner",
+  "person.locked": "Locked a person's sign-in",
+  "person.unlocked": "Lifted a lock on a sign-in",
+  "plan.business_moved": "Changed the plan",
+  "sender_id.approved": "Approved its sender name",
+  "sender_id.rejected": "Refused its sender name",
+  "sms_allowance.changed": "Changed the monthly texts",
+  "sms_credits.granted": "Gave extra texts",
+  "sms_complaint.recorded": "Recorded a complaint",
+  "subscription.payment_recorded": "Recorded a payment",
+  "subscription.time_given": "Extended the paid period",
+  "support.answered": "Answered a support message",
+  "wallet.change_approved": "Approved a new payout wallet",
+  "wallet.change_rejected": "Refused a new payout wallet",
+};
+/** An action nobody has worded yet still reads as words. */
+const doneWord = (action: string) => {
+  const plain = action.replaceAll(/[._]/g, " ");
+  return DONE[action] ?? plain.charAt(0).toUpperCase() + plain.slice(1);
+};
+
+interface ManageItem {
+  action: Action;
+  destructive?: boolean;
+  help: string;
+  label: string;
+}
+
+/** Everything that can be done to one part of the record, behind one button. */
+function Manage({
+  items,
+  name,
+  onPick,
+}: {
+  items: readonly ManageItem[];
+  /** The part, for someone who hears the button and not its heading. */
+  name: string;
+  onPick: (action: Action) => void;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button variant="outline" size="sm" />}
+        aria-label={`Manage ${name}`}
+      >
+        Manage
+        <ChevronDown aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-72">
+        {items.map(({ action, destructive, help, label }) => (
+          <DropdownMenuItem
+            key={action}
+            variant={destructive ? "destructive" : "default"}
+            className="grid gap-0.5 py-2"
+            onClick={() => {
+              onPick(action);
+            }}
+          >
+            <span className="font-medium">{label}</span>
+            <span className="type-help">{help}</span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }
 
 type Action =
@@ -411,8 +509,10 @@ export function BusinessRecordPage() {
   const [recordPayment] = useRecordSubscriptionPaymentMutation();
   const [recordComplaint] = useRecordSmsComplaintMutation();
   const me = useConsoleMeQuery();
-  const givesCredits =
-    me.data?.operator.permissions.includes("plan.manage") ?? false;
+  const may = (permission: OperatorPermission) =>
+    me.data?.operator.permissions.includes(permission) ?? false;
+  const bills = may("plan.manage");
+  const polices = may("merchant.suspend");
   const [action, setAction] = useState<Action | null>(null);
   const close = () => {
     setAction(null);
@@ -433,31 +533,11 @@ export function BusinessRecordPage() {
       </section>
     );
 
-  const facts: [string, string][] = [
-    ["Merchant code", business.merchantCode],
-    ["Sells", categoryWord(business.category)],
-    [
-      "Registered",
-      business.registration === "REGISTERED" ? "Registered" : "Not registered",
-    ],
-    ["On Omari since", when(business.createdAt)],
-    ["Staff", String(business.staff)],
-    ["Branches", String(business.branches)],
-    ["Phones", String(business.phones)],
-    ["Plan", business.plan.name],
-    ["Billing", billingWords(business.subscription)],
-    [
-      "Monthly texts",
-      `${business.sms.allowance.toLocaleString("en-GH")}${business.sms.own ? ", agreed for this business" : ", from its plan"}${business.sms.allowance > 0 ? `. ${business.sms.left.toLocaleString("en-GH")} left this month` : ""}`,
-    ],
-    [
-      "Messages to customers",
-      business.messages.stopped
-        ? `Stopped by Omari on ${when(business.messages.stopped.at)}: ${business.messages.stopped.reason}`
-        : "Allowed",
-    ],
-    ["Complaints about its messages", String(business.messages.complaints)],
-  ];
+  const { messages, sms, subscription } = business;
+  const billing = BILLING[subscription.status];
+  const unverified = ["DRAFT", "IN_REVIEW", "NEEDS_INFO", "SUBMITTED"].includes(
+    business.status,
+  );
 
   return (
     <section className="grid gap-4">
@@ -469,129 +549,204 @@ export function BusinessRecordPage() {
             {statusWord(business.status)}
           </Badge>
         }
-        facts={facts}
+        actions={
+          business.status === "SUSPENDED" && polices ? (
+            <Button
+              onClick={() => {
+                setAction("reinstate");
+              }}
+            >
+              Reinstate
+            </Button>
+          ) : null
+        }
+        facts={[
+          ["Merchant code", business.merchantCode],
+          ["Business type", categoryWord(business.category)],
+          [
+            "Company registration",
+            business.registration === "REGISTERED"
+              ? "Registered"
+              : "Not registered",
+          ],
+          ["On Omari since", day(business.createdAt)],
+          ["Staff", String(business.staff)],
+          ["Branches", String(business.branches)],
+          ["Phones", String(business.phones)],
+        ]}
       >
-        <Part title="What you can do">
-          <div className="flex flex-wrap gap-2">
-            {business.status === "APPROVED" ? (
-              <Button
-                variant="destructive-outline"
-                onClick={() => {
-                  setAction("suspend");
-                }}
-              >
-                Suspend
-              </Button>
-            ) : null}
-            {/* A business trades before Omari has verified it (design 7.2). */}
-            {["DRAFT", "IN_REVIEW", "NEEDS_INFO", "SUBMITTED"].includes(
-              business.status,
-            ) &&
-            me.data?.operator.permissions.includes("verification.review") ? (
-              <Button
-                variant="destructive-outline"
-                onClick={() => {
-                  setAction("turn-away");
-                }}
-              >
-                Turn away
-              </Button>
-            ) : null}
-            {business.status === "SUSPENDED" ? (
-              <Button
-                onClick={() => {
-                  setAction("reinstate");
-                }}
-              >
-                Reinstate
-              </Button>
-            ) : null}
+        {business.ownerChangePending ? (
+          <section className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-warning-tint px-5 py-4">
+            <p className="type-body min-w-0 flex-1 basis-64">
+              <span className="font-semibold">
+                The owner asked to hand this business over.
+              </span>{" "}
+              It waits for you to confirm.
+            </p>
             <Button
-              variant="outline"
+              size="sm"
               onClick={() => {
-                setAction(business.messages.stopped ? "allow" : "stop");
+                setAction("confirm");
               }}
             >
-              {business.messages.stopped ? "Allow messages" : "Stop messages"}
+              Confirm the change
             </Button>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setAction("complaint");
-              }}
-            >
-              Record a complaint
-            </Button>
-            {givesCredits && business.status === "APPROVED" ? (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setAction("credits");
-                }}
-              >
-                Give SMS credits
-              </Button>
-            ) : null}
-            {givesCredits ? (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setAction("texts");
-                }}
-              >
-                Change monthly texts
-              </Button>
-            ) : null}
-            {givesCredits ? (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setAction("plan");
-                }}
-              >
-                Change plan
-              </Button>
-            ) : null}
-            {givesCredits && business.subscription.status !== "CANCELLED" ? (
-              <>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setAction("paid");
-                  }}
+          </section>
+        ) : null}
+        <div className="grid items-start gap-4 @[80rem]/main:grid-cols-2">
+          <Part
+            title="Billing"
+            actions={
+              bills ? (
+                <Manage
+                  name="billing"
+                  onPick={setAction}
+                  items={[
+                    {
+                      action: "plan",
+                      help: "Move it to another plan and price.",
+                      label: "Change plan",
+                    },
+                    ...(subscription.status === "CANCELLED"
+                      ? []
+                      : ([
+                          {
+                            action: "paid",
+                            help: "A month paid by bank transfer or cash.",
+                            label: "Record a payment",
+                          },
+                          {
+                            action: "days",
+                            help: "Add free days to the time it has.",
+                            label: "Extend the paid period",
+                          },
+                        ] satisfies ManageItem[])),
+                  ]}
+                />
+              ) : null
+            }
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-2xl leading-tight font-semibold tracking-tight">
+                {business.plan.name}
+              </p>
+              <Badge variant={billing.badge}>{billing.word}</Badge>
+            </div>
+            <p className="type-help">
+              {subscription.paidThrough
+                ? `${billing.date} ${day(subscription.paidThrough)}`
+                : "The trial starts at approval"}
+            </p>
+          </Part>
+          <Part
+            title="Text messages"
+            actions={
+              <Manage
+                name="text messages"
+                onPick={setAction}
+                items={[
+                  ...(bills
+                    ? ([
+                        {
+                          action: "texts",
+                          help: "How many it gets on the 1st of every month.",
+                          label: "Change the monthly texts",
+                        },
+                        ...(business.status === "APPROVED"
+                          ? ([
+                              {
+                                action: "credits",
+                                help: "Once, on top of the monthly ones.",
+                                label: "Give extra texts",
+                              },
+                            ] satisfies ManageItem[])
+                          : []),
+                      ] satisfies ManageItem[])
+                    : []),
+                  ...(polices
+                    ? ([
+                        {
+                          action: "complaint",
+                          help: "Someone complained about its messages.",
+                          label: "Record a complaint",
+                        },
+                        messages.stopped
+                          ? {
+                              action: "allow",
+                              help: "Those that were waiting carry on.",
+                              label: "Allow messages to customers",
+                            }
+                          : {
+                              action: "stop",
+                              destructive: true,
+                              help: "Receipts are still sent.",
+                              label: "Stop messages to customers",
+                            },
+                      ] satisfies ManageItem[])
+                    : []),
+                ]}
+              />
+            }
+          >
+            {sms.allowance > 0 ? (
+              <div className="grid gap-2">
+                <p className="type-body">
+                  <span className="text-2xl leading-tight font-semibold tracking-tight tabular-nums">
+                    {sms.left.toLocaleString("en-GH")}
+                  </span>{" "}
+                  of {sms.allowance.toLocaleString("en-GH")} left this month
+                </p>
+                <div
+                  role="meter"
+                  aria-label="Texts left this month"
+                  aria-valuemin={0}
+                  aria-valuemax={sms.allowance}
+                  aria-valuenow={sms.left}
+                  className="h-2 overflow-hidden rounded-full bg-muted"
                 >
-                  Record a payment
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setAction("days");
-                  }}
-                >
-                  Give days
-                </Button>
-              </>
+                  <div
+                    className="bar-stretch h-full rounded-full bg-primary"
+                    style={{
+                      width: `${String(Math.min(100, (sms.left * 100) / sms.allowance))}%`,
+                    }}
+                  />
+                </div>
+                <p className="type-help">
+                  {sms.own ? "Agreed for this business" : "From its plan"}
+                </p>
+              </div>
+            ) : (
+              <p className="type-body">No monthly texts.</p>
+            )}
+            {messages.stopped ? (
+              <p className="type-body rounded-control bg-destructive-tint p-3 [overflow-wrap:anywhere]">
+                <span className="font-semibold">
+                  Messages to customers stopped {day(messages.stopped.at)}.
+                </span>{" "}
+                {messages.stopped.reason}
+              </p>
             ) : null}
-            {business.ownerChangePending ? (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setAction("confirm");
-                }}
-              >
-                Confirm the change of owner
-              </Button>
+            {messages.complaints > 0 ? (
+              <div className="grid gap-2 rounded-control bg-warning-tint p-3">
+                <p className="type-body font-semibold">
+                  {messages.complaints}{" "}
+                  {messages.complaints === 1 ? "complaint" : "complaints"} about
+                  its messages
+                </p>
+                {messages.complaintNotes.map(({ at, id, note }) => (
+                  <p key={id} className="type-body [overflow-wrap:anywhere]">
+                    {note} <span className="type-help">{day(at)}</span>
+                  </p>
+                ))}
+              </div>
             ) : null}
-          </div>
-        </Part>
+          </Part>
+        </div>
         <Part title="Staff, phones and payout wallet">
           {opened.data ? (
             <Record
               businessId={businessId}
-              mayLock={
-                me.data?.operator.permissions.includes("merchant.suspend") ??
-                false
-              }
+              mayLock={polices}
               record={opened.data}
             />
           ) : (
@@ -614,6 +769,56 @@ export function BusinessRecordPage() {
           )}
           <ChangeError error={opened.error} />
         </Part>
+        <Part title="Recent activity">
+          {business.activity.length === 0 ? (
+            <p className="type-help">
+              Nobody at Omari has changed anything here.
+            </p>
+          ) : (
+            <ol className="grid">
+              {business.activity.map(({ action: done, at, by, id, reason }) => (
+                <li
+                  key={id}
+                  className="grid gap-0.5 border-b border-secondary py-3 first:pt-0 last:border-b-0 last:pb-0"
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                    <p className="type-body font-medium">{doneWord(done)}</p>
+                    <p className="type-help">{when(at)}</p>
+                  </div>
+                  <p className="type-help [overflow-wrap:anywhere]">
+                    {by ?? "Omari"}
+                    {reason ? `: ${reason}` : ""}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Part>
+        {(business.status === "APPROVED" && polices) ||
+        (unverified && may("verification.review")) ? (
+          <section className="panel flex flex-wrap items-center justify-between gap-4">
+            <div className="grid min-w-0 flex-1 basis-64 gap-1">
+              <h2 className="type-section-title">
+                {unverified
+                  ? "Turn this business away"
+                  : "Suspend this business"}
+              </h2>
+              <p className="type-help max-w-prose">
+                {unverified
+                  ? "It is not verified yet. It stops selling for good, and its owner reads your reason."
+                  : "It stops selling and taking payments until you reinstate it. Nothing is deleted."}
+              </p>
+            </div>
+            <Button
+              variant="destructive-outline"
+              onClick={() => {
+                setAction(unverified ? "turn-away" : "suspend");
+              }}
+            >
+              {unverified ? "Turn away" : "Suspend"}
+            </Button>
+          </section>
+        ) : null}
       </RecordPage>
 
       {action === "open" ? (

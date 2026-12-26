@@ -17,6 +17,7 @@ import type {
   OperatorPermission,
   PayerNetwork,
   VerificationCheckKind,
+  ConsoleWaiting,
   ExceptionCaseView,
   ExceptionQueueRow,
   ReconciliationItemView,
@@ -86,6 +87,7 @@ export interface CaseView {
     uploadedAt: string;
   }[];
   ghanaCard: null | string;
+  ownerName: null | string;
   ownerPhone: null | string;
   reopenedSteps: string[];
   reviewNote: null | string;
@@ -104,8 +106,16 @@ export interface BusinessRow {
 }
 
 export interface BusinessProfile extends BusinessRow {
+  activity: {
+    action: string;
+    at: string;
+    by: null | string;
+    id: string;
+    reason: null | string;
+  }[];
   branches: number;
   messages: {
+    complaintNotes: { at: string; id: string; note: string }[];
     complaints: number;
     stopped: null | { at: string; reason: string };
   };
@@ -537,6 +547,10 @@ export const consoleApi = tagged.injectEndpoints({
         queue: body.queue,
       }),
     }),
+    waiting: build.query<ConsoleWaiting, void>({
+      providesTags: ["Queue", "Wallets", "Support", "Exceptions", "SenderIds"],
+      query: () => "/console/waiting",
+    }),
     revealCard: build.mutation<{ number: string }, string>({
       query: (businessId) =>
         post(`/console/verification/${businessId}/ghana-card`),
@@ -891,4 +905,5 @@ export const {
   useSettingsQuery,
   useSetSuspendedMutation,
   useVerificationCaseQuery,
+  useWaitingQuery,
 } = consoleApi;

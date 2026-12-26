@@ -149,7 +149,7 @@ function PackForm({
           </Field>
           <div className="grid gap-5 sm:grid-cols-2">
             <Field {...(problems.credits ? { "data-invalid": true } : {})}>
-              <FieldLabel htmlFor={`${id}-credits`}>Credits</FieldLabel>
+              <FieldLabel htmlFor={`${id}-credits`}>Texts</FieldLabel>
               <Input
                 placeholder="500"
                 id={`${id}-credits`}
@@ -394,7 +394,7 @@ export function GrantSmsCredits({
         <form onSubmit={submit} noValidate className="grid gap-5">
           <DialogHeader>
             <DialogTitle className="[overflow-wrap:anywhere]">
-              Give {businessName} SMS credits?
+              Give {businessName} extra texts?
             </DialogTitle>
             <DialogDescription>
               They are added at once and cannot be taken back. The business sees
@@ -404,7 +404,7 @@ export function GrantSmsCredits({
           </DialogHeader>
           <ChangeError error={state.error} />
           <Field {...(problems.credits ? { "data-invalid": true } : {})}>
-            <FieldLabel htmlFor={`${id}-credits`}>Credits</FieldLabel>
+            <FieldLabel htmlFor={`${id}-credits`}>Extra texts</FieldLabel>
             <Input
               placeholder="100"
               id={`${id}-credits`}

@@ -47,13 +47,13 @@ export function StalePhones() {
     <section className="grid gap-4">
       <BackTo href="/console/pilot" />
       <div className="grid gap-1">
-        <h1 className="type-page-title">Phones not synced</h1>
+        <h1 className="type-page-title">Shops to call: unsent sales</h1>
         <p className="type-help max-w-prose">
-          Phones holding sales they made more than a day ago and have not sent.
-          Until a phone syncs, those sales are on that phone and nowhere else.
-          Open the business to see whom to call.
-          {rows.length > 0
-            ? ` ${more ? `The ${String(rows.length)} that have waited longest.` : `${String(rows.length)} ${rows.length === 1 ? "phone" : "phones"}.`}`
+          These shops sold with no internet over a day ago, and the sales are
+          still only on their phone. If it is lost, so are they. Call the shop
+          and ask them to open Omari with the internet on.
+          {more
+            ? ` The ${String(rows.length)} that have waited longest are here.`
             : ""}
         </p>
       </div>

@@ -335,7 +335,7 @@ export function BranchRegister({ me }: { me: MembershipView }) {
           <ButtonLink
             variant="ghost"
             size="sm"
-            href={`/app/b/${businessId}/branches/${branch.id}/qr`}
+            href={`/app/b/${businessId}/shop-qr?branch=${branch.id}`}
           >
             Shop QR
           </ButtonLink>

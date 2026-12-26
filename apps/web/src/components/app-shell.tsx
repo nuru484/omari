@@ -42,6 +42,8 @@ import { MenuFolded } from "@/lib/menu-folded";
 import { cn } from "@/lib/utils";
 
 export interface ShellItem {
+  /** How many wait there; nothing is shown for none. */
+  count?: number;
   href: string;
   label: string;
 }
@@ -51,6 +53,15 @@ export interface ShellGroup {
   icon: LucideIcon;
   items: readonly ShellItem[];
   label: string;
+}
+
+function Waiting({ count }: { count: number | undefined }) {
+  return count ? (
+    <span className="ml-auto flex-none rounded-full bg-primary-tint px-2 py-0.5 text-xs leading-4 font-medium text-primary-strong tabular-nums">
+      {count > 99 ? "99+" : count}
+      <span className="sr-only"> waiting</span>
+    </span>
+  ) : null;
 }
 
 /** A page under another, such as one report, keeps its place marked. */
@@ -169,6 +180,14 @@ function MenuList({
                   }}
                 >
                   {body}
+                  {open ? null : (
+                    <Waiting
+                      count={group.items.reduce(
+                        (sum, { count = 0 }) => sum + count,
+                        0,
+                      )}
+                    />
+                  )}
                   <ChevronDown
                     aria-hidden
                     className={cn(
@@ -190,6 +209,7 @@ function MenuList({
                           className="flex min-h-10 items-center rounded-control pr-3 pl-11.5 text-sm text-muted-foreground transition-surface outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-[current]:bg-primary-tint aria-[current]:font-medium aria-[current]:text-foreground"
                         >
                           {item.label}
+                          <Waiting count={item.count} />
                         </Link>
                       </li>
                     ))}

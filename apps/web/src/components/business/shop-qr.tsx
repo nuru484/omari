@@ -1,9 +1,9 @@
 "use client";
 
-import { BackTo, FactList } from "@/components/business/detail";
+import { FactList } from "@/components/business/detail";
 import { can, type MembershipView } from "@omari/core";
 import { Share2 } from "lucide-react";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
 
 import { Copyable } from "@/components/copyable";
 import { PageBody } from "@/components/page-skeletons";
@@ -66,23 +66,24 @@ function ShareLink({
   );
 }
 
-/** The QR of whichever branch is picked, from the menu: the first until another is. */
-export function ShopQrs({ me }: { me: MembershipView }) {
-  const [picked, setPicked] = useState("");
+/** The QR of whichever branch is picked: the one the page was opened for, or the first. */
+export function ShopQrs({
+  first,
+  me,
+}: {
+  /** The branch it was opened for, from the branches or from Home. */
+  first: string;
+  me: MembershipView;
+}) {
+  const [picked, setPicked] = useState(first);
   const { branchId, open } = useBranch(me, picked);
+  if (!branchId) return <PageBody of="shop-qr" />;
   return (
-    <section className="grid gap-5">
+    <ShopQr key={branchId} branchId={branchId} me={me}>
       {open.length > 1 ? (
-        <div className="mx-auto w-full max-w-md print:hidden">
-          <BranchSelect open={open} value={branchId} onChange={setPicked} />
-        </div>
+        <BranchSelect open={open} value={branchId} onChange={setPicked} />
       ) : null}
-      {branchId ? (
-        <ShopQr key={branchId} open branchId={branchId} me={me} />
-      ) : (
-        <PageBody of="shop-qr" />
-      )}
-    </section>
+    </ShopQr>
   );
 }
 
@@ -137,7 +138,10 @@ export function ShopQrCard({ me }: { me: MembershipView }) {
           {link && code.data ? (
             <ShareLink link={link} name={code.data.businessName} />
           ) : null}
-          <ButtonLink variant="outline" href={`/app/b/${businessId}/shop-qr`}>
+          <ButtonLink
+            variant="outline"
+            href={`/app/b/${businessId}/shop-qr${branchId ? `?branch=${branchId}` : ""}`}
+          >
             Open and print
           </ButtonLink>
         </div>
@@ -152,15 +156,15 @@ export function ShopQrCard({ me }: { me: MembershipView }) {
  * pay; the shop sees the payment and says what it was for. Only the sticker
  * prints: the rest of the page is left out by the print styles.
  */
-export function ShopQr({
+function ShopQr({
   branchId,
+  children,
   me,
-  open = false,
 }: {
   branchId: string;
+  /** The choice of branch, under the words that say what this is. */
+  children: ReactNode;
   me: MembershipView;
-  /** It stands on a page of its own, which says the rest. */
-  open?: boolean;
 }) {
   const businessId = me.businessId;
   const code = usePayCodeQuery({ branchId, businessId });
@@ -171,14 +175,10 @@ export function ShopQr({
   const qr = useMemo(() => (link ? qrPath(link) : null), [link]);
 
   return (
-    <section className="grid gap-5">
-      {open ? null : (
-        <div className="print:hidden">
-          <BackTo href={`/app/b/${businessId}/branches`} />
-        </div>
-      )}
-      <div className="mx-auto grid w-full max-w-md gap-5">
-        <div className="grid gap-1 text-center print:hidden">
+    // Beside each other where there is room, so the poster is seen whole.
+    <section className="mx-auto grid w-full max-w-md items-start gap-5 @[42rem]/main:max-w-4xl @[42rem]/main:grid-cols-[minmax(0,1fr)_21rem] @[42rem]/main:grid-rows-[auto_1fr] @[42rem]/main:gap-x-8 print:block">
+      <div className="grid gap-4 max-@[42rem]/main:text-center print:hidden">
+        <div className="grid gap-1">
           <h1 className="type-page-title">Shop QR</h1>
           <p className="type-body text-muted-foreground">
             Print this and stick it where customers pay. They scan it, type the
@@ -186,6 +186,11 @@ export function ShopQr({
             Sales.
           </p>
         </div>
+        <div className="text-left empty:hidden @[42rem]/main:max-w-64">
+          {children}
+        </div>
+      </div>
+      <div className="@[42rem]/main:col-start-2 @[42rem]/main:row-span-2 @[42rem]/main:row-start-1">
         <div className="print:hidden">
           <ListState
             error={code.error}
@@ -195,88 +200,88 @@ export function ShopQr({
           />
         </div>
         {code.data && qr && link ? (
-          <>
-            <div
-              data-print-area
-              className="bg-card grid w-full justify-items-center gap-3 rounded-[14px] border p-6 text-center"
+          <div
+            data-print-area
+            className="bg-card grid w-full justify-items-center gap-2.5 rounded-[14px] border p-5 text-center"
+          >
+            <p className="text-2xl font-bold">Scan to pay</p>
+            <p className="type-body font-semibold [overflow-wrap:anywhere]">
+              {code.data.businessName}
+            </p>
+            <p className="type-help [overflow-wrap:anywhere]">
+              {code.data.branchName}
+            </p>
+            <svg
+              role="img"
+              aria-label={`QR code to pay ${code.data.businessName}`}
+              viewBox={`${String(-QUIET)} ${String(-QUIET)} ${String(qr.size + 2 * QUIET)} ${String(qr.size + 2 * QUIET)}`}
+              shapeRendering="crispEdges"
+              className="aspect-square w-full max-w-60 bg-white print:max-w-none"
             >
-              <p className="text-2xl font-bold">Scan to pay</p>
-              <p className="type-body font-semibold [overflow-wrap:anywhere]">
-                {code.data.businessName}
-              </p>
-              <p className="type-help [overflow-wrap:anywhere]">
-                {code.data.branchName}
-              </p>
-              <svg
-                role="img"
-                aria-label={`QR code to pay ${code.data.businessName}`}
-                viewBox={`${String(-QUIET)} ${String(-QUIET)} ${String(qr.size + 2 * QUIET)} ${String(qr.size + 2 * QUIET)}`}
-                shapeRendering="crispEdges"
-                className="aspect-square w-full max-w-64 bg-white print:max-w-none"
-              >
-                <path d={qr.path} fill="#000" />
-              </svg>
+              <path d={qr.path} fill="#000" />
+            </svg>
+            <p className="type-body">
+              Pay with mobile money. Type the amount, then approve on your
+              phone.
+            </p>
+            {code.data.ussd ? (
               <p className="type-body">
-                Pay with mobile money. Type the amount, then approve on your
-                phone.
+                No smartphone? Dial{" "}
+                <span className="font-semibold whitespace-nowrap">
+                  {code.data.ussd.dial}
+                </span>{" "}
+                and enter shop code{" "}
+                <span className="font-semibold whitespace-nowrap">
+                  {code.data.ussd.shopCode}
+                </span>
+                .
               </p>
-              {code.data.ussd ? (
-                <p className="type-body">
-                  No smartphone? Dial{" "}
-                  <span className="font-semibold whitespace-nowrap">
-                    {code.data.ussd.dial}
-                  </span>{" "}
-                  and enter shop code{" "}
-                  <span className="font-semibold whitespace-nowrap">
-                    {code.data.ussd.shopCode}
-                  </span>
-                  .
-                </p>
-              ) : null}
-              <BrandLogo className="h-6 w-auto" />
-              <p className="type-help">
-                Secured by Omari. Code{" "}
-                <span className="type-identifier">{code.data.serial}</span>
-              </p>
-            </div>
-            <div className="grid gap-4 print:hidden">
-              <div className="flex flex-wrap justify-center gap-2">
-                <Button
-                  onClick={() => {
-                    window.print();
-                  }}
-                >
-                  Print
-                </Button>
-                <ShareLink link={link} name={code.data.businessName} />
-                {can(me, "branch.manage") ? (
-                  <Button
-                    variant="destructive-outline"
-                    onClick={() => {
-                      setReplacing(true);
-                    }}
-                  >
-                    Replace this code
-                  </Button>
-                ) : null}
-              </div>
-              <div className="panel">
-                <FactList
-                  rows={[
-                    ["In use since", when(code.data.since)],
-                    ["The link it opens", <Copyable key="link" text={link} />],
-                  ]}
-                />
-              </div>
-              <p className="type-help text-center">
-                Check the code on your sticker against the one here from time to
-                time. If they differ, someone has pasted another sticker over
-                yours: take it down and print this one.
-              </p>
-            </div>
-          </>
+            ) : null}
+            <BrandLogo className="h-6 w-auto" />
+            <p className="type-help">
+              Secured by Omari. Code{" "}
+              <span className="type-identifier">{code.data.serial}</span>
+            </p>
+          </div>
         ) : null}
       </div>
+      {code.data && link ? (
+        <div className="grid gap-4 print:hidden">
+          <div className="flex flex-wrap gap-2 max-@[42rem]/main:justify-center">
+            <Button
+              onClick={() => {
+                window.print();
+              }}
+            >
+              Print
+            </Button>
+            <ShareLink link={link} name={code.data.businessName} />
+            {can(me, "branch.manage") ? (
+              <Button
+                variant="destructive-outline"
+                onClick={() => {
+                  setReplacing(true);
+                }}
+              >
+                Replace this code
+              </Button>
+            ) : null}
+          </div>
+          <div className="panel">
+            <FactList
+              rows={[
+                ["In use since", when(code.data.since)],
+                ["The link it opens", <Copyable key="link" text={link} />],
+              ]}
+            />
+          </div>
+          <p className="type-help max-@[42rem]/main:text-center">
+            Check the code on your sticker against the one here from time to
+            time. If they differ, someone has pasted another sticker over yours:
+            take it down and print this one.
+          </p>
+        </div>
+      ) : null}
       {replacing && code.data ? (
         <Confirm
           title={`Replace the QR of ${code.data.branchName}?`}

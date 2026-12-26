@@ -1,21 +1,20 @@
 "use client";
 
 import { PageBody } from "@/components/page-skeletons";
-import { Wallet } from "lucide-react";
-import { localPhone, type PayerNetwork } from "@omari/core";
+import { TriangleAlert, Wallet } from "lucide-react";
 import {
-  BackTo,
-  FactList,
-  Part,
-  RecordPage,
-} from "@/components/business/detail";
+  localPhone,
+  type PayerNetwork,
+  type WalletCaseView,
+} from "@omari/core";
+import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
 import { Confirm, ListState } from "@/components/business/shared";
 import { Badge } from "@/components/ui/badge";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -127,7 +126,87 @@ export function WalletQueue() {
   );
 }
 
-/** A label above its value: stacked on a phone, side by side where there is room. */
+/**
+ * The wallet in use beside the one asked for, a line for each thing that
+ * makes a wallet, so what differs is seen without looking back and forth.
+ */
+function Compare({ change }: { change: WalletCaseView }) {
+  const { current } = change;
+  const rows: [label: string, now: string, next: string][] = [
+    [
+      "Name on the network",
+      current ? (current.accountName ?? "Not recorded") : "No wallet",
+      change.accountName ?? "The network gave none",
+    ],
+    [
+      "Number",
+      current ? localPhone(current.msisdn) : "No wallet",
+      localPhone(change.msisdn),
+    ],
+    [
+      "Network",
+      current ? NETWORK_WORDS[current.network] : "No wallet",
+      NETWORK_WORDS[change.network],
+    ],
+  ];
+  return (
+    <Part title="What would change">
+      <div className="overflow-hidden rounded-control border">
+        <table className="w-full table-fixed text-left">
+          <thead>
+            <tr className="border-b bg-muted">
+              <th className="w-[26%] max-sm:hidden">
+                <span className="sr-only">Part of the wallet</span>
+              </th>
+              <th scope="col" className="type-table-header px-4 py-3">
+                In use now
+              </th>
+              <th scope="col" className="type-table-header px-4 py-3">
+                Asked for
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([label, now, next]) => (
+              <tr
+                key={label}
+                className="border-b border-secondary align-top last:border-b-0"
+              >
+                <th
+                  scope="row"
+                  className="type-help px-4 py-3.5 font-normal max-sm:hidden"
+                >
+                  {label}
+                </th>
+                {[now, next].map((value, at) => (
+                  <td key={at} className="px-4 py-3.5">
+                    <span aria-hidden className="type-help block sm:hidden">
+                      {label}
+                    </span>
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="type-body font-medium [overflow-wrap:anywhere]">
+                        {value}
+                      </span>
+                      {at === 1 && current && now !== next ? (
+                        <Badge variant="warning">Different</Badge>
+                      ) : null}
+                    </span>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {current?.since ? (
+        <p className="type-help">
+          The wallet in use has been paid since {when(current.since)}.
+        </p>
+      ) : null}
+    </Part>
+  );
+}
+
 /**
  * UI-SPEC 4.4 item 153: one wallet change. The wallet in use and the one
  * asked for, in full, what was checked, the business's history of
@@ -143,6 +222,7 @@ export function WalletCase() {
   const [asking, setAsking] = useState<"approve" | "reject">();
   const change = found.data;
   const open = change?.status === "PENDING_REVIEW";
+  const doubts = (change?.checks ?? []).filter(({ passed }) => !passed);
 
   return (
     <section className="grid gap-5">
@@ -193,22 +273,27 @@ export function WalletCase() {
                   </Button>
                 </>
               ) : null}
-              <ButtonLink
-                variant="outline"
-                href={`/console/businesses/${change.businessId}`}
-              >
-                Open the business
-              </ButtonLink>
             </>
           }
           facts={[
             ["Asked", when(change.since)],
+            ["Owner", change.ownerName ?? "No name given"],
             ["Owner's number", localPhone(change.ownerPhone)],
             [
               "Paid out to so far",
               `${String(change.history.accounts)} ${change.history.accounts === 1 ? "wallet" : "wallets"}`,
             ],
             ["Changes in 90 days", String(change.history.recentChanges)],
+            [
+              "Business",
+              <Link
+                key="business"
+                href={`/console/businesses/${change.businessId}`}
+                className="underline underline-offset-4"
+              >
+                Open its record
+              </Link>,
+            ],
           ]}
           note={
             open
@@ -216,59 +301,43 @@ export function WalletCase() {
               : null
           }
         >
-          <div className="grid gap-4 md:grid-cols-2">
-            <Part title="The wallet in use">
-              {change.current ? (
-                <FactList
-                  rows={[
-                    ["Network", NETWORK_WORDS[change.current.network]],
-                    ["Number", localPhone(change.current.msisdn)],
-                    [
-                      "Name on the network",
-                      change.current.accountName ?? "Not recorded",
-                    ],
-                    [
-                      "In use since",
-                      change.current.since
-                        ? when(change.current.since)
-                        : "Not recorded",
-                    ],
-                  ]}
-                />
-              ) : (
-                <p className="type-help">This business has no wallet in use.</p>
-              )}
-            </Part>
-            <Part title="The wallet asked for">
-              <FactList
-                rows={[
-                  ["Network", NETWORK_WORDS[change.network]],
-                  ["Number", localPhone(change.msisdn)],
-                  [
-                    "Name on the network",
-                    change.accountName ?? "The network gave none",
-                  ],
-                ]}
+          {open && doubts.length > 0 ? (
+            <section className="flex items-start gap-3 rounded-[14px] bg-warning-tint px-5 py-4">
+              <TriangleAlert
+                aria-hidden
+                className="mt-0.5 size-5 flex-none text-warning"
               />
-            </Part>
-          </div>
-
-          <Part title="What was checked">
-            <ul className="grid gap-3 sm:max-w-2xl">
-              {change.checks.map((check, at) => (
-                <li key={at} className="list-line grid gap-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="type-body font-semibold">
-                      {CHECK_WORDS[check.kind] ?? check.kind}
-                    </span>
-                    <Badge variant={check.passed ? "success" : "warning"}>
-                      {check.passed ? "Passed" : "Look closely"}
-                    </Badge>
-                  </div>
-                  <p className="type-body [overflow-wrap:anywhere]">
-                    {check.detail}
+              <div className="grid min-w-0 gap-0.5">
+                <h2 className="type-body font-semibold">
+                  Look closely before you approve
+                </h2>
+                {doubts.map(({ at, detail }) => (
+                  <p key={at} className="type-body [overflow-wrap:anywhere]">
+                    {detail} Call the owner on the number here, not the new one.
                   </p>
-                  <p className="type-help">{when(check.at)}</p>
+                ))}
+              </div>
+            </section>
+          ) : null}
+          <Compare change={change} />
+          <Part title="What was checked">
+            <ul className="grid">
+              {change.checks.map((check, at) => (
+                <li
+                  key={at}
+                  className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-secondary py-3.5 first:pt-0 last:border-b-0 last:pb-0"
+                >
+                  <div className="grid min-w-0 flex-1 basis-64 gap-0.5">
+                    <p className="type-body font-medium">
+                      {CHECK_WORDS[check.kind] ?? check.kind}
+                    </p>
+                    <p className="type-help [overflow-wrap:anywhere]">
+                      {check.detail} {when(check.at)}
+                    </p>
+                  </div>
+                  <Badge variant={check.passed ? "success" : "warning"}>
+                    {check.passed ? "Passed" : "Look closely"}
+                  </Badge>
                 </li>
               ))}
             </ul>
@@ -293,7 +362,11 @@ export function WalletCase() {
               }
             >
               After the waiting period, {change.businessName} is paid out to{" "}
-              {NETWORK_WORDS[change.network]} {localPhone(change.msisdn)}.
+              {NETWORK_WORDS[change.network]} {localPhone(change.msisdn)}
+              {change.accountName ? `, held by ${change.accountName}` : ""}.
+              {doubts.length > 0
+                ? " One of its checks did not pass: approve only if you have spoken to the owner."
+                : ""}
             </Confirm>
           ) : null}
           {asking === "reject" ? (

@@ -1,9 +1,11 @@
-import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
-import { ShopQrPage } from "@/components/business/pages";
-
-export const metadata: Metadata = { title: "Shop QR" };
-
-export default function Page() {
-  return <ShopQrPage />;
+// Every branch's QR stands on the one Shop QR page; old links still arrive.
+export default async function Page({
+  params,
+}: {
+  params: Promise<{ branchId: string; businessId: string }>;
+}) {
+  const { branchId, businessId } = await params;
+  redirect(`/app/b/${businessId}/shop-qr?branch=${branchId}`);
 }

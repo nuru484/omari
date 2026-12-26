@@ -9,7 +9,8 @@ import { money } from "@/components/catalogue/shared";
 import { SelectField } from "@/components/ui/select-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
 import {
   Dialog,
   DialogClose,
@@ -66,14 +67,9 @@ const typedWhole = (text: string, least: number, most: number) => {
 };
 
 const LIMITS = [
-  ["maxBranches", "Branches", "Open branches.", 1],
-  [
-    "maxStaff",
-    "Staff",
-    "People besides the owner. An invitation still open counts.",
-    0,
-  ],
-  ["maxDevices", "Phones", "Phones approved to sell.", 1],
+  ["maxBranches", "Branches", "Open at one time", 1],
+  ["maxStaff", "Staff", "Besides the owner", 0],
+  ["maxDevices", "Phones", "Approved to sell", 1],
 ] as const;
 
 type LimitKey = (typeof LIMITS)[number][0];
@@ -182,22 +178,48 @@ export function PlanForm({
       help?: string;
       inputMode: "decimal" | "numeric";
       placeholder?: string;
+      /** What the number is in, inside the box: before it, or after it. */
+      unit?: "%" | "GHS";
     },
   ) => (
     <Field key={key} {...(problems[key] ? { "data-invalid": true } : {})}>
-      <FieldLabel htmlFor={`${id}-${key}`}>{label}</FieldLabel>
-      <Input
-        id={`${id}-${key}`}
-        value={value}
-        inputMode={options.inputMode}
-        maxLength={14}
-        autoComplete="off"
-        {...(options.placeholder ? { placeholder: options.placeholder } : {})}
-        aria-invalid={problems[key] ? true : undefined}
-        onChange={(event) => {
-          set(event.target.value);
-        }}
-      />
+      <FieldLabel htmlFor={`${id}-${key}`}>
+        {label}
+        {options.unit ? (
+          <span className="sr-only">
+            , in {options.unit === "%" ? "percent" : "cedis"}
+          </span>
+        ) : null}
+      </FieldLabel>
+      <div className="relative">
+        {options.unit ? (
+          <span
+            aria-hidden
+            className={cn(
+              "pointer-events-none absolute inset-y-0 grid place-items-center text-sm text-muted-foreground",
+              options.unit === "%" ? "right-3.5" : "left-3.5",
+            )}
+          >
+            {options.unit}
+          </span>
+        ) : null}
+        <Input
+          id={`${id}-${key}`}
+          value={value}
+          inputMode={options.inputMode}
+          maxLength={14}
+          autoComplete="off"
+          className={cn(
+            options.unit === "GHS" && "pl-14",
+            options.unit === "%" && "pr-9",
+          )}
+          {...(options.placeholder ? { placeholder: options.placeholder } : {})}
+          aria-invalid={problems[key] ? true : undefined}
+          onChange={(event) => {
+            set(event.target.value);
+          }}
+        />
+      </div>
       {problems[key] ? (
         <FieldError>{problems[key]}</FieldError>
       ) : options.help ? (
@@ -213,100 +235,122 @@ export function PlanForm({
         if (!open && !state.isLoading) onClose();
       }}
     >
-      <DialogContent>
-        <form onSubmit={submit} noValidate className="grid gap-5">
+      <DialogContent size="md">
+        <form onSubmit={submit} noValidate className="grid gap-6">
           <DialogHeader>
-            <DialogTitle>{plan ? "Change the plan" : "Add a plan"}</DialogTitle>
+            <DialogTitle>
+              {plan ? `Change ${plan.name}` : "Add a plan"}
+            </DialogTitle>
             <DialogDescription>
-              A change reaches every business on the plan. A mobile money
-              payment already started keeps the fee it started with.
+              {plan
+                ? "A change reaches every business on the plan. A payment already started keeps its fee."
+                : "What a business pays Omari each month, and what it gets."}
             </DialogDescription>
           </DialogHeader>
           <ChangeError error={state.error} />
-          <Field {...(problems.name ? { "data-invalid": true } : {})}>
-            <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
-            <Input
-              placeholder="Growth"
-              id={`${id}-name`}
-              value={name}
-              maxLength={60}
-              autoComplete="off"
-              aria-invalid={problems.name ? true : undefined}
-              onChange={(event) => {
-                setName(event.target.value);
-              }}
-            />
-            {problems.name ? <FieldError>{problems.name}</FieldError> : null}
-          </Field>
-          <div className="grid gap-5 sm:grid-cols-2">
-            {textField("price", "Price a month, in cedis", price, setPrice, {
-              help: "0 for a free plan.",
-              placeholder: "49.00",
-              inputMode: "decimal",
-            })}
-            {textField("fee", "Fee on mobile money, in %", fee, setFee, {
-              help: "Omari's share of each payment.",
-              placeholder: "1.5",
-              inputMode: "decimal",
-            })}
-          </div>
-          <div className="grid gap-5 sm:grid-cols-3">
-            {LIMITS.map(([key, label, help]) =>
-              textField(
-                key,
-                label,
-                limits[key],
-                (text) => {
-                  setLimits((was) => ({ ...was, [key]: text }));
-                },
-                { help, inputMode: "numeric", placeholder: "No limit" },
-              ),
-            )}
-          </div>
-          {textField("allowance", "Texts a month", allowance, setAllowance, {
-            help: "It starts again on the 1st, and a change counts at once. 0 for none.",
-            placeholder: "200",
-            inputMode: "numeric",
-          })}
-          <div className="grid gap-3">
-            <div className="flex items-start gap-2">
-              <Checkbox
-                id={`${id}-active`}
-                className="mt-0.5"
-                checked={active}
-                onCheckedChange={(on) => {
-                  setActive(on);
+          <div className="grid gap-5">
+            <Field {...(problems.name ? { "data-invalid": true } : {})}>
+              <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
+              <Input
+                placeholder="Growth"
+                id={`${id}-name`}
+                value={name}
+                maxLength={60}
+                autoComplete="off"
+                aria-invalid={problems.name ? true : undefined}
+                onChange={(event) => {
+                  setName(event.target.value);
                 }}
               />
-              <Label htmlFor={`${id}-active`} className="min-w-0">
-                Offered: a business can be put on it.
-              </Label>
+              {problems.name ? <FieldError>{problems.name}</FieldError> : null}
+            </Field>
+            <div className="grid items-start gap-5 sm:grid-cols-2">
+              {textField("price", "Price a month", price, setPrice, {
+                help: "0 for a free plan",
+                inputMode: "decimal",
+                placeholder: "49.00",
+                unit: "GHS",
+              })}
+              {textField("fee", "Fee on mobile money", fee, setFee, {
+                help: "Omari's share of each payment",
+                inputMode: "decimal",
+                placeholder: "1.5",
+                unit: "%",
+              })}
             </div>
-            {problems.active ? (
-              <p className="type-help text-destructive">{problems.active}</p>
-            ) : null}
-            <div className="flex items-start gap-2">
-              <Checkbox
-                id={`${id}-default`}
-                className="mt-0.5"
-                checked={isDefault}
-                disabled={wasDefault}
-                onCheckedChange={(on) => {
-                  setIsDefault(on);
-                }}
+          </div>
+          <fieldset className="grid gap-5 border-t pt-6">
+            <legend className="sr-only">What it includes</legend>
+            <div aria-hidden className="grid gap-0.5">
+              <p className="type-card-title">What it includes</p>
+              <p className="type-help">Leave a box empty for no limit.</p>
+            </div>
+            <div className="grid grid-cols-2 items-start gap-x-5 gap-y-5">
+              {LIMITS.map(([key, label, help]) =>
+                textField(
+                  key,
+                  label,
+                  limits[key],
+                  (text) => {
+                    setLimits((was) => ({ ...was, [key]: text }));
+                  },
+                  { help, inputMode: "numeric", placeholder: "No limit" },
+                ),
+              )}
+              {textField(
+                "allowance",
+                "Texts a month",
+                allowance,
+                setAllowance,
+                {
+                  help: "New on the 1st. 0 for none",
+                  inputMode: "numeric",
+                  placeholder: "200",
+                },
+              )}
+            </div>
+          </fieldset>
+          <fieldset className="grid border-t pt-2">
+            <legend className="sr-only">Who can have it</legend>
+            <div className="flex items-start justify-between gap-6 py-4">
+              <div className="grid min-w-0 gap-1">
+                <Label htmlFor={`${id}-active`}>Offered to businesses</Label>
+                <p id={`${id}-active-help`} className="type-help">
+                  Off, nobody new can be put on it. Those on it stay.
+                </p>
+                {problems.active ? (
+                  <p className="type-help text-destructive">
+                    {problems.active}
+                  </p>
+                ) : null}
+              </div>
+              <Switch
+                id={`${id}-active`}
+                aria-describedby={`${id}-active-help`}
+                checked={active}
+                onCheckedChange={setActive}
               />
+            </div>
+            <div className="flex items-start justify-between gap-6 border-t border-secondary py-4">
               <div className="grid min-w-0 gap-1">
                 <Label htmlFor={`${id}-default`}>
-                  New businesses start on it.
+                  New businesses start on it
                 </Label>
-                <p className="type-help">
+                <p id={`${id}-default-help`} className="type-help">
                   {wasDefault
                     ? "To change this, choose another plan for new businesses."
-                    : "Only one plan is. Choosing this one stops the other being it; businesses already on a plan stay on it."}
+                    : "It takes the place of the plan they start on now."}
                 </p>
               </div>
+              <Switch
+                id={`${id}-default`}
+                aria-describedby={`${id}-default-help`}
+                checked={isDefault}
+                disabled={wasDefault}
+                onCheckedChange={setIsDefault}
+              />
             </div>
-          </div>
+          </fieldset>
           <DialogFooter>
             <DialogClose
               render={<Button variant="outline" />}
@@ -315,7 +359,7 @@ export function PlanForm({
               Cancel
             </DialogClose>
             <Button type="submit" disabled={state.isLoading}>
-              {state.isLoading ? "Saving" : "Save"}
+              {state.isLoading ? "Saving" : plan ? "Save" : "Add the plan"}
             </Button>
           </DialogFooter>
         </form>
@@ -652,7 +696,7 @@ export function GiveDays({
       <DialogContent>
         <form onSubmit={submit} noValidate className="grid gap-5">
           <DialogHeader>
-            <DialogTitle>Give {businessName} days of its plan?</DialogTitle>
+            <DialogTitle>Extend the paid period of {businessName}?</DialogTitle>
             <DialogDescription>
               Added to the time it has, or from today where that has run out. A
               suspended business has mobile money and messages back at once.
