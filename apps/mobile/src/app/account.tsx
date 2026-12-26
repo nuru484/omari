@@ -1,28 +1,31 @@
+import * as Linking from "expo-linking";
 import { router } from "expo-router";
 import { useState } from "react";
 
 import { failureText } from "../lib/auth-form";
 import {
+  API_URL,
   manage,
   refreshMemberships,
   session,
   useMemberships,
 } from "../lib/runtime";
 import { confirm } from "../ui/confirm";
+import { Download } from "../ui/icons";
 import { Banner, Body, Button, Screen, SectionTitle } from "../ui/kit";
 import { useBusiness, useStepUp } from "../ui/manage";
 
 /**
- * UI-SPEC 4.1 item 37: close the business, and
- * delete the account. Each says what stops and what is kept, asks once more,
- * and needs a fresh code. Neither can be undone.
+ * UI-SPEC 4.1 item 37: close the business, and delete the account. An owner
+ * is offered their records first. Each is asked once more and needs a fresh
+ * code; neither closing nor deleting can be undone.
  */
 export default function CloseOrDelete() {
   const memberships = useMemberships() ?? [];
   const business = useBusiness();
   const stepUp = useStepUp();
   const [failure, setFailure] = useState<string>();
-  const [busy, setBusy] = useState<"close" | "delete" | null>(null);
+  const [busy, setBusy] = useState<"close" | "delete" | "export" | null>(null);
   const [closed, setClosed] = useState<null | string>(null);
 
   const owned = business?.role === "OWNER" ? business : null;
@@ -34,7 +37,10 @@ export default function CloseOrDelete() {
     (m) => m.role === "OWNER" && !["CLOSED", "REJECTED"].includes(m.status),
   );
 
-  const run = (kind: "close" | "delete", change: () => Promise<void>) => {
+  const run = (
+    kind: "close" | "delete" | "export",
+    change: () => Promise<void>,
+  ) => {
     setBusy(kind);
     setFailure(undefined);
     stepUp
@@ -66,7 +72,7 @@ export default function CloseOrDelete() {
   const remove = async () => {
     const sure = await confirm({
       title: "Delete your Omari account?",
-      body: "You are signed out everywhere and leave every business you work for. This cannot be undone.",
+      body: "Your number stays only on the sales you made, which must be kept. This cannot be undone.",
       confirm: "Delete my account",
       cancel: "Keep my account",
     });
@@ -78,9 +84,17 @@ export default function CloseOrDelete() {
     });
   };
 
+  const download = () => {
+    if (!owned) return;
+    run("export", async () => {
+      const { path } = await manage.exportRecords(owned.businessId);
+      await Linking.openURL(`${API_URL}${path}`);
+    });
+  };
+
   return (
     <Screen
-      title="Close or delete"
+      title={owned ? "Close or delete" : "Delete my account"}
       onBack={() => {
         router.back();
       }}
@@ -89,19 +103,18 @@ export default function CloseOrDelete() {
       {stepUp.prompt ?? (
         <>
           {closed ? <Banner tone="info" text={`${closed} is closed.`} /> : null}
+          {owned ? (
+            <Button
+              icon={Download}
+              label="Download my records"
+              busy={busy === "export"}
+              onPress={download}
+            />
+          ) : null}
           {closable ? (
             <>
               <SectionTitle>{`Close ${owned.name}`}</SectionTitle>
-              <Body>
-                Closing stops selling and payments on every phone at once. Staff
-                lose access and their phones are removed from the business.
-              </Body>
-              <Body muted>
-                Omari keeps the records of sales, payments and stock, the
-                documents you gave us and the history of changes for as long as
-                the law requires. They are used for nothing else, and you can
-                ask Omari for a copy.
-              </Body>
+              <Body muted>Selling stops and staff lose access, for good.</Body>
               <Button
                 label="Close the business"
                 tone="secondary"
@@ -112,26 +125,14 @@ export default function CloseOrDelete() {
               />
             </>
           ) : null}
-
-          <SectionTitle>Delete your account</SectionTitle>
-          <Body>
-            Your password is removed, you are signed out on every phone and
-            browser, and you leave every business you work for.
-          </Body>
-          <Body muted>
-            Your number stays on the sales and records you made, because those
-            records must be kept. You can sign up again later with the same
-            number, as a new account.
-          </Body>
+          <SectionTitle>Delete my account</SectionTitle>
+          <Body muted>You are signed out everywhere, for good.</Body>
           <Button
             label="Delete my account"
-            tone="secondary"
+            tone="danger"
             busy={busy === "delete"}
             {...(ownsOpen
-              ? {
-                  disabledReason:
-                    "You own a business that is still open. Close it or hand it to a new owner first.",
-                }
+              ? { disabledReason: "Close your business first." }
               : {})}
             onPress={() => {
               void remove();

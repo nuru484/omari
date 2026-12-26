@@ -1,11 +1,14 @@
-import type { BranchView } from "@omari/core";
+import { type BranchView, mapLink } from "@omari/core";
+import * as Linking from "expo-linking";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 
 import { failureCode, failureText } from "../../lib/auth-form";
 import { manage } from "../../lib/runtime";
 import { confirm } from "../../ui/confirm";
-import { Banner, Button, Field, Loading, Screen } from "../../ui/kit";
+import { Ban, MapPin, Pencil, Store } from "../../ui/icons";
+import { Facts, Head } from "../../ui/detail";
+import { Banner, Button, Field, Loading, Screen, Row } from "../../ui/kit";
 import { useBusiness, useRemote } from "../../ui/manage";
 import { usePlace } from "../../ui/place";
 import { toast } from "../../ui/toast";
@@ -25,7 +28,7 @@ export default function BranchForm() {
           router.back();
         }}
       >
-        <Loading label="Opening" />
+        <Loading kind="form" label="Opening" />
       </Screen>
     );
   return <Editor businessId={id} existing={existing} />;
@@ -40,6 +43,7 @@ function Editor({
 }) {
   const branchId = existing?.id;
   const [name, setName] = useState(existing?.name ?? "");
+  const [editing, setEditing] = useState(false);
   const [problem, setProblem] = useState<string>();
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -95,41 +99,90 @@ function Editor({
     }
   };
 
+  // One that exists is read first, and changed only when asked.
+  if (existing && !editing)
+    return (
+      <Screen title="Branch" onBack={back}>
+        {failure ? <Banner tone="danger" text={failure} /> : null}
+        <Head
+          icon={Store}
+          title={existing.name}
+          badge={
+            closed
+              ? { text: "Closed", tone: "bad" }
+              : { text: "Open", tone: "good" }
+          }
+          acts={[
+            ...(existing.point
+              ? [
+                  {
+                    icon: MapPin,
+                    label: "Map",
+                    onPress: () => {
+                      if (existing.point)
+                        void Linking.openURL(mapLink(existing.point));
+                    },
+                  },
+                ]
+              : []),
+            ...(closed
+              ? []
+              : [
+                  {
+                    icon: Pencil,
+                    label: "Edit",
+                    onPress: () => {
+                      setEditing(true);
+                    },
+                  },
+                ]),
+          ]}
+        />
+        <Facts
+          rows={[
+            ["Where it is", existing.location ?? "Not said yet"],
+            ["GhanaPost address", existing.digitalAddress ?? "Not added"],
+            ["On the map", existing.point ? "Yes" : "Not yet"],
+          ]}
+        />
+        {closed ? null : (
+          <Row
+            danger
+            icon={Ban}
+            title="Close this branch"
+            detail="It stops selling, for good"
+            onPress={() => {
+              void close();
+            }}
+          />
+        )}
+      </Screen>
+    );
+
   return (
     <Screen
-      title={branchId ? "Branch" : "Add a branch"}
-      onBack={back}
-      {...(closed
-        ? {}
-        : { footer: <Button label="Save" busy={busy} onPress={save} /> })}
+      title={existing ? "Edit branch" : "Add a branch"}
+      {...(existing ? { subtitle: existing.name } : {})}
+      onBack={
+        existing
+          ? () => {
+              setEditing(false);
+            }
+          : back
+      }
+      footer={<Button label="Save" busy={busy} onPress={save} />}
     >
       {failure ? <Banner tone="danger" text={failure} /> : null}
-      {closed ? (
-        <Banner
-          tone="info"
-          text="This branch is closed. It cannot be changed."
-        />
-      ) : null}
       <Field
         label="Branch name"
         value={name}
         onChangeText={setName}
         error={problem}
-        editable={!closed}
         placeholder="Main shop"
         autoCapitalize="words"
         maxLength={120}
       />
       {place.fields}
-      {existing && !closed ? (
-        <Button
-          label="Close this branch"
-          tone="danger"
-          onPress={() => {
-            void close();
-          }}
-        />
-      ) : null}
     </Screen>
   );
 }

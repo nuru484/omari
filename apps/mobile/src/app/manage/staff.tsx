@@ -5,13 +5,13 @@ import { roleWord } from "../../lib/manage";
 import { manage } from "../../lib/runtime";
 import { confirm } from "../../ui/confirm";
 import {
-  Body,
   Button,
   Empty,
   Loading,
   Row,
   Screen,
   SectionTitle,
+  Group,
 } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 
@@ -53,50 +53,51 @@ export default function Staff() {
       ) : (
         <>
           {data.staff.length <= 1 ? (
-            <Empty text="Nobody else works here yet. Invite your first cashier." />
+            <Empty text="Nobody else works here yet." />
           ) : null}
-          {data.staff.map((member) => (
-            <Row
-              key={member.id}
-              title={member.name ?? localPhone(member.phone)}
-              detail={[
-                roleWord(member.role),
-                member.status === "SUSPENDED" ? "Suspended" : null,
-                member.hasPin ? null : "No PIN yet",
-              ]
-                .filter(Boolean)
-                .join(". ")}
-              onPress={() => {
-                router.push(`/manage/member?id=${member.id}`);
-              }}
-            />
-          ))}
+          <Group>
+            {data.staff.map((member) => (
+              <Row
+                key={member.id}
+                dot
+                title={member.name ?? localPhone(member.phone)}
+                detail={roleWord(member.role)}
+                {...(member.status === "SUSPENDED"
+                  ? { endNote: "Suspended", endTone: "bad" }
+                  : {})}
+                onPress={() => {
+                  router.push(`/manage/member?id=${member.id}`);
+                }}
+              />
+            ))}
+          </Group>
           {data.invitations.length > 0 ? (
             <>
               <SectionTitle>Invited, not joined yet</SectionTitle>
-              <Body muted>Tap one to take the invitation back.</Body>
             </>
           ) : null}
-          {data.invitations.map((offer) => (
-            <Row
-              key={offer.id}
-              title={offer.name}
-              detail={`${roleWord(offer.role)}. ${localPhone(offer.phone)}`}
-              onPress={() => {
-                void confirm({
-                  title: `Take back ${offer.name}'s invitation?`,
-                  body: "They will not be able to join with it.",
-                  confirm: "Take it back",
-                  cancel: "Leave it",
-                  tone: "danger",
-                }).then(async (sure) => {
-                  if (!sure) return;
-                  await manage.cancelInvitation(id, offer.id);
-                  await reload();
-                });
-              }}
-            />
-          ))}
+          <Group>
+            {data.invitations.map((offer) => (
+              <Row
+                key={offer.id}
+                title={offer.name}
+                detail={`${roleWord(offer.role)}. ${localPhone(offer.phone)}`}
+                onPress={() => {
+                  void confirm({
+                    title: `Take back ${offer.name}'s invitation?`,
+                    body: "They will not be able to join with it.",
+                    confirm: "Take it back",
+                    cancel: "Leave it",
+                    tone: "danger",
+                  }).then(async (sure) => {
+                    if (!sure) return;
+                    await manage.cancelInvitation(id, offer.id);
+                    await reload();
+                  });
+                }}
+              />
+            ))}
+          </Group>
         </>
       )}
     </Screen>

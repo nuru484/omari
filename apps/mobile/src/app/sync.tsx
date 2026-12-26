@@ -7,6 +7,7 @@ import { LAST_SYNC, sellingStopped } from "../lib/counter";
 import { getMeta } from "../lib/db/schema";
 import { formatDate, formatTime } from "../lib/format";
 import { sync, useLocal, useSync } from "../lib/runtime";
+import { soldWords } from "../lib/sale-list";
 import { attentionSales, countQueued, oldestQueued } from "../lib/sales";
 import {
   Banner,
@@ -14,10 +15,9 @@ import {
   Button,
   Empty,
   Loading,
-  SaleRow,
+  Row,
   Screen,
   SectionTitle,
-  StatusBadge,
 } from "../ui/kit";
 
 const when = (iso: string) => {
@@ -72,10 +72,7 @@ export default function SyncStatus() {
       }
     >
       {held.stopped ? (
-        <Banner
-          tone="warning"
-          text="This phone has been offline too long, so selling has stopped. One sync starts it again."
-        />
+        <Banner tone="warning" text="Offline too long. Sync to sell again." />
       ) : null}
       {state.error && state.error !== "OFFLINE" ? (
         <Banner
@@ -105,18 +102,16 @@ export default function SyncStatus() {
       ) : (
         held.attention.map((sale) => (
           <View key={sale.id}>
-            <SaleRow
-              number={sale.number}
-              amount={Money.format(Money.fromWire(sale.total))}
-              time={when(sale.occurredAt)}
+            <Row
+              title={soldWords(sale.items)}
+              detail={when(sale.occurredAt)}
+              end={Money.format(Money.fromWire(sale.total))}
+              endNote={sale.sync === "held" ? "With a manager" : "Look at it"}
+              endTone={sale.sync === "held" ? "wait" : "bad"}
               onPress={() => {
                 router.push(`/sale/${sale.id}`);
               }}
-            >
-              <StatusBadge
-                status={sale.sync === "held" ? "held" : "attention"}
-              />
-            </SaleRow>
+            />
             <Body muted>{whatToDo(sale)}</Body>
           </View>
         ))

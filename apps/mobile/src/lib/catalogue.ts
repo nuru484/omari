@@ -117,14 +117,14 @@ export type Catalogue = ReturnType<typeof createCatalogue>;
 
 const cedis = (wire: string) => Money.format(Money.fromWire(wire));
 
-/** What a product sells for, in one line: one price, or its lowest and highest. */
+/** What a product sells for, in one line: one price, or where its prices start. */
 export function priceLine(
   row: Pick<ProductRow, "priceFrom" | "priceTo">,
 ): string {
   if (row.priceFrom === null || row.priceTo === null) return "No price";
   return row.priceFrom === row.priceTo
     ? cedis(row.priceFrom)
-    : `${cedis(row.priceFrom)} to ${cedis(row.priceTo)}`;
+    : `From ${cedis(row.priceFrom)}`;
 }
 
 /**

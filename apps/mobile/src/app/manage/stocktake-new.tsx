@@ -73,10 +73,7 @@ export default function NewStocktake() {
       footer={<Button label="Start counting" busy={busy} onPress={start} />}
     >
       {failure ? <Banner tone="danger" text={failure} /> : null}
-      <Body muted>
-        Count what is really on the shelf. You will not be shown what the book
-        says, and selling can go on while you count.
-      </Body>
+      <Body muted>Count what is on the shelf. Selling can go on.</Body>
       <Choice
         label="What to count"
         value={covers}
@@ -90,7 +87,7 @@ export default function NewStocktake() {
         categories.length === 0 ? (
           <Banner
             tone="info"
-            text="Your products have no categories yet. Count the whole branch, or add categories in Products."
+            text="No categories yet. Count the whole branch."
           />
         ) : (
           <>

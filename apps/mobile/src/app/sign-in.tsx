@@ -5,8 +5,8 @@ import { useState } from "react";
 
 import { failureText, phoneError } from "../lib/auth-form";
 import { session } from "../lib/runtime";
-import { CodeStep, PasswordField, PhoneField } from "../ui/auth";
-import { Banner, Body, Button, Screen } from "../ui/kit";
+import { CodeStep, FormLink, PasswordField, PhoneField } from "../ui/auth";
+import { Banner, Button, Screen } from "../ui/kit";
 
 /**
  * UI-SPEC 4.1 item 10. A phone this person has not used before is texted a
@@ -52,21 +52,16 @@ export default function SignIn() {
 
   return (
     <Screen
+      centred
       title="Sign in"
       onBack={() => {
         if (sent) setSent(null);
         else router.back();
       }}
-      footer={
-        sent ? undefined : (
-          <Button label="Sign in" busy={busy} onPress={submit} />
-        )
-      }
     >
       {failure ? <Banner tone="danger" text={failure} /> : null}
       {sent ? (
         <>
-          <Body>This phone is new for your account.</Body>
           <CodeStep
             phone={phone}
             sent={sent}
@@ -88,11 +83,18 @@ export default function SignIn() {
             onChange={setPassword}
             onSubmit={submit}
           />
-          <Button
-            tone="text"
+          <Button label="Sign in" busy={busy} onPress={submit} />
+          <FormLink
             label="Forgot password?"
             onPress={() => {
               router.push("/reset-password");
+            }}
+          />
+          <FormLink
+            lead="New to Omari?"
+            label="Create account"
+            onPress={() => {
+              router.replace("/sign-up");
             }}
           />
         </>

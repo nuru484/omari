@@ -29,6 +29,7 @@ import {
   saleDetail,
   stillDue,
   TAX,
+  updateDraft,
   writeDraft,
   expiredInDraft,
 } from "./counter";
@@ -97,6 +98,19 @@ describe("the basket", () => {
     expect(draft.lines.map((line) => line.name)).toEqual(["Rice"]);
   });
 
+  it("keeps every tap, however fast they come", async () => {
+    const db = await shopDb();
+    const milo = await item(db, "milo");
+    await Promise.all(
+      Array.from({ length: 6 }, () =>
+        updateDraft(db, (draft) => addItem(draft, milo)),
+      ),
+    );
+    expect((await readDraft(db)).lines.map((line) => line.count)).toEqual([
+      "6000",
+    ]);
+  });
+
   it("sells by another unit and by a part of one, rounded once per line", async () => {
     const db = await shopDb();
     let draft = addItem(emptyDraft(), await item(db, "milo"));
@@ -153,8 +167,6 @@ describe("the basket", () => {
     expect(approvalNeeded(draft, "CASHIER", 500)).toBe(true);
     expect(approvalNeeded(draft, "MANAGER", 500)).toBe(false);
     // An approval is for the basket as it was: a change ends it.
-    draft = { ...draft, override: { by: "Adwoa", id: id(99) } };
-    expect(addItem(draft, await item(db, "milo")).override).toBeNull();
   });
 
   it("survives the app being closed", async () => {

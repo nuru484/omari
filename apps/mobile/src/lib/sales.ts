@@ -4,8 +4,10 @@ import {
   newId,
   type PayState,
   Quantity,
+  type SaleRecord2Wire,
   type SaleRecordWire,
   type SyncOpWire,
+  type TenderMethod,
   zSaleRecord,
 } from "@omari/core";
 
@@ -33,6 +35,10 @@ export interface LocalSale {
   /** What the receipt's link ends in. Null for a sale made before receipts. */
   receiptToken: string | null;
   rejectCode: string | null;
+  /** What it was of, as the shop's own list says it; null for an amount alone. */
+  items: null | { first: string; more: number };
+  /** How it was paid, in the order it was. */
+  methods: TenderMethod[];
   /** Who made it, as this phone knows them. */
   seller: string | null;
   /**
@@ -138,6 +144,10 @@ export async function saveSale(
     );
   return {
     id: record.saleId,
+    items: record.lines[0]
+      ? { first: record.lines[0].name, more: record.lines.length - 1 }
+      : null,
+    methods: record.tenders.map((tender) => tender.method),
     number: record.number,
     occurredAt,
     payState: digital ? "PAYABLE" : null,
@@ -248,6 +258,7 @@ export async function listSales(
     pay_state: PayState | null;
     pay_token: string | null;
     receipt_token: string | null;
+    record: string | null;
     reject_code: string | null;
     seller: string | null;
     sync: LocalSale["sync"];
@@ -256,18 +267,32 @@ export async function listSales(
     "SELECT s.*, m.name AS seller FROM sales s LEFT JOIN staff m ON m.id = s.staff_id WHERE ? IS NULL OR s.id = ? ORDER BY s.occurred_at DESC, s.number DESC LIMIT ?",
     [id, id, limit],
   );
-  return rows.map((row) => ({
-    id: row.id,
-    number: row.number,
-    occurredAt: row.occurred_at,
-    payState: row.pay_state,
-    payToken: row.pay_token,
-    receiptToken: row.receipt_token,
-    rejectCode: row.reject_code,
-    seller: row.seller,
-    sync: row.sync,
-    total: row.total,
-  }));
+  return rows.map((row) => {
+    const record = row.record
+      ? (JSON.parse(row.record) as SaleRecord2Wire)
+      : null;
+    const first = record?.lines[0]?.name;
+    return {
+      id: row.id,
+      items: first
+        ? { first, more: record.lines.length - 1 }
+        : record?.note
+          ? { first: record.note, more: 0 }
+          : null,
+      methods: [
+        ...new Set((record?.tenders ?? []).map((tender) => tender.method)),
+      ],
+      number: row.number,
+      occurredAt: row.occurred_at,
+      payState: row.pay_state,
+      payToken: row.pay_token,
+      receiptToken: row.receipt_token,
+      rejectCode: row.reject_code,
+      seller: row.seller,
+      sync: row.sync,
+      total: row.total,
+    };
+  });
 }
 
 /**

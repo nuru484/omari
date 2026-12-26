@@ -1,12 +1,19 @@
-import { can, type TransferStatus } from "@omari/core";
+import { can, type TransferStatus, transferWord } from "@omari/core";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 
 import { formatDate } from "../../lib/format";
 import { stock, useDevice } from "../../lib/runtime";
-import { transferLine, transferTitle } from "../../lib/stock";
-import { Choice } from "../../ui/apply";
-import { Body, Button, Empty, Loading, Row, Screen } from "../../ui/kit";
+import {
+  Body,
+  Button,
+  Empty,
+  Loading,
+  Row,
+  Screen,
+  Group,
+  Pills,
+} from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 
 /**
@@ -55,8 +62,7 @@ export default function Transfers() {
           }
         : {})}
     >
-      <Choice
-        label="Show"
+      <Pills
         value={show}
         onChange={setShow}
         options={[
@@ -78,20 +84,23 @@ export default function Transfers() {
         />
       ) : (
         <>
-          {data.transfers.map((row) => (
-            <Row
-              key={row.id}
-              title={transferTitle(row)}
-              detail={`${transferLine(row)}. Sent ${formatDate(new Date(row.sentAt))}`}
-              onPress={() => {
-                router.push(`/manage/stock-transfer?id=${row.id}`);
-              }}
-            />
-          ))}
+          <Group>
+            {data.transfers.map((row) => (
+              <Row
+                key={row.id}
+                title={`${row.from.name} to ${row.to.name}`}
+                detail={`${row.number}, ${formatDate(new Date(row.sentAt))}`}
+                end={`${String(row.lines)} ${row.lines === 1 ? "item" : "items"}`}
+                endNote={transferWord(row.status)}
+                endTone={row.status === "SENT" ? "wait" : "plain"}
+                onPress={() => {
+                  router.push(`/manage/stock-transfer?id=${row.id}`);
+                }}
+              />
+            ))}
+          </Group>
           {data.next ? (
-            <Body muted>
-              The latest 50. Older ones are in Omari on the web.
-            </Body>
+            <Body muted>Latest 50. Older ones are on the web.</Body>
           ) : null}
         </>
       )}

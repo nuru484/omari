@@ -38,14 +38,8 @@ export default function UpdateRequired() {
         />
       }
     >
-      <Body>
-        This version of Omari is too old to start new mobile money payments.
-      </Body>
-      <Body>
-        Cash and credit sales still work. Sales you have already made keep
-        syncing, so nothing is lost.
-      </Body>
-      <Body muted>Updating takes a few minutes on Wi-Fi.</Body>
+      <Body>This version is too old to take mobile money.</Body>
+      <Body>Cash and credit sales still work.</Body>
       <MoneyLine label="This phone has" amount={APP_VERSION} />
       {release.minimumAppVersion ? (
         <MoneyLine

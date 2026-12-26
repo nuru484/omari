@@ -184,7 +184,6 @@ export default function AdjustStock() {
         value={level}
         onChangeText={setLevel}
         error={problems.level}
-        help="It shows as low at this branch once it is at or under this."
         keyboardType="decimal-pad"
         maxLength={12}
       />

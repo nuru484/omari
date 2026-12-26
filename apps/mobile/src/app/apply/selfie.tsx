@@ -24,14 +24,11 @@ export default function Selfie() {
         />
       }
     >
-      <Body>
-        We compare your face with the photo on your Ghana Card, so nobody else
-        can open a business in your name.
-      </Body>
+      <Body>We compare it with your Ghana Card.</Body>
       <PhotoField
         front
         label="A photo of your face"
-        help="Face the light, take off your hat and glasses, and keep your whole face in the picture."
+        help="Face the light, with no hat or glasses."
         added={view.documents.includes("SELFIE")}
         onPhoto={async (file) => {
           setApplication(

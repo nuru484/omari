@@ -149,7 +149,6 @@ export default function NewMessage() {
     return (
       <Screen
         title="New message"
-        subtitle="Step 1 of 3: what it says"
         onBack={back}
         footer={
           <Button
@@ -184,10 +183,7 @@ export default function NewMessage() {
             }}
           />
         ))}
-        <Body muted>
-          Every message ends with a link the customer can press to stop your
-          messages. It is added for you and cannot be taken out.
-        </Body>
+        <Body muted>A link to stop is added to every message.</Body>
       </Screen>
     );
 
@@ -195,7 +191,6 @@ export default function NewMessage() {
     return (
       <Screen
         title="New message"
-        subtitle="Step 2 of 3: who it is for"
         onBack={back}
         footer={
           <Button
@@ -208,10 +203,6 @@ export default function NewMessage() {
         }
       >
         {failure ? <Banner tone="danger" text={failure} /> : null}
-        <Body muted>
-          Only customers who agreed to messages are ever counted, whatever you
-          choose.
-        </Body>
         <Choice
           label="Customers"
           value={kind}
@@ -257,7 +248,6 @@ export default function NewMessage() {
               returnKeyType="search"
               autoCorrect={false}
               maxLength={120}
-              help="Type part of its name and press search."
             />
             {products.data ? (
               products.data.products.length === 0 ? (
@@ -315,7 +305,6 @@ export default function NewMessage() {
   return (
     <Screen
       title="New message"
-      subtitle="Step 3 of 3: review and send"
       onBack={back}
       footer={
         <Button
@@ -343,12 +332,12 @@ export default function NewMessage() {
           ) : preview.recipients === 0 ? (
             <Banner
               tone="warning"
-              text="Nobody in this group has agreed to messages, so there is nobody to send to."
+              text="Nobody in this group has agreed to offers."
             />
           ) : preview.overLimit ? (
             <Banner
               tone="danger"
-              text="This is more people than you can message in a day. Choose a smaller group, or send the rest tomorrow."
+              text="Too many people for one day. Choose a smaller group."
             />
           ) : preview.short !== "0" ? (
             <Banner
@@ -375,9 +364,7 @@ export default function NewMessage() {
                 : "Now"
             }
           />
-          <Body muted>
-            Messages only go out between 8 in the morning and 8 at night.
-          </Body>
+          <Body muted>Messages go out between 8am and 8pm.</Body>
           {preview.example ? (
             <>
               <SectionTitle>As the first customer gets it</SectionTitle>

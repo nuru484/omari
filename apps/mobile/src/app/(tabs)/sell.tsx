@@ -1,6 +1,6 @@
 import { dotColour, Money } from "@omari/core";
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 
@@ -13,8 +13,14 @@ import {
   recentItems,
   searchLocal,
 } from "../../lib/catalogue-local";
-import { addItem, changeLine, readCounter } from "../../lib/counter";
-import { changeDraft, local, sync, useLocal } from "../../lib/runtime";
+import {
+  addItem,
+  changeLine,
+  draftTotals,
+  readCounter,
+  type SaleDraft,
+} from "../../lib/counter";
+import { changeDraft, local, sync, useLocal, useSync } from "../../lib/runtime";
 import { ScanBarcode } from "../../ui/icons";
 import {
   Banner,
@@ -41,7 +47,8 @@ type Shelf = "all" | "recent" | (string & {});
  * app loses nothing.
  */
 export default function Sell() {
-  const counter = useLocal(readCounter);
+  const kept = useLocal(readCounter);
+  const syncing = useSync().running;
   const categories = useLocal(localCategories);
   const [text, setText] = useState("");
   const [chosen, setChosen] = useState<Shelf>("all");
@@ -49,6 +56,50 @@ export default function Sell() {
   const { width } = useWindowDimensions();
   const across = width >= 900 ? 6 : width >= 600 ? 5 : 3;
   const tile = Math.floor((width - space.lg * 2 - GAP * (across - 1)) / across);
+
+  /*
+   * What a tap did, shown at once: the basket is saved behind it and read
+   * back, and what is read takes over when nothing is still being saved.
+   */
+  const [mine, setMine] = useState<null | SaleDraft>(null);
+  const saving = useRef(0);
+  const keptDraft = useRef<null | SaleDraft>(null);
+  useEffect(() => {
+    keptDraft.current = kept?.draft ?? null;
+    if (saving.current === 0) setMine(null);
+  }, [kept]);
+  const draft = mine ?? kept?.draft ?? null;
+  const change = useCallback((next: (draft: SaleDraft) => SaleDraft) => {
+    saving.current += 1;
+    setMine((was) => {
+      const from = was ?? keptDraft.current;
+      return from && next(from);
+    });
+    void changeDraft(next).finally(() => {
+      saving.current -= 1;
+    });
+  }, []);
+  const add = useCallback(
+    (item: LocalItem) => {
+      change((current) => addItem(current, item));
+    },
+    [change],
+  );
+  const less = useCallback(
+    (item: LocalItem) => {
+      change((current) => {
+        const line = current.lines.find((one) => one.unitId === item.unitId);
+        return line
+          ? changeLine(current, line.id, {
+              count: (BigInt(line.count) - 1000n).toString(),
+            })
+          : current;
+      });
+    },
+    [change],
+  );
+  // What is left changes with a sale made or a sync, not with each tap.
+  const empty = (kept?.draft.lines.length ?? 0) === 0;
 
   useEffect(() => {
     let current = true;
@@ -64,27 +115,16 @@ export default function Sell() {
     return () => {
       current = false;
     };
-    // Read again when the basket or a sync changes what is held.
-  }, [text, chosen, counter]);
+  }, [text, chosen, empty, syncing]);
 
-  if (counter === null || items === null)
-    return <Loading label="Opening the counter" />;
-  const { draft, totals } = counter;
+  if (kept === null || draft === null || items === null)
+    return <Loading kind="tiles" label="Opening the counter" />;
+  const totals = mine ? draftTotals(mine, kept.tax) : kept.totals;
   const lines = draft.kind === "BASKET" ? draft.lines : [];
-  const held = (item: LocalItem) =>
-    lines.find((line) => line.unitId === item.unitId);
+  const held = new Map(
+    lines.map((line) => [line.unitId, Number(line.count) / 1000]),
+  );
 
-  const add = (item: LocalItem) =>
-    void changeDraft((current) => addItem(current, item));
-  const less = (item: LocalItem) => {
-    const line = held(item);
-    if (line)
-      void changeDraft((current) =>
-        changeLine(current, line.id, {
-          count: (BigInt(line.count) - 1000n).toString(),
-        }),
-      );
-  };
   /** A scanner that types, or a code typed by hand: Enter adds its item. */
   const submit = () => {
     const barcode = scannedBarcode(text);
@@ -111,24 +151,13 @@ export default function Sell() {
   return (
     <Screen
       title="Sell"
-      {...(counter.seller ? { subtitle: counter.seller } : {})}
       onRefresh={sync}
-      right={
-        <Button
-          icon={ScanBarcode}
-          label="Scan"
-          tone="text"
-          onPress={() => {
-            router.push("/sell/scan");
-          }}
-        />
-      }
       footer={
         lines.length === 0 ? (
           <Button
-            label="Quick sale, no items"
+            label="Quick sale"
             tone="secondary"
-            {...(counter.stopped
+            {...(kept.stopped
               ? { disabledReason: "Connect to the internet to keep selling." }
               : {})}
             onPress={() => {
@@ -148,7 +177,7 @@ export default function Sell() {
             <Button
               style={{ flex: 3 }}
               label={`Charge ${Money.format(totals.total)}`}
-              {...(counter.stopped
+              {...(kept.stopped
                 ? { disabledReason: "Connect to the internet to keep selling." }
                 : {})}
               onPress={() => {
@@ -164,13 +193,14 @@ export default function Sell() {
         )
       }
     >
-      {counter.stopped ? (
+      {kept.stopped ? (
         <Banner
           tone="warning"
-          text="This phone has been offline too long, so selling has stopped. Connect to the internet and pull down to sync. Everything on this phone is kept."
+          text="Offline too long. Connect to the internet to keep selling."
         />
       ) : null}
       <Field
+        hideLabel
         label="Find an item"
         value={text}
         onChangeText={setText}
@@ -180,6 +210,18 @@ export default function Sell() {
         autoCorrect={false}
         returnKeyType="search"
         maxLength={60}
+        right={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Scan a barcode"
+            onPress={() => {
+              router.push("/sell/scan");
+            }}
+            style={s.scan}
+          >
+            <ScanBarcode size={24} color={color.link} />
+          </Pressable>
+        }
       />
       {text.trim() ? null : (
         <ScrollView
@@ -219,33 +261,22 @@ export default function Sell() {
         <Empty
           text={
             text.trim()
-              ? "Nothing matches. Try fewer letters."
+              ? "Nothing matches."
               : chosen === "recent"
-                ? "What you sell shows here, the latest first."
-                : "No products on this phone yet. Pull down to sync when you are online."
+                ? "Nothing sold yet."
+                : "No products yet. Pull down to sync."
           }
         />
       ) : (
         <View style={s.grid}>
           {items.map((item) => (
-            <ProductTile
+            <Sellable
               key={item.unitId}
+              item={item}
               width={tile}
-              hue={item.category ?? item.name}
-              name={
-                item.factor === "1000"
-                  ? item.name
-                  : `${item.name}, ${item.unit}`
-              }
-              price={Money.format(Money.fromWire(item.price))}
-              warn={item.counted === 1 && BigInt(item.onHand) < 0n}
-              count={Number(held(item)?.count ?? 0) / 1000}
-              onAdd={() => {
-                add(item);
-              }}
-              onRemove={() => {
-                less(item);
-              }}
+              count={held.get(item.unitId) ?? 0}
+              add={add}
+              less={less}
             />
           ))}
         </View>
@@ -254,7 +285,45 @@ export default function Sell() {
   );
 }
 
+/** One item on the counter. Kept as drawn until its own count changes, so a tap redraws one tile. */
+const Sellable = memo(function Sellable({
+  add,
+  count,
+  item,
+  less,
+  width,
+}: {
+  add: (item: LocalItem) => void;
+  count: number;
+  item: LocalItem;
+  less: (item: LocalItem) => void;
+  width: number;
+}) {
+  return (
+    <ProductTile
+      width={width}
+      hue={item.category ?? item.name}
+      name={item.factor === "1000" ? item.name : `${item.name}, ${item.unit}`}
+      price={Money.format(Money.fromWire(item.price))}
+      warn={item.counted === 1 && BigInt(item.onHand) < 0n}
+      count={count}
+      onAdd={() => {
+        add(item);
+      }}
+      onRemove={() => {
+        less(item);
+      }}
+    />
+  );
+});
+
 const s = StyleSheet.create({
+  scan: {
+    flex: 1,
+    width: touch,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   shelves: { marginHorizontal: -space.lg, backgroundColor: color.surface },
   shelvesIn: { paddingHorizontal: space.sm },
   shelf: {

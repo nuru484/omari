@@ -6,15 +6,8 @@ import { failureText } from "../../lib/auth-form";
 import { formatDate, formatTime } from "../../lib/format";
 import { manage } from "../../lib/runtime";
 import { confirm } from "../../ui/confirm";
-import {
-  Banner,
-  Body,
-  Button,
-  Loading,
-  MoneyLine,
-  Screen,
-  SectionTitle,
-} from "../../ui/kit";
+import { Facts, Figures, Heading, Said } from "../../ui/detail";
+import { Banner, Body, Button, Loading, Screen } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 import { toast } from "../../ui/toast";
 
@@ -148,7 +141,7 @@ export default function Message() {
       {campaign.heldByOmari ? (
         <Banner
           tone="danger"
-          text="Omari has stopped your messages. This one waits where it is; nothing is lost. Contact Omari to find out why."
+          text="Omari has stopped your messages. Ask Support why."
         />
       ) : campaign.pausedFor === "NO_CREDITS" ? (
         <Banner
@@ -156,27 +149,49 @@ export default function Message() {
           text="It ran out of texts. Add more, then carry on."
         />
       ) : null}
-      <Body>{campaign.example ?? campaign.text}</Body>
-      <Body muted>
-        {`${campaign.audience}. From ${campaign.sender}. Made ${at(campaign.createdAt)}${
-          campaign.by ? `, by ${campaign.by}` : ""
-        }${campaign.status === "SCHEDULED" ? `. Starts ${at(campaign.sendAt)}` : ""}.`}
-      </Body>
-      <SectionTitle>What became of it</SectionTitle>
-      <MoneyLine label="Customers chosen" amount={count(campaign.recipients)} />
-      <MoneyLine label="Sent" amount={count(campaign.sent)} />
-      <MoneyLine label="Reached the phone" amount={count(results.delivered)} />
-      <MoneyLine label="Did not arrive" amount={count(results.failed)} />
-      <MoneyLine label="Still waiting" amount={count(results.waiting)} />
-      <MoneyLine label="Not sent" amount={count(skipped)} />
-      <MoneyLine
-        label="Stopped messages since"
-        amount={count(results.optOuts)}
+      <Said about={`From ${campaign.sender}`}>
+        {campaign.example ?? campaign.text}
+      </Said>
+      <Figures
+        items={[
+          { label: "Sent", value: count(campaign.sent) },
+          {
+            label: "Arrived",
+            tone: "good",
+            value: count(results.delivered),
+          },
+          {
+            label: "Failed",
+            tone: results.failed > 0 ? "bad" : "plain",
+            value: count(results.failed),
+          },
+        ]}
       />
-      <MoneyLine
-        total
-        label="Credits used"
-        amount={`${count(campaign.credits.used)} of ${count(campaign.credits.held)}`}
+      <Heading>About it</Heading>
+      <Facts
+        rows={[
+          ["Who it is for", campaign.audience],
+          ["Customers chosen", count(campaign.recipients)],
+          [
+            "Still waiting",
+            results.waiting > 0 ? count(results.waiting) : null,
+          ],
+          ["Not sent", skipped > 0 ? count(skipped) : null],
+          [
+            "Stopped offers since",
+            results.optOuts > 0 ? count(results.optOuts) : null,
+          ],
+          [
+            "Texts used",
+            `${count(campaign.credits.used)} of ${count(campaign.credits.held)}`,
+          ],
+          [
+            "Starts",
+            campaign.status === "SCHEDULED" ? at(campaign.sendAt) : null,
+          ],
+          ["Made", at(campaign.createdAt)],
+          ["By", campaign.by],
+        ]}
       />
       {skipped > 0 ? (
         <Body muted>

@@ -1,21 +1,36 @@
-import { can, type StockRow } from "@omari/core";
+import { can, Quantity, type StockRow } from "@omari/core";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
+import { View } from "react-native";
 
 import { failureText } from "../../lib/auth-form";
-import { stock, useDevice } from "../../lib/runtime";
-import { stockLine } from "../../lib/stock";
-import { Choice } from "../../ui/apply";
-import { Body, Button, Field, Loading, Row, Screen } from "../../ui/kit";
+import { stock, useDevice, useStockTools } from "../../lib/runtime";
+import { CalendarDays, ClipboardCheck, Truck } from "../../ui/icons";
+import {
+  Button,
+  Empty,
+  Field,
+  Loading,
+  Pills,
+  Row,
+  Screen,
+  Tile,
+  Group,
+} from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
+import { space } from "../../ui/theme";
 
 const title = (row: StockRow) =>
   row.variant ? `${row.product}, ${row.variant}` : row.product;
 
+const left = (row: StockRow) =>
+  `${Quantity.format(Quantity.fromWire(row.onHand))} ${row.baseUnit === "piece" ? "" : `${row.baseUnit} `}left`;
+
 /**
  * UI-SPEC 4.2 items 70 and 75: what this phone's branch holds, found by
  * name or barcode, with a list of only what is low. It reads the server's
- * count, so it needs the network.
+ * count, so it needs the network. Receiving, counting and moving stock are
+ * there only where the owner has turned them on from the web.
  */
 export default function Stock() {
   const { low: startLow } = useLocalSearchParams<{ low?: string }>();
@@ -48,7 +63,9 @@ export default function Stock() {
   );
   const rows = [...(data?.stock ?? []), ...more];
   const after = next === undefined ? data?.next : next;
+  const tools = useStockTools();
   const receives =
+    tools &&
     business !== null &&
     can(business.role, "stock.receive") &&
     business.status === "APPROVED";
@@ -95,6 +112,7 @@ export default function Stock() {
     >
       <Field
         placeholder="Name or barcode"
+        hideLabel
         label="Name or barcode"
         value={typed}
         onChangeText={setTyped}
@@ -105,36 +123,39 @@ export default function Stock() {
         autoCorrect={false}
         maxLength={120}
       />
-      <Row
-        title="Transfers"
-        detail="Stock sent to and from other branches"
-        onPress={() => {
-          router.push("/manage/stock-transfers");
-        }}
-      />
-      <Row
-        title="Stocktakes"
-        detail="Count the shelf against the book"
-        onPress={() => {
-          router.push("/manage/stocktakes");
-        }}
-      />
-      <Row
-        title="Expiry"
-        detail="What is past its date, or close to it"
-        onPress={() => {
-          router.push("/manage/expiry");
-        }}
-      />
-      <Choice
-        label="Show"
-        options={[
-          { label: "Everything", value: "all" },
-          { label: "Low stock", value: "low" },
-        ]}
+      <Pills
         value={show}
         onChange={setShow}
+        options={[
+          { label: "Everything", value: "all" },
+          { label: "Running low", value: "low" },
+        ]}
       />
+      {tools ? (
+        <View style={{ flexDirection: "row", gap: space.md }}>
+          <Tile
+            icon={Truck}
+            label="Transfers"
+            onPress={() => {
+              router.push("/manage/stock-transfers");
+            }}
+          />
+          <Tile
+            icon={ClipboardCheck}
+            label="Stocktakes"
+            onPress={() => {
+              router.push("/manage/stocktakes");
+            }}
+          />
+          <Tile
+            icon={CalendarDays}
+            label="Expiry"
+            onPress={() => {
+              router.push("/manage/expiry");
+            }}
+          />
+        </View>
+      ) : null}
       {problem ? (
         <LoadProblem text={problem} onRetry={() => void reload()} />
       ) : null}
@@ -143,27 +164,36 @@ export default function Stock() {
           <Loading label="Counting your stock" />
         )
       ) : rows.length === 0 ? (
-        <Body muted>
-          {show === "low"
-            ? "Nothing is low at this branch."
-            : search
-              ? "Nothing matches."
-              : "Nothing is counted in stock yet. Add products first."}
-        </Body>
+        <Empty
+          text={
+            show === "low"
+              ? "Nothing is running low."
+              : search
+                ? "Nothing matches."
+                : "No stock yet."
+          }
+        />
       ) : (
-        rows.map((row) => (
-          <Row
-            key={row.variantId}
-            dot
-            title={row.low ? `${title(row)} (low)` : title(row)}
-            detail={stockLine(row)}
-            onPress={() => {
-              router.push(
-                `/manage/stock-item?id=${row.variantId}&name=${encodeURIComponent(title(row))}`,
-              );
-            }}
-          />
-        ))
+        <Group>
+          {rows.map((row) => (
+            <Row
+              key={row.variantId}
+              dot
+              title={title(row)}
+              end={left(row)}
+              {...(row.onHand.startsWith("-")
+                ? { endNote: "Count it", endTone: "bad" }
+                : row.low
+                  ? { endNote: "Running low", endTone: "wait" }
+                  : {})}
+              onPress={() => {
+                router.push(
+                  `/manage/stock-item?id=${row.variantId}&name=${encodeURIComponent(title(row))}`,
+                );
+              }}
+            />
+          ))}
+        </Group>
       )}
       {failure ? <LoadProblem text={failure} onRetry={loadMore} /> : null}
       {after ? (

@@ -5,8 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { failureCode, failureText } from "../lib/auth-form";
 import { roleMeans, roleWord, type StaffInput } from "../lib/manage";
 import { placeFor } from "../lib/onboarding";
-import { manage, useLocal, useMemberships, usePerson } from "../lib/runtime";
-import { activeStaff, listLocalStaff } from "../lib/staff";
+import { manage, useMemberships, usePerson } from "../lib/runtime";
 import { Agree, Choice } from "./apply";
 import { CodeStep } from "./auth";
 import { Banner, Body, Field } from "./kit";
@@ -16,23 +15,6 @@ export function useBusiness() {
   const memberships = useMemberships();
   const { businessId } = placeFor(memberships ?? []);
   return memberships?.find((m) => m.businessId === businessId) ?? null;
-}
-
-/**
- * Whether whoever is active on this phone is the person signed in on it.
- * The server acts for the signed-in person, so anything beyond selling
- * (managing staff, phones and branches, changing a PIN, signing out) is
- * offered only to them: a colleague who took the phone over by their own
- * PIN sells, and nothing more. Before anyone has a PIN on the phone, the
- * signed-in person is the only one there.
- */
-export function useActsAsSelf(): boolean {
-  const business = useBusiness();
-  const active = useLocal(activeStaff);
-  const staff = useLocal(listLocalStaff);
-  if (!business || staff === null) return false;
-  if (staff.length === 0) return true;
-  return active?.id === business.membershipId;
 }
 
 /**
@@ -89,10 +71,7 @@ export function useStepUp() {
   const prompt =
     sent && pending ? (
       <>
-        <Body>
-          This is a sensitive change. To confirm it is you, enter the code we
-          sent to your own number.
-        </Body>
+        <Body>Confirm it is you.</Body>
         <CodeStep
           phone={person?.phone ?? ""}
           sent={sent}
@@ -140,7 +119,6 @@ export function StaffFields({
         onChangeText={(name) => {
           onChange({ ...value, name });
         }}
-        help="What you call them at work."
         autoCapitalize="words"
         maxLength={80}
       />

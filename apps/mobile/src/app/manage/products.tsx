@@ -10,8 +10,16 @@ import { useState } from "react";
 import { failureText } from "../../lib/auth-form";
 import { priceLine } from "../../lib/catalogue";
 import { catalogue } from "../../lib/runtime";
-import { Choice } from "../../ui/apply";
-import { Body, Button, Field, Loading, Row, Screen } from "../../ui/kit";
+import {
+  Body,
+  Button,
+  Field,
+  Loading,
+  Row,
+  Screen,
+  Group,
+  Pills,
+} from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 
 /**
@@ -101,7 +109,6 @@ export default function Products() {
         // nothing never sees recipes.
         <Row
           title="Recipes"
-          detail="What each thing you make to order uses up"
           onPress={() => {
             router.push("/manage/recipes");
           }}
@@ -110,6 +117,7 @@ export default function Products() {
       <Field
         placeholder="Name or barcode"
         label="Name or barcode"
+        hideLabel
         value={typed}
         onChangeText={setTyped}
         onSubmitEditing={() => {
@@ -119,8 +127,7 @@ export default function Products() {
         autoCorrect={false}
         maxLength={120}
       />
-      <Choice
-        label="Show"
+      <Pills
         options={[
           { label: "In use", value: "ACTIVE" },
           { label: "Archived", value: "ARCHIVED" },
@@ -142,27 +149,29 @@ export default function Products() {
             : "No products yet. Add the first thing you sell."}
         </Body>
       ) : (
-        rows.map((row) => (
-          <Row
-            key={row.id}
-            dot
-            title={row.name}
-            detail={[
-              priceLine(row),
-              row.variants > 1 ? `${String(row.variants)} variants` : null,
-              row.kind === "STOCKED" ? null : PRODUCT_KIND_WORDS[row.kind],
-            ]
-              .filter(Boolean)
-              .join(". ")}
-            onPress={() => {
-              router.push(
-                barcode
-                  ? `/manage/product-edit?id=${row.id}&barcode=${barcode}`
-                  : `/manage/product?id=${row.id}`,
-              );
-            }}
-          />
-        ))
+        <Group>
+          {rows.map((row) => (
+            <Row
+              key={row.id}
+              dot
+              title={row.name}
+              {...(row.kind === "STOCKED"
+                ? {}
+                : { detail: PRODUCT_KIND_WORDS[row.kind] })}
+              end={priceLine(row)}
+              {...(row.variants > 1
+                ? { endNote: `${String(row.variants)} variants` }
+                : {})}
+              onPress={() => {
+                router.push(
+                  barcode
+                    ? `/manage/product-edit?id=${row.id}&barcode=${barcode}`
+                    : `/manage/product?id=${row.id}`,
+                );
+              }}
+            />
+          ))}
+        </Group>
       )}
       {failure ? <LoadProblem text={failure} onRetry={loadMore} /> : null}
       {after ? (

@@ -60,7 +60,7 @@ describe("createDigitalSale", () => {
       sync: "synced",
       total: "9000",
     });
-    expect(await listSales(db)).toEqual([sale]);
+    expect(await listSales(db)).toMatchObject([{ id: sale.id, total: "9000" }]);
     expect(await countQueued(db)).toBe(0);
   });
 

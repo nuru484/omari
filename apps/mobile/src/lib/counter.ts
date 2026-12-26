@@ -11,7 +11,6 @@ import {
   newId,
   newToken,
   NO_PHONE_TAX,
-  type OverrideGiven,
   type PhoneTax,
   Quantity,
   ratesFor,
@@ -67,8 +66,6 @@ export interface SaleDraft {
   lines: DraftLine[];
   /** What a quick sale was for. */
   note: string;
-  /** A manager's approval of this sale's discount, given by PIN. */
-  override: null | { by: string; id: string };
 }
 
 export interface DraftTender {
@@ -86,7 +83,6 @@ export const emptyDraft = (): SaleDraft => ({
   kind: "BASKET",
   lines: [],
   note: "",
-  override: null,
 });
 
 const DRAFT = "sale_draft";
@@ -159,7 +155,7 @@ const lineOf = (item: LocalItem, id: string, count: string): DraftLine => ({
 export function addItem(draft: SaleDraft, item: LocalItem): SaleDraft {
   const held = draft.lines.find((line) => line.unitId === item.unitId);
   // A change to the basket ends an approval given for what it was before.
-  const next = { ...draft, kind: "BASKET" as const, override: null };
+  const next = { ...draft, kind: "BASKET" as const };
   if (!held)
     return { ...next, lines: [...draft.lines, lineOf(item, newId(), "1000")] };
   return {
@@ -206,7 +202,7 @@ export function changeLine(
       },
     ];
   });
-  return { ...draft, lines, override: null };
+  return { ...draft, lines };
 }
 
 export interface DraftTotals {
@@ -302,7 +298,7 @@ export function draftTotals(
   };
 }
 
-/** Whether a manager must approve this sale's discount before the seller's role may give it (design 6.4). */
+/** Whether this sale's discount is more than the seller's role may give it (design 6.4). */
 export const approvalNeeded = (
   draft: SaleDraft,
   role: MemberRole,
@@ -381,7 +377,7 @@ export async function completeSale(
       lines: basket ? recordLines(draft, totals) : [],
       note: basket ? null : draft.note.trim() || null,
       number: `${deviceCode}-${String(counter).padStart(6, "0")}`,
-      overrideId: draft.override?.id ?? null,
+      overrideId: null,
       receiptToken: newToken(),
       saleId: newId(now.getTime()),
       ...(staffId ? { staffId } : {}),
@@ -442,15 +438,19 @@ export async function completeSale(
   });
 }
 
-/** Applies a change to the sale being made, and keeps it. */
-export async function updateDraft(
+/**
+ * Applies a change to the sale being made, and keeps it. One at a time: of
+ * two quick taps, the second must read what the first one wrote.
+ */
+export const updateDraft = (
   db: Db,
   change: (draft: SaleDraft) => SaleDraft,
-): Promise<SaleDraft> {
-  const next = change(await readDraft(db));
-  await writeDraft(db, next);
-  return next;
-}
+): Promise<SaleDraft> =>
+  db.tx(async () => {
+    const next = change(await readDraft(db));
+    await writeDraft(db, next);
+    return next;
+  });
 
 /** What was typed as cedis, in pesewas: null when it does not read as an amount. */
 export function typedMoney(text: string): Money | null {
@@ -487,6 +487,8 @@ export interface Counter {
   stopped: boolean;
   /** Mobile money is off for this business, as of the last sync: its plan is unpaid. */
   suspended: boolean;
+  /** The tax rules in force, to work a change out before it is saved. */
+  tax: PhoneTax;
   totals: DraftTotals;
 }
 
@@ -503,6 +505,7 @@ export async function readCounter(db: Db): Promise<Counter> {
         )
       : undefined,
   ]);
+  const tax = await readTax(db);
   return {
     customer: customer ?? null,
     draft,
@@ -516,7 +519,8 @@ export async function readCounter(db: Db): Promise<Counter> {
     seller: staff?.name ?? null,
     stopped: await sellingStopped(db),
     suspended: (await getMeta(db, SUBSCRIPTION_SUSPENDED)) === "1",
-    totals: draftTotals(draft, await readTax(db)),
+    tax,
+    totals: draftTotals(draft, tax),
   };
 }
 
@@ -551,23 +555,6 @@ export async function expiredInDraft(db: Db, api: Api): Promise<string[]> {
         .map((line) => line.name),
     ),
   ];
-}
-
-/**
- * Asks the server to approve a discount with a manager's PIN (design 6.4).
- * Needs the network. Throws the API's error: FORBIDDEN for a PIN that is
- * no manager's here, RATE_LIMITED after too many tries.
- */
-export async function askOverride(
-  db: Db,
-  api: Api,
-  pin: string,
-): Promise<OverrideGiven> {
-  const staffId = await getMeta(db, ACTIVE_STAFF);
-  return (await api.request("POST", "/sales/overrides", {
-    pin,
-    ...(staffId ? { staffId } : {}),
-  })) as OverrideGiven;
 }
 
 /** A sale this phone made, whole: what was sold, how it was paid and for whom. */

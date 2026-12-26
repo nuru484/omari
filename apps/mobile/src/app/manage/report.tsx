@@ -70,7 +70,7 @@ export default function Report() {
     router.back();
   };
 
-  if (!business) return <Loading label="Opening the report" />;
+  if (!business) return <Loading kind="detail" label="Opening the report" />;
   if (!mayOpenReport(business.role, kind))
     return (
       <Screen title={info.title} onBack={back}>

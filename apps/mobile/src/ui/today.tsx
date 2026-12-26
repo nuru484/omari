@@ -1,9 +1,9 @@
 import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
-import { stateNotes, todayLines } from "../lib/reports";
+import { todayLines } from "../lib/reports";
 import { manage } from "../lib/runtime";
-import { Banner, Body, Group, Hero, Row } from "./kit";
+import { Group, Hero, Row } from "./kit";
 import { useRemote } from "./manage";
 import { Text } from "./text";
 import { color, font, space } from "./theme";
@@ -28,6 +28,7 @@ export function Today({ businessId }: { businessId: string }) {
     ]);
     return { lines: todayLines(daily, stock, look), state: daily.state };
   }, `${businessId}:${today}`);
+  const go = data?.lines.attention ?? [];
   const [total, ...rest] = data?.lines.rows ?? [];
 
   return (
@@ -36,11 +37,17 @@ export function Today({ businessId }: { businessId: string }) {
         <Text style={s.eyebrow}>Today</Text>
         {problem ? (
           <Text style={s.quiet}>
-            Today&apos;s figures show when this phone has internet. Pull down to
-            try again.
+            Needs the internet. Pull down to try again.
           </Text>
         ) : !total ? (
-          <Text style={s.quiet}>Reading today&apos;s figures.</Text>
+          <View style={s.wait} accessibilityLabel="Reading today's figures">
+            {(["58%", "34%", "88%", "76%"] as const).map((width, at) => (
+              <View
+                key={width}
+                style={[s.ghost, { height: at === 0 ? 36 : 13, width }]}
+              />
+            ))}
+          </View>
         ) : (
           <>
             <Text
@@ -63,32 +70,19 @@ export function Today({ businessId }: { businessId: string }) {
           </>
         )}
       </Hero>
-      {data
-        ? stateNotes("daily", data.state)
-            .filter((note) => note.tone === "warning")
-            .map((note) => (
-              <Banner key={note.text} tone="warning" text={note.text} />
-            ))
-        : null}
-      {data && data.lines.attention.length > 0 ? (
+      {go.length > 0 ? (
         <Group>
-          {data.lines.attention.map((one) =>
-            one.go ? (
-              <Row
-                key={one.text}
-                title={one.text}
-                onPress={() => {
-                  router.push(
-                    one.go === "stock" ? "/manage/stock" : "/manage/issues",
-                  );
-                }}
-              />
-            ) : (
-              <View key={one.text} style={s.note}>
-                <Body muted>{one.text}</Body>
-              </View>
-            ),
-          )}
+          {go.map((one) => (
+            <Row
+              key={one.text}
+              title={one.text}
+              onPress={() => {
+                router.push(
+                  one.go === "stock" ? "/manage/stock?low=1" : "/manage/issues",
+                );
+              }}
+            />
+          ))}
         </Group>
       ) : null}
     </>
@@ -117,6 +111,13 @@ export const heroText = StyleSheet.create({
     color: color.onDark,
     fontVariant: ["tabular-nums"],
   },
+  // As tall as the figures it waits for.
+  wait: {
+    minHeight: 150,
+    justifyContent: "space-between",
+    paddingTop: space.sm,
+  },
+  ghost: { borderRadius: 4, backgroundColor: "rgba(255,255,255,0.14)" },
   quiet: { fontSize: font.small, lineHeight: 20, color: soft },
   rest: {
     marginTop: space.md,
@@ -139,6 +140,5 @@ export const heroText = StyleSheet.create({
     color: color.onDark,
     fontVariant: ["tabular-nums"],
   },
-  note: { paddingHorizontal: space.lg, paddingVertical: space.md },
 });
 const s = heroText;

@@ -21,7 +21,6 @@ import { catalogue } from "../../lib/runtime";
 import { Agree, Choice } from "../../ui/apply";
 import {
   Banner,
-  Body,
   Button,
   Field,
   Loading,
@@ -61,7 +60,7 @@ export default function ProductEdit() {
         {problem ? (
           <LoadProblem text={problem} onRetry={() => void reload()} />
         ) : (
-          <Loading label="Opening" />
+          <Loading kind="form" label="Opening" />
         )}
       </Screen>
     );
@@ -111,7 +110,6 @@ function Unit({
           onChange({ ...unit, name });
         }}
         error={problems[`${at}.name`]}
-        help="Such as piece, pack or carton."
         autoCapitalize="none"
         maxLength={30}
       />
@@ -388,7 +386,6 @@ function VariantFields({
             onChange({ name });
           }}
           error={problems[`${at}.name`]}
-          help="Such as Small, 500 ml, or Red."
           maxLength={80}
         />
       ) : null}
@@ -400,7 +397,6 @@ function VariantFields({
           onChange({ baseUnit });
         }}
         error={problems[`${at}.baseUnit`]}
-        help="What one of it is: piece, kg, litre."
         autoCapitalize="none"
         maxLength={20}
       />
@@ -431,9 +427,6 @@ function VariantFields({
           }
         />
       ))}
-      <Body muted>
-        Each way it is sold has its own price, and can have its own barcode.
-      </Body>
       <Button
         label="Add another way it is sold"
         tone="secondary"

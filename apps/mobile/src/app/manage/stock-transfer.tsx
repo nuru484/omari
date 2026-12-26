@@ -17,6 +17,8 @@ import { stock, useDevice } from "../../lib/runtime";
 import { arrivalLines, sentLine } from "../../lib/stock";
 import { Choice } from "../../ui/apply";
 import { confirm } from "../../ui/confirm";
+import { Facts, Head, Heading } from "../../ui/detail";
+import { Truck, Undo2 } from "../../ui/icons";
 import {
   Banner,
   Body,
@@ -25,6 +27,8 @@ import {
   Loading,
   Screen,
   SectionTitle,
+  Group,
+  Row,
 } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 import { toast } from "../../ui/toast";
@@ -159,10 +163,7 @@ export default function Transfer() {
           />
         }
       >
-        <Body muted>
-          Count each item as it came. Change a number only where it differs from
-          what was sent, and say why.
-        </Body>
+        <Body muted>Change a number only where it differs.</Body>
         {failure ? <Banner tone="danger" text={failure} /> : null}
         {transfer.lines.map((line) => (
           <ArrivalFields
@@ -223,8 +224,7 @@ export default function Transfer() {
 
   return (
     <Screen
-      title={`Transfer ${transfer.number}`}
-      subtitle={`${transfer.from.name} to ${transfer.to.name}`}
+      title="Transfer"
       onBack={back}
       onRefresh={reload}
       {...(receives
@@ -241,48 +241,68 @@ export default function Transfer() {
           }
         : {})}
     >
-      <Banner
-        tone={onItsWay ? "warning" : "info"}
-        text={
+      <Head
+        icon={Truck}
+        title={`${transfer.from.name} to ${transfer.to.name}`}
+        subtitle={transfer.number}
+        badge={
           onItsWay
-            ? `On its way. It is in neither branch's count until ${transfer.to.name} confirms what arrived.`
+            ? { text: "On its way", tone: "wait" }
             : transfer.status === "RECEIVED"
-              ? `Received ${when(transfer.closedAt)}${transfer.closedBy ? ` by ${transfer.closedBy}` : ""}.`
-              : `${transferWord(transfer.status)} ${when(transfer.closedAt)}${transfer.cancelReason ? `: ${transfer.cancelReason}` : "."}`
+              ? { text: "Received", tone: "good" }
+              : { text: transferWord(transfer.status), tone: "plain" }
         }
       />
-      <Body muted>
-        {`Sent ${when(transfer.sentAt)}${transfer.sentBy ? ` by ${transfer.sentBy}` : ""}`}
-      </Body>
-      {transfer.note ? <Body>{transfer.note}</Body> : null}
-      {onItsWay && here === transfer.from.id && !receives ? (
+      {onItsWay ? (
         <Body muted>
-          {`Someone at ${transfer.to.name} confirms it on their phone when it arrives.`}
+          {`In neither branch's count until ${transfer.to.name} confirms what arrived.`}
         </Body>
       ) : null}
+      <Facts
+        rows={[
+          ["Sent", when(transfer.sentAt)],
+          ["Sent by", transfer.sentBy],
+          [
+            transfer.status === "RECEIVED" ? "Received" : "Ended",
+            transfer.closedAt ? when(transfer.closedAt) : null,
+          ],
+          ["By", transfer.closedBy],
+          ["Why", transfer.cancelReason],
+          ["Note", transfer.note],
+        ]}
+      />
 
-      <SectionTitle>What was sent</SectionTitle>
-      {transfer.lines.map((line) => (
-        <Body key={line.id}>
-          {[
-            `${itemName(line)}: ${sentLine(line)}`,
-            line.batch
-              ? `batch ${line.batch.number} (${batchWord(line.batch.expiresOn, today).toLowerCase()})`
-              : null,
-            line.received === null
-              ? null
-              : line.received === line.baseQuantity
-                ? "arrived as sent"
-                : `arrived as ${Quantity.format(Quantity.fromWire(line.received))} ${line.baseUnit}${line.reason ? `, ${reasonWord(line.reason).toLowerCase()}` : ""}`,
-          ]
-            .filter(Boolean)
-            .join(", ")}
-        </Body>
-      ))}
+      <Heading>Items</Heading>
+      <Group>
+        {transfer.lines.map((line) => {
+          const same = line.received === line.baseQuantity;
+          return (
+            <Row
+              key={line.id}
+              title={itemName(line)}
+              {...(line.batch
+                ? {
+                    detail: `Batch ${line.batch.number}, ${batchWord(line.batch.expiresOn, today).toLowerCase()}`,
+                  }
+                : {})}
+              end={sentLine(line)}
+              {...(line.received === null
+                ? {}
+                : same
+                  ? { endNote: "All arrived", endTone: "good" as const }
+                  : {
+                      endNote: `${Quantity.format(Quantity.fromWire(line.received))} arrived${line.reason ? `, ${reasonWord(line.reason).toLowerCase()}` : ""}`,
+                      endTone: "bad" as const,
+                    })}
+            />
+          );
+        })}
+      </Group>
       {callsBack ? (
-        <Button
-          label="Call it back"
-          tone="text"
+        <Row
+          danger
+          icon={Undo2}
+          title="Call it back"
           onPress={() => {
             setCalling(true);
           }}

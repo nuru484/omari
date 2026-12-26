@@ -19,17 +19,16 @@ import { openDb } from "./db/expo";
 import { getMeta, setMeta } from "./db/schema";
 import { createCatalogue } from "./catalogue";
 import { type SaleDraft, updateDraft } from "./counter";
-import { createStock } from "./stock";
+import { createStock, STOCK_TOOLS } from "./stock";
 import { createManage } from "./manage";
 import { createOnboarding, placeFor } from "./onboarding";
 import { checkRelease, type Release } from "./release";
 import { createSession } from "./session";
 import {
-  listLocalStaff,
+  hasLock,
   type PinVerdict,
   setBiometrics,
-  unlockWithoutPin,
-  unlockWithPin,
+  tryPin,
   usesBiometrics,
 } from "./staff";
 import { countQueued } from "./sales";
@@ -78,7 +77,7 @@ interface State {
    * phone's memory, has answered; null when it is not registered.
    */
   device: CurrentDevice | null | undefined;
-  /** The counter is shut until someone on this phone gives their PIN. */
+  /** The phone is locked until its person gives their PIN. */
   locked: boolean;
   /** Who is signed in on this phone. */
   person: null | PersonView;
@@ -193,19 +192,10 @@ export async function refreshDevice(): Promise<void> {
 const sha256 = (text: string) =>
   Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, text);
 
-/** Shuts the counter until someone gives their PIN: to switch staff, or after time away. */
-export function lock(): void {
-  set({ locked: true });
-}
-
-/** Makes a member the active one on this phone, by their PIN, with no network. */
-export async function unlock(
-  staffId: string,
-  pin: string,
-): Promise<PinVerdict> {
-  const verdict = await unlockWithPin(await openDb(), staffId, pin, sha256);
-  if (verdict === "OK") set({ locked: false });
-  else set({});
+/** Opens the phone with its person's PIN, with no network. */
+export async function unlock(pin: string): Promise<PinVerdict> {
+  const verdict = await tryPin(await openDb(), pin, sha256);
+  set(verdict === "OK" ? { locked: false } : {});
   return verdict;
 }
 
@@ -214,30 +204,20 @@ export const canUseBiometrics = async (): Promise<boolean> =>
   (await LocalAuthentication.hasHardwareAsync()) &&
   (await LocalAuthentication.isEnrolledAsync());
 
-export const prefersBiometrics = async (staffId: string): Promise<boolean> =>
-  usesBiometrics(await openDb(), staffId);
+export const prefersBiometrics = async (): Promise<boolean> =>
+  (await canUseBiometrics()) && (await usesBiometrics(await openDb()));
 
-export const chooseBiometrics = async (
-  staffId: string,
-  on: boolean,
-): Promise<void> => setBiometrics(await openDb(), staffId, on);
+export const chooseBiometrics = async (on: boolean): Promise<void> =>
+  setBiometrics(await openDb(), on);
 
-/**
- * Makes a member active once the phone itself has recognised them, for a
- * member who chose that on this phone. False when they did not, or the
- * phone did not recognise them.
- */
-export async function unlockByBiometrics(staffId: string): Promise<boolean> {
-  const db = await openDb();
-  if (!(await usesBiometrics(db, staffId))) return false;
+/** Opens the phone by fingerprint or face, for someone who chose that on it. */
+export async function unlockByBiometrics(): Promise<void> {
+  if (!(await usesBiometrics(await openDb()))) return;
   const { success } = await LocalAuthentication.authenticateAsync({
     cancelLabel: "Use PIN",
     promptMessage: "Unlock Omari",
   });
-  if (!success) return false;
-  await unlockWithoutPin(db, staffId);
-  set({ locked: false });
-  return true;
+  if (success) set({ locked: false });
 }
 
 const MEMBERSHIPS_ITEM = "memberships";
@@ -338,8 +318,7 @@ export async function boot(): Promise<void> {
     if (remembered && state.memberships === null)
       set({ memberships: remembered, membershipsUnknown: false });
     if (state.device === undefined) await refreshDevice();
-    // A phone with staff on it opens shut: whoever picks it up gives a PIN.
-    if ((await listLocalStaff(db)).length > 0) set({ locked: true });
+    if (await hasLock(db)) set({ locked: true });
   }
   set({ shop: await readShop(db) });
   void sync();
@@ -443,7 +422,11 @@ export function useLocal<T>(read: (db: Db) => Promise<T>): T | null {
   return value;
 }
 
-/** How long the app may be out of sight before it asks for a PIN again. */
+/** Whether the owner shows receiving, counting and moving stock in the app. */
+export const useStockTools = (): boolean =>
+  useLocal((db) => getMeta(db, STOCK_TOOLS)) === "1";
+
+/** How long the app may be out of sight before it asks for the PIN again. */
 const LOCK_AFTER_MS = 2 * 60_000;
 
 /**
@@ -458,15 +441,12 @@ export function startSyncTriggers(): () => void {
       leftAt ??= Date.now();
       return;
     }
-    // Put down for a while, the phone shuts: the next person gives a PIN.
     const away = leftAt === null ? 0 : Date.now() - leftAt;
     leftAt = null;
     if (away > LOCK_AFTER_MS)
-      void openDb()
-        .then(listLocalStaff)
-        .then((staff) => {
-          if (staff.length > 0) lock();
-        });
+      void local(hasLock).then((has) => {
+        if (has) set({ locked: true });
+      });
     void sync();
     // A decision on the application may have come while the app was away.
     void refreshMemberships()

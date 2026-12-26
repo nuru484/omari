@@ -21,6 +21,7 @@ import {
   Row,
   Screen,
   SectionTitle,
+  Group,
 } from "../../ui/kit";
 
 const cedis = (amount: bigint) => Money.format(Money.of(amount));
@@ -72,29 +73,32 @@ function Lines({ counter }: { counter: Counter }) {
       }
     >
       {draft.lines.length === 0 ? (
-        <Empty text="Nothing in the basket. Go back and tap an item." />
+        <Empty text="The basket is empty." />
       ) : (
         <>
-          {draft.lines.map((line, at) => {
-            const amounts = totals.lines[at];
-            const own = BigInt(line.discount);
-            return (
-              <Row
-                key={line.id}
-                title={line.name}
-                detail={`${countWords(Quantity.fromWire(line.count), line.unit)} at ${Money.format(Money.fromWire(line.unitPrice))}${own > 0n ? `, ${cedis(own)} off` : ""}: ${cedis(amounts?.total ?? 0n)}`}
-                onPress={() => {
-                  router.push(`/sell/line?id=${line.id}`);
-                }}
-              />
-            );
-          })}
+          <Group>
+            {draft.lines.map((line, at) => {
+              const amounts = totals.lines[at];
+              const own = BigInt(line.discount);
+              return (
+                <Row
+                  key={line.id}
+                  title={line.name}
+                  detail={`${countWords(Quantity.fromWire(line.count), line.unit)} at ${Money.format(Money.fromWire(line.unitPrice))}`}
+                  end={cedis(amounts?.total ?? 0n)}
+                  {...(own > 0n ? { endNote: `${cedis(own)} off` } : {})}
+                  onPress={() => {
+                    router.push(`/sell/line?id=${line.id}`);
+                  }}
+                />
+              );
+            })}
+          </Group>
           <SectionTitle>Customer</SectionTitle>
           <Row
             title={
               counter.customer ? customerLine(counter.customer) : "Walk-in"
             }
-            detail="Needed only to sell on credit"
             onPress={() => {
               router.push("/sell/customer");
             }}
@@ -111,11 +115,10 @@ function Lines({ counter }: { counter: Counter }) {
                 void changeDraft((current) => ({
                   ...current,
                   discount: amount.toString(),
-                  override: null,
                 }));
             }}
             error={problem}
-            help="Shared over the lines. To discount one item, tap its line."
+            help="Tap an item to discount only that one."
             keyboardType="decimal-pad"
             maxLength={12}
           />

@@ -1,11 +1,17 @@
-import { type BatchRow, batchState, can, newId, Quantity } from "@omari/core";
+import {
+  type BatchRow,
+  batchState,
+  batchWord,
+  can,
+  newId,
+  Quantity,
+} from "@omari/core";
 import { router } from "expo-router";
 import { useState } from "react";
 
 import { failureText } from "../../lib/auth-form";
 import { stock, useDevice } from "../../lib/runtime";
 import { batchLine, writeOffQuantity } from "../../lib/stock";
-import { Choice } from "../../ui/apply";
 import { confirm } from "../../ui/confirm";
 import {
   Banner,
@@ -14,9 +20,11 @@ import {
   Empty,
   Field,
   Loading,
+  Group,
   Row,
   Screen,
   SectionTitle,
+  Pills,
 } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 import { toast } from "../../ui/toast";
@@ -154,8 +162,7 @@ export default function Expiry() {
 
   return (
     <Screen title="Expiry" onBack={back} onRefresh={reload}>
-      <Choice
-        label="Show"
+      <Pills
         value={show}
         onChange={setShow}
         options={[
@@ -179,28 +186,29 @@ export default function Expiry() {
         />
       ) : (
         <>
-          {writesOff ? (
-            <Body muted>Tap a batch past its date to write it off.</Body>
-          ) : null}
-          {data.batches.map((batch) => {
-            const expired =
-              batchState(batch.expiresOn, today).state === "EXPIRED";
-            const title = `${itemName(batch)}, batch ${batch.number}`;
-            return writesOff && expired ? (
-              <Row
-                key={batch.id}
-                title={title}
-                detail={batchLine(batch, today)}
-                onPress={() => {
-                  choose(batch);
-                }}
-              />
-            ) : (
-              <Body key={batch.id}>
-                {`${title}: ${batchLine(batch, today)}`}
-              </Body>
-            );
-          })}
+          <Group>
+            {data.batches.map((batch) => {
+              const expired =
+                batchState(batch.expiresOn, today).state === "EXPIRED";
+              return (
+                <Row
+                  key={batch.id}
+                  title={itemName(batch)}
+                  detail={`Batch ${batch.number}`}
+                  end={`${Quantity.format(Quantity.fromWire(batch.onHand))} left`}
+                  endNote={batchWord(batch.expiresOn, today)}
+                  endTone={expired ? "bad" : "wait"}
+                  onPress={() => {
+                    if (writesOff && expired) choose(batch);
+                    else
+                      router.push(
+                        `/manage/stock-item?id=${batch.variantId}&name=${encodeURIComponent(itemName(batch))}`,
+                      );
+                  }}
+                />
+              );
+            })}
+          </Group>
           {data.more ? (
             <Body muted>The first 200 batches. Choose a shorter time.</Body>
           ) : null}

@@ -23,28 +23,20 @@ export default function FirstProducts() {
         />
       }
     >
-      <Body>
-        Omari needs your products and their prices before you can sell. Start
-        with a few; you can add the rest as you go.
-      </Body>
+      <Body>Start with a few and add the rest as you go.</Body>
       <Row
         title="Scan a barcode"
-        detail="Point the camera at a pack, then type its name and price"
         onPress={() => {
           router.push("/manage/scan");
         }}
       />
       <Row
         title="Type it in"
-        detail="For things with no barcode"
         onPress={() => {
           router.push("/manage/product-edit");
         }}
       />
-      <Body muted>
-        Have many products? On a computer, sign in to Omari on the web, open
-        Products and choose Import to add them all from a spreadsheet.
-      </Body>
+      <Body muted>Have many? Import a spreadsheet on the Omari website.</Body>
     </Screen>
   );
 }

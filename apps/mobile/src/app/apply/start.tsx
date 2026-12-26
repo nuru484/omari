@@ -85,7 +85,6 @@ export function StartShop({
   return (
     <Screen
       title="Your shop"
-      subtitle="One minute, then you can sell"
       {...(onBack ? { onBack } : {})}
       footer={
         <Button
@@ -134,7 +133,7 @@ export function StartShop({
       ) : terms.data && !version ? (
         <Banner
           tone="warning"
-          text="Omari's terms have not been published yet. You can start once they are."
+          text="You can start once Omari's terms are published."
         />
       ) : null}
       <Row
@@ -156,8 +155,7 @@ export function StartShop({
         label="I have read and agree to Omari's terms and privacy notice."
       />
       <Body muted>
-        Your free trial starts now. In the next few days, send your Ghana Card
-        and a few details so Omari can verify your business.
+        Your free trial starts now. Verify your business in the next few days.
       </Body>
       {below}
     </Screen>

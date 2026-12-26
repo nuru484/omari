@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 
 import { manage } from "../../lib/runtime";
-import { Button, Loading, Row, Screen } from "../../ui/kit";
+import { Button, Loading, Row, Screen, Group } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 
 /** UI-SPEC 4.1 item 32: where the business sells from. */
@@ -34,21 +34,19 @@ export default function Branches() {
           <Loading label="Finding your branches" />
         )
       ) : (
-        data.map((branch) => (
-          <Row
-            key={branch.id}
-            title={branch.name}
-            detail={[
-              branch.location,
-              branch.status === "CLOSED" ? "Closed" : null,
-            ]
-              .filter(Boolean)
-              .join(". ")}
-            onPress={() => {
-              router.push(`/manage/branch?id=${branch.id}`);
-            }}
-          />
-        ))
+        <Group>
+          {data.map((branch) => (
+            <Row
+              key={branch.id}
+              title={branch.name}
+              {...(branch.location ? { detail: branch.location } : {})}
+              {...(branch.status === "CLOSED" ? { endNote: "Closed" } : {})}
+              onPress={() => {
+                router.push(`/manage/branch?id=${branch.id}`);
+              }}
+            />
+          ))}
+        </Group>
       )}
     </Screen>
   );

@@ -2,10 +2,13 @@ import { Money } from "@omari/core";
 import { router, useLocalSearchParams } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
-import { shareReceipt, useLocal } from "../../lib/runtime";
-import { readSale } from "../../lib/sales";
+import { saleDetail } from "../../lib/counter";
+import { RECEIPT_URL, useLocal, useShop } from "../../lib/runtime";
+import { fromPhone } from "../../lib/shown-sale";
 import { CircleCheck } from "../../ui/icons";
-import { Body, Button, Loading, Screen, StatusBadge } from "../../ui/kit";
+import { Button, Loading, Screen } from "../../ui/kit";
+import { useBusiness } from "../../ui/manage";
+import { shareReceiptPdf } from "../../ui/receipt";
 import { Text } from "../../ui/text";
 import { color, font, space } from "../../ui/theme";
 
@@ -18,10 +21,12 @@ export default function SaleComplete() {
     change?: string;
     id?: string;
   }>();
-  const sale = useLocal((db) => readSale(db, id));
-  if (sale === null) return <Loading label="Opening the sale" />;
+  const shop = useShop();
+  const brand = useBusiness()?.brand;
+  const held = useLocal((db) => saleDetail(db, id));
+  if (held === null) return <Loading kind="detail" label="Opening the sale" />;
+  const { sale } = held;
   const back = /^\d+$/.test(change) ? Money.fromWire(change) : Money.of(0n);
-  const token = sale.receiptToken;
 
   return (
     <Screen
@@ -39,7 +44,6 @@ export default function SaleComplete() {
         <CircleCheck size={56} color={color.paid} />
         <Text style={s.amount}>{Money.format(Money.fromWire(sale.total))}</Text>
         <Text style={s.number}>{`Sale ${sale.number}`}</Text>
-        <StatusBadge status="recorded" />
       </View>
       {back > 0n ? (
         <View style={s.change} accessibilityLiveRegion="polite">
@@ -47,23 +51,16 @@ export default function SaleComplete() {
           <Text style={s.amount}>{Money.format(back)}</Text>
         </View>
       ) : null}
-      {sale.sync === "waiting" ? (
-        <Body muted>
-          Kept on this phone. It syncs by itself when there is internet.
-        </Body>
-      ) : null}
-      {token ? (
-        <Button
-          label="Share the receipt"
-          tone="secondary"
-          onPress={() => {
-            void shareReceipt(sale.number, token);
-          }}
-        />
-      ) : null}
-      {token && sale.sync === "waiting" ? (
-        <Body muted>The receipt's link opens once this sale has synced.</Body>
-      ) : null}
+      <Button
+        label="Share receipt"
+        tone="secondary"
+        onPress={() => {
+          void shareReceiptPdf(
+            fromPhone(held, shop, RECEIPT_URL).receipt,
+            brand,
+          );
+        }}
+      />
       <Button
         label="See this sale"
         tone="text"

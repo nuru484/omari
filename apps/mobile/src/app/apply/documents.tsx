@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { onboarding, setApplication, useApplication } from "../../lib/runtime";
 import { PhotoField, useSave } from "../../ui/apply";
-import { Banner, Body, Button, Field, Screen } from "../../ui/kit";
+import { Banner, Button, Field, Screen } from "../../ui/kit";
 
 /**
  * UI-SPEC 4.1 item 18. A registered business shows its certificate and TIN;
@@ -76,7 +76,6 @@ export default function BusinessDocuments() {
           />
           <PhotoField
             label="Registration certificate"
-            help="The whole certificate, flat, with every word readable. A PDF of it works too."
             pdf
             added={view.documents.includes("CERTIFICATE")}
             onPhoto={async (file) => {
@@ -88,10 +87,6 @@ export default function BusinessDocuments() {
         </>
       ) : (
         <>
-          <Body>
-            Your business does not need to be registered. Show us where you sell
-            from.
-          </Body>
           <PhotoField
             label="Where you trade"
             help="Your shop, stall or table, with your goods in the picture."

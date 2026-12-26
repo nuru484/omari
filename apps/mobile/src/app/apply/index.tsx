@@ -35,6 +35,7 @@ import {
   Row,
   Screen,
   SectionTitle,
+  Group,
 } from "../../ui/kit";
 import { space } from "../../ui/theme";
 
@@ -66,14 +67,12 @@ function Account() {
       ) : null}
       <Row
         title="Help"
-        detail="How Omari works, and whom to call"
         onPress={() => {
           router.push("/help");
         }}
       />
       <Row
         title="Close or delete"
-        detail="Close your business, or delete your account"
         onPress={() => {
           router.push("/account");
         }}
@@ -165,20 +164,19 @@ function Steps({ view }: { view: OnboardingView }) {
           {`${String(done)} of ${String(ONBOARDING_STEPS.length)} steps done. Have your Ghana Card with you. Your answers are saved as you go, so you can finish later.`}
         </Body>
       )}
-      {view.editable.map((step) => (
-        <Row
-          key={step}
-          icon={view.missing.includes(step) ? Circle : CircleCheck}
-          title={stepTitle(step)}
-          detail={stepSummary(step, view) ?? "Not done yet"}
-          onPress={() => {
-            router.push(ROUTES[step]);
-          }}
-        />
-      ))}
-      {asked ? (
-        <Body muted>The rest of your details stay as you sent them.</Body>
-      ) : null}
+      <Group>
+        {view.editable.map((step) => (
+          <Row
+            key={step}
+            icon={view.missing.includes(step) ? Circle : CircleCheck}
+            title={stepTitle(step)}
+            detail={stepSummary(step, view) ?? "Not done yet"}
+            onPress={() => {
+              router.push(ROUTES[step]);
+            }}
+          />
+        ))}
+      </Group>
       {terms.problem ? (
         <LoadProblem text={terms.problem} onRetry={() => void terms.reload()} />
       ) : null}
@@ -274,7 +272,7 @@ export default function Application() {
           {visiting ? null : (
             <Banner
               tone="warning"
-              text="Selling is paused until you send these details. Your sales and records are safe, and selling opens again as soon as you send them."
+              text="Selling is paused until you send these details."
             />
           )}
           <Steps view={view} />
@@ -283,10 +281,7 @@ export default function Application() {
         <>
           <Banner tone="danger" text="Omari could not verify your business." />
           {view.reviewNote ? <Body>{view.reviewNote}</Body> : null}
-          <Body muted>
-            Your records are kept. If this can be put right, you can start again
-            with the correct details; you will send them before you sell.
-          </Body>
+          <Body muted>You can start again with the correct details.</Body>
           <Button
             label="Start again"
             onPress={() => {
@@ -299,14 +294,8 @@ export default function Application() {
       ) : (
         <>
           <Banner tone="info" text="Omari is checking your details." />
-          <Body>
-            You can keep selling meanwhile. We aim to decide within one working
-            day.
-          </Body>
-          <Body muted>
-            Pull down to check for a decision. You cannot change your answers
-            while we check them.
-          </Body>
+          <Body>Keep selling. We decide within one working day.</Body>
+          <Body muted>Pull down to check.</Body>
         </>
       )}
       {visiting ? null : <Account />}

@@ -95,7 +95,7 @@ export async function createDigitalFromDraft(
       lines: basket ? recordLines(draft, totals) : [],
       note: basket ? null : draft.note.trim() ? draft.note.trim() : null,
       number: `${deviceCode}-${String(counter).padStart(6, "0")}`,
-      overrideId: draft.override?.id ?? null,
+      overrideId: null,
       saleId: newId(now.getTime()),
       sellAnyway: options.sellAnyway ?? false,
       ...(staffId ? { staffId } : {}),

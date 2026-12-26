@@ -29,7 +29,7 @@ export default function Line() {
   useEffect(() => {
     if (gone) router.back();
   }, [gone]);
-  if (!held?.line) return <Loading label="Opening the line" />;
+  if (!held?.line) return <Loading kind="form" label="Opening the line" />;
   return <Editor line={held.line} units={held.units} />;
 }
 
@@ -114,7 +114,7 @@ function Editor({ line, units }: { line: DraftLine; units: LocalItem[] }) {
         value={off}
         onChangeText={setOff}
         error={checked ? problems.off : undefined}
-        help="Over your limit, a manager approves it when you charge."
+        help="More than you may give."
         keyboardType="decimal-pad"
         maxLength={12}
       />

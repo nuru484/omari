@@ -66,6 +66,30 @@ export function periods(name: PhoneReport, today: string) {
   ];
 }
 
+/** The stretches a sales history is taken for: a bank asks for months, not days. */
+export function historyPeriods(today: string) {
+  const first = `${today.slice(0, 8)}01`;
+  const back = new Date(`${first}T00:00:00.000Z`);
+  back.setUTCMonth(back.getUTCMonth() - 2);
+  const lastOfPrevious = daysBefore(first, 1);
+  return [
+    { from: first, label: "This month", to: today },
+    {
+      from: `${lastOfPrevious.slice(0, 8)}01`,
+      label: "Last month",
+      to: lastOfPrevious,
+    },
+    {
+      from: back.toISOString().slice(0, 10),
+      label: "Last 3 months",
+      to: today,
+    },
+    { from: `${today.slice(0, 4)}-01-01`, label: "This year", to: today },
+    // Before any business was on Omari.
+    { from: "2020-01-01", label: "Everything", to: today },
+  ];
+}
+
 const PARTS: { [K in PhoneReport]: (report: Reports[K]) => ReportPart[] } = {
   credit: (r) => [
     {
@@ -305,20 +329,19 @@ export function todayLines(
   stock: Reports["stock"],
   look: Reports["exceptions"],
 ): {
-  attention: { go?: "issues" | "stock"; text: string }[];
+  attention: { go: "issues" | "stock"; text: string }[];
   rows: [label: string, figure: string][];
 } {
   const split = daySplit(day);
   const issues = look.payments.reduce((n, row) => n + row.open, 0);
-  const some = (n: number, cut = false) =>
-    cut && n >= 50 ? "50 or more" : String(n);
+  const some = (n: number) => (n >= 50 ? "50 or more" : String(n));
   return {
     attention: [
       ...(stock.low.length > 0
         ? [
             {
               go: "stock" as const,
-              text: `${some(stock.low.length, true)} ${stock.low.length === 1 ? "item is" : "items are"} at or below reorder level`,
+              text: `${some(stock.low.length)} ${stock.low.length === 1 ? "item" : "items"} running low`,
             },
           ]
         : []),
@@ -326,32 +349,26 @@ export function todayLines(
         ? [
             {
               go: "issues" as const,
-              text: `${count(issues, "payment issue")} open this month`,
-            },
-          ]
-        : []),
-      ...(look.held > 0
-        ? [
-            {
-              text:
-                look.held === 1
-                  ? "1 thing a phone sent is held for a manager. Open Sales, then Needs attention, in Omari on the web."
-                  : `${String(look.held)} things phones sent are held for a manager. Open Sales, then Needs attention, in Omari on the web.`,
+              text: `${count(issues, "payment")} to look at`,
             },
           ]
         : []),
     ],
     rows: [
       [`Sold today, ${count(day.sales, "sale")}`, cedis(day.total)],
-      ["Confirmed by the provider", cedis(split.verified)],
-      ["Recorded by you", cedis(split.reported)],
+      ["Mobile money", cedis(split.verified)],
+      ["Cash and transfers", cedis(split.reported)],
       ...(split.credit === "0"
         ? []
         : [["On credit", cedis(split.credit)] as [string, string]]),
-      [
-        `Mobile money waiting, ${count(day.pending.count, "payment")}`,
-        cedis(day.pending.amount),
-      ],
+      ...(day.pending.count === 0
+        ? []
+        : [
+            ["Mobile money waiting", cedis(day.pending.amount)] as [
+              string,
+              string,
+            ],
+          ]),
     ],
   };
 }

@@ -34,10 +34,10 @@ describe("placeBarcode", () => {
 });
 
 describe("priceLine", () => {
-  it("says one price, a range, or that there is none", () => {
+  it("says one price, where they start, or that there is none", () => {
     expect(priceLine({ priceFrom: "450", priceTo: "450" })).toBe("GHS 4.50");
     expect(priceLine({ priceFrom: "450", priceTo: "105000" })).toBe(
-      "GHS 4.50 to GHS 1,050.00",
+      "From GHS 4.50",
     );
     expect(priceLine({ priceFrom: null, priceTo: null })).toBe("No price");
   });

@@ -8,15 +8,9 @@ import { issueAbout } from "../../lib/payouts";
 import { manage } from "../../lib/runtime";
 import { Choice } from "../../ui/apply";
 import { confirm } from "../../ui/confirm";
-import {
-  Banner,
-  Body,
-  Button,
-  Field,
-  Loading,
-  Screen,
-  SectionTitle,
-} from "../../ui/kit";
+import { Facts, Head, Heading, Said } from "../../ui/detail";
+import { CircleCheck, TriangleAlert } from "../../ui/icons";
+import { Banner, Body, Button, Field, Loading, Screen } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 import { toast } from "../../ui/toast";
 
@@ -56,7 +50,8 @@ export default function PaymentIssue() {
         <LoadProblem text={problem} onRetry={() => void reload()} />
       </Screen>
     );
-  if (issue === null) return <Loading label="Opening the payment issue" />;
+  if (issue === null)
+    return <Loading kind="detail" label="Opening the payment issue" />;
 
   const words = issueWords(issue.kind);
   const late = issue.kind === "LATE_SUCCESS" && issue.status === "OPEN";
@@ -92,18 +87,30 @@ export default function PaymentIssue() {
   };
 
   return (
-    <Screen title={words.title} onBack={back} onRefresh={reload}>
-      {issueAbout(issue) ? (
-        <SectionTitle>{issueAbout(issue)}</SectionTitle>
-      ) : null}
-      {issue.payer ? <Body muted>{`From ${issue.payer}`}</Body> : null}
-      <Body>{words.means}</Body>
-      <Body muted>{`Since ${when(issue.createdAt)}`}</Body>
-      {issue.status === "RESOLVED" ? (
-        <Banner
-          text={`${resolutionWord(issue.resolution ?? "")}, ${when(issue.resolvedAt)}.`}
-        />
-      ) : null}
+    <Screen title="Payment issue" onBack={back} onRefresh={reload}>
+      <Head
+        icon={issue.status === "RESOLVED" ? CircleCheck : TriangleAlert}
+        title={words.title}
+        subtitle={issueAbout(issue)}
+        badge={
+          issue.status === "RESOLVED"
+            ? { text: "Settled", tone: "good" }
+            : { text: "Open", tone: "wait" }
+        }
+      />
+      <Said>{words.means}</Said>
+      <Facts
+        rows={[
+          ["From", issue.payer],
+          ["Since", when(issue.createdAt)],
+          ...(issue.status === "RESOLVED"
+            ? ([
+                ["What was done", resolutionWord(issue.resolution ?? "")],
+                ["Settled", when(issue.resolvedAt)],
+              ] as const)
+            : []),
+        ]}
+      />
       {failure ? <Banner tone="warning" text={failure} /> : null}
 
       {late && !decides ? (
@@ -111,13 +118,10 @@ export default function PaymentIssue() {
       ) : null}
       {decides && !refunding ? (
         <>
-          <SectionTitle>If the customer got their goods</SectionTitle>
+          <Heading>If the customer got their goods</Heading>
           {issue.canComplete ? (
             <>
-              <Body>
-                Take the payment for the sale. The sale completes now and its
-                goods leave your stock.
-              </Body>
+              <Body>The sale completes and its goods leave your stock.</Body>
               <Button
                 label="Take it as payment for the sale"
                 busy={busy}
@@ -128,16 +132,12 @@ export default function PaymentIssue() {
             </>
           ) : (
             <Body muted>
-              This sale cannot be completed now: part of it was paid at the
-              counter and given back when it ran out of time. Give the mobile
-              money back, or make a new sale for the customer.
+              This sale cannot be completed now. Give the money back, or make a
+              new sale.
             </Body>
           )}
-          <SectionTitle>If the customer left without them</SectionTitle>
-          <Body>
-            Give the money back yourself, then record it here. The sale stays as
-            it ended.
-          </Body>
+          <Heading>If the customer left without them</Heading>
+          <Body>Give the money back yourself, then record it here.</Body>
           <Button
             label="I gave the money back"
             tone="secondary"

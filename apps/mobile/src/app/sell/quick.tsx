@@ -5,12 +5,12 @@ import { useState } from "react";
 import { typedMoney } from "../../lib/counter";
 import { changeDraft } from "../../lib/runtime";
 import { Banknote } from "../../ui/icons";
-import { Body, Button, Field, Screen } from "../../ui/kit";
+import { Button, Field, Screen } from "../../ui/kit";
 
 /**
  * UI-SPEC 4.3 item 91: a quick sale. An amount with no items, for the
- * moment there is no time to find them. It moves no stock; what was sold
- * can be attached later.
+ * moment there is no time to find them. It moves no stock, but it always says
+ * what was sold: a bank reading the history must see more than amounts.
  */
 export default function QuickSale() {
   const [amount, setAmount] = useState("");
@@ -21,6 +21,8 @@ export default function QuickSale() {
     typed === null || typed <= 0n
       ? "Enter the amount, such as 20 or 12.50."
       : undefined;
+  const unnamed =
+    note.trim().length < 2 ? "Say what you are selling." : undefined;
 
   return (
     <Screen
@@ -38,12 +40,12 @@ export default function QuickSale() {
           }
           onPress={() => {
             setChecked(true);
-            if (problem || typed === null) return;
+            if (problem || unnamed || typed === null) return;
             void changeDraft((draft) => ({
               ...draft,
               amount: typed.toString(),
               kind: "AMOUNT_ONLY",
-              note,
+              note: note.trim(),
               override: null,
             })).then(() => {
               router.push("/sell/pay");
@@ -64,14 +66,12 @@ export default function QuickSale() {
       />
       <Field
         placeholder="Phone charger"
-        label="What it was for (optional)"
+        label="What are you selling?"
         value={note}
         onChangeText={setNote}
+        error={checked ? unnamed : undefined}
         maxLength={200}
       />
-      <Body muted>
-        A quick sale takes nothing from stock. Use it when the queue is long.
-      </Body>
     </Screen>
   );
 }

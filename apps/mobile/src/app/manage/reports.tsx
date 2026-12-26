@@ -1,9 +1,15 @@
-import { mayOpenReport, reportInfo } from "@omari/core";
+import { can, mayOpenReport, reportInfo } from "@omari/core";
 import { router } from "expo-router";
 
 import { PHONE_REPORTS } from "../../lib/reports";
-import { Boxes, CalendarDays, HandCoins, ReceiptText } from "../../ui/icons";
-import { Body, Empty, Enter, Group, Loading, Row, Screen } from "../../ui/kit";
+import {
+  Boxes,
+  CalendarDays,
+  FileSpreadsheet,
+  HandCoins,
+  ReceiptText,
+} from "../../ui/icons";
+import { Empty, Enter, Group, Loading, Row, Screen } from "../../ui/kit";
 import { useBusiness } from "../../ui/manage";
 
 const ICONS = {
@@ -32,6 +38,16 @@ export default function Reports() {
       ) : (
         <Enter>
           <Group>
+            {can(business.role, "report.view_financial") ? (
+              <Row
+                icon={FileSpreadsheet}
+                title="Sales history"
+                detail="Every sale and payment, in Excel"
+                onPress={() => {
+                  router.push("/manage/history");
+                }}
+              />
+            ) : null}
             {open.map((name) => (
               <Row
                 key={name}
@@ -46,10 +62,6 @@ export default function Reports() {
           </Group>
         </Enter>
       )}
-      <Body muted>
-        Payments, products, customers, profit, tax, staff and exceptions are in
-        Omari on the web, where a report also downloads as a sheet.
-      </Body>
     </Screen>
   );
 }

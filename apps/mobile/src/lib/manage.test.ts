@@ -12,22 +12,21 @@ const device = (change: Partial<CurrentDevice> = {}): CurrentDevice => ({
   status: "ACTIVE",
   ...change,
 });
-const member = (hasPin = true) => ({ businessId: "b1", hasPin });
+const member = { businessId: "b1", hasPin: true };
 
 describe("setupStep", () => {
-  it("asks for a PIN first, whatever the phone's state", () => {
-    expect(setupStep(member(false), null)).toBe("PIN");
-    expect(setupStep(member(false), device())).toBe("PIN");
+  it("asks first for a PIN to lock the phone with", () => {
+    expect(setupStep({ ...member, hasPin: false }, device())).toBe("PIN");
   });
 
-  it("asks for the phone to be put forward when it is not registered here", () => {
-    expect(setupStep(member(), null)).toBe("PHONE");
+  it("asks for the phone's branch when it is not at one of this business", () => {
+    expect(setupStep(member, null)).toBe("PHONE");
     // Registered, but for another business of the same person.
-    expect(setupStep(member(), device({ businessId: "b2" }))).toBe("PHONE");
+    expect(setupStep(member, device({ businessId: "b2" }))).toBe("PHONE");
   });
 
-  it("waits while the phone is pending, and is ready once it is active", () => {
-    expect(setupStep(member(), device({ status: "PENDING" }))).toBe("WAITING");
-    expect(setupStep(member(), device())).toBe("READY");
+  it("is ready once the phone is active, and not while an older one still waits", () => {
+    expect(setupStep(member, device({ status: "PENDING" }))).toBe("PHONE");
+    expect(setupStep(member, device())).toBe("READY");
   });
 });

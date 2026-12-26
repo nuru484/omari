@@ -33,7 +33,6 @@ export default function Help() {
       {supportPhone ? (
         <Row
           title={`Call ${localPhone(supportPhone)}`}
-          detail="Omari's help line"
           onPress={() => {
             Linking.openURL(`tel:${supportPhone}`).catch(() => {
               toast(
@@ -44,7 +43,7 @@ export default function Help() {
           }}
         />
       ) : (
-        <Body>Ask the person at Omari who set up your business.</Body>
+        <Body>Write to us in Support.</Body>
       )}
       <Body muted>{HELP_REPORT}</Body>
     </Screen>

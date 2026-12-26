@@ -86,10 +86,20 @@ export function createSession(options: {
         const next = (await api.request("POST", "/auth/refresh", {
           refreshToken: current.refreshToken,
         })) as AppSession;
+        // Someone signed out, or in, while this was away: theirs stands.
+        if (held !== current) throw signedOut();
         await keep(next);
         return next;
       } catch (error) {
-        if (isRefused(error)) await keep(null);
+        // Only the sign-in that was refused is forgotten, never a newer one.
+        if (isRefused(error) && held === current) {
+          const stored = await vault.get().catch(() => null);
+          if (stored === JSON.stringify(current)) await keep(null);
+          else {
+            held = null;
+            options.onChange?.(null);
+          }
+        }
         throw error;
       } finally {
         refreshing = null;

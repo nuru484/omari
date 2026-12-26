@@ -1,14 +1,10 @@
-import type { CustomerView } from "@omari/core";
+import { type CustomerView, localPhone } from "@omari/core";
 
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { ZodError } from "zod";
 
-import {
-  addCustomer,
-  customerLine,
-  searchCustomers,
-} from "../../lib/customers";
+import { addCustomer, searchCustomers } from "../../lib/customers";
 import { changeDraft, local, sync } from "../../lib/runtime";
 import {
   Banner,
@@ -18,6 +14,7 @@ import {
   Row,
   Screen,
   SectionTitle,
+  Group,
 } from "../../ui/kit";
 
 /**
@@ -113,7 +110,6 @@ export default function ChooseCustomer() {
             value={phone}
             onChangeText={setPhone}
             error={problems.phone}
-            help="One customer a number. It works with no internet."
             keyboardType="phone-pad"
             maxLength={16}
           />
@@ -130,7 +126,6 @@ export default function ChooseCustomer() {
         <>
           <Row
             title="Walk-in"
-            detail="Nobody named on this sale"
             onPress={() => {
               choose(null);
             }}
@@ -148,15 +143,19 @@ export default function ChooseCustomer() {
               {text.trim() ? "No customer matches." : "No customers yet."}
             </Body>
           ) : (
-            found.map((customer) => (
-              <Row
-                key={customer.id}
-                title={customerLine(customer)}
-                onPress={() => {
-                  choose(customer.id);
-                }}
-              />
-            ))
+            <Group>
+              {found.map((customer) => (
+                <Row
+                  key={customer.id}
+                  dot
+                  title={customer.name}
+                  detail={localPhone(customer.phone)}
+                  onPress={() => {
+                    choose(customer.id);
+                  }}
+                />
+              ))}
+            </Group>
           )}
           <Button
             label="Add a customer"

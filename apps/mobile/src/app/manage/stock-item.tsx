@@ -1,18 +1,12 @@
-import { can, Cost, type MovementType, Quantity } from "@omari/core";
+import { batchWord, can, Cost, type MovementType, Quantity } from "@omari/core";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback } from "react";
 
 import { formatDate } from "../../lib/format";
-import { stock, useDevice } from "../../lib/runtime";
-import { batchLine, stockLine } from "../../lib/stock";
-import {
-  Banner,
-  Body,
-  Button,
-  Loading,
-  Screen,
-  SectionTitle,
-} from "../../ui/kit";
+import { stock, useDevice, useStockTools } from "../../lib/runtime";
+import { Facts, Head, Heading } from "../../ui/detail";
+import { Boxes } from "../../ui/icons";
+import { Button, Empty, Group, Loading, Row, Screen } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 
 const WORDS: Record<MovementType, string> = {
@@ -59,7 +53,9 @@ export default function StockItem() {
       void reload();
     }, [reload]),
   );
+  const tools = useStockTools();
   const adjusts =
+    tools &&
     business !== null &&
     can(business.role, "stock.adjust") &&
     business.status === "APPROVED";
@@ -68,7 +64,7 @@ export default function StockItem() {
 
   return (
     <Screen
-      title={name}
+      title="Stock"
       onBack={() => {
         router.back();
       }}
@@ -93,45 +89,73 @@ export default function StockItem() {
       ) : null}
       {data === null ? (
         problem ? null : (
-          <Loading label="Opening" />
+          <Loading kind="detail" label="Opening" />
         )
       ) : (
         <>
+          <Head
+            icon={Boxes}
+            title={`${row ? Quantity.format(Quantity.fromWire(row.onHand)) : "0"} ${row?.baseUnit ?? ""} left`}
+            subtitle={name}
+            badge={
+              row?.onHand.startsWith("-")
+                ? { text: "Count it: the book is below nothing", tone: "bad" }
+                : row?.low
+                  ? { text: "Running low", tone: "wait" }
+                  : undefined
+            }
+          />
           {row ? (
-            <>
-              {row.low ? (
-                <Banner tone="warning" text="This is low at this branch." />
-              ) : null}
-              <Body>{stockLine(row)}</Body>
-              {row.averageCost ? (
-                <Body muted>
-                  {`${Cost.format(Cost.fromWire(row.averageCost))} each on average.`}
-                </Body>
-              ) : null}
-            </>
-          ) : (
-            <Body muted>Nothing on hand at this branch.</Body>
-          )}
+            <Facts
+              rows={[
+                [
+                  "Warn me at",
+                  row.reorderAt
+                    ? `${Quantity.format(Quantity.fromWire(row.reorderAt))} ${row.baseUnit}`
+                    : null,
+                ],
+                [
+                  "Cost of each, on average",
+                  row.averageCost
+                    ? Cost.format(Cost.fromWire(row.averageCost))
+                    : null,
+                ],
+              ]}
+            />
+          ) : null}
           {/* UI-SPEC 4.6 item 165: by last day, for a product that keeps batches. */}
           {data.batches.length > 0 ? (
             <>
-              <SectionTitle>Batches</SectionTitle>
-              {data.batches.map((batch) => (
-                <Body key={batch.id}>
-                  {`Batch ${batch.number}: ${batchLine(batch, today)}`}
-                </Body>
-              ))}
+              <Heading>Batches</Heading>
+              <Group>
+                {data.batches.map((batch) => (
+                  <Row
+                    key={batch.id}
+                    title={`Batch ${batch.number}`}
+                    detail={batchWord(batch.expiresOn, today)}
+                    end={`${Quantity.format(Quantity.fromWire(batch.onHand))} left`}
+                  />
+                ))}
+              </Group>
             </>
           ) : null}
-          <SectionTitle>What happened to it</SectionTitle>
+          <Heading>History</Heading>
           {data.movements.length === 0 ? (
-            <Body muted>No stock has moved yet.</Body>
+            <Empty text="No stock has moved yet." />
           ) : (
-            data.movements.map((move) => (
-              <Body key={move.id}>
-                {`${move.quantity.startsWith("-") ? "" : "+"}${Quantity.format(Quantity.fromWire(move.quantity))}  ${WORDS[move.type]}, ${formatDate(new Date(move.occurredAt))}`}
-              </Body>
-            ))
+            <Group>
+              {data.movements.map((move) => {
+                const out = move.quantity.startsWith("-");
+                return (
+                  <Row
+                    key={move.id}
+                    title={WORDS[move.type]}
+                    detail={formatDate(new Date(move.occurredAt))}
+                    end={`${out ? "" : "+"}${Quantity.format(Quantity.fromWire(move.quantity))}`}
+                  />
+                );
+              })}
+            </Group>
           )}
         </>
       )}

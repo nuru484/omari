@@ -148,9 +148,7 @@ export default function Recipe() {
         <Body muted>
           {`What one ${recipe.baseUnit} uses up. Saving makes a new version; sales already made keep the recipe they were sold under.`}
         </Body>
-        {lines.length === 0 ? (
-          <Body muted>No ingredients yet. Add the first one.</Body>
-        ) : null}
+        {lines.length === 0 ? <Body muted>No ingredients yet.</Body> : null}
         {lines.map((line, at) => (
           <IngredientFields
             // The same ingredient may be there twice, in two ways it is packed.
@@ -234,10 +232,7 @@ export default function Recipe() {
           </Body>
         </>
       ) : (
-        <Banner
-          tone="warning"
-          text="It has no recipe yet. Until it has one, selling it uses nothing up and it has no cost."
-        />
+        <Banner tone="warning" text="It has no recipe yet." />
       )}
       {older.length > 0 ? (
         <>
@@ -251,7 +246,7 @@ export default function Recipe() {
             </Body>
           ))}
           {older.length > 5 ? (
-            <Body muted>Older versions are in Omari on the web.</Body>
+            <Body muted>Older versions are on the web.</Body>
           ) : null}
         </>
       ) : null}

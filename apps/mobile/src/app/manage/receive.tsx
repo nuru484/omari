@@ -228,7 +228,6 @@ function LineFields({
               onChange({ batch });
             }}
             error={problems.batch}
-            help="As printed on the goods."
             autoCapitalize="characters"
             autoCorrect={false}
             maxLength={60}
@@ -240,7 +239,7 @@ function LineFields({
               onChange({ expiresOn });
             }}
             error={problems.expiresOn}
-            help="Year-month-day, such as 2027-03-31. Leave it empty if it does not expire."
+            help="Like 2027-03-31. Empty if it does not expire."
             keyboardType="numbers-and-punctuation"
             autoCorrect={false}
             maxLength={10}

@@ -1,6 +1,7 @@
 import { type OtpPurpose, type OtpSent, zPhone } from "@omari/core";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
+import { Pressable, StyleSheet } from "react-native";
 
 import {
   failureCode,
@@ -11,7 +12,10 @@ import {
   secondsUntil,
 } from "../lib/auth-form";
 import { session } from "../lib/runtime";
-import { Banner, Body, Button, Field, Screen } from "./kit";
+import { Eye, EyeOff } from "./icons";
+import { Banner, Body, Button, DigitBoxes, Field, Screen } from "./kit";
+import { Text } from "./text";
+import { color, font, touch } from "./theme";
 
 /** A typed number as people say it, for "we sent a code to ...". */
 const spoken = (typed: string): string => {
@@ -68,32 +72,57 @@ export function PasswordField({
   value: string;
 }) {
   const [shown, setShown] = useState(false);
+  const Icon = shown ? EyeOff : Eye;
   return (
-    <>
-      <Field
-        label={label}
-        value={value}
-        onChangeText={onChange}
-        error={error}
-        {...(fresh
-          ? { help: "At least 8 characters, with letters and a number." }
-          : {})}
-        secureTextEntry={!shown}
-        autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete={fresh ? "new-password" : "current-password"}
-        textContentType={fresh ? "newPassword" : "password"}
-        maxLength={128}
-        {...(onSubmit ? { onSubmitEditing: onSubmit } : {})}
-      />
-      <Button
-        tone="text"
-        label={shown ? "Hide password" : "Show password"}
-        onPress={() => {
-          setShown((now) => !now);
-        }}
-      />
-    </>
+    <Field
+      label={label}
+      value={value}
+      onChangeText={onChange}
+      error={error}
+      {...(fresh
+        ? { help: "At least 8 characters, with letters and a number." }
+        : {})}
+      secureTextEntry={!shown}
+      autoCapitalize="none"
+      autoCorrect={false}
+      autoComplete={fresh ? "new-password" : "current-password"}
+      textContentType={fresh ? "newPassword" : "password"}
+      maxLength={128}
+      {...(onSubmit ? { onSubmitEditing: onSubmit } : {})}
+      right={
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={shown ? "Hide password" : "Show password"}
+          onPress={() => {
+            setShown((now) => !now);
+          }}
+          style={s.eye}
+        >
+          <Icon size={22} color={color.muted} />
+        </Pressable>
+      }
+    />
+  );
+}
+
+/** A quiet way to somewhere else, under a form. */
+export function FormLink({
+  label,
+  lead,
+  onPress,
+}: {
+  label: string;
+  /** What it is for, before the words that are pressed. */
+  lead?: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable accessibilityRole="link" onPress={onPress} style={s.link}>
+      <Text style={s.lead}>
+        {lead ? `${lead} ` : ""}
+        <Text style={s.linkWords}>{label}</Text>
+      </Text>
+    </Pressable>
   );
 }
 
@@ -154,29 +183,25 @@ export function CodeStep({
 
   return (
     <>
-      <Body>{`Enter the 6-digit code we sent to ${spoken(phone)}.`}</Body>
-      <Field
+      <Text style={s.lead}>
+        {`Enter the 6-digit code we sent to ${spoken(phone).replaceAll(" ", "\u00a0")}`}
+      </Text>
+      <DigitBoxes
         label="Code"
         value={code}
-        onChangeText={(text) => {
-          const digits = text.replace(/\D/g, "").slice(0, 6);
-          setCode(digits);
-          if (digits.length === 6 && state === "idle") submit(digits);
-        }}
+        onChange={setCode}
+        onFull={submit}
         error={error}
-        keyboardType="number-pad"
+        busy={state === "checking"}
         autoComplete="sms-otp"
         textContentType="oneTimeCode"
-        maxLength={6}
-        autoFocus
-        editable={state !== "checking"}
       />
       {state === "checking" ? (
-        <Body muted>Checking the code.</Body>
+        <Body muted>Checking the code</Body>
       ) : wait > 0 ? (
         <Body
           muted
-        >{`You can ask for a new code in ${String(wait)} ${wait === 1 ? "second" : "seconds"}.`}</Body>
+        >{`New code in ${String(wait)} ${wait === 1 ? "second" : "seconds"}`}</Body>
       ) : (
         <Button
           tone="text"
@@ -271,18 +296,12 @@ export function PhoneCodePassword({
 
   return (
     <Screen
+      centred
       title={title}
       onBack={() => {
         if (step === "phone") router.back();
         else setStep("phone");
       }}
-      footer={
-        step === "phone" ? (
-          <Button label="Send code" busy={busy} onPress={sendCode} />
-        ) : step === "password" ? (
-          <Button label={finishLabel} busy={busy} onPress={submit} />
-        ) : undefined
-      }
     >
       {failure ? (
         <Banner
@@ -299,13 +318,23 @@ export function PhoneCodePassword({
         />
       ) : null}
       {step === "phone" ? (
-        <PhoneField
-          value={phone}
-          onChange={setPhone}
-          onSubmit={sendCode}
-          error={fieldError}
-          help={phoneHelp}
-        />
+        <>
+          <PhoneField
+            value={phone}
+            onChange={setPhone}
+            onSubmit={sendCode}
+            error={fieldError}
+            help={phoneHelp}
+          />
+          <Button label="Send code" busy={busy} onPress={sendCode} />
+          <FormLink
+            lead="Have an account?"
+            label="Sign in"
+            onPress={() => {
+              router.replace("/sign-in");
+            }}
+          />
+        </>
       ) : step === "code" && sent ? (
         <CodeStep
           phone={phone}
@@ -318,15 +347,30 @@ export function PhoneCodePassword({
           onResend={() => session.sendCode(phone, purpose)}
         />
       ) : (
-        <PasswordField
-          fresh
-          label="New password"
-          value={password}
-          onChange={setPassword}
-          onSubmit={submit}
-          error={fieldError}
-        />
+        <>
+          <PasswordField
+            fresh
+            label="New password"
+            value={password}
+            onChange={setPassword}
+            onSubmit={submit}
+            error={fieldError}
+          />
+          <Button label={finishLabel} busy={busy} onPress={submit} />
+        </>
       )}
     </Screen>
   );
 }
+
+const s = StyleSheet.create({
+  eye: {
+    flex: 1,
+    width: touch,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  link: { minHeight: touch, alignItems: "center", justifyContent: "center" },
+  lead: { fontSize: font.body, color: color.muted, textAlign: "center" },
+  linkWords: { fontSize: font.body, fontWeight: "700", color: color.link },
+});

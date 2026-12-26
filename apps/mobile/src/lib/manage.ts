@@ -32,12 +32,19 @@ import type {
   ReminderPreview,
   RemindersSent,
   ReportName,
+  HistoryPeriod,
+  NotificationPage,
   ReportPeriod,
   Reports,
   RepaymentView,
   SmsCreditsView,
   StaffView,
   WalletView,
+  SupportRequestInput,
+  SupportRequestView,
+  DaySummary,
+  SaleRow,
+  SaleView,
 } from "@omari/core";
 
 import { formatDate } from "./format";
@@ -135,14 +142,46 @@ export function createManage(session: Pick<Session, "request">) {
       })) as DeviceView,
     /** Asks for the code a sensitive change needs; `stepUp` returns it. */
     requestStepUp: async () => (await post("/auth/step-up")) as OtpSent,
-    resetPin: async (
-      businessId: string,
-      membershipId: string,
-    ): Promise<void> => {
-      await post(at(businessId, `/staff/${membershipId}/pin-reset`));
-    },
     revokeDevice: async (businessId: string, deviceId: string) =>
       (await post(at(businessId, `/devices/${deviceId}/revoke`))) as DeviceView,
+    /** The shop's sales a page at a time, newest first: a seller's own, or everyone's for a manager. */
+    sales: async (
+      businessId: string,
+      query: { after?: string; date?: string },
+    ) =>
+      (await get(
+        at(
+          businessId,
+          `/sales?${Object.entries(query)
+            .map(([key, value]) => `${key}=${value}`)
+            .join("&")}`,
+        ),
+      )) as { next: null | string; sales: SaleRow[] },
+    sale: async (businessId: string, saleId: string) =>
+      (await get(at(businessId, `/sales/${saleId}`))) as SaleView,
+    daySales: async (businessId: string, date: string) =>
+      (await get(at(businessId, `/sales/summary?date=${date}`))) as DaySummary,
+    exportRecords: async (businessId: string) =>
+      (await post(at(businessId, "/export"))) as { path: string },
+    notifications: async (businessId: string, after?: string) =>
+      (await get(
+        at(businessId, `/notifications${after ? `?after=${after}` : ""}`),
+      )) as NotificationPage,
+    /** Marks the ones named as read, or every one when none is. */
+    readNotifications: (businessId: string, ids?: string[]) =>
+      post(at(businessId, "/notifications/read"), ids ? { ids } : {}),
+    supportRequests: async (businessId: string) =>
+      (
+        (await get(at(businessId, "/support"))) as {
+          requests: SupportRequestView[];
+        }
+      ).requests,
+    askSupport: async (
+      businessId: string,
+      input: SupportRequestInput,
+    ): Promise<void> => {
+      await post(at(businessId, "/support"), input);
+    },
     /** The name of the place at a point, when the map service knows one. */
     placeNear: async (point: GeoPoint) =>
       (await get(
@@ -297,6 +336,11 @@ export function createManage(session: Pick<Session, "request">) {
           `/reports/${name}?from=${period.from}&to=${period.to}${period.branchId ? `&branchId=${period.branchId}` : ""}`,
         ),
       )) as Reports[K],
+    /** Where the sales history of these days is downloaded, as an Excel file. */
+    salesHistory: async (businessId: string, period: HistoryPeriod) =>
+      (await post(at(businessId, "/sales-history"), period)) as {
+        path: string;
+      },
     /** Says a report is about to leave Omari as a printed page, so it is on record. */
     reportTaken: (businessId: string, name: ReportName, period: ReportPeriod) =>
       post(at(businessId, `/reports/${name}/exports`), {
@@ -434,26 +478,21 @@ export function createManage(session: Pick<Session, "request">) {
 export type Manage = ReturnType<typeof createManage>;
 
 /** What stands between an approved member and the counter on this phone. */
-export type SetupStep =
-  /** They have no PIN yet. */
-  | "PIN"
-  /** This phone is not registered to a branch of their business. */
-  | "PHONE"
-  /** It is registered and waits for an Owner or Manager. */
-  | "WAITING"
-  | "READY";
+export type SetupStep = "PHONE" | "PIN" | "READY";
 
 /**
- * The next thing to do before selling on this phone (design 7.3): choose a
- * PIN, put the phone forward for a branch, wait for it to be approved.
+ * What is left before this phone sells (design 7.3): a PIN to lock it with,
+ * then a branch of the business to sell at.
  */
 export function setupStep(
   membership: Pick<MembershipView, "businessId" | "hasPin">,
   device: CurrentDevice | null,
 ): SetupStep {
   if (!membership.hasPin) return "PIN";
-  if (device?.businessId !== membership.businessId) return "PHONE";
-  return device.status === "ACTIVE" ? "READY" : "WAITING";
+  return device?.businessId === membership.businessId &&
+    device.status === "ACTIVE"
+    ? "READY"
+    : "PHONE";
 }
 
 const ROLE_WORDS: Record<MemberRole, string> = {

@@ -158,7 +158,7 @@ export default function Scanner() {
             <>
               <Banner
                 tone="warning"
-                text="Omari cannot use the camera. Allow it in your phone's settings, or type the barcode below."
+                text="Allow the camera in your phone's settings, or type the barcode."
               />
               <Button
                 label="Open settings"
@@ -170,9 +170,7 @@ export default function Scanner() {
             </>
           ) : (
             <>
-              <Body>
-                Omari needs the camera to read barcodes. Nothing is recorded.
-              </Body>
+              <Body>Omari needs the camera to read barcodes.</Body>
               <Button
                 label="Allow the camera"
                 onPress={() => {
@@ -190,7 +188,6 @@ export default function Scanner() {
             onSubmitEditing={() => {
               look(typed);
             }}
-            help="The digits under the bars."
             autoCapitalize="none"
             autoCorrect={false}
             returnKeyType="search"

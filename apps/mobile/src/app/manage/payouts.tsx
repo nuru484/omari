@@ -1,9 +1,10 @@
-import { Money } from "@omari/core";
+import { can, Money } from "@omari/core";
 import { router } from "expo-router";
 
 import { formatDate, formatTime } from "../../lib/format";
 import { payoutGap } from "../../lib/payouts";
 import { manage } from "../../lib/runtime";
+import { Wallet } from "../../ui/icons";
 import {
   Banner,
   Body,
@@ -13,6 +14,7 @@ import {
   Row,
   Screen,
   SectionTitle,
+  Group,
 } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 
@@ -46,10 +48,6 @@ export default function Payouts() {
 
   return (
     <Screen title="Payouts" onBack={back} onRefresh={reload}>
-      <Body muted>
-        A sale is Paid as soon as the customer pays by mobile money. The money
-        reaches your wallet later, in a payout.
-      </Body>
       <MoneyLine
         label={`Payout pending, ${count(data.pending.payments)}`}
         amount={cedis(data.pending.amount)}
@@ -63,33 +61,42 @@ export default function Payouts() {
           />
           <Banner
             tone="info"
-            text="A payout is late or short. Omari is checking with the payment provider. The sales stand, and you do not need to do anything."
+            text="A payout is late or short. Omari is checking it."
           />
         </>
       ) : null}
 
+      {business && can(business.role, "settings.business") ? (
+        <Row
+          icon={Wallet}
+          title="Payout wallet"
+          onPress={() => {
+            router.push("/manage/wallet");
+          }}
+        />
+      ) : null}
+
       <SectionTitle>Paid out</SectionTitle>
       {data.payouts.length === 0 ? (
-        <Empty text="No payout has arrived yet. The first shows here once the payment provider pays your wallet." />
+        <Empty text="No payout yet." />
       ) : (
-        data.payouts.map((payout) => (
-          <Row
-            key={payout.id}
-            title={`${cedis(payout.amount)}, ${when(payout.paidAt)}`}
-            detail={
-              payoutGap(payout) ??
-              `${count(payout.payments)}. Customers paid ${cedis(payout.gross)}, fees ${cedis(payout.fees)}`
-            }
-            onPress={() => {
-              router.push(`/manage/payout?id=${payout.id}`);
-            }}
-          />
-        ))
+        <Group>
+          {data.payouts.map((payout) => (
+            <Row
+              key={payout.id}
+              title={when(payout.paidAt)}
+              detail={payoutGap(payout) ?? count(payout.payments)}
+              end={cedis(payout.amount)}
+              endNote={`${cedis(payout.fees)} fees`}
+              onPress={() => {
+                router.push(`/manage/payout?id=${payout.id}`);
+              }}
+            />
+          ))}
+        </Group>
       )}
       {data.next ? (
-        <Body muted>
-          The latest 50 payouts. Older ones are in Omari on the web.
-        </Body>
+        <Body muted>Latest 50. Older ones are on the web.</Body>
       ) : null}
     </Screen>
   );

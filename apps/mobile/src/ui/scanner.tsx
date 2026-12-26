@@ -68,7 +68,7 @@ export function Scanner({ onCode }: { onCode: (barcode: string) => void }) {
       <>
         <Banner
           tone="warning"
-          text="Omari cannot use the camera. Allow it in your phone's settings, or find the item by name."
+          text="Allow the camera in your phone's settings, or find the item by name."
         />
         <Button
           label="Open settings"
@@ -81,7 +81,7 @@ export function Scanner({ onCode }: { onCode: (barcode: string) => void }) {
     );
   return (
     <>
-      <Body>Omari needs the camera to read barcodes. Nothing is recorded.</Body>
+      <Body>Omari needs the camera to read barcodes.</Body>
       <Button
         label="Allow the camera"
         onPress={() => {

@@ -1,76 +1,105 @@
-import { Money, type PayState } from "@omari/core";
+import { Money, type SaleRow } from "@omari/core";
+import { useFocusEffect } from "expo-router";
 import { router } from "expo-router";
-import { useState } from "react";
+import { Fragment, useCallback, useState } from "react";
+import { StyleSheet, View } from "react-native";
 
-import { formatDate, formatTime } from "../../lib/format";
-import { sync, useLocal } from "../../lib/runtime";
+import { byDay, type ListedSale, merged } from "../../lib/sale-list";
+import { manage, sync, useLocal } from "../../lib/runtime";
 import { listSales } from "../../lib/sales";
-import { Choice } from "../../ui/apply";
 import {
+  Button,
   Empty,
+  Group,
+  ListTitle,
   Loading,
-  MoneyLine,
-  SaleRow,
+  Pills,
+  Row,
   Screen,
-  type Status,
-  StatusBadge,
 } from "../../ui/kit";
+import { useBusiness, useRemote } from "../../ui/manage";
+import { Text } from "../../ui/text";
+import { color, font, space } from "../../ui/theme";
+import { toast } from "../../ui/toast";
 
-/** Confirmed is the provider's word; a cash sale is only ever Recorded (UI-SPEC 3.4). */
-const PAY_BADGE: Record<PayState, Status> = {
-  EXPIRED: "expired",
-  FAILED: "failed",
-  PAID: "confirmed",
-  PAYABLE: "waiting",
-  WAITING: "checking",
+const open = (sale: ListedSale) => {
+  router.push(sale.open ? `/pay/${sale.id}` : `/sale/${sale.id}`);
 };
-/** A sale that did not take money is not part of the day's total. */
-const COUNTS: readonly (null | PayState)[] = [null, "PAID"];
-
-const sameDay = (a: Date, b: Date) =>
-  a.getFullYear() === b.getFullYear() &&
-  a.getMonth() === b.getMonth() &&
-  a.getDate() === b.getDate();
 
 /**
- * UI-SPEC 4.3 item 103: what this phone has sold, today first, with what
- * the day comes to and whether the server has each sale yet. On a shared
- * phone the list can be narrowed to one seller.
- *
- * ponytail: this phone's sales only, the last 500. Every phone's sales
- * for the branch are on the web; the phone joins them with reports
- * (build plan 7.3).
+ * UI-SPEC 4.3 item 103: the shop's sales, newest first, a day at a time.
+ * A seller sees their own and a manager everyone's, as the server decides;
+ * with no network the list is what this phone made.
  */
 export default function Sales() {
-  const sales = useLocal((db) => listSales(db, 500));
+  const id = useBusiness()?.businessId ?? "";
   const [when, setWhen] = useState<"all" | "today">("today");
-  const [seller, setSeller] = useState("");
-  if (sales === null) return <Loading label="Opening your sales" />;
+  const today = new Date().toISOString().slice(0, 10);
+  const phone = useLocal((db) => listSales(db, 200));
+  const [older, setOlder] = useState<SaleRow[]>([]);
+  const [next, setNext] = useState<null | string>();
+  const [busy, setBusy] = useState(false);
+  const { data, problem, reload } = useRemote(async () => {
+    const [page, day] = await Promise.all([
+      manage.sales(id, when === "today" ? { date: today } : {}),
+      when === "today" ? manage.daySales(id, today) : null,
+    ]);
+    setOlder([]);
+    setNext(page.next);
+    return { day, sales: page.sales, when };
+  }, `${id}|${when}|${today}`);
+  useFocusEffect(
+    useCallback(() => {
+      void reload();
+    }, [reload]),
+  );
 
-  const today = new Date();
-  const sellers = [...new Set(sales.flatMap((sale) => sale.seller ?? []))];
-  const shown = sales.filter(
-    (sale) =>
-      (when === "all" || sameDay(new Date(sale.occurredAt), today)) &&
-      (seller === "" || sale.seller === seller),
+  const fresh = data?.when === when ? data : null;
+  if (phone === null || (fresh === null && !problem))
+    return <Loading label="Opening your sales" />;
+  const mine = phone.filter(
+    (sale) => when === "all" || sale.occurredAt.startsWith(today),
+  );
+  // Past the first page, only what the pages reached is shown from the phone.
+  const list = merged(
+    fresh
+      ? mine.filter((sale) => sale.sync !== "synced" || sale.payState !== null)
+      : mine,
+    [...(fresh?.sales ?? []), ...older],
   );
   const total = Money.sum(
-    shown
-      .filter((sale) => COUNTS.includes(sale.payState))
-      .map((sale) => Money.fromWire(sale.total)),
+    list.filter((sale) => sale.paid).map((sale) => sale.total),
   );
+  const count = fresh?.day?.sales ?? list.filter((sale) => sale.paid).length;
+
+  const more = () => {
+    if (!next) return;
+    setBusy(true);
+    manage
+      .sales(id, { after: next, ...(when === "today" ? { date: today } : {}) })
+      .then(
+        (page) => {
+          setOlder((held) => [...held, ...page.sales]);
+          setNext(page.next);
+        },
+        () => {
+          toast("Could not read more. Try again.", "error");
+        },
+      )
+      .finally(() => {
+        setBusy(false);
+      });
+  };
 
   return (
     <Screen
       title="Sales"
-      subtitle="Made on this phone"
-      onBack={() => {
-        router.back();
+      onRefresh={async () => {
+        await sync();
+        await reload();
       }}
-      onRefresh={sync}
     >
-      <Choice
-        label="Show"
+      <Pills
         value={when}
         onChange={setWhen}
         options={[
@@ -78,61 +107,64 @@ export default function Sales() {
           { label: "Every day", value: "all" },
         ]}
       />
-      {sellers.length > 1 ? (
-        <Choice
-          label="Sold by"
-          value={seller}
-          onChange={setSeller}
-          options={[
-            { label: "Everyone", value: "" },
-            ...sellers.map((name) => ({ label: name, value: name })),
-          ]}
+      {when === "today" && list.length > 0 ? (
+        <View style={s.sum}>
+          <Text style={s.count}>
+            {`${String(count)} ${count === 1 ? "sale" : "sales"}`}
+          </Text>
+          <Text style={s.total}>
+            {Money.format(fresh?.day ? Money.fromWire(fresh.day.total) : total)}
+          </Text>
+        </View>
+      ) : null}
+      {list.length === 0 ? (
+        <Empty text={when === "today" ? "No sales today." : "No sales yet."} />
+      ) : (
+        byDay(list, new Date()).map(({ day, sales }) => (
+          <Fragment key={day}>
+            {when === "all" ? <ListTitle>{day}</ListTitle> : null}
+            <Group>
+              {sales.map((sale) => (
+                <Row
+                  key={sale.id}
+                  title={sale.title}
+                  detail={sale.detail}
+                  end={Money.format(sale.total)}
+                  endNote={sale.status}
+                  endTone={sale.tone}
+                  onPress={() => {
+                    open(sale);
+                  }}
+                />
+              ))}
+            </Group>
+          </Fragment>
+        ))
+      )}
+      {next ? (
+        <Button
+          label="Older sales"
+          tone="secondary"
+          busy={busy}
+          onPress={more}
         />
       ) : null}
-      <MoneyLine
-        label={`${String(shown.length)} ${shown.length === 1 ? "sale" : "sales"}${when === "today" ? " today" : ""}`}
-        amount={Money.format(total)}
-        total
-      />
-      {shown.length === 0 ? (
-        <Empty
-          text={
-            when === "today"
-              ? "No sales on this phone today."
-              : "No sales on this phone yet."
-          }
-        />
-      ) : (
-        shown.map((sale) => {
-          const at = new Date(sale.occurredAt);
-          return (
-            <SaleRow
-              key={sale.id}
-              number={sale.number}
-              amount={Money.format(Money.fromWire(sale.total))}
-              time={`${when === "today" ? "" : `${formatDate(at)}, `}${formatTime(at)}${sale.seller ? `, ${sale.seller}` : ""}`}
-              onPress={() => {
-                router.push(
-                  sale.payState && sale.payState !== "PAID"
-                    ? `/pay/${sale.id}`
-                    : `/sale/${sale.id}`,
-                );
-              }}
-            >
-              <StatusBadge
-                status={sale.payState ? PAY_BADGE[sale.payState] : "recorded"}
-              />
-              {sale.sync === "waiting" ? (
-                <StatusBadge status="unsynced" />
-              ) : null}
-              {sale.sync === "rejected" ? (
-                <StatusBadge status="attention" />
-              ) : null}
-              {sale.sync === "held" ? <StatusBadge status="held" /> : null}
-            </SaleRow>
-          );
-        })
-      )}
     </Screen>
   );
 }
+
+const s = StyleSheet.create({
+  sum: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    paddingHorizontal: space.xs,
+  },
+  count: { fontSize: font.body, color: color.muted },
+  total: {
+    fontSize: font.title,
+    fontWeight: "700",
+    color: color.text,
+    fontVariant: ["tabular-nums"],
+  },
+});

@@ -12,7 +12,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 
 import { failureCode, failureText } from "../../lib/auth-form";
-import { askOverride, readCounter, typedCount } from "../../lib/counter";
+import { readCounter, typedCount } from "../../lib/counter";
 import { returnOf, saleForReturn, sendReturn } from "../../lib/returns";
 import { api, local, sync, useLocal } from "../../lib/runtime";
 import { Agree, Choice } from "../../ui/apply";
@@ -28,7 +28,6 @@ import {
   SectionTitle,
 } from "../../ui/kit";
 import { LoadProblem, useRemote } from "../../ui/manage";
-import { PinField } from "../../ui/pin";
 import { toast } from "../../ui/toast";
 
 const count = (wire: bigint | string) =>
@@ -62,10 +61,6 @@ export default function ReturnItems() {
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
-  const [needsPin, setNeedsPin] = useState(false);
-  const [pin, setPin] = useState("");
-  const [pinProblem, setPinProblem] = useState<string>();
-
   const back = () => {
     router.back();
   };
@@ -75,7 +70,7 @@ export default function ReturnItems() {
         <LoadProblem text={problem} onRetry={() => void reload()} />
       </Screen>
     );
-  if (sale === null) return <Loading label="Opening the sale" />;
+  if (sale === null) return <Loading kind="detail" label="Opening the sale" />;
 
   const whole = sale.kind === "AMOUNT_ONLY";
   const left = sale.lines
@@ -111,7 +106,7 @@ export default function ReturnItems() {
   }));
   const worth = sound ? returnWorth(sale, chosen, method) : null;
 
-  const record = (overrideId: null | string) => {
+  const record = () => {
     setBusy(true);
     setFailure(undefined);
     local((db) =>
@@ -123,7 +118,7 @@ export default function ReturnItems() {
           id: returnId,
           method,
           note,
-          overrideId,
+          overrideId: null,
           reason,
         }),
       ),
@@ -136,36 +131,17 @@ export default function ReturnItems() {
           router.back();
         },
         (error: unknown) => {
-          if (failureCode(error) === "APPROVAL_REQUIRED") setNeedsPin(true);
-          else setFailure(failureText(error));
+          setFailure(
+            failureCode(error) === "APPROVAL_REQUIRED"
+              ? "This is past what you may take back. The owner or a manager can do it."
+              : failureText(error),
+          );
         },
       )
       .finally(() => {
         setBusy(false);
       });
   };
-  const approve = (typed: string) => {
-    setBusy(true);
-    setPinProblem(undefined);
-    local((db) => askOverride(db, api, typed))
-      .then(
-        (given) => {
-          record(given.overrideId);
-        },
-        (error: unknown) => {
-          setBusy(false);
-          setPinProblem(
-            failureCode(error) === "FORBIDDEN"
-              ? "That is not the PIN of a manager at this branch."
-              : failureText(error),
-          );
-        },
-      )
-      .finally(() => {
-        setPin("");
-      });
-  };
-
   return (
     <Screen
       title="Return"
@@ -179,21 +155,16 @@ export default function ReturnItems() {
               : "Record the return"
           }
           busy={busy}
-          disabledReason={
-            needsPin ? "A manager approves this return first." : undefined
-          }
           onPress={() => {
             setChecked(true);
-            if (worth) record(null);
+            if (worth) record();
           }}
         />
       }
     >
       {failure ? <Banner tone="danger" text={failure} /> : null}
       {whole ? (
-        <Body>
-          This sale was an amount with no items, so all of it comes back.
-        </Body>
+        <Body>All of this sale comes back.</Body>
       ) : left.length === 0 ? (
         <Empty text="Everything on this sale has already come back." />
       ) : (
@@ -241,11 +212,7 @@ export default function ReturnItems() {
                 checked={unmade}
                 onChange={setUnmade}
               />
-            ) : (
-              <Body muted>
-                What is made to order puts nothing back in stock.
-              </Body>
-            )
+            ) : null
           ) : null}
         </>
       )}
@@ -274,10 +241,7 @@ export default function ReturnItems() {
           { label: "Mobile money you send", value: "MOMO_SENT" },
         ]}
       />
-      <Body muted>
-        Omari records it. You give the money yourself. What the customer still
-        owes on this sale comes off their credit first.
-      </Body>
+      <Body muted>You give the money yourself. Credit is reduced first.</Body>
       {worth ? (
         <>
           <MoneyLine
@@ -292,21 +256,6 @@ export default function ReturnItems() {
               amount={Money.format(refund.amount)}
             />
           ))}
-        </>
-      ) : null}
-      {needsPin ? (
-        <>
-          <Banner
-            tone="warning"
-            text="This return is past what you may take back alone. A manager or the owner types their PIN to approve it."
-          />
-          <PinField
-            label="Manager's PIN"
-            value={pin}
-            onChange={setPin}
-            onFull={approve}
-            error={pinProblem}
-          />
         </>
       ) : null}
     </Screen>

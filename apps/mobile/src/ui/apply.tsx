@@ -14,7 +14,7 @@ import {
   pickPdf,
 } from "../lib/capture";
 import { setApplication } from "../lib/runtime";
-import { Camera, Circle, CircleCheck, FileText, Image } from "./icons";
+import { Check, Camera, Circle, CircleCheck, FileText, Image } from "./icons";
 import { Body, Button } from "./kit";
 import { Text } from "./text";
 import { color, font, radius, space, touch, raised } from "./theme";
@@ -55,14 +55,16 @@ export function useSave() {
 /** A yes that must be given before going on, such as agreeing to the terms. */
 export function Agree({
   checked,
+  help,
   label,
   onChange,
 }: {
   checked: boolean;
+  /** Under it, smaller: what saying yes means. */
+  help?: string;
   label: string;
   onChange: (checked: boolean) => void;
 }) {
-  const Mark = checked ? CircleCheck : Circle;
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -70,14 +72,17 @@ export function Agree({
       onPress={() => {
         onChange(!checked);
       }}
-      style={({ pressed }) => [
-        s.option,
-        checked && s.optionChosen,
-        pressed && s.pressed,
-      ]}
+      style={({ pressed }) => [s.agree, pressed && s.pressed]}
     >
-      <Mark size={22} color={checked ? color.primary : color.muted} />
-      <Text style={s.optionText}>{label}</Text>
+      <View style={[s.tick, checked && s.ticked]}>
+        {checked ? (
+          <Check size={16} color={color.onPrimary} strokeWidth={3} />
+        ) : null}
+      </View>
+      <View style={s.agreeWords}>
+        <Text style={s.agreeLabel}>{label}</Text>
+        {help ? <Text style={s.agreeHelp}>{help}</Text> : null}
+      </View>
     </Pressable>
   );
 }
@@ -181,7 +186,7 @@ export function PhotoField({
   added: boolean;
   /** Opens the front camera, for a selfie. */
   front?: boolean;
-  help: string;
+  help?: string;
   label: string;
   /** Sends the photo. A rejection is shown under the buttons. */
   onPhoto: (photo: Blob) => Promise<void>;
@@ -264,6 +269,33 @@ export function PhotoField({
 }
 
 const s = StyleSheet.create({
+  agree: {
+    flexDirection: "row",
+    gap: space.md,
+    minHeight: touch,
+    padding: space.lg,
+    borderRadius: 12,
+    backgroundColor: color.surface,
+    ...raised,
+  },
+  tick: {
+    width: 24,
+    height: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 7,
+    borderWidth: 2,
+    borderColor: "#B4AFA4",
+  },
+  ticked: { borderColor: color.primary, backgroundColor: color.primary },
+  agreeWords: { flex: 1, minWidth: 0, gap: 3 },
+  agreeLabel: {
+    fontSize: font.body,
+    fontWeight: "600",
+    lineHeight: 24,
+    color: color.text,
+  },
+  agreeHelp: { fontSize: font.small, lineHeight: 20, color: color.muted },
   tabs: {
     flexDirection: "row",
     backgroundColor: color.surface,

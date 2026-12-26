@@ -11,6 +11,7 @@ import {
   Minus,
   Package,
   Pencil,
+  Phone,
   ShieldCheck,
 } from "./icons";
 import {
@@ -35,12 +36,15 @@ import {
   type TextInputProps,
   View,
   type ViewStyle,
+  useWindowDimensions,
 } from "react-native";
 import { RefreshControl, ScrollView } from "react-native-gesture-handler";
 import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
+
+import { StatusBar } from "expo-status-bar";
 
 import { BrandLogo, BrandMark } from "./brand";
 import { Text, TextInput } from "./text";
@@ -117,6 +121,8 @@ export function Enter({
 
 /** Inside the tabs a screen has nothing to go back to: its bar shows the mark. */
 export const InTabs = createContext(false);
+/** Inside a screen already drawn, loading fills only what is missing. */
+const InScreen = createContext(false);
 /** Inside the black bar, words and icons are gold or white. */
 const InBar = createContext(false);
 
@@ -129,6 +135,7 @@ const RevealContext = createContext<() => void>(() => undefined);
  * is a sticky bar that holds the primary action in thumb reach.
  */
 export function Screen({
+  centred = false,
   children,
   footer,
   logo = false,
@@ -138,6 +145,11 @@ export function Screen({
   subtitle,
   title,
 }: {
+  /**
+   * For signing in and up: no black bar, only a way back, and under it the
+   * logo, the title and a short form in the middle of the screen.
+   */
+  centred?: boolean;
   children: ReactNode;
   footer?: ReactNode;
   /** The logo in place of the title, for a screen named after Omari itself. */
@@ -175,8 +187,9 @@ export function Screen({
   }, [reveal]);
 
   return (
-    <SafeAreaView style={s.screen} edges={["top"]}>
-      <View style={s.bar}>
+    <SafeAreaView style={[s.screen, centred && s.fill]} edges={["top"]}>
+      {centred ? <StatusBar style="dark" /> : null}
+      <View style={[s.bar, centred && s.barPlain]}>
         {tabbed ? (
           <BrandMark size={30} onDark />
         ) : onBack ? (
@@ -186,11 +199,14 @@ export function Screen({
             accessibilityLabel="Back"
             style={({ pressed }) => [s.back, pressed && s.pressed]}
           >
-            <ChevronLeft size={24} color={color.onDark} />
+            <ChevronLeft
+              size={24}
+              color={centred ? color.text : color.onDark}
+            />
           </Pressable>
         ) : null}
         <View style={s.barText}>
-          {logo ? (
+          {centred ? null : logo ? (
             <BrandLogo height={30} onDark />
           ) : (
             <Text style={s.title} accessibilityRole="header" numberOfLines={2}>
@@ -217,6 +233,7 @@ export function Screen({
             ref={scroll}
             contentContainerStyle={[
               s.body,
+              centred && s.bodyCentred,
               {
                 paddingBottom:
                   space.xxl + (footer || tabbed ? 0 : insets.bottom),
@@ -243,7 +260,17 @@ export function Screen({
               ) : undefined
             }
           >
-            <Enter style={s.arrives}>{children}</Enter>
+            <Enter style={s.arrives}>
+              {centred ? (
+                <View style={s.centredHead}>
+                  <BrandLogo height={44} />
+                  <Text style={s.centredTitle} accessibilityRole="header">
+                    {title}
+                  </Text>
+                </View>
+              ) : null}
+              <InScreen.Provider value={true}>{children}</InScreen.Provider>
+            </Enter>
           </ScrollView>
           {footer ? (
             <View
@@ -333,40 +360,50 @@ export function Button({
 export function Field({
   error,
   help,
+  hideLabel = false,
   label,
   onFocus,
+  right,
   ...props
 }: TextInputProps & {
   error?: string | undefined;
   help?: string;
+  /** The placeholder says it: the label is only read out. */
+  hideLabel?: boolean;
   label: string;
+  /** A small button inside the box, at its end. */
+  right?: ReactNode;
 }) {
   const reveal = useContext(RevealContext);
   const [focused, setFocused] = useState(false);
   const off = props.editable === false;
   return (
     <View style={s.field}>
-      <Text style={s.fieldLabel}>{label}</Text>
-      <TextInput
-        accessibilityLabel={label}
-        placeholderTextColor={color.muted}
-        {...props}
-        style={[
-          s.input,
-          focused && s.inputFocused,
-          error ? s.inputError : null,
-          off && s.inputOff,
-        ]}
-        onFocus={(event) => {
-          setFocused(true);
-          onFocus?.(event);
-          reveal();
-        }}
-        onBlur={(event) => {
-          setFocused(false);
-          props.onBlur?.(event);
-        }}
-      />
+      {hideLabel ? null : <Text style={s.fieldLabel}>{label}</Text>}
+      <View>
+        <TextInput
+          accessibilityLabel={label}
+          placeholderTextColor={color.hint}
+          {...props}
+          style={[
+            s.input,
+            focused && s.inputFocused,
+            error ? s.inputError : null,
+            off && s.inputOff,
+            right ? s.inputWithRight : null,
+          ]}
+          onFocus={(event) => {
+            setFocused(true);
+            onFocus?.(event);
+            reveal();
+          }}
+          onBlur={(event) => {
+            setFocused(false);
+            props.onBlur?.(event);
+          }}
+        />
+        {right ? <View style={s.inputRight}>{right}</View> : null}
+      </View>
       {error ? (
         <View style={s.fieldError} accessibilityLiveRegion="polite">
           <CircleAlert size={16} color={color.danger} />
@@ -374,6 +411,99 @@ export function Field({
         </View>
       ) : help ? (
         <Text style={s.help}>{help}</Text>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Six boxes, one a digit, that are one field underneath: a PIN or a texted
+ * code. The sixth digit sends it, so nobody hunts for a button.
+ */
+export function DigitBoxes({
+  busy = false,
+  error,
+  hidden = false,
+  label,
+  onChange,
+  onFull,
+  value,
+  ...props
+}: {
+  busy?: boolean;
+  error?: string | undefined;
+  /** A PIN shows dots; a texted code shows its digits. */
+  hidden?: boolean;
+  label: string;
+  onChange: (digits: string) => void;
+  onFull: (digits: string) => void;
+  value: string;
+} & Pick<TextInputProps, "autoComplete" | "textContentType">) {
+  const reveal = useContext(RevealContext);
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={s.field}>
+      <View>
+        <View style={s.boxes} pointerEvents="none">
+          {[0, 1, 2, 3, 4, 5].map((at) => {
+            const digit = value.charAt(at);
+            const next = focused && at === Math.min(value.length, 5);
+            return (
+              <View
+                key={at}
+                style={[
+                  s.box,
+                  next && s.boxNext,
+                  error ? s.boxError : null,
+                  busy && s.disabled,
+                ]}
+              >
+                {digit && hidden ? (
+                  <View style={s.boxDot} />
+                ) : (
+                  <Text style={s.boxText}>{digit}</Text>
+                )}
+              </View>
+            );
+          })}
+        </View>
+        {/* Over the boxes and seen through: what is really typed into. */}
+        <TextInput
+          accessibilityLabel={label}
+          value={value}
+          onChangeText={(text) => {
+            // Left editable while it checks: shutting it would drop the keyboard.
+            if (busy) return;
+            const digits = text.replace(/\D/g, "").slice(0, 6);
+            onChange(digits);
+            if (digits.length === 6) onFull(digits);
+          }}
+          keyboardType="number-pad"
+          maxLength={6}
+          autoFocus
+          caretHidden
+          secureTextEntry={hidden}
+          autoComplete="off"
+          textContentType="none"
+          {...props}
+          style={s.boxInput}
+          onFocus={() => {
+            setFocused(true);
+            reveal();
+          }}
+          onBlur={() => {
+            setFocused(false);
+          }}
+        />
+      </View>
+      {error ? (
+        <View
+          style={[s.fieldError, { justifyContent: "center" }]}
+          accessibilityLiveRegion="polite"
+        >
+          <CircleAlert size={16} color={color.danger} />
+          <Text style={s.boxProblem}>{error}</Text>
+        </View>
       ) : null}
     </View>
   );
@@ -548,7 +678,9 @@ const InGroup = createContext(false);
 export function Group({ children }: { children: ReactNode }) {
   return (
     <InGroup.Provider value={true}>
-      <View style={s.group}>{children}</View>
+      <View style={s.group}>
+        <View style={s.groupIn}>{children}</View>
+      </View>
     </InGroup.Provider>
   );
 }
@@ -603,57 +735,142 @@ export function Tile({
   );
 }
 
-/** A settings-style row that goes somewhere. */
+/** How a row's last words read: plain, good, waiting or wrong. */
+export type Tone = "bad" | "good" | "plain" | "wait";
+
+/**
+ * One line of a list, whatever the list is of: a mark, what it is, a word
+ * about it, and at the end its figure and where it stands.
+ */
 export function Row({
+  danger = false,
   detail,
   dot = false,
+  end,
+  endNote,
+  endTone = "plain",
   icon: Icon,
   onPress,
   tint,
   title,
 }: {
+  /** Something that takes away: said in red. */
+  danger?: boolean;
   detail?: string;
-  /** A circle in the thing's own colour with its first letter, as a list of items has. */
+  /** Its initials in a soft circle, as a list of things or people has. */
   dot?: boolean;
+  /** What the eye looks for: an amount, or how many. */
+  end?: string;
+  /** Under the figure, such as where a payment stands. */
+  endNote?: string;
+  endTone?: Tone;
   icon?: LucideIcon;
-  onPress: () => void;
+  /** None for a line that is only read. */
+  onPress?: () => void;
   /** The icon's colour, where each row's stands for something of its own. */
   tint?: string;
   title: string;
 }) {
-  const press = usePress();
   const grouped = useContext(InGroup);
-  return (
-    <Animated.View
-      style={grouped ? undefined : { transform: [{ scale: press.scale }] }}
+  const row = (
+    <Pressable
+      {...(onPress ? { accessibilityRole: "button" as const, onPress } : {})}
+      disabled={!onPress}
+      style={({ pressed }) => [s.rowIn, pressed && s.rowPressed]}
     >
-      <Pressable
-        accessibilityRole="button"
-        onPress={onPress}
-        onPressIn={press.onPressIn}
-        onPressOut={press.onPressOut}
-        style={({ pressed }) => [
-          s.row,
-          grouped && s.rowGrouped,
-          pressed && s.rowPressed,
-        ]}
-      >
-        {Icon ? (
-          <View style={tint ? s.rowTint : s.rowIcon}>
-            <Icon size={tint ? 24 : 22} color={tint ?? color.link} />
-          </View>
-        ) : dot ? (
-          <View style={[s.dot, { backgroundColor: dotColour(title) }]}>
-            <Text style={s.dotLetter}>{title.charAt(0).toUpperCase()}</Text>
-          </View>
-        ) : null}
+      {Icon ? (
+        <View style={[tint ? s.rowTint : s.rowIcon, danger && s.rowIconDanger]}>
+          <Icon
+            size={tint ? 24 : 20}
+            color={danger ? color.danger : (tint ?? color.link)}
+          />
+        </View>
+      ) : dot ? (
+        <View style={s.initials}>
+          <Text style={s.initialsText}>{initials(title) || "#"}</Text>
+        </View>
+      ) : null}
+      <View style={s.rowLine}>
         <View style={s.rowText}>
-          <Text style={s.rowTitle}>{title}</Text>
+          <Text style={[s.rowTitle, danger && s.tone_bad]} numberOfLines={2}>
+            {title}
+          </Text>
           {detail ? <Text style={s.help}>{detail}</Text> : null}
         </View>
-        <ChevronRight size={20} color={color.muted} />
-      </Pressable>
-    </Animated.View>
+        {end || endNote ? (
+          <View style={s.rowEnd}>
+            {end ? <Text style={s.rowFigure}>{end}</Text> : null}
+            {endNote ? (
+              <Text style={[s.rowNote, s[`tone_${endTone}`]]}>{endNote}</Text>
+            ) : null}
+          </View>
+        ) : onPress && !danger ? (
+          <ChevronRight size={18} color="#B4AFA4" />
+        ) : null}
+      </View>
+    </Pressable>
+  );
+  // Alone, a row is a list of one.
+  return grouped ? row : <Group>{row}</Group>;
+}
+
+export const initials = (name: string): string =>
+  name
+    .split(/\s+/)
+    .filter((word) => /^\p{L}/u.test(word))
+    .map((word) => word.charAt(0).toUpperCase())
+    .filter((_, at, all) => at === 0 || at === all.length - 1)
+    .join("");
+
+/** One person in a list of people, as a phone's own contacts read, with a way to call them. */
+export function PersonRow({
+  name,
+  onCall,
+  onPress,
+  phone,
+}: {
+  name: string;
+  onCall: () => void;
+  onPress: () => void;
+  phone: string;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${name}, ${phone}`}
+      onPress={onPress}
+      style={({ pressed }) => [s.rowIn, pressed && s.rowPressed]}
+    >
+      <View style={s.initials}>
+        <Text style={s.initialsText}>{initials(name) || "#"}</Text>
+      </View>
+      <View style={s.rowLine}>
+        <View style={s.rowText}>
+          <Text style={s.rowTitle} numberOfLines={1}>
+            {name}
+          </Text>
+          <Text style={s.help}>{phone}</Text>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Call ${name}`}
+          hitSlop={8}
+          onPress={onCall}
+          style={({ pressed }) => [s.call, pressed && s.pressed]}
+        >
+          <Phone size={18} color={color.link} />
+        </Pressable>
+      </View>
+    </Pressable>
+  );
+}
+
+/** What a card of a list holds, over it: a letter, or a day. */
+export function ListTitle({ children }: { children: string }) {
+  return (
+    <Text style={s.letter} accessibilityRole="header">
+      {children}
+    </Text>
   );
 }
 
@@ -785,47 +1002,6 @@ export function ProductTile({
   );
 }
 
-/** A sale in a list: number and time, then the amount and where it stands. */
-export function SaleRow({
-  amount,
-  children,
-  number,
-  onPress,
-  time,
-}: {
-  amount: string;
-  /** Its status badges. */
-  children: ReactNode;
-  number: string;
-  /** Set when the sale opens something, such as a payment still waiting. */
-  onPress?: (() => void) | undefined;
-  time: string;
-}) {
-  const content = (
-    <>
-      <View style={s.saleTop}>
-        <Text style={s.saleNumber}>{number}</Text>
-        <Text style={s.moneyAmount}>{amount}</Text>
-      </View>
-      <View style={s.saleBottom}>
-        <Text style={s.help}>{time}</Text>
-        <View style={s.saleBadges}>{children}</View>
-      </View>
-    </>
-  );
-  return onPress ? (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [s.sale, pressed && s.rowPressed]}
-    >
-      {content}
-    </Pressable>
-  ) : (
-    <View style={s.sale}>{content}</View>
-  );
-}
-
 export function SectionTitle({ children }: { children: string }) {
   return (
     <Text style={s.section} accessibilityRole="header">
@@ -844,6 +1020,45 @@ export function Body({
   return <Text style={[s.text, muted && s.mutedText]}>{children}</Text>;
 }
 
+/** A few ways to narrow a list, on one low line: the chosen one is filled. */
+export function Pills<T extends string>({
+  onChange,
+  options,
+  value,
+}: {
+  onChange: (value: T) => void;
+  options: readonly { label: string; value: T }[];
+  value: T;
+}) {
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={s.pillsOut}
+      contentContainerStyle={s.pills}
+      accessibilityRole="radiogroup"
+    >
+      {options.map((option) => {
+        const on = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: on }}
+            hitSlop={6}
+            onPress={() => {
+              onChange(option.value);
+            }}
+            style={[s.pill, on && s.pillOn]}
+          >
+            <Text style={[s.pillText, on && s.pillTextOn]}>{option.label}</Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
 /** One sentence and the list's main action: an empty list keeps its action. */
 export function Empty({ action, text }: { action?: ReactNode; text: string }) {
   return (
@@ -857,24 +1072,135 @@ export function Empty({ action, text }: { action?: ReactNode; text: string }) {
   );
 }
 
-export function Loading({ label }: { label: string }) {
-  return (
-    <SafeAreaView
-      edges={["top"]}
-      style={s.screen}
+type LoadingKind =
+  "detail" | "form" | "home" | "list" | "mark" | "qr" | "tiles";
+
+/** What is coming, drawn as grey shapes the size and place of the real thing. */
+function Outline({ kind }: { kind: LoadingKind }) {
+  const { width } = useWindowDimensions();
+  const three = Math.floor((width - space.lg * 2 - 16) / 3);
+  const rows = (count: number) =>
+    Array.from({ length: count }, (_, at) => (
+      <View key={at} style={s.row}>
+        <Skeleton height={40} width={40} round />
+        <View style={[s.rowText, { gap: space.sm }]}>
+          <Skeleton height={14} width={at % 2 === 0 ? "62%" : "48%"} />
+          <Skeleton height={11} width={at % 3 === 0 ? "36%" : "44%"} />
+        </View>
+      </View>
+    ));
+  if (kind === "tiles")
+    return (
+      <>
+        <Skeleton height={52} />
+        <View style={s.outlineLine}>
+          <Skeleton height={16} width={72} />
+          <Skeleton height={16} width={88} />
+          <Skeleton height={16} width={64} />
+        </View>
+        <View style={s.outlineGrid}>
+          {Array.from({ length: 12 }, (_, at) => (
+            <Skeleton key={at} height={three} width={three} />
+          ))}
+        </View>
+      </>
+    );
+  if (kind === "home")
+    return (
+      <>
+        <Skeleton height={230} corner={radius.sheet} />
+        <View style={s.outlineLine}>
+          <Skeleton height={88} width={three} />
+          <Skeleton height={88} width={three} />
+          <Skeleton height={88} width={three} />
+        </View>
+        {rows(2)}
+      </>
+    );
+  if (kind === "qr")
+    return (
+      <View style={s.outlineHead}>
+        <Skeleton height={three * 2.6} width={three * 2.6} />
+        <Skeleton height={16} width="44%" />
+      </View>
+    );
+  if (kind === "detail")
+    return (
+      <>
+        <View style={s.outlineHead}>
+          <Skeleton height={14} width="28%" />
+          <Skeleton height={36} width="56%" />
+        </View>
+        {[0, 1, 2, 3].map((at) => (
+          <View key={at} style={s.outlinePair}>
+            <Skeleton height={14} width="38%" />
+            <Skeleton height={14} width="22%" />
+          </View>
+        ))}
+        <Skeleton height={52} />
+      </>
+    );
+  if (kind === "form")
+    return (
+      <>
+        {[0, 1, 2].map((at) => (
+          <View key={at} style={s.field}>
+            <Skeleton height={13} width="34%" />
+            <Skeleton height={52} />
+          </View>
+        ))}
+        <Skeleton height={52} />
+      </>
+    );
+  return <>{rows(6)}</>;
+}
+
+/**
+ * While something is read: the outline of what is coming, so the page does
+ * not change shape when it arrives. Alone it draws the black bar as well;
+ * inside a screen, only the part that is missing.
+ */
+export function Loading({
+  kind = "list",
+  label,
+}: {
+  kind?: LoadingKind;
+  /** Read out; the outline says it to the eye. */
+  label: string;
+}) {
+  const inside = useContext(InScreen);
+  const tabbed = useContext(InTabs);
+  const outline = (
+    <View
+      style={s.arrives}
       accessibilityRole="progressbar"
       accessibilityLabel={label}
     >
-      <View style={[s.fill, s.loading]}>
-        <View style={s.loadingMark}>
-          <BrandMark size={56} />
-        </View>
-        <Skeleton height={28} width="55%" />
-        <Skeleton height={64} />
-        <Skeleton height={64} />
-        <Skeleton height={64} />
-        <Text style={[s.text, s.mutedText]}>{label}</Text>
+      <Outline kind={kind} />
+    </View>
+  );
+  if (inside) return outline;
+  if (kind === "mark")
+    return (
+      <View
+        style={[s.fill, s.loadingMark]}
+        accessibilityRole="progressbar"
+        accessibilityLabel={label}
+      >
+        <BrandMark size={72} />
       </View>
+    );
+  return (
+    <SafeAreaView edges={["top"]} style={s.screen}>
+      <View style={s.bar}>
+        {tabbed ? (
+          <BrandMark size={30} onDark />
+        ) : (
+          <ChevronLeft size={24} color="rgba(255,255,255,0.4)" />
+        )}
+        <View style={s.barGhost} />
+      </View>
+      <View style={[s.fill, s.body]}>{outline}</View>
     </SafeAreaView>
   );
 }
@@ -884,10 +1210,14 @@ export function Loading({ label }: { label: string }) {
  * when it arrives. It breathes rather than spins.
  */
 export function Skeleton({
+  corner = radius.control,
   height,
+  round = false,
   width = "100%",
 }: {
+  corner?: number;
   height: number;
+  round?: boolean;
   width?: `${number}%` | number;
 }) {
   const [breath] = useState(() => new Animated.Value(0.55));
@@ -913,7 +1243,17 @@ export function Skeleton({
     };
   }, [breath]);
   return (
-    <Animated.View style={[s.skeleton, { height, opacity: breath, width }]} />
+    <Animated.View
+      style={[
+        s.skeleton,
+        {
+          borderRadius: round ? height / 2 : corner,
+          height,
+          opacity: breath,
+          width,
+        },
+      ]}
+    />
   );
 }
 
@@ -928,6 +1268,7 @@ const s = StyleSheet.create({
     gap: space.sm,
     paddingHorizontal: space.lg,
   },
+  barPlain: { backgroundColor: color.bg },
   barText: { flex: 1, minWidth: 0 },
   back: {
     width: touch,
@@ -945,8 +1286,43 @@ const s = StyleSheet.create({
   arrives: { gap: space.lg },
   subtitle: { fontSize: 13, color: "rgba(255,255,255,0.72)" },
   body: { padding: space.lg },
-  // The bar that holds the main action floats over the page: the one
-  // place with depth. Everything resting on the page stays flat.
+  barGhost: {
+    width: 120,
+    height: 16,
+    borderRadius: 4,
+    backgroundColor: "rgba(255,255,255,0.16)",
+  },
+  outlineLine: { flexDirection: "row", gap: space.sm },
+  outlineGrid: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+  outlineHead: {
+    alignItems: "center",
+    gap: space.md,
+    paddingVertical: space.lg,
+  },
+  outlinePair: { flexDirection: "row", justifyContent: "space-between" },
+  pillsOut: { marginHorizontal: -space.lg },
+  pills: { gap: space.sm, paddingHorizontal: space.lg },
+  pill: {
+    height: 36,
+    justifyContent: "center",
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: color.surface,
+  },
+  pillOn: { borderColor: color.text, backgroundColor: color.text },
+  pillText: { fontSize: font.small, fontWeight: "600", color: color.text },
+  pillTextOn: { color: color.onDark },
+  bodyCentred: {
+    flexGrow: 1,
+    justifyContent: "center",
+    paddingHorizontal: space.xl,
+  },
+  centredHead: { alignItems: "center", gap: space.md, marginBottom: space.sm },
+  centredTitle: { fontSize: font.title, fontWeight: "700", color: color.text },
+  // The bar that holds the main action stays put under the page,
+  // parted from it by a line.
   footer: {
     gap: space.sm,
     paddingHorizontal: space.lg,
@@ -954,11 +1330,6 @@ const s = StyleSheet.create({
     backgroundColor: color.surface,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: color.line,
-    shadowColor: color.text,
-    shadowOffset: { width: 0, height: -6 },
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    elevation: 12,
   },
   pressed: { opacity: 0.85 },
   disabled: { opacity: 0.45 },
@@ -1008,9 +1379,60 @@ const s = StyleSheet.create({
     color: color.text,
     backgroundColor: color.surface,
   },
+  inputWithRight: { paddingRight: touch + space.xs },
+  inputRight: { position: "absolute", right: 0, top: 0, bottom: 0 },
   inputFocused: { borderColor: color.primary, borderBottomWidth: 2.5 },
   inputError: { borderColor: color.danger, borderBottomWidth: 2.5 },
   inputOff: { backgroundColor: color.bg, color: color.muted },
+  person: { minHeight: 68 },
+  initials: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: color.primarySoft,
+  },
+  initialsText: { fontSize: 15, fontWeight: "700", color: color.link },
+  personName: { fontSize: font.body, fontWeight: "600", color: color.text },
+  personEnd: { alignItems: "flex-end" },
+  call: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: color.bg,
+  },
+  letter: {
+    marginBottom: -space.sm,
+    marginLeft: space.xs,
+    fontSize: 13,
+    fontWeight: "700",
+    color: color.muted,
+  },
+  boxes: { flexDirection: "row", gap: space.sm },
+  box: {
+    flex: 1,
+    height: 58,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: color.line,
+    backgroundColor: color.surface,
+  },
+  boxNext: { borderColor: color.primary, borderWidth: 2.5 },
+  boxError: { borderColor: color.danger },
+  boxDot: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: color.text,
+  },
+  boxText: { fontSize: font.title, fontWeight: "700", color: color.text },
+  boxProblem: { fontSize: font.small, color: color.danger },
+  boxInput: { ...StyleSheet.absoluteFill, opacity: 0.02 },
   fieldError: { flexDirection: "row", alignItems: "center", gap: 6 },
   fieldErrorText: { flex: 1, fontSize: font.small, color: color.danger },
   help: { fontSize: font.small, lineHeight: 20, color: color.muted },
@@ -1093,13 +1515,6 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  dot: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   dotLetter: { fontSize: font.body, fontWeight: "700", color: color.onDark },
   rowIcon: {
     width: 40,
@@ -1109,20 +1524,43 @@ const s = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: color.primarySoft,
   },
-  skeleton: { borderRadius: radius.control, backgroundColor: color.line },
-  group: {
+  rowIconDanger: { backgroundColor: color.dangerSoft },
+  skeleton: { backgroundColor: color.line },
+  group: { backgroundColor: color.surface, borderRadius: 12, ...raised },
+  // The last row's own line falls outside the card.
+  groupIn: { overflow: "hidden", borderRadius: 12, marginBottom: -0.5 },
+  rowIn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    paddingLeft: space.lg,
     backgroundColor: color.surface,
-    borderRadius: radius.card,
-    ...raised,
   },
-  rowGrouped: {
-    borderWidth: 0,
-    borderRadius: 0,
-    elevation: 0,
-    shadowOpacity: 0,
+  // The line starts under the words, not under the mark.
+  rowLine: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 64,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    paddingVertical: 11,
+    paddingRight: space.lg,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: color.line,
+    borderColor: "#DCD7CB",
   },
+  rowEnd: { flexShrink: 0, alignItems: "flex-end", gap: 1 },
+  rowFigure: {
+    fontSize: font.body,
+    fontWeight: "700",
+    color: color.text,
+    fontVariant: ["tabular-nums"],
+  },
+  rowNote: { fontSize: 13, fontWeight: "600" },
+  tone_bad: { color: color.danger },
+  tone_good: { color: color.paid },
+  tone_plain: { color: color.muted },
+  tone_wait: { color: color.waiting },
   hero: {
     overflow: "hidden",
     gap: space.sm,
@@ -1262,32 +1700,7 @@ const s = StyleSheet.create({
     backgroundColor: color.surface,
   },
   negative: { color: color.danger, fontWeight: "600" },
-  sale: {
-    gap: space.xs,
-    paddingVertical: space.md,
-    paddingHorizontal: space.lg,
-    backgroundColor: color.surface,
-    borderRadius: radius.control,
-    ...raised,
-  },
-  saleTop: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    justifyContent: "space-between",
-    gap: space.md,
-  },
-  saleBottom: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: space.md,
-  },
   saleBadges: { flexDirection: "row", flexWrap: "wrap", gap: space.xs },
-  saleNumber: {
-    fontFamily: "monospace",
-    fontSize: font.body,
-    color: color.text,
-  },
   section: {
     fontSize: font.section,
     fontWeight: "600",
@@ -1306,11 +1719,5 @@ const s = StyleSheet.create({
     backgroundColor: "#E8E5DD",
   },
   empty: { alignItems: "center", gap: space.lg, padding: space.xl },
-  loadingMark: { alignItems: "center", marginBottom: space.lg },
-  loading: {
-    justifyContent: "center",
-    gap: space.md,
-    padding: space.lg,
-    backgroundColor: color.bg,
-  },
+  loadingMark: { alignItems: "center", justifyContent: "center" },
 });

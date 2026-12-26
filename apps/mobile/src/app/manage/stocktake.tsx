@@ -21,6 +21,8 @@ import {
 } from "../../lib/runtime";
 import { readSheet, sendCounts, unsentCounts } from "../../lib/stocktake";
 import { confirm } from "../../ui/confirm";
+import { Ban, ClipboardCheck } from "../../ui/icons";
+import { Facts, Figures, Head, Heading, Said } from "../../ui/detail";
 import {
   Banner,
   Body,
@@ -28,7 +30,8 @@ import {
   Field,
   Loading,
   Screen,
-  SectionTitle,
+  Group,
+  Row,
 } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 import { toast } from "../../ui/toast";
@@ -49,16 +52,31 @@ const amount = (wire: string, unit: string) =>
   `${Quantity.format(Quantity.fromWire(wire))} ${unit}`;
 
 /** One count in a line: with the book and the difference for someone who may post. */
-const lineWords = (line: StocktakeLineView) =>
-  line.figures
-    ? `${itemName(line)}: counted ${amount(line.counted, line.baseUnit)}, book ${amount(line.figures.book, line.baseUnit)}. ${stocktakeDifference(line)}${
-        stocktakeWorth(line) ? `, ${stocktakeWorth(line)} at cost` : ""
-      }.${
-        line.usedIn?.length
-          ? ` Used in ${line.usedIn.map((made) => made.name).join(", ")}: check the recipe if this never matches.`
-          : ""
-      }`
-    : `${itemName(line)}: counted ${amount(line.counted, line.baseUnit)}.`;
+/** One counted item: what was counted against the book, and what the difference is worth. */
+function Counted({ line }: { line: StocktakeLineView }) {
+  const { figures } = line;
+  const used = line.usedIn?.length
+    ? `. Used in ${line.usedIn.map((made) => made.name).join(", ")}: check the recipe if this never matches`
+    : "";
+  return (
+    <Row
+      title={itemName(line)}
+      {...(figures
+        ? {
+            detail: `Book said ${amount(figures.book, line.baseUnit)}${used}`,
+            endNote: [stocktakeDifference(line), stocktakeWorth(line)]
+              .filter(Boolean)
+              .join(", "),
+            endTone:
+              figures.book === line.counted
+                ? ("good" as const)
+                : ("wait" as const),
+          }
+        : {})}
+      end={amount(line.counted, line.baseUnit)}
+    />
+  );
+}
 
 /**
  * UI-SPEC 4.6 items 180 and 181: one stocktake. Whoever counts carries on
@@ -199,8 +217,7 @@ export default function Stocktake() {
 
   return (
     <Screen
-      title={`Stocktake ${take.number}`}
-      subtitle={take.branch.name}
+      title="Stocktake"
       onBack={back}
       onRefresh={reload}
       {...(counting && counts
@@ -230,19 +247,25 @@ export default function Stocktake() {
             }
           : {})}
     >
-      <Banner
-        tone={counting || inReview ? "warning" : "info"}
-        text={
-          counting
-            ? "Counting. Selling can go on: each count is set against the book as it stood when the shelf was looked at."
+      <Head
+        icon={ClipboardCheck}
+        title={take.whole ? "Whole branch" : "Some categories"}
+        subtitle={`${take.number}, ${take.branch.name}`}
+        badge={{
+          text: counting
+            ? "Counting"
             : inReview
-              ? posts
-                ? "Waiting for your review. Look at the differences, then post it."
-                : "Waiting for a manager to review and post it."
+              ? "Waiting for review"
               : take.status === "POSTED"
-                ? `Posted ${when(take.closedAt)}${take.closedBy ? ` by ${take.closedBy}` : ""}.`
-                : `${stocktakeWord(take.status)} ${when(take.closedAt)}${take.cancelReason ? `: ${take.cancelReason}` : "."}`
-        }
+                ? "Posted"
+                : stocktakeWord(take.status),
+          tone:
+            counting || inReview
+              ? "wait"
+              : take.status === "POSTED"
+                ? "good"
+                : "plain",
+        }}
       />
       {failure ? <Banner tone="danger" text={failure} /> : null}
       {waiting > 0 ? (
@@ -255,45 +278,61 @@ export default function Stocktake() {
           }}
         />
       ) : null}
-      <Body muted>
-        {`${
-          take.whole
-            ? "Covers the whole branch"
-            : `Covers ${take.categories.map((one) => one.name).join(", ") || "categories since removed"}`
-        }. ${String(take.counted)} ${take.counted === 1 ? "count" : "counts"}; it covers ${String(take.inScope)} ${take.inScope === 1 ? "item" : "items"}. Started ${when(take.startedAt)}${take.startedBy ? ` by ${take.startedBy}` : ""}.`}
-      </Body>
-      {take.note ? <Body>{take.note}</Body> : null}
+      <Figures
+        items={[
+          { label: "Counted", value: String(take.counted) },
+          { label: "To count", value: String(take.inScope) },
+        ]}
+      />
+      <Facts
+        rows={[
+          [
+            "Covers",
+            take.whole
+              ? null
+              : take.categories.map((one) => one.name).join(", "),
+          ],
+          ["Started", when(take.startedAt)],
+          ["By", take.startedBy],
+          [
+            take.status === "POSTED" ? "Posted" : "Ended",
+            take.closedAt ? when(take.closedAt) : null,
+          ],
+          ["Why", take.cancelReason],
+          ["Note", take.note],
+        ]}
+      />
+      {counting ? (
+        <Body muted>You can keep selling while you count.</Body>
+      ) : null}
       {counting && !here ? (
         <Body muted>{`It is counted on a phone at ${take.branch.name}.`}</Body>
       ) : null}
 
       {take.summary && take.counted > 0 ? (
         <>
-          <SectionTitle>
-            {take.status === "POSTED" ? "What it found" : "What it has found"}
-          </SectionTitle>
-          <Body>{stocktakeFound(take.summary)}</Body>
+          <Heading>What it found</Heading>
+          <Said>{stocktakeFound(take.summary)}</Said>
           {take.soleCounter && inReview ? (
-            <Banner
-              tone="warning"
-              text="You counted every line yourself. A count checked by someone other than who counted it catches more."
-            />
+            <Banner tone="warning" text="You counted every line yourself." />
           ) : null}
         </>
       ) : null}
 
-      <SectionTitle>
+      <Heading>
         {take.summary ? "Counts and differences" : "What was counted"}
-      </SectionTitle>
+      </Heading>
       {take.lines.length === 0 ? (
         <Body muted>Nothing has been counted yet.</Body>
       ) : (
-        take.lines.map((line) => <Body key={line.id}>{lineWords(line)}</Body>)
+        <Group>
+          {take.lines.map((line) => (
+            <Counted key={line.id} line={line} />
+          ))}
+        </Group>
       )}
       {take.more ? (
-        <Body muted>
-          The first 500 counts. The rest are in Omari on the web.
-        </Body>
+        <Body muted>First 500. The rest are on the web.</Body>
       ) : null}
 
       {counting && counts && take.counted + waiting > 0 ? (
@@ -316,9 +355,10 @@ export default function Stocktake() {
         />
       ) : null}
       {mayCancel ? (
-        <Button
-          label="Cancel the count"
-          tone="text"
+        <Row
+          danger
+          icon={Ban}
+          title="Cancel the count"
           onPress={() => {
             setCancelling(true);
           }}

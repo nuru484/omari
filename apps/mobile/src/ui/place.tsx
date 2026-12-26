@@ -1,22 +1,20 @@
 import {
   digitalAddressPlace,
   type GeoPoint,
-  mapLink,
   zDigitalAddress,
   zGeoPoint,
 } from "@omari/core";
-import * as Linking from "expo-linking";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import { failureText } from "../lib/auth-form";
 import { NeedsNewerApp } from "../lib/capture";
 import { currentPoint, LocationRefused } from "../lib/location";
 import { manage } from "../lib/runtime";
 import { LocateFixed, MapPin } from "./icons";
-import { Body, Button, Field } from "./kit";
+import { Button, Field } from "./kit";
 import { Text } from "./text";
-import { color, font, space } from "./theme";
+import { color, font, raised, space } from "./theme";
 
 export interface Place {
   digitalAddress: null | string;
@@ -98,64 +96,57 @@ export function usePlace(
         error={problems.location}
         editable={editable}
         placeholder="Makola Market, shed 14, Accra"
-        help="The market, street or landmark, and the town."
         autoCapitalize="sentences"
         maxLength={200}
       />
-      {point ? (
-        <View style={s.pinned} accessibilityLiveRegion="polite">
-          <MapPin size={20} color={color.paid} />
-          <Text style={s.pinnedText}>
-            {near ? `Pinned on the map, near ${near}.` : "Pinned on the map."}
-          </Text>
-        </View>
-      ) : null}
-      {editable ? (
-        <>
-          <Button
-            icon={LocateFixed}
-            label={
-              point ? "Pin where I am now instead" : "Use my current location"
-            }
-            tone="secondary"
-            busy={finding}
-            onPress={locate}
-          />
-          {note ? (
-            <Text style={s.note} accessibilityLiveRegion="polite">
-              {note}
+      <View style={s.map}>
+        <View style={s.mapHead}>
+          <View style={[s.pin, point && s.pinOn]}>
+            <MapPin size={20} color={point ? color.paid : color.muted} />
+          </View>
+          <View style={s.mapWords} accessibilityLiveRegion="polite">
+            <Text style={s.mapTitle}>
+              {point ? "On the map" : "Not on the map yet"}
             </Text>
-          ) : (
-            <Body muted>
-              Press it while you stand at the branch. It saves the exact spot,
-              so you can be found.
-            </Body>
-          )}
-        </>
-      ) : null}
-      {point ? (
-        <View style={s.links}>
-          <Button
-            label="See it on a map"
-            tone="text"
-            onPress={() => {
-              void Linking.openURL(mapLink(point));
-            }}
-          />
-          {editable ? (
-            <Button
-              label="Remove the pin"
-              tone="text"
+            <Text style={s.mapHelp}>
+              {point
+                ? near
+                  ? `Near ${near}`
+                  : "Customers can find it."
+                : "Stand at the branch, then pin it."}
+            </Text>
+          </View>
+          {point && editable ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Take it off the map"
+              hitSlop={10}
               onPress={() => {
                 setPoint(null);
                 setNear(null);
               }}
-            />
+            >
+              <Text style={s.mapAct}>Remove</Text>
+            </Pressable>
           ) : null}
         </View>
-      ) : null}
+        {editable ? (
+          <Button
+            icon={LocateFixed}
+            label={point ? "Pin it here instead" : "Pin where I am"}
+            tone="secondary"
+            busy={finding}
+            onPress={locate}
+          />
+        ) : null}
+        {note ? (
+          <Text style={s.note} accessibilityLiveRegion="polite">
+            {note}
+          </Text>
+        ) : null}
+      </View>
       <Field
-        label="GhanaPost digital address (if you have one)"
+        label="GhanaPost address (optional)"
         value={address}
         onChangeText={setAddress}
         error={problems.address}
@@ -163,8 +154,8 @@ export function usePlace(
         placeholder="GA-183-8164"
         help={
           where
-            ? `This address is in ${[where.district, where.region].filter(Boolean).join(", ")}.`
-            : "From the GhanaPostGPS app: two letters, then seven or eight digits."
+            ? `In ${[where.district, where.region].filter(Boolean).join(", ")}.`
+            : "From the GhanaPostGPS app."
         }
         autoCapitalize="characters"
         autoCorrect={false}
@@ -200,13 +191,26 @@ export function usePlace(
 }
 
 const s = StyleSheet.create({
-  links: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   note: { fontSize: font.small, lineHeight: 20, color: color.danger },
-  pinned: { flexDirection: "row", alignItems: "center", gap: space.sm },
-  pinnedText: {
-    flex: 1,
-    fontSize: font.body,
-    fontWeight: "600",
-    color: color.paid,
+  map: {
+    gap: space.md,
+    padding: space.lg,
+    borderRadius: 12,
+    backgroundColor: color.surface,
+    ...raised,
   },
+  mapHead: { flexDirection: "row", alignItems: "center", gap: space.md },
+  pin: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: color.bg,
+  },
+  pinOn: { backgroundColor: color.paidSoft },
+  mapWords: { flex: 1, minWidth: 0 },
+  mapTitle: { fontSize: font.body, fontWeight: "600", color: color.text },
+  mapHelp: { fontSize: font.small, lineHeight: 20, color: color.muted },
+  mapAct: { fontSize: font.small, fontWeight: "700", color: color.danger },
 });

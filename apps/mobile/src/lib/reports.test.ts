@@ -115,17 +115,14 @@ describe("a report on the phone", () => {
     );
     expect(today.rows).toEqual([
       ["Sold today, 4 sales", "GHS 155.00"],
-      ["Confirmed by the provider", "GHS 45.00"],
-      ["Recorded by you", "GHS 90.00"],
+      ["Mobile money", "GHS 45.00"],
+      ["Cash and transfers", "GHS 90.00"],
       ["On credit", "GHS 20.00"],
-      ["Mobile money waiting, 1 payment", "GHS 50.00"],
+      ["Mobile money waiting", "GHS 50.00"],
     ]);
-    expect(
-      today.attention.map((one) => [one.go, one.text.slice(0, 28)]),
-    ).toEqual([
-      ["stock", "1 item is at or below reorde"],
-      ["issues", "3 payment issues open this m"],
-      [undefined, "2 things phones sent are hel"],
+    expect(today.attention).toEqual([
+      { go: "stock", text: "1 item running low" },
+      { go: "issues", text: "3 payments to look at" },
     ]);
   });
 

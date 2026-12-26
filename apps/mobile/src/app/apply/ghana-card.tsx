@@ -52,10 +52,7 @@ export default function GhanaCard() {
       }
     >
       {failure ? <Banner tone="danger" text={failure} /> : null}
-      <Body>
-        We check the owner&apos;s Ghana Card before a business can take
-        payments. Only Omari&apos;s verification team can see it.
-      </Body>
+      <Body>Only Omari&apos;s verification team can see it.</Body>
       {view.ghanaCard ? (
         <Body muted>{`Saved number: ${view.ghanaCard}`}</Body>
       ) : null}
@@ -78,14 +75,13 @@ export default function GhanaCard() {
       />
       <PhotoField
         label="Front of the card"
-        help="Lay the card flat in good light. All four corners must show. A scanned PDF works too."
+        help="All four corners must show."
         pdf
         added={view.documents.includes("GHANA_CARD_FRONT")}
         onPhoto={photo("GHANA_CARD_FRONT")}
       />
       <PhotoField
         label="Back of the card"
-        help="Turn the card over and take it the same way."
         pdf
         added={view.documents.includes("GHANA_CARD_BACK")}
         onPhoto={photo("GHANA_CARD_BACK")}

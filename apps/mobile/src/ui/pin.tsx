@@ -1,318 +1,278 @@
-import { PIN_MAX_TRIES, zPin } from "@omari/core";
+import { zPin } from "@omari/core";
+import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { failureText } from "../lib/auth-form";
-import { roleWord } from "../lib/manage";
 import {
   canUseBiometrics,
   chooseBiometrics,
   manage,
   prefersBiometrics,
+  session,
   sync,
   unlock,
   unlockByBiometrics,
   useLocal,
 } from "../lib/runtime";
-import { activeStaff, listLocalStaff, type LocalStaff } from "../lib/staff";
+import { activeStaff, isLockedOut } from "../lib/staff";
+import { FormLink } from "./auth";
 import { confirm } from "./confirm";
+import { Banner, Button, DigitBoxes, Screen } from "./kit";
 import { useBusiness, useStepUp } from "./manage";
-import { BrandMark } from "./brand";
-import { Banner, Body, Button, Field, Loading, Row, Screen } from "./kit";
-import { space } from "./theme";
+import { Lock } from "./icons";
+import { Text } from "./text";
+import { color, font, space } from "./theme";
 
-/** Six digits, hidden as they are typed. */
-export function PinField({
-  error,
-  label,
-  onChange,
-  onFull,
-  value,
-}: {
-  error?: string | undefined;
-  label: string;
-  onChange: (pin: string) => void;
-  /** Called with the sixth digit, so nobody hunts for a button. */
-  onFull?: (pin: string) => void;
-  value: string;
-}) {
+/** A padlock and a line under the title: what this screen wants. */
+function LockLine({ text }: { text: string }) {
   return (
-    <Field
-      label={label}
-      value={value}
-      onChangeText={(text) => {
-        const digits = text.replace(/\D/g, "").slice(0, 6);
-        onChange(digits);
-        if (digits.length === 6) onFull?.(digits);
-      }}
-      error={error}
-      keyboardType="number-pad"
-      secureTextEntry
-      maxLength={6}
-      autoComplete="off"
-      textContentType="none"
-    />
+    <View style={s.line}>
+      <Lock size={18} color={color.muted} />
+      <Text style={s.lineText}>{text}</Text>
+    </View>
   );
 }
 
-/**
- * Chooses a PIN: typed twice, and refused when it is one a stranger would
- * try first (UI-SPEC 4.1 item 25).
- */
+/** Chooses a PIN: six digits, then the same again. */
 export function ChoosePin({
+  onBack,
   onChosen,
-  submitLabel,
 }: {
-  /** Saves the PIN. A rejection is shown above the fields. */
+  onBack?: () => void;
+  /** Saves it. A refusal is shown and the choosing starts over. */
   onChosen: (pin: string) => Promise<void>;
-  submitLabel: string;
 }) {
-  const [pin, setPin] = useState("");
-  const [again, setAgain] = useState("");
-  const [problem, setProblem] = useState<{ again?: string; pin?: string }>({});
-  const [failure, setFailure] = useState<string>();
+  const [first, setFirst] = useState<null | string>(null);
+  const [typed, setTyped] = useState("");
+  const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
-
-  const submit = () => {
-    const parsed = zPin.safeParse(pin);
-    const found = {
-      ...(parsed.success
-        ? {}
-        : {
-            pin:
-              pin.length < 6
-                ? "A PIN is six digits."
-                : "That PIN is too easy to guess. Choose another.",
-          }),
-      ...(parsed.success && again !== pin
-        ? { again: "The two PINs are not the same." }
-        : {}),
-    };
-    setProblem(found);
-    if (Object.keys(found).length > 0) return;
+  const again = (text: string) => {
+    setProblem(text);
+    setFirst(null);
+    setTyped("");
+  };
+  const full = (pin: string) => {
+    setProblem(undefined);
+    if (first === null) {
+      if (!zPin.safeParse(pin).success) {
+        again("Too easy to guess. Choose another.");
+        return;
+      }
+      setFirst(pin);
+      setTyped("");
+      return;
+    }
+    if (pin !== first) {
+      again("The two were not the same. Start again.");
+      return;
+    }
     setBusy(true);
-    setFailure(undefined);
     onChosen(pin)
       .catch((error: unknown) => {
-        setFailure(failureText(error));
+        again(failureText(error));
       })
       .finally(() => {
         setBusy(false);
       });
   };
-
   return (
-    <View style={{ gap: space.lg }}>
-      {failure ? <Banner tone="danger" text={failure} /> : null}
-      <Body>
-        Your PIN is how you take over this phone from a colleague, so that each
-        sale carries the name of who made it. Keep it to yourself.
-      </Body>
-      <PinField
-        label="New PIN"
-        value={pin}
-        onChange={setPin}
-        error={problem.pin}
+    <Screen centred title="Choose a PIN" {...(onBack ? { onBack } : {})}>
+      <LockLine
+        text={
+          first === null ? "It locks Omari on this phone" : "Enter it again"
+        }
       />
-      <PinField
-        label="The same PIN again"
-        value={again}
-        onChange={setAgain}
-        error={problem.again}
+      <DigitBoxes
+        key={first === null ? "first" : "again"}
+        label={first === null ? "New PIN" : "The same PIN again"}
+        value={typed}
+        onChange={setTyped}
+        onFull={full}
+        error={problem}
+        busy={busy}
+        hidden
       />
-      <Button label={submitLabel} busy={busy} onPress={submit} />
-    </View>
+    </Screen>
   );
 }
 
 /**
- * The shut counter (UI-SPEC 4.1 items 26 and 27): choose who you are among
- * the staff on this phone, then give your PIN. It works with no network.
+ * The locked phone (UI-SPEC 4.1 item 26). It is one person's: they open it
+ * with their PIN or fingerprint, choose a new PIN with a texted code, or
+ * sign out so that a colleague can sign in.
  */
 export function Unlock() {
-  const staff = useLocal(listLocalStaff);
-  const last = useLocal(activeStaff);
-  const [chosen, setChosen] = useState<LocalStaff | null>(null);
+  const name = useLocal(activeStaff)?.name;
+  const out = useLocal(isLockedOut) ?? false;
+  const business = useBusiness();
+  const stepUp = useStepUp();
   const [pin, setPin] = useState("");
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [fingerprint, setFingerprint] = useState(false);
   const [renewing, setRenewing] = useState(false);
-  const business = useBusiness();
-  const stepUp = useStepUp();
-  // Whoever used the phone last is offered first; anyone else taps their name.
-  const who = chosen ?? (staff?.length === 1 ? staff[0] : last) ?? null;
 
   useEffect(() => {
-    let current = true;
-    if (!who) return;
-    void Promise.all([canUseBiometrics(), prefersBiometrics(who.id)]).then(
-      ([able, wants]) => {
-        if (current) setFingerprint(able && wants);
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [who]);
+    void prefersBiometrics().then((wants) => {
+      setFingerprint(wants);
+      if (wants) void unlockByBiometrics();
+    });
+  }, []);
 
-  if (staff === null) return <Loading label="Opening Omari" />;
-
-  // The phone is signed in as one person. Nobody stands above an owner to
-  // reset their PIN, so that person proves themselves by a texted code and
-  // chooses a new one here. Everyone else is reset by whoever manages them.
-  const own = who !== null && who.id === business?.membershipId;
-  const forgot = own
-    ? null
-    : who?.role === "OWNER"
-      ? "Sign in with your own phone number on your phone to choose a new one."
-      : "Ask a manager or the owner to reset it, then sign in and choose a new one.";
-
-  if (own && renewing)
-    return (
+  if (renewing && business)
+    return stepUp.prompt ? (
       <Screen
-        title="Choose a new PIN"
+        centred
+        title="Choose a PIN"
         onBack={() => {
           setRenewing(false);
         }}
       >
-        {stepUp.prompt ?? (
-          <>
-            <Body muted>
-              This needs the internet. We text a code to your own number to
-              confirm it is you.
-            </Body>
-            <ChoosePin
-              submitLabel="Save new PIN"
-              onChosen={async (chosenPin) => {
-                await stepUp.run(async () => {
-                  await manage.setPin(business.businessId, chosenPin);
-                  // The phone checks PINs from its own copy, which a sync refreshes.
-                  await sync();
-                  await unlock(who.id, chosenPin);
-                });
-              }}
-            />
-          </>
-        )}
+        {stepUp.prompt}
       </Screen>
+    ) : (
+      <ChoosePin
+        onBack={() => {
+          setRenewing(false);
+        }}
+        onChosen={async (chosen) => {
+          await stepUp.run(async () => {
+            await manage.setPin(business.businessId, chosen);
+            // The phone checks the PIN from its own copy, which a sync brings.
+            await sync();
+            await unlock(chosen);
+          });
+        }}
+      />
     );
 
-  if (!who)
-    return (
-      <Screen title="Who is selling?">
-        <Body muted>Tap your name, then enter your PIN.</Body>
-        {staff.map((member) => (
-          <Row
-            key={member.id}
-            title={member.name}
-            detail={
-              member.locked
-                ? "Locked: too many wrong PINs."
-                : roleWord(member.role)
-            }
-            onPress={() => {
-              setChosen(member);
-              setPin("");
-              setProblem(undefined);
-            }}
-          />
-        ))}
-      </Screen>
-    );
-
-  const tryPin = (typed: string) => {
+  const full = (typed: string) => {
     setBusy(true);
     setProblem(undefined);
-    void unlock(who.id, typed)
+    void unlock(typed)
       .then(async (verdict) => {
         if (verdict !== "OK") {
           setPin("");
-          setProblem(
-            verdict === "LOCKED"
-              ? `Too many wrong PINs. ${forgot ?? "Choose a new PIN to carry on."}`
-              : "That PIN is not right. Try again.",
-          );
+          setProblem(verdict === "WRONG" ? "Wrong PIN. Try again." : undefined);
           return;
         }
         // Offered once, to whoever has just proved their PIN.
-        if ((await canUseBiometrics()) && !(await prefersBiometrics(who.id))) {
+        if ((await canUseBiometrics()) && !(await prefersBiometrics())) {
           const yes = await confirm({
             title: "Unlock with your fingerprint next time?",
-            body: "Only on this phone. Your PIN still works.",
+            body: "Your PIN still works.",
             confirm: "Yes, use it",
             cancel: "No, keep the PIN",
           });
-          if (yes) await chooseBiometrics(who.id, true);
+          await chooseBiometrics(yes);
         }
       })
       .finally(() => {
         setBusy(false);
       });
   };
+  const signOut = async () => {
+    const sure = await confirm({
+      title: "Sign out of Omari?",
+      body: "You will need your phone number and password to sign in again.",
+      confirm: "Sign out",
+      cancel: "Stay signed in",
+    });
+    if (sure) await session.signOut();
+  };
 
   return (
-    <Screen
-      title={who.name}
-      subtitle={roleWord(who.role)}
-      right={<BrandMark size={32} onDark />}
-      {...(staff.length > 1
-        ? {
-            onBack: () => {
-              setChosen(null);
-              setPin("");
-              setProblem(undefined);
-            },
-          }
-        : {})}
-    >
-      {who.locked ? (
-        <Banner
-          tone="danger"
-          text={`${String(PIN_MAX_TRIES)} wrong PINs were entered for you on this phone. ${forgot ?? "Choose a new PIN to carry on."}`}
-        />
+    <Screen centred title={name ?? "Welcome back"}>
+      <LockLine
+        text={out ? "Omari is locked" : "Enter your PIN to unlock Omari"}
+      />
+      {out ? (
+        <Banner tone="danger" text="Too many wrong PINs. Choose a new one." />
       ) : (
-        <>
-          <PinField
-            label="Your PIN"
-            value={pin}
-            onChange={setPin}
-            onFull={tryPin}
-            error={problem}
-          />
-          {busy ? <Body muted>Checking.</Body> : null}
-          {fingerprint ? (
-            <Button
-              label="Use fingerprint or face"
-              tone="secondary"
-              onPress={() => {
-                void unlockByBiometrics(who.id);
-              }}
-            />
-          ) : null}
-          {forgot ? <Body muted>{`Forgot your PIN? ${forgot}`}</Body> : null}
-        </>
+        <DigitBoxes
+          label="Your PIN"
+          value={pin}
+          onChange={(digits) => {
+            setPin(digits);
+            if (digits) setProblem(undefined);
+          }}
+          onFull={full}
+          error={problem}
+          busy={busy}
+          hidden
+        />
       )}
-      {own ? (
+      {fingerprint && !out ? (
         <Button
-          label={who.locked ? "Choose a new PIN" : "Forgot your PIN?"}
-          tone={who.locked ? "primary" : "text"}
+          label="Use fingerprint or face"
+          tone="secondary"
+          onPress={() => {
+            void unlockByBiometrics();
+          }}
+        />
+      ) : null}
+      {out ? (
+        <Button
+          label="Choose a new PIN"
           onPress={() => {
             setRenewing(true);
           }}
         />
-      ) : null}
-      {staff.length > 1 ? (
-        <Button
-          label="I am someone else"
-          tone="text"
+      ) : (
+        <FormLink
+          label="Forgot your PIN?"
           onPress={() => {
-            setChosen(null);
-            setPin("");
-            setProblem(undefined);
+            setRenewing(true);
           }}
         />
-      ) : null}
+      )}
+      <FormLink
+        lead="Not you?"
+        label="Sign out"
+        onPress={() => {
+          void signOut();
+        }}
+      />
     </Screen>
   );
 }
+
+/** Changing it from More, once a texted code says who is asking. */
+export function ChangePin() {
+  const business = useBusiness();
+  const stepUp = useStepUp();
+  const back = () => {
+    router.back();
+  };
+  if (stepUp.prompt)
+    return (
+      <Screen centred title="Choose a PIN" onBack={back}>
+        {stepUp.prompt}
+      </Screen>
+    );
+  return (
+    <ChoosePin
+      onBack={back}
+      onChosen={async (pin) => {
+        if (!business) return;
+        await stepUp.run(async () => {
+          await manage.setPin(business.businessId, pin);
+          await sync();
+          back();
+        });
+      }}
+    />
+  );
+}
+
+const s = StyleSheet.create({
+  line: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: space.sm,
+    marginTop: -space.sm,
+  },
+  lineText: { fontSize: font.body, color: color.muted },
+});

@@ -5,19 +5,18 @@ import {
   type CreditBookRow,
   type CustomerRow,
   type CustomerView,
+  localPhone,
+  Money,
 } from "@omari/core";
 
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import * as Linking from "expo-linking";
+import { Fragment, useEffect, useState } from "react";
+import { View } from "react-native";
 import { ZodError } from "zod";
 
 import { failureText } from "../../lib/auth-form";
-import { owesLine } from "../../lib/credit";
-import {
-  addCustomer,
-  customerLine,
-  searchCustomers,
-} from "../../lib/customers";
+import { addCustomer, searchCustomers } from "../../lib/customers";
 import {
   local,
   localChanged,
@@ -26,20 +25,71 @@ import {
   useShop,
   useSync,
 } from "../../lib/runtime";
-import { Agree, Choice } from "../../ui/apply";
+import { Agree } from "../../ui/apply";
 import {
   Banner,
-  Body,
   Button,
+  Empty,
   Field,
+  Group,
+  ListTitle,
   Loading,
+  PersonRow,
   Row,
+  Pills,
   Screen,
-  SectionTitle,
 } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 import { remindAll } from "../../ui/remind";
+import { space } from "../../ui/theme";
 import { toast } from "../../ui/toast";
+
+const open = (id: string) => {
+  router.push(`/manage/customer?id=${id}`);
+};
+
+/** People under the letter their name begins with, one card a letter. */
+function People({
+  onOpen,
+  people,
+}: {
+  onOpen: (id: string) => void;
+  people: readonly { id: string; name: string; phone: string }[];
+}) {
+  const letters = new Map<string, typeof people>();
+  // Someone kept by their number alone comes after everyone with a name.
+  const nameless = (name: string) => !/^\p{L}/u.test(name.trim());
+  for (const one of [...people].sort(
+    (a, b) =>
+      Number(nameless(a.name)) - Number(nameless(b.name)) ||
+      a.name.localeCompare(b.name),
+  )) {
+    const letter = nameless(one.name)
+      ? "#"
+      : one.name.trim().charAt(0).toUpperCase();
+    letters.set(letter, [...(letters.get(letter) ?? []), one]);
+  }
+  return [...letters].map(([letter, held]) => (
+    <Fragment key={letter}>
+      <ListTitle>{letter}</ListTitle>
+      <Group>
+        {held.map((one) => (
+          <PersonRow
+            key={one.id}
+            name={one.name}
+            phone={letter === "#" ? "No name" : localPhone(one.phone)}
+            onPress={() => {
+              onOpen(one.id);
+            }}
+            onCall={() => {
+              Linking.openURL(`tel:${one.phone}`).catch(() => undefined);
+            }}
+          />
+        ))}
+      </Group>
+    </Fragment>
+  ));
+}
 
 /**
  * UI-SPEC 4.3: the business's customers on this phone, found by name or
@@ -94,6 +144,11 @@ export default function Customers() {
     };
   }, [text, version, state.running]);
 
+  const stopAdding = () => {
+    setAdding(false);
+    setProblems({});
+    setFailure(undefined);
+  };
   const save = () => {
     setBusy(true);
     setFailure(undefined);
@@ -132,14 +187,30 @@ export default function Customers() {
 
   return (
     <Screen
-      title="Customers"
+      title={adding ? "New customer" : "Customers"}
       onBack={() => {
-        router.back();
+        if (adding) stopAdding();
+        else router.back();
       }}
       onRefresh={sync}
       {...(adding
         ? {
-            footer: <Button label="Save customer" busy={busy} onPress={save} />,
+            footer: (
+              <View style={{ flexDirection: "row", gap: space.md }}>
+                <Button
+                  style={{ flex: 2 }}
+                  label="Cancel"
+                  tone="secondary"
+                  onPress={stopAdding}
+                />
+                <Button
+                  style={{ flex: 3 }}
+                  label="Save"
+                  busy={busy}
+                  onPress={save}
+                />
+              </View>
+            ),
           }
         : {
             footer: (
@@ -155,7 +226,6 @@ export default function Customers() {
       {failure ? <Banner tone="danger" text={failure} /> : null}
       {adding ? (
         <>
-          <SectionTitle>New customer</SectionTitle>
           <Field
             placeholder="Abena Boateng"
             label="Name"
@@ -171,38 +241,40 @@ export default function Customers() {
             value={phone}
             onChangeText={setPhone}
             error={problems.phone}
-            help="One customer a number. It works with no internet."
             keyboardType="phone-pad"
             maxLength={16}
           />
-          <Body muted>
-            Tick this only if you read or showed these words to the customer and
-            they said yes. Left unticked, they get no offers.
-          </Body>
           <Agree
-            label={`The customer agreed: "${CONSENT_WORDING.text(shop?.business ?? "this shop")}"`}
+            label="Text them offers and news"
+            help={`Tick only if they said yes to this: "${CONSENT_WORDING.text(shop?.business ?? "this shop")}"`}
             checked={agreed}
             onChange={setAgreed}
-          />
-          <Button
-            label="Cancel"
-            tone="text"
-            onPress={() => {
-              setAdding(false);
-              setProblems({});
-            }}
           />
         </>
       ) : (
         <>
-          <Choice
-            label="Show"
+          <Field
+            hideLabel
+            placeholder="Name or number"
+            label="Name or number"
+            value={text}
+            onChangeText={(typed) => {
+              setText(typed);
+              setShow("all");
+            }}
+            autoCorrect={false}
+            maxLength={60}
+          />
+          <Pills
             value={show}
-            onChange={setShow}
+            onChange={(next) => {
+              setShow(next);
+              setText("");
+            }}
             options={[
               { label: "Everyone", value: "all" },
-              { label: "Who owes", value: "owing" },
-              { label: "Agreed to messages", value: "messages" },
+              { label: "Owes you", value: "owing" },
+              { label: "Gets offers", value: "messages" },
             ]}
           />
           {show === "owing" ? (
@@ -214,7 +286,7 @@ export default function Customers() {
             ) : owing.data === null ? (
               <Loading label="Finding who owes" />
             ) : owing.data.length === 0 ? (
-              <Body muted>Nobody owes anything.</Body>
+              <Empty text="Nobody owes you." />
             ) : (
               <>
                 {business?.status === "APPROVED" &&
@@ -235,21 +307,21 @@ export default function Customers() {
                     }}
                   />
                 ) : null}
-                {owing.data.map((customer) => (
-                  <Row
-                    key={customer.id}
-                    title={customerLine(customer)}
-                    detail={[
-                      owesLine(customer.balance),
-                      ageWord(customer.owingSince, new Date()),
-                    ]
-                      .filter(Boolean)
-                      .join(". ")}
-                    onPress={() => {
-                      router.push(`/manage/customer?id=${customer.id}`);
-                    }}
-                  />
-                ))}
+                <Group>
+                  {owing.data.map((customer) => (
+                    <Row
+                      key={customer.id}
+                      dot
+                      title={customer.name}
+                      detail={localPhone(customer.phone)}
+                      end={Money.format(Money.fromWire(customer.balance))}
+                      endNote={ageWord(customer.owingSince, new Date())}
+                      onPress={() => {
+                        open(customer.id);
+                      }}
+                    />
+                  ))}
+                </Group>
               </>
             )
           ) : show === "messages" ? (
@@ -261,49 +333,17 @@ export default function Customers() {
             ) : agreeing.data === null ? (
               <Loading label="Finding who agreed" />
             ) : agreeing.data.length === 0 ? (
-              <Body muted>
-                Nobody has agreed to messages yet. A customer agrees on the
-                payment page, or tells your staff.
-              </Body>
+              <Empty text="Nobody has agreed to offers yet." />
             ) : (
-              agreeing.data.map((customer) => (
-                <Row
-                  key={customer.id}
-                  title={customerLine(customer)}
-                  detail="Agreed to messages"
-                  onPress={() => {
-                    router.push(`/manage/customer?id=${customer.id}`);
-                  }}
-                />
-              ))
+              <People people={agreeing.data} onOpen={open} />
             )
-          ) : (
-            <Field
-              placeholder="Name or phone number"
-              label="Name or number"
-              value={text}
-              onChangeText={setText}
-              autoCorrect={false}
-              maxLength={60}
-            />
-          )}
+          ) : null}
           {show !== "all" || found === null ? null : found.length === 0 ? (
-            <Body muted>
-              {text.trim()
-                ? "No customer matches."
-                : "No customers yet. Add the people who buy on credit."}
-            </Body>
+            <Empty
+              text={text.trim() ? "No customer matches." : "No customers yet."}
+            />
           ) : (
-            found.map((customer) => (
-              <Row
-                key={customer.id}
-                title={customerLine(customer)}
-                detail="What they owe, what they bought, and notes"
-                onPress={() => {
-                  router.push(`/manage/customer?id=${customer.id}`);
-                }}
-              />
-            ))
+            <People people={found} onOpen={open} />
           )}
         </>
       )}

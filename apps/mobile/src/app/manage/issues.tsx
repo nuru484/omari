@@ -5,8 +5,7 @@ import { useCallback, useState } from "react";
 import { formatDate } from "../../lib/format";
 import { issueAbout } from "../../lib/payouts";
 import { manage } from "../../lib/runtime";
-import { Choice } from "../../ui/apply";
-import { Body, Empty, Loading, Row, Screen } from "../../ui/kit";
+import { Body, Empty, Pills, Loading, Row, Screen, Group } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 
 const standing = (issue: PaymentIssueView) =>
@@ -48,8 +47,7 @@ export default function PaymentIssues() {
 
   return (
     <Screen title="Payment issues" onBack={back} onRefresh={reload}>
-      <Choice
-        label="Show"
+      <Pills
         value={status}
         onChange={setStatus}
         options={[
@@ -61,31 +59,33 @@ export default function PaymentIssues() {
         <Empty
           text={
             status === "OPEN"
-              ? "Nothing needs looking at. Every mobile money payment ended as it should."
+              ? "Nothing needs looking at."
               : "No closed issues yet."
           }
         />
       ) : (
-        data.issues.map((issue) => (
-          <Row
-            key={issue.id}
-            title={issueWords(issue.kind).title}
-            detail={[
-              issueAbout(issue),
-              standing(issue),
-              formatDate(new Date(issue.createdAt)),
-            ]
-              .filter(Boolean)
-              .join(". ")}
-            onPress={() => {
-              router.push(`/manage/issue?id=${issue.id}`);
-            }}
-          />
-        ))
+        <Group>
+          {data.issues.map((issue) => (
+            <Row
+              key={issue.id}
+              title={issueWords(issue.kind).title}
+              detail={[issueAbout(issue), formatDate(new Date(issue.createdAt))]
+                .filter(Boolean)
+                .join(", ")}
+              endNote={standing(issue)}
+              endTone={
+                issue.status !== "RESOLVED" && issue.owner === "MERCHANT"
+                  ? "wait"
+                  : "plain"
+              }
+              onPress={() => {
+                router.push(`/manage/issue?id=${issue.id}`);
+              }}
+            />
+          ))}
+        </Group>
       )}
-      {data.next ? (
-        <Body muted>The first 50. The rest are in Omari on the web.</Body>
-      ) : null}
+      {data.next ? <Body muted>First 50. The rest are on the web.</Body> : null}
     </Screen>
   );
 }

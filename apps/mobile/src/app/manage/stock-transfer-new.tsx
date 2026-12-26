@@ -20,6 +20,7 @@ import {
   Row,
   Screen,
   SectionTitle,
+  Group,
 } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 import { type PickedUnit, UnitPicker } from "../../ui/unit-picker";
@@ -51,16 +52,18 @@ function BatchPicker({
         <Loading label="Finding its batches" />
       ) : (
         <>
-          {data.batches.map((batch) => (
-            <Row
-              key={batch.id}
-              title={`Batch ${batch.number}`}
-              detail={batchLine(batch, today)}
-              onPress={() => {
-                onPick(batch);
-              }}
-            />
-          ))}
+          <Group>
+            {data.batches.map((batch) => (
+              <Row
+                key={batch.id}
+                title={`Batch ${batch.number}`}
+                detail={batchLine(batch, today)}
+                onPress={() => {
+                  onPick(batch);
+                }}
+              />
+            ))}
+          </Group>
           <Row
             title="Stock with no batch"
             detail="Received before batches were kept"
@@ -194,10 +197,7 @@ export default function NewTransfer() {
       ) : branches.data === null ? (
         <Loading label="Finding your branches" />
       ) : others.length === 0 ? (
-        <Banner
-          tone="info"
-          text="Your business has one branch. Add another branch to send stock to it."
-        />
+        <Banner tone="info" text="You need a second branch to send stock to." />
       ) : (
         <Choice
           label="Send to"
@@ -252,8 +252,7 @@ export default function NewTransfer() {
         maxLength={300}
       />
       <Body muted>
-        It leaves this branch&apos;s count as soon as you send it, and joins the
-        other branch when someone there confirms what arrived.
+        It joins the other branch when someone there confirms it.
       </Body>
     </Screen>
   );

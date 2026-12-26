@@ -5,7 +5,7 @@ import { useCallback, useState } from "react";
 import { failureText } from "../../lib/auth-form";
 import { formatDate } from "../../lib/format";
 import { manage } from "../../lib/runtime";
-import { Body, Button, Loading, Row, Screen } from "../../ui/kit";
+import { Empty, Button, Loading, Row, Screen, Group } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 import { MonthTexts } from "../../ui/month-texts";
 
@@ -60,7 +60,7 @@ export default function Messages() {
 
   return (
     <Screen
-      title="Messages and offers"
+      title="Offers"
       onBack={() => {
         router.back();
       }}
@@ -78,10 +78,6 @@ export default function Messages() {
           }
         : {})}
     >
-      <Body muted>
-        News and offers by text message, to customers who agreed to get them.
-        Every message ends with a link to stop.
-      </Body>
       {texts.data?.month ? <MonthTexts month={texts.data.month} /> : null}
       {problem ? (
         <LoadProblem text={problem} onRetry={() => void reload()} />
@@ -91,18 +87,22 @@ export default function Messages() {
           <Loading label="Finding your messages" />
         )
       ) : rows.length === 0 ? (
-        <Body muted>No message yet.</Body>
+        <Empty text="No offers sent yet." />
       ) : (
-        rows.map((row) => (
-          <Row
-            key={row.id}
-            title={row.text}
-            detail={`${campaignWord(row)}. ${count(row.sent)} of ${count(row.recipients)} sent. ${formatDate(new Date(row.sendAt))}`}
-            onPress={() => {
-              router.push(`/manage/message?id=${row.id}`);
-            }}
-          />
-        ))
+        <Group>
+          {rows.map((row) => (
+            <Row
+              key={row.id}
+              title={row.text}
+              detail={formatDate(new Date(row.sendAt))}
+              end={`${count(row.sent)} sent`}
+              endNote={campaignWord(row)}
+              onPress={() => {
+                router.push(`/manage/message?id=${row.id}`);
+              }}
+            />
+          ))}
+        </Group>
       )}
       {failure ? <LoadProblem text={failure} onRetry={loadMore} /> : null}
       {after ? (

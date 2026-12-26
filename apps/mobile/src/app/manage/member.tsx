@@ -6,13 +6,30 @@ import {
   type StaffView,
 } from "@omari/core";
 import { router, useLocalSearchParams } from "expo-router";
+import * as Linking from "expo-linking";
 import { useState } from "react";
 
 import { failureText } from "../../lib/auth-form";
 import { roleWord, type StaffInput } from "../../lib/manage";
 import { manage } from "../../lib/runtime";
 import { confirm } from "../../ui/confirm";
-import { Banner, Body, Button, Loading, Screen } from "../../ui/kit";
+import { Head, Heading } from "../../ui/detail";
+import {
+  Ban,
+  CircleCheck,
+  MessageCircle,
+  Phone,
+  UserMinus,
+} from "../../ui/icons";
+import {
+  Banner,
+  Body,
+  Button,
+  Group,
+  Loading,
+  Row,
+  Screen,
+} from "../../ui/kit";
 import {
   LoadProblem,
   StaffFields,
@@ -54,7 +71,7 @@ export default function Member() {
         {problem ? (
           <LoadProblem text={problem} onRetry={() => void reload()} />
         ) : (
-          <Loading label="Opening" />
+          <Loading kind="form" label="Opening" />
         )}
       </Screen>
     );
@@ -139,25 +156,63 @@ function Editor({
     );
   };
 
+  const suspended = member.status === "SUSPENDED";
   return (
-    <Screen title={name} subtitle={roleWord(member.role)} onBack={back}>
+    <Screen
+      title="Staff"
+      onBack={back}
+      {...(editable && !stepUp.prompt
+        ? {
+            footer: <Button label="Save changes" busy={busy} onPress={save} />,
+          }
+        : {})}
+    >
       {failure ? <Banner tone="danger" text={failure} /> : null}
       {stepUp.prompt ?? (
         <>
-          <Body muted>{`${localPhone(member.phone)}. ${
-            member.hasPin ? "Has a PIN." : "Has not chosen a PIN yet."
-          }${member.status === "SUSPENDED" ? " Suspended." : ""}`}</Body>
+          <Head
+            name={name}
+            title={name}
+            subtitle={localPhone(member.phone)}
+            badge={
+              suspended
+                ? { text: "Suspended", tone: "bad" }
+                : { text: roleWord(member.role), tone: "good" }
+            }
+            acts={
+              mine
+                ? []
+                : [
+                    {
+                      icon: Phone,
+                      label: "Call",
+                      onPress: () => {
+                        Linking.openURL(`tel:${member.phone}`).catch(
+                          () => undefined,
+                        );
+                      },
+                    },
+                    {
+                      icon: MessageCircle,
+                      label: "Text",
+                      onPress: () => {
+                        Linking.openURL(`sms:${member.phone}`).catch(
+                          () => undefined,
+                        );
+                      },
+                    },
+                  ]
+            }
+          />
           {!editable ? (
-            <Banner
-              tone="info"
-              text={
-                mine
-                  ? "This is you. Someone else changes your role."
-                  : "You cannot change this person."
-              }
-            />
+            <Body muted>
+              {mine
+                ? "This is you. Someone else changes your role."
+                : "You cannot change this person."}
+            </Body>
           ) : (
             <>
+              <Heading>Their work</Heading>
               <StaffFields
                 branches={branches}
                 value={form}
@@ -166,65 +221,52 @@ function Editor({
                   ? { roles: ["CASHIER", "STOCK_KEEPER"] as const }
                   : {})}
               />
-              <Button label="Save changes" busy={busy} onPress={save} />
-              <Button
-                label="Reset their PIN"
-                tone="secondary"
-                onPress={() => {
-                  void confirm({
-                    title: `Reset ${name}'s PIN?`,
-                    body: "They choose a new one the next time they sign in.",
-                    confirm: "Reset PIN",
-                    cancel: "Leave it",
-                  }).then((sure) => {
-                    if (sure)
-                      act(
-                        () => manage.resetPin(id, member.id),
-                        `${name}'s PIN is reset.`,
-                      );
-                  });
-                }}
-              />
-              {member.status === "SUSPENDED" ? (
-                <Button
-                  label="Let them work again"
-                  tone="secondary"
-                  onPress={() => {
-                    standing("ACTIVE", `${name} can work again.`);
-                  }}
-                />
-              ) : (
-                <Button
-                  label="Suspend"
-                  tone="secondary"
+              <Heading>Their access</Heading>
+              <Group>
+                {suspended ? (
+                  <Row
+                    icon={CircleCheck}
+                    title="Let them work again"
+                    onPress={() => {
+                      standing("ACTIVE", `${name} can work again.`);
+                    }}
+                  />
+                ) : (
+                  <Row
+                    icon={Ban}
+                    title="Suspend"
+                    detail="Stops them until you let them back"
+                    onPress={() => {
+                      void confirm({
+                        title: `Suspend ${name}?`,
+                        body: "They cannot sell or sign in to this business until you let them back.",
+                        confirm: "Suspend",
+                        cancel: "Leave it",
+                        tone: "danger",
+                      }).then((sure) => {
+                        if (sure)
+                          standing("SUSPENDED", `${name} is suspended.`);
+                      });
+                    }}
+                  />
+                )}
+                <Row
+                  danger
+                  icon={UserMinus}
+                  title="Remove from the business"
                   onPress={() => {
                     void confirm({
-                      title: `Suspend ${name}?`,
-                      body: "They cannot sell or sign in to this business until you let them back.",
-                      confirm: "Suspend",
-                      cancel: "Leave it",
+                      title: `Remove ${name}?`,
+                      body: "They lose access for good. Their past sales stay in your records.",
+                      confirm: "Remove",
+                      cancel: "Keep them",
                       tone: "danger",
                     }).then((sure) => {
-                      if (sure) standing("SUSPENDED", `${name} is suspended.`);
+                      if (sure) standing("REMOVED", `${name} is removed.`);
                     });
                   }}
                 />
-              )}
-              <Button
-                label="Remove from the business"
-                tone="danger"
-                onPress={() => {
-                  void confirm({
-                    title: `Remove ${name}?`,
-                    body: "They lose access for good. Their past sales stay in your records.",
-                    confirm: "Remove",
-                    cancel: "Keep them",
-                    tone: "danger",
-                  }).then((sure) => {
-                    if (sure) standing("REMOVED", `${name} is removed.`);
-                  });
-                }}
-              />
+              </Group>
             </>
           )}
         </>

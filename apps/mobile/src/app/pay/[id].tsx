@@ -87,7 +87,7 @@ export default function Pay() {
   }, [state]);
 
   if (sale === null || state === null)
-    return <Loading label="Opening the sale" />;
+    return <Loading kind="detail" label="Opening the sale" />;
   const amount = Money.format(Money.fromWire(view?.amount ?? sale.total));
   const done = () => {
     router.dismissTo("/sell");
@@ -172,18 +172,14 @@ export default function Pay() {
       {state === "FAILED" ? (
         <Banner
           tone="danger"
-          text="The payment did not go through. The customer can try again on their phone, or pay another way."
+          text="The payment did not go through. They can try again."
         />
       ) : null}
       <View style={s.center}>
         <Text style={s.amount}>{amount}</Text>
         {expired ? (
           <>
-            <Body muted>
-              This sale ran out of time or was cancelled, and nothing was paid
-              by mobile money. Start a new sale if the customer still wants to
-              buy.
-            </Body>
+            <Body muted>This sale ended with nothing paid.</Body>
             {giveBack.map((tender) => (
               <Banner
                 key={tender.method}

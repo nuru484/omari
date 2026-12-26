@@ -1,9 +1,8 @@
 import { can } from "@omari/core";
 import { Tabs } from "expo-router/js-tabs";
 import { StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useLocal } from "../../lib/runtime";
-import { activeStaff } from "../../lib/staff";
 import {
   Boxes,
   Ellipsis,
@@ -13,7 +12,7 @@ import {
   ShoppingBasket,
 } from "../../ui/icons";
 import { InTabs } from "../../ui/kit";
-import { useActsAsSelf, useBusiness } from "../../ui/manage";
+import { useBusiness } from "../../ui/manage";
 import { color } from "../../ui/theme";
 
 const icon = (Icon: LucideIcon) =>
@@ -27,27 +26,26 @@ const icon = (Icon: LucideIcon) =>
     );
   };
 
-/** The counter stands out: it is what the phone is for. */
+/** The counter stands out: it is what the phone is for. In line with the rest, on gold. */
 function SellIcon() {
   return (
     <View style={s.sell}>
-      <ShoppingBasket size={26} color={color.onPrimary} strokeWidth={2.2} />
+      <ShoppingBasket size={22} color={color.onPrimary} strokeWidth={2.3} />
     </View>
   );
 }
 
 /**
- * The tabs along the bottom. What is there follows who holds the phone:
- * nobody is shown a counter they may not use, and Stock, which acts for the
- * person signed in, is theirs alone.
+ * The tabs along the bottom, for the role of whoever is signed in: nobody
+ * is shown a counter or shelves they do not work with.
  */
 export default function TabsLayout() {
   const business = useBusiness();
-  const active = useLocal(activeStaff);
-  const self = useActsAsSelf();
-  const role = active?.role ?? business?.role;
+  const insets = useSafeAreaInsets();
+  const role = business?.role;
   const sells = role !== undefined && can(role, "sale.create");
-  const stocks = self && business !== null && can(business.role, "stock.view");
+  // A cashier sees what is left as they sell; the shelves are not theirs.
+  const stocks = role !== undefined && can(role, "stock.receive");
   return (
     <InTabs.Provider value={true}>
       <Tabs
@@ -58,7 +56,8 @@ export default function TabsLayout() {
           tabBarInactiveTintColor: color.muted,
           tabBarHideOnKeyboard: true,
           tabBarLabelStyle: s.label,
-          tabBarStyle: s.bar,
+          tabBarIconStyle: s.icon,
+          tabBarStyle: [s.bar, { height: 66 + insets.bottom }],
           tabBarAllowFontScaling: false,
         }}
       >
@@ -93,23 +92,21 @@ export default function TabsLayout() {
 
 const s = StyleSheet.create({
   bar: {
-    borderTopWidth: 0,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: color.line,
     backgroundColor: color.surface,
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 12,
+    paddingTop: 7,
+    elevation: 0,
   },
-  label: { fontFamily: "Poppins-600", fontSize: 11 },
+  // Every mark sits in the same box, so every word is on one line.
+  icon: { width: 58, height: 32 },
+  label: { fontFamily: "Poppins-600", fontSize: 11.5, marginTop: 4 },
   sell: {
-    width: 52,
-    height: 52,
-    marginTop: -18,
-    borderRadius: 26,
+    width: 58,
+    height: 32,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: color.primary,
-    elevation: 4,
   },
 });

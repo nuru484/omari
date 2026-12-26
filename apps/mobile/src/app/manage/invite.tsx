@@ -62,16 +62,8 @@ export default function Invite() {
       footer={<Button label="Send invitation" busy={busy} onPress={send} />}
     >
       {failure ? <Banner tone="danger" text={failure} /> : null}
-      <Body>
-        We text them an invitation. They get the Omari app, sign up with this
-        number, and accept.
-      </Body>
-      <PhoneField
-        value={phone}
-        onChange={setPhone}
-        error={phoneProblem}
-        help="Their own number. They sign in with it."
-      />
+      <Body>We text them an invitation. They sign up with this number.</Body>
+      <PhoneField value={phone} onChange={setPhone} error={phoneProblem} />
       <StaffFields
         branches={branches.data ?? []}
         value={person}

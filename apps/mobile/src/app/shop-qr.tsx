@@ -1,20 +1,15 @@
 import { Money } from "@omari/core";
+import * as Print from "expo-print";
 import { router, useFocusEffect } from "expo-router";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { formatDate, formatTime } from "../lib/format";
 import { api, PAY_URL } from "../lib/runtime";
 import { readShopQr, shopLink } from "../lib/shop-qr";
-import {
-  Body,
-  Empty,
-  Loading,
-  SaleRow,
-  Screen,
-  SectionTitle,
-  StatusBadge,
-} from "../ui/kit";
+import { posterHtml } from "../lib/shop-poster";
+import { Printer } from "../ui/icons";
+import { Button, Group, Loading, Row, Screen, SectionTitle } from "../ui/kit";
 import { LoadProblem, useRemote } from "../ui/manage";
 import { QrCode } from "../ui/qr";
 import { Text } from "../ui/text";
@@ -23,11 +18,12 @@ import { color, font, space } from "../ui/theme";
 /**
  * UI-SPEC 4.3: the branch's own QR. A customer scans it from this screen
  * or from the printed sticker, types the amount and pays; what they paid
- * then waits here until someone says what it was for (S7). Printing and
- * replacing the code are the web's.
+ * then waits here until someone says what it was for (S7). Print gives
+ * a poster to paste on the counter; replacing the code is the web's.
  */
 export default function ShopQrScreen() {
   const { width } = useWindowDimensions();
+  const [printing, setPrinting] = useState(false);
   const { data, problem, reload } = useRemote(() => readShopQr(api), "shop-qr");
   // Coming back from attaching products shows one fewer waiting.
   useFocusEffect(
@@ -44,15 +40,35 @@ export default function ShopQrScreen() {
         <LoadProblem text={problem} onRetry={() => void reload()} />
       </Screen>
     );
-  if (data === null) return <Loading label="Opening the shop's QR" />;
+  if (data === null) return <Loading kind="qr" label="Opening the shop's QR" />;
 
   const { code, unexplained } = data;
+  const print = async () => {
+    setPrinting(true);
+    try {
+      await Print.printAsync({
+        html: posterHtml(code, shopLink(PAY_URL, code)),
+      });
+    } catch {
+      // Closing the print window without printing also ends here on an iPhone.
+    } finally {
+      setPrinting(false);
+    }
+  };
   return (
     <Screen
       title="Shop QR"
       subtitle={code.branchName}
       onBack={back}
       onRefresh={reload}
+      footer={
+        <Button
+          icon={Printer}
+          label="Print"
+          busy={printing}
+          onPress={() => void print()}
+        />
+      }
     >
       <View style={s.code}>
         <QrCode
@@ -61,41 +77,32 @@ export default function ShopQrScreen() {
         />
         <Text style={s.name}>{code.businessName}</Text>
         <Text style={s.serial}>Code {code.serial}</Text>
+        <Text style={s.words}>Customers scan this to pay.</Text>
       </View>
-      <Body muted>
-        The customer scans this with their phone camera, types the amount and
-        approves it with their mobile money PIN. Print the same code from Omari
-        on the web to stick at your counter.
-      </Body>
       {code.ussd ? (
-        <Body>{`No smartphone? They dial ${code.ussd.dial}, enter shop code ${code.ussd.shopCode}, choose 2, then the amount.`}</Body>
+        <Text
+          style={s.words}
+        >{`No smartphone? They dial ${code.ussd.dial}, enter shop code ${code.ussd.shopCode}, choose 2, then the amount.`}</Text>
       ) : null}
 
-      <SectionTitle>Paid, waiting for details</SectionTitle>
-      {unexplained.length === 0 ? (
-        <Empty text="Nothing is waiting. A payment from this QR shows here once the customer has paid." />
-      ) : (
+      {unexplained.length === 0 ? null : (
         <>
-          <Body muted>
-            Tap a payment to say what it was for. Its goods leave your stock
-            then.
-          </Body>
-          {unexplained.map((sale) => {
-            const at = new Date(sale.occurredAt);
-            return (
-              <SaleRow
-                key={sale.id}
-                number={sale.number}
-                amount={Money.format(Money.fromWire(sale.total))}
-                time={`${formatDate(at)}, ${formatTime(at)}`}
-                onPress={() => {
-                  router.push(`/sale/attach?id=${sale.id}`);
-                }}
-              >
-                <StatusBadge status="confirmed" />
-              </SaleRow>
-            );
-          })}
+          <SectionTitle>What were these for?</SectionTitle>
+          <Group>
+            {unexplained.map((sale) => {
+              const at = new Date(sale.occurredAt);
+              return (
+                <Row
+                  key={sale.id}
+                  title={Money.format(Money.fromWire(sale.total))}
+                  detail={`${formatDate(at)}, ${formatTime(at)}`}
+                  onPress={() => {
+                    router.push(`/sale/attach?id=${sale.id}`);
+                  }}
+                />
+              );
+            })}
+          </Group>
         </>
       )}
     </Screen>
@@ -111,4 +118,10 @@ const s = StyleSheet.create({
     textAlign: "center",
   },
   serial: { color: color.muted, fontSize: font.small },
+  words: {
+    color: color.muted,
+    fontSize: font.body,
+    lineHeight: 24,
+    textAlign: "center",
+  },
 });

@@ -81,7 +81,7 @@ export default function AttachProducts() {
       </Screen>
     );
   if (sale === null || found === null)
-    return <Loading label="Opening the sale" />;
+    return <Loading kind="form" label="Opening the sale" />;
   if (!sale.needsDetails)
     return (
       <Screen title="Attach products" onBack={back}>
@@ -153,7 +153,6 @@ export default function AttachProducts() {
         error={
           discount === null ? "Enter an amount, such as 2 or 0.50." : undefined
         }
-        help="Only if the customer paid less than the items' prices."
         keyboardType="decimal-pad"
         maxLength={12}
       />

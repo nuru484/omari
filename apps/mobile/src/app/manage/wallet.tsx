@@ -82,7 +82,8 @@ export default function PayoutWallet() {
         <LoadProblem text={problem} onRetry={() => void reload()} />
       </Screen>
     );
-  if (wallet === null) return <Loading label="Opening your wallet" />;
+  if (wallet === null)
+    return <Loading kind="detail" label="Opening your wallet" />;
   const { active, last, pending } = wallet;
 
   const sendCode = async (): Promise<OtpSent> => {
@@ -167,10 +168,7 @@ export default function PayoutWallet() {
           ) : null}
         </>
       ) : (
-        <Body>
-          No wallet is taking payouts yet, so this business cannot take mobile
-          money. Cash and credit sales still work.
-        </Body>
+        <Body>No payout wallet yet, so mobile money is off.</Body>
       )}
       {last ? (
         <Banner
@@ -216,11 +214,7 @@ export default function PayoutWallet() {
             <SectionTitle>
               {active ? "Change the wallet" : "Add a wallet"}
             </SectionTitle>
-            <Body>
-              We text a code to the new wallet&apos;s number, so have that phone
-              with you. Omari then checks the change, and it waits before
-              payouts move.
-            </Body>
+            <Body>We text a code to the new wallet&apos;s number.</Body>
             <Choice
               label="Network"
               options={NETWORKS}
@@ -232,7 +226,6 @@ export default function PayoutWallet() {
               onChange={setMsisdn}
               onSubmit={ask}
               error={numberProblem}
-              help="The number of the wallet, not your own."
             />
             <Button
               label="Not now"
@@ -251,11 +244,7 @@ export default function PayoutWallet() {
                 setAsking(true);
               }}
             />
-            <Body muted>
-              A change takes a code to your own number, a code to the new
-              wallet, a check by Omari and a waiting period. Both wallets are
-              told, so a change you did not ask for can be stopped.
-            </Body>
+            <Body muted>Omari checks a change before payouts move.</Body>
           </>
         ))}
     </Screen>

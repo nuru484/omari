@@ -392,6 +392,9 @@ export function stockLine(row: StockRow): string {
     .join(", ");
 }
 
+/** "1" while the owner shows the finer stock work in the app: kept by each pull. */
+export const STOCK_TOOLS = "stock_tools";
+
 /** A line of a transfer as it is typed on the phone. */
 export interface TransferLineDraft {
   baseUnit: string;

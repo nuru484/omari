@@ -4,7 +4,7 @@ import { useCallback } from "react";
 
 import { formatDate } from "../../lib/format";
 import { stock, useDevice } from "../../lib/runtime";
-import { Body, Button, Empty, Loading, Row, Screen } from "../../ui/kit";
+import { Body, Button, Empty, Loading, Row, Screen, Group } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 
 /**
@@ -62,23 +62,25 @@ export default function Stocktakes() {
       ) : data === null ? (
         <Loading label="Finding stocktakes" />
       ) : data.stocktakes.length === 0 ? (
-        <Empty text="No stock has been counted at this branch yet. A count sets what is on the shelf against what the book says." />
+        <Empty text="No stock counted yet." />
       ) : (
         <>
-          {data.stocktakes.map((row) => (
-            <Row
-              key={row.id}
-              title={`${row.number}, ${stocktakeWord(row.status).toLowerCase()}`}
-              detail={`${row.whole ? "The whole branch" : "Some categories"}. ${String(row.counted)} ${row.counted === 1 ? "count" : "counts"}. Started ${formatDate(new Date(row.startedAt))}`}
-              onPress={() => {
-                router.push(`/manage/stocktake?id=${row.id}`);
-              }}
-            />
-          ))}
+          <Group>
+            {data.stocktakes.map((row) => (
+              <Row
+                key={row.id}
+                title={row.whole ? "Whole branch" : "Some categories"}
+                detail={`${row.number}, ${formatDate(new Date(row.startedAt))}`}
+                end={`${String(row.counted)} counted`}
+                endNote={stocktakeWord(row.status)}
+                onPress={() => {
+                  router.push(`/manage/stocktake?id=${row.id}`);
+                }}
+              />
+            ))}
+          </Group>
           {data.next ? (
-            <Body muted>
-              The latest 50. Older ones are in Omari on the web.
-            </Body>
+            <Body muted>Latest 50. Older ones are on the web.</Body>
           ) : null}
         </>
       )}

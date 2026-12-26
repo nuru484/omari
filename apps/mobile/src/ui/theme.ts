@@ -9,6 +9,8 @@ export const color = {
   surface: "#FFFFFF",
   text: "#1A1A1A",
   muted: "#5C5850",
+  /** An example in an empty box: plainly not something typed. */
+  hint: "#B0AA9C",
   line: "#E7E1D2",
   primary: "#F0A30A",
   primarySoft: "#FEF2D3",
@@ -34,13 +36,9 @@ export const color = {
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 /** Controls, the cards that hold them, and the top of sheets. */
 export const radius = { control: 4, card: 4, sheet: 16 } as const;
-/** The soft shadow a card casts on the page, as on a tablet till. */
+/** The faint edge a card casts on the page: enough to lift it, no more. */
 export const raised = {
-  shadowColor: "#000000",
-  shadowOffset: { width: 0, height: 1 },
-  shadowOpacity: 0.14,
-  shadowRadius: 2,
-  elevation: 2,
+  boxShadow: "0px 1px 2px rgba(0, 0, 0, 0.05)",
 } as const;
 /** The smallest thing a thumb is asked to hit. */
 export const touch = 48;

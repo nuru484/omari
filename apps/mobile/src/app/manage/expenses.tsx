@@ -11,12 +11,14 @@ import {
   Banner,
   Body,
   Button,
+  Empty,
   Field,
   Loading,
   MoneyLine,
   Row,
   Screen,
   SectionTitle,
+  Group,
 } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 import { toast } from "../../ui/toast";
@@ -205,7 +207,6 @@ export default function Expenses() {
             onChangeText={setTypedDay}
             keyboardType="numbers-and-punctuation"
             maxLength={10}
-            help="Such as 2026-11-05."
             error={problems.day}
           />
         ) : null}
@@ -215,7 +216,6 @@ export default function Expenses() {
           value={note}
           onChangeText={setNote}
           maxLength={300}
-          help="Such as who was paid, or what was bought."
         />
       </Screen>
     );
@@ -283,7 +283,7 @@ export default function Expenses() {
           <>
             <PhotoField
               label="Photo of the receipt"
-              help="A clear photo of the receipt or the paper you were given. It is kept privately, and opened on Omari on the web."
+              help="A clear photo of the receipt."
               added={expense.hasPhoto}
               onPhoto={async (photo) => {
                 const kept = await manage.setExpensePhoto(
@@ -347,25 +347,24 @@ export default function Expenses() {
           />
           <SectionTitle>This month</SectionTitle>
           {rows.length === 0 ? (
-            <Body muted>No expense recorded this month.</Body>
+            <Empty text="No expenses this month." />
           ) : (
-            rows.map((row) => (
-              <Row
-                key={row.id}
-                title={`${cedis(row.amount)}, ${row.category.name}`}
-                detail={[
-                  dayWord(row.spentOn),
-                  row.note,
-                  row.hasPhoto ? "With a photo" : null,
-                ]
-                  .filter(Boolean)
-                  .join(". ")}
-                onPress={() => {
-                  setFailure(undefined);
-                  setDoing({ expense: row, kind: "open" });
-                }}
-              />
-            ))
+            <Group>
+              {rows.map((row) => (
+                <Row
+                  key={row.id}
+                  title={row.category.name}
+                  detail={[dayWord(row.spentOn), row.note]
+                    .filter(Boolean)
+                    .join(", ")}
+                  end={cedis(row.amount)}
+                  onPress={() => {
+                    setFailure(undefined);
+                    setDoing({ expense: row, kind: "open" });
+                  }}
+                />
+              ))}
+            </Group>
           )}
           {after ? (
             <Button

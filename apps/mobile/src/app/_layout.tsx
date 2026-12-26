@@ -21,8 +21,7 @@ import {
   usePerson,
 } from "../lib/runtime";
 import { ConfirmHost } from "../ui/confirm";
-import { Banner, Body, Button, Loading, Screen } from "../ui/kit";
-import { useActsAsSelf } from "../ui/manage";
+import { Banner, Button, Loading, Screen } from "../ui/kit";
 import { useUpdateCheck } from "../ui/ota";
 import { Unlock } from "../ui/pin";
 import { FONTS } from "../ui/text";
@@ -33,9 +32,8 @@ type Gate = "booting" | "ready" | { error: string };
 
 // Four sets of screens, and a person sees one of them: the way in for
 // anyone signed out, the application until a business of theirs is approved
-// (design 7.2), setting up their PIN and this phone (design 7.3), and the
-// counter after. A screen that stops being allowed is left at once, so
-// signing in, approval, a phone's approval and signing out each move the
+// (design 7.2), choosing a PIN and this phone's branch (design 7.3), and the counter after. A screen that stops being allowed is left at once, so
+// signing in, approval and signing out each move the
 // app by themselves.
 const SIGNED_OUT = ["welcome", "sign-up", "sign-in", "reset-password"];
 const APPLYING = [
@@ -48,15 +46,10 @@ const APPLYING = [
   "apply/start",
 ];
 // A person's own account: closing their business, deleting the account, and
-// the terms they agree to. Open while applying, and at the counter only to
-// the person signed in (a colleague on their PIN manages nothing).
+// the terms they agree to.
 const ACCOUNT = ["account", "legal"];
 // Open to anyone signed in, whatever they are in the middle of.
-const HELP = ["help"];
-// A developer's own screens: the kit, and the checks a new phone must pass.
-// Named here so that no screen is ever outside a rule: left out, one of
-// them became the first screen a signed-out person saw.
-const DEVELOPER = ["kit", "checks"];
+const HELP = ["help", "support"];
 const SETTING_UP = ["setup/index"];
 const COUNTER = [
   // Home, Sales, Sell, Stock and More: the tabs along the bottom.
@@ -72,13 +65,12 @@ const COUNTER = [
   "sale/return",
   "sale/attach",
   "shop-qr",
+  "notifications",
   "sync",
   "pay/[id]",
   "update",
 ];
-// The server acts for whoever is signed in, so these open only while that
-// person is the one active on the phone: a colleague who took it over by
-// their own PIN sells, and manages nothing.
+// Running the business; each page is offered only to a role that holds it.
 const MANAGING = [
   "manage/products",
   "manage/product",
@@ -90,6 +82,7 @@ const MANAGING = [
   "manage/expenses",
   "manage/reports",
   "manage/report",
+  "manage/history",
   "manage/messages",
   "manage/message",
   "manage/message-new",
@@ -118,9 +111,6 @@ const MANAGING = [
   "manage/issues",
   "manage/issue",
   "manage/branch",
-  "manage/devices",
-  "manage/device",
-  "manage/transfer",
   "manage/wallet",
   "manage/pin",
 ];
@@ -135,7 +125,6 @@ export default function RootLayout() {
   const unknown = useMembershipsUnknown();
   const device = useDevice();
   const locked = useLocked();
-  const self = useActsAsSelf();
   const at = memberships ? placeFor(memberships) : null;
   const place = at?.place ?? null;
   const membership = memberships?.find(
@@ -180,7 +169,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <StatusBar style="light" />
         {!(fontsLoaded || fontError) || gate === "booting" ? (
-          <Loading label="Opening Omari" />
+          <Loading kind="mark" label="Opening Omari" />
         ) : gate !== "ready" ? (
           <Screen title="Omari could not start">
             <Banner tone="danger" text={gate.error} />
@@ -207,15 +196,11 @@ export default function RootLayout() {
                   void session.signOut();
                 }}
               />
-              <Body muted>
-                After the first time, Omari opens without internet.
-              </Body>
             </Screen>
           ) : (
-            <Loading label="Opening your business" />
+            <Loading kind="mark" label="Opening your business" />
           )
         ) : signedIn && ready && locked ? (
-          // The counter is shut: whoever holds the phone gives their PIN.
           <Unlock />
         ) : (
           <Stack
@@ -238,8 +223,7 @@ export default function RootLayout() {
               // which are sent while the counter is already open.
               guard={
                 signedIn &&
-                (place === "APPLY" ||
-                  (ready && self && membership.role === "OWNER"))
+                (place === "APPLY" || (ready && membership.role === "OWNER"))
               }
               redirectTo={home}
             >
@@ -248,15 +232,10 @@ export default function RootLayout() {
               ))}
             </Stack.Protected>
             <Stack.Protected
-              guard={signedIn && (place === "APPLY" || (ready && self))}
+              guard={signedIn && (place === "APPLY" || ready)}
               redirectTo={home}
             >
               {ACCOUNT.map((name) => (
-                <Stack.Screen key={name} name={name} />
-              ))}
-            </Stack.Protected>
-            <Stack.Protected guard={__DEV__ && signedIn} redirectTo={home}>
-              {DEVELOPER.map((name) => (
                 <Stack.Screen key={name} name={name} />
               ))}
             </Stack.Protected>
@@ -278,10 +257,7 @@ export default function RootLayout() {
                 <Stack.Screen key={name} name={name} />
               ))}
             </Stack.Protected>
-            <Stack.Protected
-              guard={signedIn && ready && self}
-              redirectTo={home}
-            >
+            <Stack.Protected guard={signedIn && ready} redirectTo={home}>
               {MANAGING.map((name) => (
                 <Stack.Screen key={name} name={name} />
               ))}

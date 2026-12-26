@@ -9,24 +9,37 @@ import {
   zCustomerEdit,
 } from "@omari/core";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import * as Linking from "expo-linking";
 import { useCallback, useState } from "react";
+import { View } from "react-native";
 
 import { failureCode, failureText } from "../../lib/auth-form";
-import { owesLine } from "../../lib/credit";
 import { formatDate, formatTime } from "../../lib/format";
 import { manage, sync, useShop } from "../../lib/runtime";
 import { confirm } from "../../ui/confirm";
+import { Facts, Figures, Head, Heading, Said } from "../../ui/detail";
+import {
+  Ban,
+  HandCoins,
+  MessageCircle,
+  MessageSquare,
+  Pencil,
+  Phone,
+  ReceiptText,
+} from "../../ui/icons";
 import {
   Banner,
   Body,
   Button,
+  Empty,
   Field,
+  Group,
   Loading,
   Row,
   Screen,
-  SectionTitle,
 } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
+import { space } from "../../ui/theme";
 import { toast } from "../../ui/toast";
 
 const cedis = (wire: string) => Money.format(Money.fromWire(wire));
@@ -66,6 +79,7 @@ export default function Customer() {
   const [actId, setActId] = useState(newId);
   // One id a note being written: saved twice, it is one note.
   const [noteId, setNoteId] = useState(newId);
+  const [writing, setWriting] = useState(false);
   const [note, setNote] = useState("");
   const [noteProblem, setNoteProblem] = useState<string>();
   const [failure, setFailure] = useState<string>();
@@ -81,13 +95,11 @@ export default function Customer() {
     return (
       <Screen title="Customer" onBack={back}>
         <LoadProblem text={problem} onRetry={() => void reload()} />
-        <Body muted>
-          A customer added on this phone a moment ago shows here once the phone
-          has synced.
-        </Body>
+        <Body muted>Just added? They show here once the phone has synced.</Body>
       </Screen>
     );
-  if (customer === null) return <Loading label="Opening the customer" />;
+  if (customer === null)
+    return <Loading kind="detail" label="Opening the customer" />;
 
   const writes =
     business !== null &&
@@ -153,6 +165,7 @@ export default function Customer() {
       if (!saved) return;
       setNote("");
       setNoteId(newId());
+      setWriting(false);
     });
   };
 
@@ -224,142 +237,220 @@ export default function Customer() {
             setProblems({});
           }}
           error={problems.phone}
-          help="One customer a number. Their sales and what they owe stay with them."
           keyboardType="phone-pad"
           maxLength={16}
         />
       </Screen>
     );
 
+  const owes = BigInt(customer.balance) > 0n;
+  const credit = () => {
+    router.push(`/manage/customer-credit?id=${customer.id}`);
+  };
   return (
     <Screen
-      title={customer.name}
-      {...(customer.anonymised ? {} : { subtitle: localPhone(customer.phone) })}
+      title="Customer"
       onBack={back}
       onRefresh={reload}
+      {...(writing
+        ? {
+            footer: (
+              <View style={{ flexDirection: "row", gap: space.md }}>
+                <Button
+                  style={{ flex: 2 }}
+                  label="Cancel"
+                  tone="secondary"
+                  onPress={() => {
+                    setWriting(false);
+                    setNoteProblem(undefined);
+                  }}
+                />
+                <Button
+                  style={{ flex: 3 }}
+                  label="Save note"
+                  busy={busy}
+                  onPress={addNote}
+                />
+              </View>
+            ),
+          }
+        : {})}
     >
       {failure ? <Banner tone="danger" text={failure} /> : null}
-      {customer.anonymised ? (
-        <Banner
-          tone="warning"
-          text="This customer asked to be forgotten. Their name, number and notes are gone; their sales and credit book are kept under no name."
-        />
-      ) : null}
-      <Body>{owesLine(customer.balance)}</Body>
-      <Body muted>
-        {`${
-          customer.sales === 0
-            ? "No completed sales yet"
-            : `${String(customer.sales)} ${customer.sales === 1 ? "sale" : "sales"}, ${cedis(customer.spent)} in all`
-        }. A customer since ${formatDate(new Date(customer.createdAt))}.`}
-      </Body>
-      {customer.anonymised ? null : (
-        <>
-          <Row
-            title="What they owe"
-            detail="Their credit, and a link to pay it"
-            onPress={() => {
-              router.push(`/manage/customer-credit?id=${customer.id}`);
-            }}
-          />
-          {writes ? (
+      <Head
+        name={customer.name}
+        title={customer.name}
+        subtitle={customer.anonymised ? undefined : localPhone(customer.phone)}
+        badge={
+          customer.anonymised
+            ? { text: "Asked to be forgotten", tone: "bad" }
+            : undefined
+        }
+        acts={
+          customer.anonymised
+            ? []
+            : [
+                {
+                  icon: Phone,
+                  label: "Call",
+                  onPress: () => {
+                    Linking.openURL(`tel:${customer.phone}`).catch(
+                      () => undefined,
+                    );
+                  },
+                },
+                {
+                  icon: MessageCircle,
+                  label: "Text",
+                  onPress: () => {
+                    Linking.openURL(`sms:${customer.phone}`).catch(
+                      () => undefined,
+                    );
+                  },
+                },
+                { icon: HandCoins, label: "Credit", onPress: credit },
+                ...(writes
+                  ? [
+                      {
+                        icon: Pencil,
+                        label: "Edit",
+                        onPress: () => {
+                          setName(customer.name);
+                          setPhone(localPhone(customer.phone));
+                          setProblems({});
+                          setFailure(undefined);
+                          setEditing(true);
+                        },
+                      },
+                    ]
+                  : []),
+              ]
+        }
+      />
+      <Figures
+        items={[
+          { label: "Spent", value: cedis(customer.spent) },
+          {
+            label: customer.sales === 1 ? "Sale" : "Sales",
+            value: String(customer.sales),
+          },
+          {
+            label: "Owes",
+            tone: owes ? "wait" : "plain",
+            value: owes ? cedis(customer.balance) : "Nothing",
+          },
+        ]}
+      />
+
+      <Heading>What they bought</Heading>
+      {customer.purchases.length === 0 ? (
+        <Empty text="Nothing yet." />
+      ) : (
+        <Group>
+          {customer.purchases.map((sale) => (
             <Row
-              title="Change name or number"
-              detail="Put their details right"
+              key={sale.id}
+              icon={ReceiptText}
+              title={when(sale.occurredAt)}
+              detail={`Sale ${sale.number}`}
+              end={cedis(sale.total)}
+              {...(sale.status === "COMPLETED"
+                ? {}
+                : {
+                    endNote: sale.status.toLowerCase().replaceAll("_", " "),
+                    endTone: "wait" as const,
+                  })}
               onPress={() => {
-                setName(customer.name);
-                setPhone(localPhone(customer.phone));
-                setProblems({});
-                setFailure(undefined);
-                setEditing(true);
+                router.push(`/sale/${sale.id}`);
               }}
             />
-          ) : null}
-        </>
-      )}
-
-      <SectionTitle>What they bought</SectionTitle>
-      {customer.purchases.length === 0 ? (
-        <Body muted>Nothing yet at the branches you work at.</Body>
-      ) : (
-        customer.purchases.map((sale) => (
-          <Body key={sale.id}>
-            {`${sale.number}, ${when(sale.occurredAt)}: ${cedis(sale.total)}${
-              sale.status === "COMPLETED"
-                ? ""
-                : `, ${sale.status.toLowerCase().replaceAll("_", " ")}`
-            }`}
-          </Body>
-        ))
+          ))}
+        </Group>
       )}
       {customer.sales > customer.purchases.length ? (
-        <Body muted>The latest 20. The rest are in Omari on the web.</Body>
+        <Body muted>Latest 20. The rest are on the web.</Body>
       ) : null}
 
       {customer.anonymised ? null : (
         <>
-          <SectionTitle>Messages</SectionTitle>
-          <Body>
-            {`${consentWord(customer.consent)}${
-              customer.consent.at
-                ? `, ${formatDate(new Date(customer.consent.at))}`
-                : ""
-            }${customer.consent.by ? `, by ${customer.consent.by}` : ""}.`}
-          </Body>
-          <Body muted>
-            Offers go only to customers who agreed. Receipts and reminders of
-            what is owed go to anyone.
-          </Body>
-          {writes && customer.consent.state !== "GRANTED" ? (
-            <Button
-              label="Record that they agreed"
-              tone="secondary"
-              busy={busy}
-              onPress={() => {
-                void sayAbout(true);
+          <Heading
+            {...(writes && !writing
+              ? {
+                  act: {
+                    label: "Add a note",
+                    onPress: () => {
+                      setWriting(true);
+                    },
+                  },
+                }
+              : {})}
+          >
+            Notes
+          </Heading>
+          {writing ? (
+            <Field
+              hideLabel
+              placeholder="Likes to pay at the end of the month"
+              label="Note"
+              value={note}
+              onChangeText={(text) => {
+                setNote(text);
+                setNoteProblem(undefined);
               }}
+              error={noteProblem}
+              multiline
+              autoFocus
+              maxLength={500}
             />
-          ) : null}
-          {writes && customer.consent.state !== "WITHDRAWN" ? (
-            <Button
-              label="They asked to stop"
-              tone="text"
-              onPress={() => {
-                void sayAbout(false);
-              }}
-            />
-          ) : null}
-          <SectionTitle>Notes</SectionTitle>
-          {customer.notes.length === 0 ? (
+          ) : customer.notes.length === 0 ? (
             <Body muted>No notes yet.</Body>
-          ) : (
-            customer.notes.map((one) => (
-              <Body key={one.id}>
-                {`${one.text} (${when(one.at)}${one.by ? `, ${one.by}` : ""})`}
-              </Body>
-            ))
-          )}
+          ) : null}
+          {customer.notes.map((one) => (
+            <Said
+              key={one.id}
+              about={`${when(one.at)}${one.by ? `, ${one.by}` : ""}`}
+            >
+              {one.text}
+            </Said>
+          ))}
+
+          <Heading>About</Heading>
+          <Facts
+            rows={[
+              ["Customer since", formatDate(new Date(customer.createdAt))],
+              [
+                "Offers by text",
+                `${consentWord(customer.consent)}${
+                  customer.consent.at
+                    ? `, ${formatDate(new Date(customer.consent.at))}`
+                    : ""
+                }`,
+              ],
+              ["Recorded by", customer.consent.by],
+            ]}
+          />
           {writes ? (
-            <>
-              <Field
-                placeholder="Likes to pay at the end of the month"
-                label="Add a note"
-                value={note}
-                onChangeText={(text) => {
-                  setNote(text);
-                  setNoteProblem(undefined);
-                }}
-                error={noteProblem}
-                multiline
-                maxLength={500}
-              />
-              <Button
-                label="Save the note"
-                tone="secondary"
-                busy={busy}
-                onPress={addNote}
-              />
-            </>
+            <Group>
+              {customer.consent.state !== "GRANTED" ? (
+                <Row
+                  icon={MessageSquare}
+                  title="They agreed to offers"
+                  onPress={() => {
+                    void sayAbout(true);
+                  }}
+                />
+              ) : null}
+              {customer.consent.state !== "WITHDRAWN" ? (
+                <Row
+                  danger
+                  icon={Ban}
+                  title="Stop their offers"
+                  onPress={() => {
+                    void sayAbout(false);
+                  }}
+                />
+              ) : null}
+            </Group>
           ) : null}
         </>
       )}

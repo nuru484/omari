@@ -6,21 +6,26 @@ import {
   unitExample,
 } from "@omari/core";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { useCallback, useState } from "react";
+import { Fragment, useCallback, useState } from "react";
+import { Image } from "react-native";
 
 import { failureText } from "../../lib/auth-form";
-import { catalogue } from "../../lib/runtime";
-import { PhotoField } from "../../ui/apply";
+import { CameraRefused, capturePhoto } from "../../lib/capture";
+import { API_URL, catalogue } from "../../lib/runtime";
 import { confirm } from "../../ui/confirm";
+import { Figures, Head, Heading } from "../../ui/detail";
 import {
-  Banner,
-  Body,
-  Button,
-  Loading,
-  Row,
-  Screen,
-  SectionTitle,
-} from "../../ui/kit";
+  Archive,
+  ArchiveRestore,
+  Camera,
+  Image as ImageIcon,
+  NotebookPen,
+  Package,
+  Pencil,
+  ScanBarcode,
+  Trash2,
+} from "../../ui/icons";
+import { Banner, Button, Group, Loading, Row, Screen } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 import { toast } from "../../ui/toast";
 
@@ -64,7 +69,7 @@ export default function ProductRecord() {
         {problem ? (
           <LoadProblem text={problem} onRetry={() => void reload()} />
         ) : (
-          <Loading label="Opening" />
+          <Loading kind="detail" label="Opening" />
         )}
       </Screen>
     );
@@ -87,6 +92,24 @@ export default function ProductRecord() {
         setBusy(false);
       });
   };
+  const picture = (source: "camera" | "gallery") => {
+    setFailure(undefined);
+    capturePhoto(source, {})
+      .then(async (photo) => {
+        // Closed without choosing one.
+        if (!photo) return;
+        toast("Sending the picture.", "info");
+        setChanged(await catalogue.setImage(id, product.id, photo));
+        toast("Picture saved.");
+      })
+      .catch((error: unknown) => {
+        setFailure(
+          error instanceof CameraRefused
+            ? "Omari cannot use the camera. Allow it in your phone's settings, or choose from the gallery."
+            : failureText(error),
+        );
+      });
+  };
   const archive = async () => {
     const sure = await confirm({
       title: `Archive ${product.name}?`,
@@ -101,17 +124,39 @@ export default function ProductRecord() {
       );
   };
 
+  const prices = product.variants.flatMap((variant) =>
+    variant.units.map((unit) => BigInt(unit.price)),
+  );
+  const [least, most] = prices.reduce<[bigint, bigint]>(
+    ([low, high], price) => [
+      price < low ? price : low,
+      price > high ? price : high,
+    ],
+    [prices[0] ?? 0n, prices[0] ?? 0n],
+  );
   return (
     <Screen
-      title={product.name}
-      subtitle={PRODUCT_KIND_WORDS[product.kind]}
+      title="Product"
       onBack={back}
       onRefresh={reload}
-      {...(manages && !archived
+      {...(manages
         ? {
-            footer: (
+            footer: archived ? (
               <Button
-                label="Change this product"
+                icon={ArchiveRestore}
+                label="Bring it back"
+                busy={busy}
+                onPress={() => {
+                  change(
+                    () => catalogue.setArchived(id, product.id, false),
+                    `${product.name} is back in use.`,
+                  );
+                }}
+              />
+            ) : (
+              <Button
+                icon={Pencil}
+                label="Edit product"
                 onPress={() => {
                   router.push(`/manage/product-edit?id=${product.id}`);
                 }}
@@ -121,95 +166,118 @@ export default function ProductRecord() {
         : {})}
     >
       {failure ? <Banner tone="danger" text={failure} /> : null}
-      {archived ? (
-        <Banner
-          tone="warning"
-          text="This product is archived. It is not sold or counted, and its history is kept."
+      <Head
+        name={product.name}
+        picture={
+          product.imageUrl ? (
+            <Image
+              source={{ uri: `${API_URL}/v1${product.imageUrl}` }}
+              style={{ width: 96, height: 96, borderRadius: 16 }}
+              accessibilityIgnoresInvertColors
+            />
+          ) : undefined
+        }
+        title={product.name}
+        subtitle={PRODUCT_KIND_WORDS[product.kind]}
+        badge={
+          archived ? { text: "Archived, not sold", tone: "wait" } : undefined
+        }
+      />
+      {prices.length > 1 ? (
+        <Figures
+          items={[
+            {
+              label: least === most ? "Price" : "Prices from",
+              value: Money.format(Money.of(least)),
+            },
+            ...(product.variants.length > 1
+              ? [{ label: "Kinds", value: String(product.variants.length) }]
+              : []),
+            { label: "Ways it is sold", value: String(prices.length) },
+          ]}
         />
       ) : null}
       {product.variants.map((variant) => (
-        <ProductVariant key={variant.id} variant={variant} />
+        <Fragment key={variant.id}>
+          <Heading>{variant.name ?? "How it is sold"}</Heading>
+          <Group>
+            {variant.units.map((unit) => (
+              <Row
+                key={unit.id}
+                icon={unit.barcode ? ScanBarcode : Package}
+                title={unit.name.charAt(0).toUpperCase() + unit.name.slice(1)}
+                detail={[
+                  unitExample(unit, variant.baseUnit),
+                  unit.barcode ? `Barcode ${unit.barcode}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(". ")}
+                end={cedis(unit.price)}
+              />
+            ))}
+            {product.kind === "RECIPE" ? (
+              <Row
+                icon={NotebookPen}
+                title="Its recipe"
+                onPress={() => {
+                  router.push(`/manage/recipe?id=${variant.id}`);
+                }}
+              />
+            ) : null}
+          </Group>
+        </Fragment>
       ))}
-      {product.kind === "RECIPE"
-        ? product.variants.map((variant) => (
-            <Row
-              key={variant.id}
-              title={variant.name ? `Recipe: ${variant.name}` : "Its recipe"}
-              detail="What one of it uses up when it is sold"
-              onPress={() => {
-                router.push(`/manage/recipe?id=${variant.id}`);
-              }}
-            />
-          ))
-        : null}
       {manages && !archived ? (
         <>
-          <PhotoField
-            label="Picture"
-            help="A clear photo helps your staff pick the right thing."
-            added={product.imageUrl !== null}
-            onPhoto={async (photo) => {
-              setChanged(await catalogue.setImage(id, product.id, photo));
-            }}
-          />
-          {product.imageUrl ? (
-            <Button
-              label="Remove the picture"
-              tone="text"
+          <Heading>Picture</Heading>
+          <Group>
+            <Row
+              icon={Camera}
+              title="Take a photo"
               onPress={() => {
-                change(
-                  () => catalogue.removeImage(id, product.id),
-                  "Picture removed.",
-                );
+                picture("camera");
               }}
             />
-          ) : null}
-          <Button
-            label="Archive this product"
-            tone="secondary"
-            busy={busy}
-            onPress={() => {
-              void archive();
-            }}
-          />
+            <Row
+              icon={ImageIcon}
+              title="Choose from the gallery"
+              onPress={() => {
+                picture("gallery");
+              }}
+            />
+            {product.imageUrl ? (
+              <Row
+                danger
+                icon={Trash2}
+                title="Remove the picture"
+                onPress={() => {
+                  void confirm({
+                    title: "Remove this picture?",
+                    body: "The product keeps everything else.",
+                    confirm: "Remove it",
+                    cancel: "Keep it",
+                    tone: "danger",
+                  }).then((sure) => {
+                    if (sure)
+                      change(
+                        () => catalogue.removeImage(id, product.id),
+                        "Picture removed.",
+                      );
+                  });
+                }}
+              />
+            ) : null}
+            <Row
+              danger
+              icon={Archive}
+              title="Archive this product"
+              onPress={() => {
+                void archive();
+              }}
+            />
+          </Group>
         </>
       ) : null}
-      {manages && archived ? (
-        <Button
-          label="Bring it back"
-          busy={busy}
-          onPress={() => {
-            change(
-              () => catalogue.setArchived(id, product.id, false),
-              `${product.name} is back in use.`,
-            );
-          }}
-        />
-      ) : null}
     </Screen>
-  );
-}
-
-function ProductVariant({
-  variant,
-}: {
-  variant: ProductView["variants"][number];
-}) {
-  return (
-    <>
-      <SectionTitle>{variant.name ?? "How it is sold"}</SectionTitle>
-      <Body muted>{`Counted in ${variant.baseUnit}.`}</Body>
-      {variant.units.map((unit) => (
-        <Body key={unit.id}>
-          {[
-            `${unit.name}, ${cedis(unit.price)}`,
-            unitExample(unit, variant.baseUnit),
-            unit.barcode ? `Barcode ${unit.barcode}` : null,
-          ]
-            .filter(Boolean)
-            .join(". ")}
-        </Body>
-      ))}
-    </>
   );
 }

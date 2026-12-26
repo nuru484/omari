@@ -40,6 +40,7 @@ import {
   Row,
   Screen,
   SectionTitle,
+  Group,
 } from "../../ui/kit";
 import { LoadProblem, useBusiness } from "../../ui/manage";
 import { Scanner } from "../../ui/scanner";
@@ -193,20 +194,22 @@ export default function Count() {
         <Body muted>
           This item is kept in batches. Count each batch on its own.
         </Body>
-        {(sheet.batches[counting.item.variantId] ?? []).map((batch) => {
-          const held =
-            sheet.counts[countKey(counting.item.variantId, batch.id)];
-          return (
-            <Row
-              key={batch.id}
-              title={`Batch ${batch.number}`}
-              detail={held ? `Counted ${countLine(held)}` : "Not counted yet"}
-              onPress={() => {
-                setCounting({ ...counting, batch });
-              }}
-            />
-          );
-        })}
+        <Group>
+          {(sheet.batches[counting.item.variantId] ?? []).map((batch) => {
+            const held =
+              sheet.counts[countKey(counting.item.variantId, batch.id)];
+            return (
+              <Row
+                key={batch.id}
+                title={`Batch ${batch.number}`}
+                detail={held ? `Counted ${countLine(held)}` : "Not counted yet"}
+                onPress={() => {
+                  setCounting({ ...counting, batch });
+                }}
+              />
+            );
+          })}
+        </Group>
         <Row
           title="Stock with no batch"
           detail={
@@ -352,12 +355,7 @@ export default function Count() {
         />
       }
     >
-      {over ? (
-        <Banner
-          tone="warning"
-          text="This count is no longer open for counting. What you count now will not be taken."
-        />
-      ) : null}
+      {over ? <Banner tone="warning" text="This count is closed." /> : null}
       <Body>
         {`${String(countedItems(sheet))} of ${String(covered ?? 0)} ${covered === 1 ? "item" : "items"} counted.`}
       </Body>
@@ -404,25 +402,27 @@ export default function Count() {
             autoCorrect={false}
             maxLength={120}
           />
-          {found.map((item) => {
-            const done = counts.filter(
-              (one) => one.variantId === item.variantId,
-            );
-            return (
-              <Row
-                key={item.unitId}
-                title={item.name}
-                detail={
-                  done.length > 0
-                    ? `Counted ${done.map(countLine).join("; ")}`
-                    : "Not counted yet"
-                }
-                onPress={() => {
-                  void pick(item);
-                }}
-              />
-            );
-          })}
+          <Group>
+            {found.map((item) => {
+              const done = counts.filter(
+                (one) => one.variantId === item.variantId,
+              );
+              return (
+                <Row
+                  key={item.unitId}
+                  title={item.name}
+                  detail={
+                    done.length > 0
+                      ? `Counted ${done.map(countLine).join("; ")}`
+                      : "Not counted yet"
+                  }
+                  onPress={() => {
+                    void pick(item);
+                  }}
+                />
+              );
+            })}
+          </Group>
           {typed.trim() !== "" && found.length === 0 ? (
             <Body muted>No item matches.</Body>
           ) : null}

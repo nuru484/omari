@@ -2,7 +2,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback } from "react";
 
 import { catalogue } from "../../lib/runtime";
-import { Body, Empty, Loading, Row, Screen } from "../../ui/kit";
+import { Body, Empty, Loading, Row, Screen, Group } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 
 /**
@@ -32,31 +32,29 @@ export default function Recipes() {
       ) : data === null ? (
         <Loading label="Finding your recipes" />
       ) : data.recipes.length === 0 ? (
-        <Empty text="Nothing is made to order yet. To sell something made from ingredients, like a plate of food, add a product and keep it as Made to order." />
+        <Empty text="Nothing is made to order yet." />
       ) : (
         <>
-          <Body muted>
-            What each thing you make to order uses up. When one is sold, its
-            ingredients leave your stock.
-          </Body>
-          {data.recipes.map((row) => (
-            <Row
-              key={row.variantId}
-              title={
-                row.variant ? `${row.product}, ${row.variant}` : row.product
-              }
-              detail={
-                row.version === null
-                  ? "No recipe yet"
-                  : `Version ${String(row.version)}, ${String(row.components)} ${row.components === 1 ? "ingredient" : "ingredients"} a ${row.baseUnit}`
-              }
-              onPress={() => {
-                router.push(`/manage/recipe?id=${row.variantId}`);
-              }}
-            />
-          ))}
+          <Group>
+            {data.recipes.map((row) => (
+              <Row
+                key={row.variantId}
+                title={
+                  row.variant ? `${row.product}, ${row.variant}` : row.product
+                }
+                detail={
+                  row.version === null
+                    ? "No recipe yet"
+                    : `Version ${String(row.version)}, ${String(row.components)} ${row.components === 1 ? "ingredient" : "ingredients"} a ${row.baseUnit}`
+                }
+                onPress={() => {
+                  router.push(`/manage/recipe?id=${row.variantId}`);
+                }}
+              />
+            ))}
+          </Group>
           {data.next ? (
-            <Body muted>The first 50. The rest are in Omari on the web.</Body>
+            <Body muted>First 50. The rest are on the web.</Body>
           ) : null}
         </>
       )}

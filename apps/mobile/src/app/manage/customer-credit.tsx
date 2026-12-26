@@ -1,11 +1,17 @@
-import { ageWord, can, Money, newId, termsWord } from "@omari/core";
+import {
+  ageWord,
+  creditEntryWord,
+  can,
+  Money,
+  newId,
+  termsWord,
+} from "@omari/core";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Share } from "react-native";
 
 import { failureCode, failureText } from "../../lib/auth-form";
 import {
-  entryLine,
   linkAmount,
   owesLine,
   recordRepayment,
@@ -18,14 +24,24 @@ import { local, manage, PAY_URL, sync, useShop } from "../../lib/runtime";
 import { typedDay } from "../../lib/stock";
 import { confirm } from "../../ui/confirm";
 import {
+  Ban,
+  Banknote,
+  CalendarClock,
+  Link as LinkIcon,
+  MessageSquare,
+  Share2,
+} from "../../ui/icons";
+import { Facts, Head, Heading, Said } from "../../ui/detail";
+import {
   Banner,
   Body,
   Button,
   Field,
   Loading,
-  MoneyLine,
   Screen,
-  SectionTitle,
+  Empty,
+  Group,
+  Row,
 } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 import { remindOne } from "../../ui/remind";
@@ -121,10 +137,7 @@ export default function CustomerCredit() {
       }
     >
       {failure ? <Banner tone="danger" text={failure} /> : null}
-      <Body muted>
-        Cash, or money they sent you themselves. Omari records it as your
-        shop&apos;s own word. It works with no internet.
-      </Body>
+      <Body muted>Cash, or money they sent you themselves.</Body>
       <Field
         placeholder="50.00"
         label="Amount paid (GHS)"
@@ -145,10 +158,7 @@ export default function CustomerCredit() {
     return (
       <Screen title="Customer" onBack={back}>
         <LoadProblem text={problem} onRetry={() => void reload()} />
-        <Body muted>
-          A customer added on this phone a moment ago shows here once the phone
-          has synced.
-        </Body>
+        <Body muted>Just added? They show here once the phone has synced.</Body>
         {approved && role !== undefined && can(role, "credit.collect") ? (
           <Button
             label="Record cash they paid"
@@ -160,7 +170,8 @@ export default function CustomerCredit() {
         ) : null}
       </Screen>
     );
-  if (data === null) return <Loading label="Opening the customer" />;
+  if (data === null)
+    return <Loading kind="detail" label="Opening the customer" />;
 
   const { balance, customer, link } = data;
   const owes = BigInt(balance) > 0n;
@@ -264,10 +275,7 @@ export default function CustomerCredit() {
         footer={<Button label="Write it off" busy={busy} onPress={writeOff} />}
       >
         {failure ? <Banner tone="danger" text={failure} /> : null}
-        <Body muted>
-          Writing off forgives a debt you do not expect to be paid. It stays in
-          their book as a write-off, with your reason, and cannot be undone.
-        </Body>
+        <Body muted>This forgives the debt and cannot be undone.</Body>
         <Field
           placeholder="20.00"
           label="Amount to write off (GHS)"
@@ -302,11 +310,7 @@ export default function CustomerCredit() {
         footer={<Button label="Save" busy={busy} onPress={saveTerms} />}
       >
         {failure ? <Banner tone="danger" text={failure} /> : null}
-        <Body muted>
-          A sale on credit that takes them over the limit still goes through,
-          and is marked for a manager to look at. Leave either empty to set
-          none.
-        </Body>
+        <Body muted>Leave empty for no limit.</Body>
         <Field
           placeholder="500.00"
           label="The most they may owe (GHS)"
@@ -340,58 +344,130 @@ export default function CustomerCredit() {
     ? repaymentMessage(shop?.business ?? "Your shop", link, url)
     : "";
 
+  const today = new Date().toISOString().slice(0, 10);
   return (
-    <Screen title={customer.name} onBack={back} onRefresh={reload}>
-      <MoneyLine
-        label={owes ? "Owes" : owesLine(balance)}
-        amount={owes ? Money.format(Money.fromWire(balance)) : ""}
-        total
-      />
+    <Screen
+      title="Credit"
+      subtitle={customer.name}
+      onBack={back}
+      onRefresh={reload}
+      {...(approved && collects
+        ? {
+            footer: (
+              <Button
+                icon={Banknote}
+                label="Record cash they paid"
+                onPress={() => {
+                  open("cash");
+                }}
+              />
+            ),
+          }
+        : {})}
+    >
       {failure ? <Banner tone="warning" text={failure} /> : null}
+      <Head
+        title={owes ? Money.format(Money.fromWire(balance)) : owesLine(balance)}
+        subtitle={owes ? "Owed to you" : undefined}
+        badge={
+          owes && standing?.owingSince
+            ? {
+                text: ageWord(standing.owingSince, new Date()),
+                tone: "wait",
+              }
+            : undefined
+        }
+        acts={[
+          ...(approved && collects && owes
+            ? [
+                {
+                  icon: MessageSquare,
+                  label: "Remind",
+                  onPress: () => {
+                    setFailure(undefined);
+                    remindOne(id, customerId).then(
+                      (said) => {
+                        if (said) toast(said);
+                      },
+                      (error: unknown) => {
+                        setFailure(failureText(error));
+                      },
+                    );
+                  },
+                },
+              ]
+            : []),
+          ...(approved && role !== undefined && can(role, "credit.terms")
+            ? [
+                {
+                  icon: CalendarClock,
+                  label: "Limit",
+                  onPress: () => {
+                    setDueOn(standing?.dueOn ?? "");
+                    open("terms", standing?.limit ? cedis(standing.limit) : "");
+                  },
+                },
+              ]
+            : []),
+          ...(approved &&
+          owes &&
+          role !== undefined &&
+          can(role, "credit.write_off")
+            ? [
+                {
+                  icon: Ban,
+                  label: "Write off",
+                  onPress: () => {
+                    open("write-off", cedis(balance));
+                  },
+                },
+              ]
+            : []),
+        ]}
+      />
+      {standing && termsWord(standing, today) ? (
+        <Facts rows={[["Limit and due date", termsWord(standing, today)]]} />
+      ) : null}
 
       {link ? (
         <>
-          <SectionTitle>Payment link</SectionTitle>
-          <MoneyLine
-            label={`Link ${link.number}`}
-            amount={Money.format(Money.fromWire(link.amount))}
-          />
-          <Body muted>
-            {link.state === "PAYING"
-              ? "The customer is paying it now."
-              : `Waiting for the customer. It works until ${formatDate(new Date(link.expiresAt))}.`}
-          </Body>
-          <Body>{message}</Body>
-          <Button
-            label="Share the link"
-            onPress={() => {
-              void Share.share({ message }).catch(() => undefined);
-            }}
-          />
-          {collects ? (
-            <Button
-              label="Cancel the link"
-              tone="text"
-              disabledReason={
+          <Heading>Payment link</Heading>
+          <Facts
+            rows={[
+              ["Amount", Money.format(Money.fromWire(link.amount))],
+              ["Reference", link.number],
+              [
+                "Where it stands",
                 link.state === "PAYING"
-                  ? "The customer is paying it now."
-                  : busy
-                    ? ""
-                    : undefined
-              }
+                  ? "They are paying now"
+                  : `Works until ${formatDate(new Date(link.expiresAt))}`,
+              ],
+            ]}
+          />
+          <Said>{message}</Said>
+          <Group>
+            <Row
+              icon={Share2}
+              title="Share the link"
               onPress={() => {
-                void cancel();
+                void Share.share({ message }).catch(() => undefined);
               }}
             />
-          ) : null}
-          <Body muted>
-            When the customer pays, Omari takes it off what they owe by itself.
-            Pull down to check.
-          </Body>
+            {collects && link.state !== "PAYING" && !busy ? (
+              <Row
+                danger
+                icon={Ban}
+                title="Cancel the link"
+                onPress={() => {
+                  void cancel();
+                }}
+              />
+            ) : null}
+          </Group>
         </>
       ) : owes && collects ? (
         <>
-          <SectionTitle>Ask them to pay by mobile money</SectionTitle>
+          <Heading>Ask them to pay by mobile money</Heading>
           <Field
             label="Amount (GHS)"
             value={typed}
@@ -399,87 +475,23 @@ export default function CustomerCredit() {
               setTyped(text);
               setAmountProblem(undefined);
             }}
-            placeholder={Money.format(Money.fromWire(balance))}
+            placeholder={cedis(balance)}
             error={amountProblem}
-            help="Leave empty to ask for all they owe."
+            help="Leave it empty for all of it."
             keyboardType="decimal-pad"
             maxLength={12}
           />
-          <Button label="Make a payment link" busy={busy} onPress={make} />
-          <Body muted>
-            You get a link to send them by SMS or WhatsApp. They pay on their
-            own phone and approve with their mobile money PIN.
-          </Body>
+          <Button
+            icon={LinkIcon}
+            label="Make a payment link"
+            tone="secondary"
+            busy={busy}
+            onPress={make}
+          />
         </>
-      ) : (
-        <Body muted>
-          {owes
-            ? "Someone who collects credit can send them a link to pay."
-            : "There is nothing to ask them for."}
-        </Body>
-      )}
+      ) : null}
 
-      <SectionTitle>Their credit book</SectionTitle>
-      {standing ? (
-        <>
-          {[
-            ageWord(standing.owingSince, new Date()),
-            termsWord(standing, new Date().toISOString().slice(0, 10)),
-          ]
-            .filter(Boolean)
-            .map((line) => (
-              <Body key={line}>{line}</Body>
-            ))}
-        </>
-      ) : null}
-      {approved && collects ? (
-        <Button
-          label="Record cash they paid"
-          tone="secondary"
-          onPress={() => {
-            open("cash");
-          }}
-        />
-      ) : null}
-      {approved && collects && owes ? (
-        <Button
-          label="Send a reminder"
-          tone="secondary"
-          onPress={() => {
-            setFailure(undefined);
-            remindOne(id, customerId).then(
-              (said) => {
-                if (said) toast(said);
-              },
-              (error: unknown) => {
-                setFailure(failureText(error));
-              },
-            );
-          }}
-        />
-      ) : null}
-      {approved && role !== undefined && can(role, "credit.terms") ? (
-        <Button
-          label="Limit and due date"
-          tone="text"
-          onPress={() => {
-            setDueOn(standing?.dueOn ?? "");
-            open("terms", standing?.limit ? cedis(standing.limit) : "");
-          }}
-        />
-      ) : null}
-      {approved &&
-      owes &&
-      role !== undefined &&
-      can(role, "credit.write_off") ? (
-        <Button
-          label="Write off"
-          tone="text"
-          onPress={() => {
-            open("write-off", cedis(balance));
-          }}
-        />
-      ) : null}
+      <Heading>History</Heading>
       {account.problem ? (
         <LoadProblem
           text={account.problem}
@@ -488,18 +500,33 @@ export default function CustomerCredit() {
       ) : standing === null ? (
         <Loading label="Opening their book" />
       ) : standing.entries.length === 0 ? (
-        <Body muted>Nothing in their book yet.</Body>
+        <Empty text="Nothing in their book yet." />
       ) : (
         <>
-          {standing.entries.map((entry) => (
-            <Body key={entry.id}>
-              {`${formatDate(new Date(entry.at))}. ${entryLine(entry)}`}
-            </Body>
-          ))}
+          <Group>
+            {standing.entries.map((entry) => {
+              const off = entry.amount.startsWith("-");
+              return (
+                <Row
+                  key={entry.id}
+                  title={creditEntryWord(entry.type)}
+                  detail={[
+                    formatDate(new Date(entry.at)),
+                    entry.sale ? `sale ${entry.sale.number}` : null,
+                    entry.note,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                  end={`${off ? "-" : "+"}${Money.format(Money.fromWire(entry.amount.replace("-", "")))}`}
+                  {...(entry.verified
+                    ? { endNote: "Confirmed", endTone: "good" as const }
+                    : {})}
+                />
+              );
+            })}
+          </Group>
           {standing.next ? (
-            <Body muted>
-              The latest 50. Older ones are in Omari on the web.
-            </Body>
+            <Body muted>Latest 50. Older ones are on the web.</Body>
           ) : null}
         </>
       )}

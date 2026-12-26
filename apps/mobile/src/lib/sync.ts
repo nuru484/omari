@@ -15,6 +15,7 @@ import {
 import { settleCustomer } from "./customers";
 import { countQueued, queuedOps } from "./sales";
 import { saveStaff } from "./staff";
+import { STOCK_TOOLS } from "./stock";
 
 const zResults = z.object({
   results: z.array(
@@ -274,6 +275,7 @@ export async function pullChanges(db: Db, api: Api): Promise<void> {
         SUBSCRIPTION_SUSPENDED,
         page.settings.subscriptionSuspended ? "1" : "0",
       );
+      await setMeta(db, STOCK_TOOLS, page.settings.stockTools ? "1" : "0");
       // The rules the counter charges tax by, with no network.
       await setMeta(db, TAX, JSON.stringify(page.settings.tax));
       await saveStaff(db, page.me, page.staff);
