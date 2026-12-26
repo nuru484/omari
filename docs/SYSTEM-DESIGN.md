@@ -926,7 +926,7 @@ Sub-recipes and production batches are deferred.
 
 - Per-sale QR: the app shows a QR for `pay.<domain>/<token>`, plus the USSD instructions for that sale.
 - Static counter QR: one per branch, printable from web, leading to an amount entry page.
-- The page shows the verified business name, the amount and optionally the items. The customer confirms their MoMo number and network, can tick an unticked marketing opt-in with the business's name (7.18), and submits.
+- The page shows the verified business name, the amount and optionally the items. The customer gives their MoMo number (the network is read from it, and asked only after a try that failed, for a number moved to another network), can tick an unticked marketing opt-in with the business's name (7.18), and submits.
 - A waiting screen says what to do, including how to find a missed prompt. VERIFY the per-network wording. Omari never asks for a MoMo PIN, and the page says so.
 - On a final result it shows a receipt or a clear failure with a retry.
 - The page loads under about 100 KB of JavaScript and works on old browsers. Its form posts as plain HTML and its waiting screen falls back to a meta refresh, so it still works with scripts blocked. If the Next.js runtime alone misses the budget, these routes are served as plain HTML from route handlers.
@@ -1018,6 +1018,13 @@ Each exception has an owner (operator or merchant), an age and a resolution code
 **Rules:** credits are bought on web by mobile money through Omari's own provider account (A7). Entries are `PURCHASE`, `GRANT`, `HOLD`, `RELEASE`, `CONSUME`, `REFUND` and `EXPIRE`, on Docavra's ledger pattern with holds under a per-business lock. A campaign holds its estimate on start, then consumes per accepted message and releases the remainder. Plans may include a monthly number of texts, changed in the console at any time: a change counts at once for every business on the plan, and an operator can give one business a number of its own with a reason. The month's texts are part of the same balance, are used before bought ones, and lapse at the month's end (`EXPIRE`); bought credits never do, and nothing a campaign has set aside is taken. Credits are non-transferable and non-withdrawable (1.3). OTPs are Omari's cost and do not touch credits.
 
 **Invariants:** INV-14.
+
+**A business's own texts (owner, 26 Dec 2026):** two things a business may pay for once, each fee set in the console (Settings, SMS fees) and free at 0.
+
+- *Sender name.* Asking raises a `platform_charge` of kind `SENDER_NAME`; paying it makes the request a person at Omari reviews. A name that was paid for and refused is asked for again without paying.
+- *Own SMS account.* A paid `OWN_SMS` charge opens it. The owner enters keys for Arkesel, Frog or Hubtel, which are checked where the provider allows it, sealed in `own_sms_account` and never shown again. While it is on, receipts, reminders and campaigns go through it (`own_account` on the message), use no credits, and never fall back to Omari's account. Omari's own codes and notices still go through Omari.
+
+The console's SMS credit and usage page shows what each of Omari's provider accounts holds, which one sends and which stands behind it, and each business's texts this month. Hubtel publishes no balance call, and its delivery reports are not read yet.
 
 ## 7.22 Costs, expenses and profit
 
@@ -1116,6 +1123,8 @@ Not yet: a notice on the phone while the app is closed. It needs `expo-notificat
 ## 7.33 A business's own look (owner, 26 Dec 2026)
 
 A logo, the number customers call and a few words, set by the owner under Settings, Branding. They show in the owner web, on the receipt page and on both PDFs. The name is not changed here, because it is what was verified. The logo is scanned, shrunk and kept as a PNG under a random public name.
+
+People have a photo in each business (`membership.photo_key`) and may give an email, which is never used to sign in. An Owner or a Manager changes their own name, email and photo (`profile.edit`). A Cashier's or Stock keeper's are set by whoever manages them, because that is how the business knows who is who.
 
 # 8. Integrations
 

@@ -66,6 +66,10 @@ This section wins over older wording about shells below. The phone app, the owne
 - In the phone app, choices and questions come up in a drawer from the bottom that follows the finger: pulled up, a long one opens further; pulled down, it closes.
 - In a list on the phone, a line that opens a page keeps to one line for its name and one for its detail, cut short where it would meet the amount. The page it opens says everything in full. An icon stands in a list only where it differs from line to line and helps tell them apart.
 - On the web the consoles keep this frame and wear the phone app's look (26 December 2026): Host Grotesk, small and light; white cards on pale grey with 14 px corners and no shadow; boxed fields; buttons in sentence case; filters as pills, black when chosen. A list page has its tools on the grey page and its rows on one white card (`.list-line`, or a table). The public site and the sign-in pages keep their own look.
+- A part of a page that holds settings or details is read first and changed second (26 December 2026): facts, with an Edit button that puts the form in their place (`EditPart`). A switch may act at once. A fact too long for its line goes under its name, from the left.
+- Settings open from the person's own menu, as tabs down the left (along the top on a phone), not from the sidebar. The business is changed from its name over the sidebar.
+- Every list says its own loading shape (`components/skeletons.tsx`): `ListState` asks for one.
+- Every picture is set through `PictureField` on the web and `PhotoSheet` on the phone: choose, frame, preview, watch it go, be told it is saved. Pressing a picture shows it large.
 - A page about one thing is `RecordPage`: on the left a slip that stays in sight, with its mark, name or amount, status, buttons and facts under a dashed line; on the right its parts, each on a card. A phone has them one under another.
 - On the public site at phone width, section headings, steps, prices and the closing call are centred; anything read in lines or lists starts at the left; main buttons run the full width. The menu shuts when a page is chosen, on Escape, and on a press outside it.
 - The counter is a grid of coloured product tiles with category tabs, and Basket and Charge at the bottom.
@@ -244,7 +248,7 @@ From Docavra's kit, restyled: buttons, inputs, select and combobox, date and ran
 
 ### Payment page components
 
-Business header with verified mark, amount block, number field with network choice, opt-in checkbox with exact wording, primary button, waiting indicator (works without scripts), receipt block. Each with error, slow and already-paid states.
+Business header with verified mark, amount block, number field (network choice only after a failed try), opt-in checkbox with exact wording, primary button, waiting indicator (works without scripts), receipt block. Each with error, slow and already-paid states.
 
 ## 3.6 Interaction rules
 
