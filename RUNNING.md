@@ -25,6 +25,7 @@ cp apps/api/.env.example apps/api/.env   # the local passwords in it are fine as
 npm run db:setup -w @omari/api           # once: roles, the omari and omari_test databases, migrations
 npm run seed -w @omari/api               # once a business exists: puts a demo product with stock in each of its branches
 npm run demo -w @omari/api               # needs an operator: fills every screen (a shop with 90 days of trade, console queues) and makes an owner with an empty shop; prints both logins
+npm run demo:today -w @omari/api         # after demo, with the API running: rings up about 45 sales for today, so today's screens have something on them
 npm run api                              # API on :4000: /health, /ready
 npm run worker                           # outbox relay and scheduled jobs
 ```
@@ -150,11 +151,9 @@ The phone runs a development build: the app with its native parts (SQLCipher, Se
 
 5. Set up the phone: once the business is started the app asks for two things before the counter opens. Choose your PIN (six digits, typed twice; `111111` and `123456` are refused). Then Set up this phone: with one branch there is nothing to choose, so name the phone and continue. The owner's own phone works at once, and Home opens. Closing and reopening the app now asks for the PIN first.
 
-   On Home, open Phone checks. Every line must say Passed: the encrypted store, the sale rules on the phone's own engine, and the server. Kit reference shows each component in each state.
-
 6. Sell: run `npm run seed -w @omari/api`, then pull down on Home so the phone fetches the product. Home shows the shop's name. Open Sell, tap Milo 400g twice, take cash. Sales shows the sale as Recorded, and the server has it within a moment. Then turn on airplane mode, sell again (the sale shows Waiting to sync and Home counts it), turn airplane mode off: it syncs by itself.
 
-   Staff and a second phone: on Home open Staff, Invite someone, and give a second Ghana number as a Cashier. On a second phone (or after signing out), create an account with that number: the start screen shows the invitation. Join, choose a PIN, set up the phone. It says Waiting for approval. On the owner's phone open Phones, tap the waiting phone, Approve; pull down on the second phone and its counter opens. Back on the owner's phone pull down on Home, tap Switch staff, choose the cashier and enter the cashier's PIN: the next sale is theirs. Five wrong PINs lock that person on that phone until a manager resets their PIN (Staff, the person, Reset their PIN) and they choose a new one. Removing a phone in Phones stops it at its next sync. Transfer ownership asks for a texted code, then waits for `npm run review -w @omari/api -- transfer`.
+   Staff and a second phone: on Home open Staff, Invite someone, and give a second Ghana number as a Cashier. On a second phone (or after signing out), create an account with that number: the start screen shows the invitation. Join and choose a PIN: that phone's counter opens at once, and its sales are the cashier's. Five wrong PINs lock the phone until its person confirms a texted code (Forgot your PIN?) and chooses a new one. The owner removes a phone on the web, under Phones, and it stops at its next sync. Handing the business to someone else is asked for through Support; Omari confirms it with `npm run review -w @omari/api -- transfer`.
 
 7. Mobile money by QR: start the web app too (section 3) and keep the phone online. Add `MEMORY_PROVIDER_SECRET` and `MEMORY_PROVIDER_CONFIRM_MS` to `apps/api/.env` from `.env.example` if they are missing, and restart the API. Open Sell, tap a product, choose Mobile money by QR. Scan the code with a second phone on the same Wi-Fi: the payment page names the shop and the amount. Enter any Ghana number and a network, and pay. The test provider approves after four seconds: the page turns to Paid, and the cashier's phone shows the green Paid screen. Nobody is charged: no real provider is connected.
 

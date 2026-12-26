@@ -627,7 +627,7 @@ Anything a regulator, the client or a merchant may change is data, not code: tax
 **Merchant realm.** Identity is a phone number. Sign-up and new-device activation use phone, password and an SMS OTP. Passwords use argon2.
 
 - App: on activation the device gets a 15-minute access JWT and a rotating refresh token, stored in SecureStore, held hashed on the server per device, with reuse detection that revokes the device.
-- Shared phones: a device stays activated for its branch. Staff switch with a 6-digit PIN or biometrics. PINs have a server-side hash and an offline verifier held in the encrypted store, with lockout after 5 failures. Every operation records who was active.
+- One person, one phone (owner, 26 Dec 2026): the 6-digit PIN or biometrics only unlocks the app for whoever is signed in. The phone keeps an offline verifier for that person alone, in the encrypted store, with lockout after 5 failures. Every operation records who was active.
 - Offline window: a device may work offline for up to a configured period, 7 days by default. Past that, selling stops until it reconnects. Queued work is kept.
 - Web: phone and password, then an httpOnly session cookie backed by a database record. An OTP on a new browser is each person's own choice, off until they turn it on in Security (owner, 25 December 2026); turning it off takes a step-up code, and after Omari lifts a lock a new browser always needs one. A phone new to the app still needs an OTP, and sensitive changes still need a step-up.
 
@@ -645,7 +645,7 @@ Anything a regulator, the client or a merchant may change is data, not code: tax
 
 | Action | Rule |
 |---|---|
-| Discount above the limit, or a price override | Manager approval by PIN at the counter. Offline, it is allowed, flagged and shown on the manager's review list |
+| Discount above the limit, or a price override | Refused at the counter: someone with a higher limit makes the sale on their own phone (owner, 26 Dec 2026) |
 | Return above the limit, or after the return window | Manager |
 | Stock adjustment | Manager, with a reason |
 | Stocktake posting | Manager, and not the only person who counted if the business has more than one stock user (warning, not a block) |
@@ -764,11 +764,11 @@ Until `APPROVED`, the mobile money a business takes is capped in all at `verific
 
 **Data:** `branch`, `membership`, `invitation`, `device`, `device_event`.
 
-**Rules:** an owner adds staff by phone, and an SMS invitation leads to activation. A new phone starts `PENDING` until an Owner or Manager approves it, unless the Owner is the one activating. A device belongs to one branch and receives a short device code for sale numbers. Plans limit branches, staff and devices. A branch with stock on hand, or open transfers, cannot be closed.
+**Rules:** an owner adds staff by phone, and an SMS invitation leads to activation. A member's phone is `ACTIVE` as soon as they sign in on it, within the plan's phone limit (owner, 26 Dec 2026). One that was removed waits for an Owner or Manager to approve it again. A device belongs to one branch and receives a short device code for sale numbers. Plans limit branches, staff and devices. A branch with stock on hand, or open transfers, cannot be closed.
 
 **Invariants:** a business always has exactly one owner, and ownership transfer needs step-up and operator confirmation.
 
-**Failure modes:** a lost phone (Owner revokes it from web. At next contact the device pushes what it can, then wipes. Operations from a revoked device are held for review). A forgotten PIN (a Manager resets it, or the person re-authenticates online).
+**Failure modes:** a lost phone (Owner revokes it from web. At next contact the device pushes what it can, then wipes. Operations from a revoked device are held for review). A forgotten PIN (the person confirms a texted code online and chooses a new one).
 
 ## 7.4 Catalogue
 
@@ -1106,6 +1106,16 @@ Repayment features only where partner APIs and a business's signed mandate suppo
 **GhQR (D19):** an alternative channel on the same attempt model. It needs an acquirer relationship, which the client would hold. It settles on GhIPSS rails, so it needs its own reconciliation source.
 
 ---
+
+## 7.32 Notifications (owner, 26 Dec 2026)
+
+A bell on the owner web, the console and the app's Home, with how many wait unread. The worker makes each from an event the change already recorded (`modules/notifications/notify.ts`), so it can never hold up a sale, and an event delivered twice is said once. It is addressed to a permission, and where it matters to a branch or one member, not to a list of names. Reading is kept per person. Each has a last day (3 to 30 days) and is then swept away.
+
+Not yet: a notice on the phone while the app is closed. It needs `expo-notifications`, a Firebase project of the client's own and a new build.
+
+## 7.33 A business's own look (owner, 26 Dec 2026)
+
+A logo, the number customers call and a few words, set by the owner under Settings, Branding. They show in the owner web, on the receipt page and on both PDFs. The name is not changed here, because it is what was verified. The logo is scanned, shrunk and kept as a PNG under a random public name.
 
 # 8. Integrations
 

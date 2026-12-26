@@ -85,7 +85,7 @@ Tabs depend on role. The first tab listed is where that role lands.
 
 **Offline banner:** a slim bar under the top bar. "You're offline. Cash and credit sales still work." It never blocks the screen.
 
-**Staff switch:** the avatar in the top bar opens a sheet of the staff on this phone. Choosing one asks for their PIN. The current person's first name always shows on the Sell screen, because a sale belongs to whoever is signed in.
+**One person, one phone (owner, 26 Dec 2026):** a sale belongs to whoever is signed in. There is no switching between staff on a phone. A colleague who borrows one signs the other person out and signs in.
 
 **More tab:** a settings-style list, showing only what the role can use: Sales, Reports, Expenses, Staff, Branches, Devices, Payouts, Messages to customers, Settings, Help, Sign out.
 
@@ -234,7 +234,6 @@ Every component below must be designed in every listed state.
 - **Stepper header:** for onboarding, with step count and "Finish later".
 - **Document capture:** guide frame, retake, upload progress, failed upload retry.
 - **QR display:** maximum size with quiet zone, brightness raised automatically, amount above, sale code below in Mono.
-- **PIN override sheet:** manager name picker and PIN, with the reason shown.
 
 ### Web and console components
 
@@ -307,18 +306,18 @@ Tags: **(App)** merchant app, **(Web)** owner web, **(Console)**, **(Pay)** paym
 **PIN, staff, branches, devices, app (13)**
 
 25. **Set PIN** (App). Enter and confirm, biometrics offer.
-26. **Unlock** (App). PIN pad with name, biometrics, lockout, forgot.
-27. **Switch staff** (App). Sheet of staff on this phone.
+26. **Unlock** (App). Laid out like sign-in: logo, name, six PIN boxes, biometrics, lockout, forgot, sign out.
+27. **Switch staff.** Removed 26 Dec 2026: each person uses their own phone.
 28. **Staff list** (App). Name, role, branches, status.
 29. **Invite staff** (App). Phone, name, role, branches, what that role can do in plain words.
-30. **Staff detail** (App). Read-only view, edit, suspend, remove, reset PIN.
+30. **Staff detail** (App). Read-only view, edit, suspend, remove.
 31. **Accept invitation** (App). Business name and inviter, then set password and PIN.
 32. **Branches** (App). List.
 33. **Branch form** (App). Add or edit. Close, with reasons if blocked.
-34. **Devices** (App). This phone marked, with name, branch, last seen, sync state, pending approvals on top.
-35. **Device detail** (App). Approve, rename, revoke with confirmation.
-36. **Transfer ownership** (App). Choose a person, step-up, explains operator confirmation.
-37. **Close business or delete account** (App). What is kept and why, step-up, confirmation.
+34. **Devices.** Removed from the app 26 Dec 2026. The web dashboard lists phones.
+35. **Device detail.** Removed from the app 26 Dec 2026. Rename and remove on the web.
+36. **Transfer ownership.** Removed from the app 26 Dec 2026. Asked for through Support.
+37. **Close business or delete account** (App). Download my records first, then close or delete, each with one line, step-up and confirmation.
 
 **Web, owner (6)**
 
@@ -397,19 +396,19 @@ Tags: **(App)** merchant app, **(Web)** owner web, **(Console)**, **(Pay)** paym
 91. **Quick sale** (App). Number pad, optional note, Charge.
 92. **Choose customer** (App). Sheet with search, Walk-in, Add.
 93. **Add customer** (App). Sheet: phone, name, Agreed to messages with exact wording.
-94. **Payment method** (App). Cash, QR, USSD, On credit, Direct MoMo or transfer, Mix. QR and USSD stay visible offline with an explanation.
+94. **Payment method** (App). Four choices, Cash, Mobile money, Credit and Transfer, and one button. Cash shows the change to give.
 95. **Cash** (App). Amount received, quick amounts, change due in large type.
 96. **On credit** (App). Customer required, balance before and after, due date, limit warning.
 97. **Direct MoMo or transfer** (App). Amount, reference, note that it counts as Recorded.
 98. **Mixed payment** (App). Add methods until the total is met. One digital method at most.
-99. **Manager approval** (App). PIN override sheet.
-100. **Sale complete** (App). Amount, number, Recorded or Confirmed, share receipt, New sale as the main action.
+99. **Manager approval.** Removed 26 Dec 2026: a discount over the person's limit is refused at the counter.
+100. **Sale complete** (App). Amount, number, Recorded or Confirmed, share the receipt as a PDF, New sale as the main action.
 101. **Stock warning** (App). Sheet: not enough in stock by the book, sell anyway or change.
 102. **Not enough credit limit** (App). Sheet with Manager override.
 
 **Sales, app (9)**
 
-103. **Sales** (App). Today by default, staff filter for managers, waiting-to-sync marks, day total.
+103. **Sales** (App). The whole shop's sales: Today, or Every day grouped by day, with totals and waiting-to-sync marks.
 104. **Sale record** (App). Lines, methods, status badges, customer, who, device, flags, return action.
 105. **Return: choose lines** (App). What can still be returned.
 106. **Return: stock and refund** (App). Restock or damaged per line, refund method, amount.
@@ -675,7 +674,7 @@ Omari never asks for your PIN here.
 
 ## 4.10 Phase 9: Pilot hardening
 
-259. **Help** (App). Main tasks in short steps, and contact. Includes why Paid and Paid out differ.
+259. **Support** (App and web). Send a message about anything, see Omari's answers, and read the help topics.
 260. **Help** (Web). Same for owners.
 261. **Pilot measures** (Console). The targets in design 1.7, per week.
 262. **Stale devices** (Console). Devices with old queues, with contact details.
@@ -709,7 +708,7 @@ Each prompt assumes sections 2 and 3 are supplied and the design system exists. 
 
 > Design business onboarding, 4.1 items 14 to 24, as a one-task-per-screen stepper for someone who may be new to apps. Show document capture with retake and failed upload. Item 19 must explain that payouts arrive in this wallet and when. Show the in-review, needs-info, approved and not-approved outcomes.
 
-> Design PIN, staff, branch and device screens, 4.1 items 25 to 37. A shop phone is shared, so switching staff must be quick and it must be obvious who is signed in.
+> Design PIN, staff, branch and device screens, 4.1 items 25 to 37. Each person uses their own phone, and it must be obvious who is signed in.
 
 > Design owner web items 38 to 43, using the kit.
 
