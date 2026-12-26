@@ -248,7 +248,7 @@ describe("adding an account of one's own", () => {
 });
 
 describe("a payment through the shop's own account", () => {
-  it("is charged with the shop's keys, keeps Omari's fee, and is confirmed by its signed event", async () => {
+  it("is charged with the shop's keys, keeps Omari's fee, and is confirmed when Paystack says so too", async () => {
     const shop = await shopOn("ASKED");
     await add(shop, PAYSTACK);
     const { attempt, started, state } = await pay(shop);
@@ -269,6 +269,12 @@ describe("a payment through the shop's own account", () => {
       },
     );
     expect(await state()).toBe("WAITING");
+    // The shop holds the key that signs: its word alone pays for nothing.
+    expect((await hook(shop, "paystack", event, signed(event))).status).toBe(
+      200,
+    );
+    expect(await state()).toBe("WAITING");
+    paystackSays = "success";
     expect((await hook(shop, "paystack", event, signed(event))).status).toBe(
       200,
     );
@@ -379,6 +385,10 @@ describe("who decides", () => {
     await operator.as
       .put(at, { mode: "OMARI", reason: "Their Paystack was closed" })
       .expect(204);
+    // Nor may the owner turn the kept keys back on.
+    await shop.owner.as
+      .post(`${shop.path}/payment-accounts/paystack/use`)
+      .expect(403);
     expect((await pay(shop)).attempt.ownAccount).toBe(false);
     await operator.as
       .put(at, { mode: "OWN", reason: "Paystack opened again" })

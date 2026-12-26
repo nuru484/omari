@@ -64,6 +64,16 @@ export const collectionView = (
 ): Promise<CollectionView> =>
   withActor(session, businessId, OWNER, (tx) => read(tx, businessId));
 
+/** Omari chooses who may be paid on an account of their own. */
+async function requireOwnAllowed(tx: Tx, businessId: string): Promise<void> {
+  const business = await tx.business.findUniqueOrThrow({
+    select: { collectionMode: true },
+    where: { id: businessId },
+  });
+  if (business.collectionMode === "OMARI")
+    throw new AppError("FORBIDDEN", "Omari takes its payments");
+}
+
 /** The keys a payment still in progress would be asked about with must stay. */
 async function requireSettled(
   tx: Tx,
@@ -133,12 +143,7 @@ export async function saveOwnAccount(
   const { provider } = keys;
   const allowed = async (tx: Tx, actor: Actor) => {
     requireTrading(actor);
-    const business = await tx.business.findUniqueOrThrow({
-      select: { collectionMode: true },
-      where: { id: businessId },
-    });
-    if (business.collectionMode === "OMARI")
-      throw new AppError("FORBIDDEN", "Omari takes its payments");
+    await requireOwnAllowed(tx, businessId);
     await requireSettled(tx, businessId, provider);
   };
   await withActor(session, businessId, OWNER, allowed);
@@ -209,6 +214,9 @@ export async function chooseOwnAccount(
     OWNER,
     async (tx, actor) => {
       requireTrading(actor);
+      // Held, so an operator moving the shop back at this moment waits.
+      await tx.$queryRaw`SELECT 1 FROM business WHERE id = ${businessId}::uuid FOR UPDATE`;
+      await requireOwnAllowed(tx, businessId);
       await tx.ownPaymentAccount.updateMany({
         data: { inUse: false, updatedAt: new Date() },
         where: { businessId, inUse: true },

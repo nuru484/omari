@@ -935,7 +935,7 @@ Owner's decision, 26 December 2026: there are two routes, and Omari's operators 
 - A payment keeps the account it started on (`payment_attempt.own_account`): a switch never loses one in flight.
 - Money taken on a business's own account is paid out by its provider, not by Omari: it is left out of payouts due, and Omari cannot refund it.
 - **Omari's fee on that route is not taken by Omari.** It is passed on by Paystack or Hubtel under the agreement the client is to make; until then Revenue only counts what is owed.
-- Each account has its own webhook address, `/v1/webhooks/pay/<token>`. Paystack's events are signed. Hubtel's are not, so one only makes Omari ask Hubtel, and only that answer completes a sale. Hubtel answers only addresses it has been told of (`OUTBOUND_IP`).
+- Each account has its own webhook address, `/v1/webhooks/pay/<token>`. Hubtel's events are not signed, and the key Paystack signs with is the shop's own, so an event only makes Omari ask the provider, and only that answer completes a sale. Hubtel answers only addresses it has been told of (`OUTBOUND_IP`).
 - Some networks text the customer a code. The attempt is then `awaiting_code`, and the pay page asks for it.
 - **VERIFY:** neither adapter has met a real account yet.
 

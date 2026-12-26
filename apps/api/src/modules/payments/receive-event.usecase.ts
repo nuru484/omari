@@ -109,8 +109,9 @@ async function process(event: InboundEvent): Promise<string | null> {
 /**
  * Takes an event for a shop's own account, at the address made for it. That
  * account may serve the shop's other sales too: what does not name a
- * payment Omari started is neither kept nor acted on. A provider that
- * signs nothing (Hubtel) is asked again before a success counts.
+ * payment Omari started is neither kept nor acted on. The provider is always
+ * asked before a success counts: Hubtel signs nothing, and the key Paystack
+ * signs with is the shop's own.
  *
  * Nothing is tried again here: the sweep asks about every payment that is
  * still open, so a lost event only delays the news.
@@ -159,7 +160,7 @@ export async function receiveOwnEvent(
     // Said before; a success not yet confirmed is still worth asking about.
     if (!isUniqueViolation(error)) throw error;
   }
-  if (!provider.unsigned || event.kind === "charge.failed") {
+  if (event.kind === "charge.failed") {
     await process(event);
     return true;
   }
