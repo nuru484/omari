@@ -14,7 +14,7 @@ import {
 } from "@omari/core";
 import Link from "next/link";
 import { dayWord } from "@/lib/day";
-import { PackageCheck } from "lucide-react";
+import { PackageCheck, Printer } from "lucide-react";
 import { ListSkeleton } from "@/components/skeletons";
 import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import { DateField } from "@/components/ui/date-field";
@@ -237,20 +237,33 @@ export function ReceiptRecord({
     <section className="grid gap-4">
       <BackTo href={`${base}/receipts`} />
       {receipt ? (
-        <RecordPage
-          icon={PackageCheck}
-          title={receipt.supplier ?? "Stock received"}
-          subtitle={when(receipt.receivedAt)}
-          facts={[
-            ["Branch", name(receipt.branchId)],
-            ["Received by", receipt.by],
-            ["Note", receipt.note],
-          ]}
-        >
-          <Part title="What came in">
-            <Lines receipt={receipt} />
-          </Part>
-        </RecordPage>
+        <div data-print-area="page" className="@container/main">
+          <RecordPage
+            icon={PackageCheck}
+            title={receipt.supplier ?? "Stock received"}
+            subtitle={when(receipt.receivedAt)}
+            actions={
+              <Button
+                variant="outline"
+                onClick={() => {
+                  window.print();
+                }}
+              >
+                <Printer aria-hidden />
+                Print or save as PDF
+              </Button>
+            }
+            facts={[
+              ["Branch", name(receipt.branchId)],
+              ["Received by", receipt.by],
+              ["Note", receipt.note],
+            ]}
+          >
+            <Part title="What came in">
+              <Lines receipt={receipt} />
+            </Part>
+          </RecordPage>
+        </div>
       ) : (
         <ListState
           error={found.error}

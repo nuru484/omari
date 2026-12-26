@@ -2,10 +2,9 @@
 
 import { FactList } from "@/components/business/detail";
 import { can, type MembershipView } from "@omari/core";
-import { Share2 } from "lucide-react";
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
 
-import { Copyable } from "@/components/copyable";
+import { Copyable, ShareLink } from "@/components/copyable";
 import { PageBody } from "@/components/page-skeletons";
 import { PosterSkeleton } from "@/components/skeletons";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -30,41 +29,6 @@ const useOrigin = () =>
 
 /** Space around a QR, in modules, that a camera needs to find its edges. */
 const QUIET = 4;
-
-const LINK_WORDS = (name: string) => `Pay ${name} by mobile money`;
-
-/** Hands the link to another app, where the browser can: WhatsApp, a message, an email. */
-function ShareLink({
-  link,
-  name,
-  size,
-}: {
-  link: string;
-  name: string;
-  size?: "sm";
-}) {
-  const shares = useSyncExternalStore(
-    () => () => undefined,
-    () => typeof navigator.share === "function",
-    () => false,
-  );
-  if (!shares) return null;
-  return (
-    <Button
-      variant="outline"
-      {...(size ? { size } : {})}
-      onClick={() => {
-        // Closing the share sheet is not a failure.
-        navigator
-          .share({ text: LINK_WORDS(name), title: name, url: link })
-          .catch(() => undefined);
-      }}
-    >
-      <Share2 aria-hidden />
-      Share
-    </Button>
-  );
-}
 
 /** The QR of whichever branch is picked: the one the page was opened for, or the first. */
 export function ShopQrs({
@@ -136,7 +100,11 @@ export function ShopQrCard({ me }: { me: MembershipView }) {
             </div>
           ) : null}
           {link && code.data ? (
-            <ShareLink link={link} name={code.data.businessName} />
+            <ShareLink
+              link={link}
+              name={code.data.businessName}
+              words={`Pay ${code.data.businessName} by mobile money`}
+            />
           ) : null}
           <ButtonLink
             variant="outline"
@@ -255,7 +223,11 @@ function ShopQr({
             >
               Print
             </Button>
-            <ShareLink link={link} name={code.data.businessName} />
+            <ShareLink
+              link={link}
+              name={code.data.businessName}
+              words={`Pay ${code.data.businessName} by mobile money`}
+            />
             {can(me, "branch.manage") ? (
               <Button
                 variant="destructive-outline"

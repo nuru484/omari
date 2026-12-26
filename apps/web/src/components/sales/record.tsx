@@ -18,7 +18,8 @@ import {
 } from "@omari/core";
 import { useState } from "react";
 
-import { ReceiptText } from "lucide-react";
+import { Download, ReceiptText } from "lucide-react";
+import { ShareLink } from "@/components/copyable";
 import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import { ListState, when } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
@@ -168,13 +169,30 @@ export function SaleRecord({
           actions={
             <>
               {sale.receiptPath ? (
-                <ButtonLink
-                  href={sale.receiptPath}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Open the receipt
-                </ButtonLink>
+                <>
+                  <ButtonLink
+                    href={sale.receiptPath}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open the receipt
+                  </ButtonLink>
+                  <div className="grid grid-cols-2 gap-2">
+                    <ShareLink
+                      link={`${window.location.origin}${sale.receiptPath}`}
+                      name={`Receipt ${sale.number}`}
+                      words={`Your receipt from ${me.name}`}
+                    />
+                    <ButtonLink
+                      variant="outline"
+                      href={`${sale.receiptPath}/pdf`}
+                      download
+                    >
+                      <Download aria-hidden />
+                      Download
+                    </ButtonLink>
+                  </div>
+                </>
               ) : null}
               {returns && canStillReturn(sale) ? (
                 <Button

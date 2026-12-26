@@ -210,7 +210,7 @@ function Look({
         if (!open) onClose();
       }}
     >
-      <DialogContent>
+      <DialogContent size="md">
         <div className="grid gap-5">
           <DialogHeader>
             <DialogTitle className="flex flex-wrap items-center gap-2 pr-8 [overflow-wrap:anywhere]">

@@ -135,7 +135,7 @@ function AccessDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent size="lg">
+      <DialogContent size="md">
         <form
           noValidate
           className="grid gap-5"
