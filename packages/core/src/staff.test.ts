@@ -40,7 +40,8 @@ const APPENDIX_A: [string, string][] = [
   ["expense.record", "OM"],
   ["report.view_operational", "OMCS"],
   ["report.view_financial", "OM"],
-  ["staff.manage device.manage", "OM"],
+  ["staff.manage", "OM"],
+  ["device.manage", "O"],
   ["branch.manage settings.business", "O"],
   ["settlement.manage subscription.manage business.close", "O"],
   // Not in the appendix's extract: what onboarding, branches and phones need.

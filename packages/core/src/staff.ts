@@ -55,7 +55,7 @@ export const PERMISSIONS = {
   "customer.import": OWNER,
   "customer.view": SELLERS,
   /** A Manager manages Cashiers and Stock keepers only; see `canManageRole`. */
-  "device.manage": MANAGERS,
+  "device.manage": OWNER,
   /** Put the phone one is signed in on forward for a branch. */
   "device.register": ALL,
   "expense.record": MANAGERS,

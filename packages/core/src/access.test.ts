@@ -32,6 +32,7 @@ describe("what an owner may give", () => {
       "business.close",
       "business.onboard",
       "business.view",
+      "device.manage",
       "device.register",
       "ownership.transfer",
       "settlement.manage",

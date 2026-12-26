@@ -314,25 +314,16 @@ describe("managing phones", () => {
     await pull(cashier).expect(200);
   });
 
-  it("is for Owners and Managers, and a Manager only in their own branches", async () => {
+  it("is the owner's alone", async () => {
     const shop = await shopWithOwner(app);
-    const second = await branchOf(shop, "Second");
     const cashier = await shop.join("CASHIER");
-    const manager = await shop.join("MANAGER", { branchIds: [second] });
-    const waiting = await device(register(cashier, shop.branchId));
-    const at = `${shop.path}/devices/${waiting.id}`;
+    const manager = await shop.join("MANAGER");
+    const mine = await device(register(cashier, shop.branchId));
 
-    await cashier.as.get(`${shop.path}/devices`).expect(403);
-    // The Manager of the second branch neither sees nor removes the first's phone.
-    expect(
-      (
-        (await manager.as.get(`${shop.path}/devices`).expect(200)).body as {
-          devices: unknown[];
-        }
-      ).devices,
-    ).toEqual([]);
-    await manager.as.post(`${at}/revoke`).expect(403);
-    await cashier.as.post(`${at}/revoke`).expect(403);
+    for (const who of [cashier, manager]) {
+      await who.as.get(`${shop.path}/devices`).expect(403);
+      await who.as.post(`${shop.path}/devices/${mine.id}/revoke`).expect(403);
+    }
     await pull(cashier).expect(200);
   });
 
@@ -490,7 +481,7 @@ describe("branches", () => {
       .expect(400);
   });
 
-  it("cannot be closed while holding stock, with a phone registered, or as the last one open", async () => {
+  it("cannot be closed while holding stock or as the last one open, and lets its phones go", async () => {
     const shop = await shopWithOwner(app);
     const close = (id: string) =>
       shop.owner.as.post(`${shop.path}/branches/${id}/close`);
@@ -502,10 +493,13 @@ describe("branches", () => {
     });
 
     const second = await branchOf(shop, "Second");
-    await register(shop.owner, second).expect(201);
-    expect((await close(second).expect(409)).body).toMatchObject({
-      details: { lastOpenBranch: false, phones: 1 },
-    });
+    const cashier = await shop.join("CASHIER");
+    await register(cashier, second).expect(201);
+    await close(second).expect(200);
+    // Whoever sold there picks another branch, and carries on.
+    expect(code(await pull(cashier).expect(403))).toBe("DEVICE_REVOKED");
+    await register(cashier, shop.branchId).expect(201);
+    await pull(cashier).expect(200);
 
     const third = await branchOf(shop, "Third");
     await ownerDb.$transaction(async (tx) => {
