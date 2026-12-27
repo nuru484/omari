@@ -26,6 +26,7 @@ npm run db:setup -w @omari/api           # once: roles, the omari and omari_test
 npm run seed -w @omari/api               # once a business exists: puts a demo product with stock in each of its branches
 npm run demo -w @omari/api               # needs an operator: fills every screen (a shop with 90 days of trade, console queues) and makes an owner with an empty shop; prints both logins
 npm run demo:today -w @omari/api         # after demo, with the API running: rings up about 45 sales for today, so today's screens have something on them
+node --import tsx scripts/fill.ts        # from apps/api, on a database that already trades: puts something in each table that has nothing, and sends nothing
 npm run demo:worst -w @omari/api         # after demo: copies the database to omari_worst and fills the copy with two years of trade and every text at its longest; takes about five minutes
 npm run api                              # API on :4000: /health, /ready
 npm run worker                           # outbox relay and scheduled jobs
