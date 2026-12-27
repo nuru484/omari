@@ -525,8 +525,13 @@ export async function sendCampaigns(
     ORDER BY c.send_at, c.id LIMIT 50`;
   let sent = 0;
   for (const campaign of due)
-    sent += await withTenant(campaign.business_id, (tx) =>
-      sendBatch(tx, campaign.business_id, campaign.id, now, limit),
+    sent += await withTenant(
+      campaign.business_id,
+      (tx) => sendBatch(tx, campaign.business_id, campaign.id, now, limit),
+      undefined,
+      // A batch is fifty people's worth of queries: on a slow day the usual
+      // five seconds would undo it, and the next turn would do the same.
+      25_000,
     );
   return { campaigns: due.length, sent };
 }

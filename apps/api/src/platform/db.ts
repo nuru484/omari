@@ -7,7 +7,18 @@ export type Db = PrismaClient;
 export type Tx = Prisma.TransactionClient;
 
 const connect = (connectionString: string): Db =>
-  new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+  new PrismaClient({
+    adapter: new PrismaPg({
+      connectionString,
+      // Waiting longer than this for a free connection is an answer in itself:
+      // a request that queues for ever only makes the next one queue behind it.
+      connectionTimeoutMillis: 10_000,
+      max: env.DB_POOL_MAX,
+    }),
+    // A burst waits its turn for a connection; two seconds, the default,
+    // turned the back of a busy queue into errors.
+    transactionOptions: { maxWait: 8_000 },
+  });
 
 /** omari_app: row-level security always applies. Tenant work goes through withTenant. */
 export const appDb = connect(env.DATABASE_URL);
@@ -33,6 +44,12 @@ export function withTenant<T>(
   return db.$transaction(
     async (tx) => {
       await tx.$executeRaw`SELECT set_config('app.business_id', ${businessId}, true)`;
+      // The role's own limit of 30 seconds would end it first. Its clock is
+      // already running, and only a limit cleared and set again restarts it.
+      if (timeoutMs !== undefined) {
+        await tx.$executeRaw`SELECT set_config('transaction_timeout', '0', true)`;
+        await tx.$executeRaw`SELECT set_config('transaction_timeout', ${String(timeoutMs)}, true)`;
+      }
       return work(tx);
     },
     timeoutMs === undefined ? {} : { timeout: timeoutMs },

@@ -108,6 +108,20 @@ describe("omari_app", () => {
     expect(await show("transaction_timeout")).toBe("30s");
   });
 
+  it("is held to the limit a use case asks for, in place of the usual one", async () => {
+    // Shorter than usual, so the test need not wait: the same clock is set.
+    const long = withTenant(
+      newId(),
+      (tx) => tx.$executeRaw`SELECT pg_sleep(3)`,
+      appDb,
+      1_000,
+    );
+    await expect(long).rejects.toThrow();
+    const [row] = await appDb.$queryRaw<{ transaction_timeout: string }[]>`
+      SHOW transaction_timeout`;
+    expect(row?.transaction_timeout).toBe("30s");
+  });
+
   it("cannot bypass row-level security", async () => {
     const [row] = await appDb.$queryRaw<{ bypass: boolean }[]>`
       SELECT rolbypassrls AS bypass FROM pg_roles WHERE rolname = current_user`;

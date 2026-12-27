@@ -35,6 +35,11 @@ const app = createApp({
 const server = app.listen(env.PORT, () => {
   logger.info({ port: env.PORT }, "api listening");
 });
+// The web and the proxy keep connections open to use again, up to 90 seconds.
+// Node's own five would close one just as they do, and that request fails for
+// no reason anyone can see: whoever is in front lets go first.
+server.keepAliveTimeout = 95_000;
+server.headersTimeout = 100_000;
 
 /** Stops taking connections, lets requests in flight finish, then closes the pools. */
 function stop(signal: string) {

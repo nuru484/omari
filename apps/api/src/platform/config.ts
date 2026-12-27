@@ -18,6 +18,11 @@ const Env = z.object({
   AUTH_SECRET: z.string().min(32),
   DATABASE_URL: z.url(),
   /**
+   * The most database connections each of a process's two roles may hold.
+   * Processes times two times this stays under what the database allows.
+   */
+  DB_POOL_MAX: z.coerce.number().int().min(1).max(200).default(10),
+  /**
    * Seals fields such as the Ghana Card number: 32 random bytes in base64
    * (openssl rand -base64 32). Losing it loses those fields.
    */
