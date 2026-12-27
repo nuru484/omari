@@ -37,15 +37,15 @@ export default function StockItem() {
   const branchId = device?.branchId ?? "";
   const { data, problem, reload } = useRemote(
     async () => {
-      const [list, ledger, held] = await Promise.all([
-        stock.list(id, { branchId, search: name }),
+      const [item, ledger, held] = await Promise.all([
+        stock.item(id, variantId),
         stock.movements(id, { branchId, variantId }),
         stock.batches(id, { branchId, variantId }),
       ]);
       return {
         batches: held.batches,
         movements: ledger.movements,
-        row: list.stock.find((row) => row.variantId === variantId) ?? null,
+        row: item.positions.find((row) => row.branchId === branchId) ?? null,
       };
     },
     `${id}|${branchId}|${variantId}`,

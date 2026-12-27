@@ -165,10 +165,19 @@ export function Facts({ rows }: { rows: readonly Fact[] }) {
       {said.map(([label, value]) => {
         // Long words get the whole width, under their name.
         const long = value.length > 30;
+        // A figure stays on one line, and its name gives way to it.
+        const short = value.length <= 16;
         return (
           <View key={label} style={[s.fact, long && s.factLong]}>
-            <Text style={s.factLabel}>{label}</Text>
-            <Text style={[s.factValue, long && s.factValueLong]} selectable>
+            <Text style={[s.factLabel, short && s.factGives]}>{label}</Text>
+            <Text
+              style={[
+                s.factValue,
+                short && s.factWhole,
+                long && s.factValueLong,
+              ]}
+              selectable
+            >
               {value}
             </Text>
           </View>
@@ -304,6 +313,8 @@ const s = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   factValueLong: { textAlign: "left" },
+  factGives: { flexShrink: 1 },
+  factWhole: { flexShrink: 0 },
   slip: { marginHorizontal: -space.lg, marginTop: space.sm },
   slipEdge: { marginBottom: -0.5 },
   slipIn: {

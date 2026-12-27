@@ -83,7 +83,9 @@ export function DayTotal({ branch, day }: { branch?: string; day: Day }) {
   return (
     <View style={s.total}>
       <View style={s.pill}>
-        <Text style={s.pillText}>{branch ? `Today, ${branch}` : "Today"}</Text>
+        <Text style={s.pillText} numberOfLines={1}>
+          {branch ? `Today, ${branch}` : "Today"}
+        </Text>
       </View>
       {total ? (
         <>

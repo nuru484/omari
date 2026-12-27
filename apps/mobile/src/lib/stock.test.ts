@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  createStock,
   batchLine,
   comesTo,
   lineProblems,
@@ -26,6 +27,21 @@ const line = (change: Partial<ReceiptLineDraft> = {}): ReceiptLineDraft => ({
   tracksBatches: false,
   unit: { factor: "24000", id: "u", name: "carton" },
   ...change,
+});
+
+describe("one item's stock", () => {
+  it("is asked for by its id, never looked for by name", async () => {
+    const asked: string[] = [];
+    const api = createStock({
+      request: (method, path) => {
+        asked.push(`${method} ${path}`);
+        return Promise.resolve({ positions: [] });
+      },
+    });
+    await api.item("shop", "variant");
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatch(/^GET .*\/businesses\/shop\/stock\/variant$/);
+  });
 });
 
 describe("a receipt line as typed", () => {

@@ -149,6 +149,11 @@ export function createStock(session: Pick<Session, "request">) {
         next: null | string;
         stock: StockRow[];
       },
+    /** One item's stock, at each branch the member works at that has kept any. */
+    item: async (businessId: string, variantId: string) =>
+      (await session.request("GET", at(businessId, `/${variantId}`))) as {
+        positions: ({ branchId: string } & StockRow)[];
+      },
     movements: async (
       businessId: string,
       filter: { after?: string; branchId?: string; variantId?: string },

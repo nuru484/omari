@@ -108,10 +108,15 @@ export default function Notifications() {
                 ]}
               >
                 <View style={s.words}>
-                  <Text style={[s.title, read && s.titleRead]}>
+                  <Text
+                    style={[s.title, read && s.titleRead]}
+                    numberOfLines={2}
+                  >
                     {one.title}
                   </Text>
-                  <Text style={s.body}>{one.body}</Text>
+                  <Text style={s.body} numberOfLines={3}>
+                    {one.body}
+                  </Text>
                 </View>
                 <View style={s.end}>
                   <Text style={s.when}>{since(one.createdAt, new Date())}</Text>
