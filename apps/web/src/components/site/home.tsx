@@ -23,6 +23,7 @@ import { type Cutout, CUTOUTS, PHOTOS, STEP_SCREENS } from "./photos";
 import { cheapest } from "./plans";
 import { ArrowLink, NextLink, SectionHead } from "./site-shell";
 import { Slides } from "./slides";
+import { StoreButtons } from "./store-buttons";
 
 /** A person cut out of their photograph, standing on a block of colour. */
 function Figure({
@@ -154,6 +155,7 @@ function Hero({ offers }: { offers: null | SiteOffers }) {
               {from ? `, then from ${from} a month` : ""}.
             </p>
           ) : null}
+          <StoreButtons className="mt-8" />
         </div>
         <QuickStart />
       </div>

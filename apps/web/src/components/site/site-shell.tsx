@@ -27,6 +27,7 @@ import { PHOTOS } from "./photos";
 import { MobileMenu } from "./mobile-menu";
 import { SiteMotion } from "./site-motion";
 import { SiteNav } from "./site-nav";
+import { StoreButtons } from "./store-buttons";
 
 /** The logo, as the way home. */
 export function Wordmark({ onDark = false }: { onDark?: boolean }) {
@@ -193,6 +194,7 @@ function Footer({ contact }: { contact: SiteContact }) {
               your mobile money PIN.
             </p>
             <Channels contact={contact} solid />
+            <StoreButtons />
           </div>
           <nav
             aria-label="Useful links"

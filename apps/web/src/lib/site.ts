@@ -33,6 +33,8 @@ export const site = {
    * (`APP_DOWNLOAD_URL`). With none, the site offers no download.
    */
   appDownloadUrl: process.env.APP_DOWNLOAD_URL ?? null,
+  /** The app's page in each store, once it has one. */
+  appStoreUrl: process.env.APP_STORE_URL ?? null,
   description:
     "Omari is the sales, stock and mobile money app for shops in Ghana. Sell on your phone, with or without internet, and get paid by MTN, Telecel and AT money.",
   name: "Omari",
@@ -45,6 +47,7 @@ export const site = {
     { href: "/contact", label: "Contact" },
     { href: "/app/sign-in", label: "Sign in" },
   ],
+  playStoreUrl: process.env.PLAY_STORE_URL ?? null,
   signIn: "/app/sign-in",
   start: "/app/start",
 } as const;
