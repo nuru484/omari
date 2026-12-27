@@ -16,7 +16,10 @@ import { color, font, radius, space } from "../../ui/theme";
 
 const PARTS = [
   { name: "Business", pages: ["Products", "Customers", "Staff", "Branches"] },
-  { name: "Money", pages: ["Reports", "Expenses", "Payouts", "Offers"] },
+  {
+    name: "Money",
+    pages: ["Reports", "Expenses", "Invoices", "Payouts", "Offers"],
+  },
 ];
 
 /**

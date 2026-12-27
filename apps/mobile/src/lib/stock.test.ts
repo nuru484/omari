@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  addRestock,
   createStock,
   batchLine,
   comesTo,
+  lineCost,
   lineProblems,
+  marginWords,
   type ReceiptLineDraft,
   arrivalLines,
   sentLine,
@@ -211,5 +214,74 @@ describe("a transfer on the phone", () => {
     ]);
     expect(arrivalLines(transfer, { l1: "two" }, {})).toBeNull();
     expect(arrivalLines(transfer, { l1: "-1" }, {})).toBeNull();
+  });
+});
+
+describe("what came in", () => {
+  const milo = {
+    baseUnit: "piece",
+    factor: "24000",
+    imageUrl: null,
+    lastCost: "84000",
+    name: "Milo 400g",
+    onHand: "0",
+    price: "105000",
+    tracksBatches: false,
+    unit: "carton",
+    unitId: "u1",
+    variantId: "v1",
+  };
+
+  it("starts at what it last cost, and is counted up when pressed again", () => {
+    const once = addRestock([], milo);
+    expect(once[0]).toMatchObject({ cost: "840.00", count: "1" });
+    const twice = addRestock(once, milo);
+    expect(twice).toHaveLength(1);
+    expect(twice[0] && lineCost(twice[0])).toBe(168_000n);
+    // Goods in batches may come as two batches.
+    const batches = { ...milo, tracksBatches: true };
+    expect(addRestock(addRestock([], batches), batches)).toHaveLength(2);
+  });
+
+  it("says what is made on each, at the new price where there is one", () => {
+    const [held] = addRestock([], milo);
+    if (!held) throw new Error("no line");
+    expect(marginWords(held)).toEqual([
+      "It cost the same last time.",
+      "You make GHS 210.00 on each at GHS 1,050.00.",
+    ]);
+    expect(marginWords({ ...held, cost: "900", price: "850" })).toEqual([
+      "GHS 60.00 more than last time.",
+      "You lose GHS 50.00 on each at GHS 850.00.",
+    ]);
+    expect(marginWords({ ...held, cost: "" })).toEqual([]);
+    expect(lineProblems({ ...held, price: "abc" })).toHaveProperty("price");
+  });
+
+  it("is sent with its supplier, its price and what was paid", async () => {
+    let sent: unknown;
+    const api = createStock({
+      request: (_method, _path, body) => {
+        sent = body;
+        return Promise.resolve({});
+      },
+    });
+    const [held] = addRestock([], milo);
+    await api.receive("shop", {
+      branchId: "b",
+      lines: held ? [{ ...held, price: "1100" }] : [],
+      paid: "500",
+      paidBy: "MOMO",
+      receiptId: "r",
+      reference: " INV-1 ",
+      supplierId: "s",
+    });
+    expect(sent).toMatchObject({
+      lines: [{ cost: "84000", count: "1000", price: "110000" }],
+      paid: "50000",
+      paidBy: "MOMO",
+      reference: "INV-1",
+      supplierId: "s",
+    });
   });
 });

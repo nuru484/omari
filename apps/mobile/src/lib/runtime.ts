@@ -23,6 +23,7 @@ import { createCatalogue } from "./catalogue";
 import { type SaleDraft, updateDraft } from "./counter";
 import { createStock, STOCK_TOOLS } from "./stock";
 import { forgetAnswers } from "./kept";
+import { createInvoices } from "./invoices";
 import { createManage } from "./manage";
 import { createOnboarding, placeFor } from "./onboarding";
 import { checkRelease, type Release } from "./release";
@@ -161,6 +162,7 @@ export const onboarding = createOnboarding(session);
 export const manage = createManage(session);
 export const catalogue = createCatalogue(session);
 export const stock = createStock(session);
+export const invoices = createInvoices(session);
 
 const DEVICE_ITEM = "device";
 

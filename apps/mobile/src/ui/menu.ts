@@ -3,6 +3,7 @@ import type { Href } from "expo-router";
 
 import {
   ChartColumn,
+  FileText,
   HandCoins,
   Landmark,
   type LucideIcon,
@@ -35,6 +36,13 @@ export const MANAGE: {
     icon: Users,
     tint: "#7A6FF0",
     title: "Customers",
+  },
+  {
+    href: "/manage/invoices",
+    permission: "invoice.manage",
+    icon: FileText,
+    tint: "#7A6FF0",
+    title: "Invoices",
   },
   {
     href: "/manage/reports",

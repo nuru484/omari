@@ -16,6 +16,11 @@ import {
   type StocktakeRow,
   type StocktakeStatus,
   type StocktakeView,
+  type DeliveryPayment,
+  type RestockRow,
+  type SupplierInputWire,
+  type SupplierRow,
+  type SupplierView,
 } from "@omari/core";
 
 import type { Session } from "./session";
@@ -36,6 +41,85 @@ export interface ReceiptLineDraft {
   /** Whether the product keeps batches: then the line needs one. */
   tracksBatches: boolean;
   unit: { factor: string; id: string; name: string };
+  /** What one cost the last time; null when it is not known or not theirs to see. */
+  lastCost?: null | string;
+  /** The new selling price as typed, in cedis; empty leaves it as it is. */
+  price?: string;
+  /** What one sells for now, in pesewas. */
+  priceNow?: string;
+}
+
+/** Pesewas as they are typed: "1050.00". */
+export const plainMoney = (wire: string): string =>
+  Money.format(Money.fromWire(wire)).replace("GHS ", "").replaceAll(",", "");
+
+/** What came in, as a line of the delivery: one of it, at what it last cost. */
+export const restockLine = (item: RestockRow): ReceiptLineDraft => ({
+  baseUnit: item.baseUnit,
+  batch: "",
+  cost: item.lastCost ? plainMoney(item.lastCost) : "",
+  count: "1",
+  expiresOn: "",
+  id: newId(),
+  lastCost: item.lastCost ?? null,
+  name: item.name,
+  price: "",
+  priceNow: item.price,
+  tracksBatches: item.tracksBatches,
+  unit: { factor: item.factor, id: item.unitId, name: item.unit },
+});
+
+/** Puts an item on the delivery: one more of it, or a line of its own. Goods in batches may come as two. */
+export function addRestock(
+  lines: readonly ReceiptLineDraft[],
+  item: RestockRow,
+): ReceiptLineDraft[] {
+  const held = lines.find((line) => line.unit.id === item.unitId);
+  const count = held ? typed(Quantity.parse, held.count) : null;
+  return held && count !== null && !item.tracksBatches
+    ? lines.map((line) =>
+        line === held
+          ? { ...line, count: plainCount(Quantity.of(count + 1000n)) }
+          : line,
+      )
+    : [...lines, restockLine(item)];
+}
+export const plainCount = (count: Quantity): string =>
+  Quantity.format(count).replaceAll(",", "");
+
+/** What a line cost altogether, in pesewas; null when its cost is not known. */
+export function lineCost(line: ReceiptLineDraft): Money | null {
+  const count = typed(Quantity.parse, line.count);
+  const each = line.cost.trim() === "" ? null : typed(Money.parse, line.cost);
+  return count === null || each === null ? null : Money.times(each, count);
+}
+
+/** This cost against the last, and what is made on each at the price asked. */
+export function marginWords(line: ReceiptLineDraft): string[] {
+  const cost = line.cost.trim() === "" ? null : typed(Money.parse, line.cost);
+  if (cost === null) return [];
+  const words: string[] = [];
+  const abs = (n: bigint) => Money.format(Money.of(n < 0n ? -n : n));
+  if (line.lastCost) {
+    const moved = cost - Money.fromWire(line.lastCost);
+    words.push(
+      moved === 0n
+        ? "It cost the same last time."
+        : `${abs(moved)} ${moved > 0n ? "more" : "less"} than last time.`,
+    );
+  }
+  const price = line.price?.trim()
+    ? typed(Money.parse, line.price)
+    : line.priceNow
+      ? Money.fromWire(line.priceNow)
+      : null;
+  if (price !== null) {
+    const made = price - cost;
+    words.push(
+      `You ${made < 0n ? "lose" : "make"} ${abs(made)} on each at ${Money.format(price)}.`,
+    );
+  }
+  return words;
 }
 
 /** A date typed as YYYY-MM-DD that is a real day, or null. */
@@ -62,6 +146,7 @@ export function lineProblems(line: ReceiptLineDraft): {
   cost?: string;
   count?: string;
   expiresOn?: string;
+  price?: string;
 } {
   const count = typed(Quantity.parse, line.count);
   const each = line.cost.trim() === "" ? 0n : typed(Money.parse, line.cost);
@@ -71,6 +156,9 @@ export function lineProblems(line: ReceiptLineDraft): {
       : {}),
     ...(each === null || each < 0n
       ? { cost: "Enter what one cost, such as 100.00, or leave it empty." }
+      : {}),
+    ...(line.price?.trim() && (typed(Money.parse, line.price) ?? -1n) < 0n
+      ? { price: "Enter what one sells for, such as 120.00." }
       : {}),
     ...(line.tracksBatches && line.batch.trim() === ""
       ? { batch: "Enter the batch number printed on the goods." }
@@ -168,8 +256,12 @@ export function createStock(session: Pick<Session, "request">) {
       receipt: {
         branchId: string;
         lines: readonly ReceiptLineDraft[];
+        /** Cedis paid for it, as typed, and how. */
+        paid: string;
+        paidBy: DeliveryPayment;
         receiptId: string;
-        supplier: string;
+        reference: string;
+        supplierId: null | string;
       },
     ) =>
       (await session.request("POST", at(businessId, "/receipts"), {
@@ -182,6 +274,9 @@ export function createStock(session: Pick<Session, "request">) {
               : Money.toWire(Money.parse(line.cost)),
           count: Quantity.toWire(Quantity.parse(line.count)),
           id: line.id,
+          price: line.price?.trim()
+            ? Money.toWire(Money.parse(line.price))
+            : null,
           unitId: line.unit.id,
           ...(line.tracksBatches
             ? {
@@ -193,8 +288,32 @@ export function createStock(session: Pick<Session, "request">) {
             : {}),
         })),
         note: null,
-        supplier: receipt.supplier.trim() || null,
+        paid: receipt.paid.trim()
+          ? Money.toWire(Money.parse(receipt.paid))
+          : null,
+        paidBy: receipt.paid.trim() ? receipt.paidBy : null,
+        reference: receipt.reference.trim() || null,
+        supplierId: receipt.supplierId,
       })) as ReceiptView,
+    /** What can come in at a branch, each way it is packed on its own line. */
+    restock: async (businessId: string, branchId: string, search: string) =>
+      (await session.request(
+        "GET",
+        at(
+          businessId,
+          `/restock${query({ branchId, search: search.trim() || undefined })}`,
+        ),
+      )) as { exact: boolean; items: RestockRow[] },
+    suppliers: async (businessId: string) =>
+      (await session.request("GET", `/businesses/${businessId}/suppliers`)) as {
+        suppliers: SupplierRow[];
+      },
+    addSupplier: async (businessId: string, supplier: SupplierInputWire) =>
+      (await session.request(
+        "POST",
+        `/businesses/${businessId}/suppliers`,
+        supplier,
+      )) as SupplierView,
     /** A manager calls a transfer back before it has arrived. */
     cancelTransfer: async (
       businessId: string,
@@ -355,20 +474,6 @@ export function createStock(session: Pick<Session, "request">) {
 export type Stock = ReturnType<typeof createStock>;
 
 /** A new line for a receipt, for a unit just picked. */
-export const newLine = (
-  picked: Omit<
-    ReceiptLineDraft,
-    "batch" | "cost" | "count" | "expiresOn" | "id"
-  >,
-): ReceiptLineDraft => ({
-  ...picked,
-  batch: "",
-  cost: "",
-  count: "",
-  expiresOn: "",
-  id: newId(),
-});
-
 /** "Batch LOT-7, 6 piece. Expired 4 days ago": one batch in a line. */
 export function batchLine(batch: BatchRow, today: string): string {
   return `${Quantity.format(Quantity.fromWire(batch.onHand))} ${batch.baseUnit}. ${batchWord(batch.expiresOn, today)}`;

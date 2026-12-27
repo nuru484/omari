@@ -1,8 +1,16 @@
-import { type ReactNode, useEffect, useState } from "react";
 import {
+  type ComponentRef,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import {
+  Keyboard,
   Modal,
   Pressable,
   StyleSheet,
+  TextInput,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -93,10 +101,42 @@ export function Sheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  // Android draws edge to edge, so nothing makes room for the keyboard: the
+  // sheet stands on top of it, whole, and what is typed in scrolls into view.
+  const scroll = useRef<ComponentRef<typeof Animated.ScrollView>>(null);
+  const [keyboard, setKeyboard] = useState(0);
+  useEffect(() => {
+    if (!drawn) return;
+    const shown = Keyboard.addListener("keyboardDidShow", (event) => {
+      setKeyboard(Math.max(0, screen - event.endCoordinates.screenY));
+      setWhole(true);
+      y.set(withTiming(0, { duration: still ? 0 : 160 }));
+      // Once the sheet has been laid out in the room that is left.
+      setTimeout(() => {
+        const input = TextInput.State.currentlyFocusedInput();
+        input?.measureInWindow((_x, top, _w, tallness) => {
+          scroll.current?.measureInWindow((_sx, from_, _sw, room) => {
+            const over = top + tallness + space.lg - (from_ + room);
+            if (over > 0)
+              scroll.current?.scrollTo({ y: scrolled.get() + over });
+          });
+        });
+      }, 220);
+    });
+    const hidden = Keyboard.addListener("keyboardDidHide", () => {
+      setKeyboard(0);
+    });
+    return () => {
+      shown.remove();
+      hidden.remove();
+      setKeyboard(0);
+    };
+  }, [drawn, screen, scrolled, still, y]);
+
   const measured = (now: number) => {
     if (Math.abs(now - height.get()) < 1) return;
     const first = height.get() === 0;
-    const long = now > screen * (HALF + 0.12);
+    const long = keyboard === 0 && now > screen * (HALF + 0.12);
     setTall(long);
     height.set(now);
     rest.set(long ? now - screen * HALF : 0);
@@ -166,7 +206,7 @@ export function Sheet({
       navigationBarTranslucent
       onRequestClose={onClose}
     >
-      <GestureHandlerRootView style={s.root}>
+      <GestureHandlerRootView style={[s.root, { paddingBottom: keyboard }]}>
         <Animated.View style={[s.dim, dim]} />
         <Pressable
           style={s.outside}
@@ -175,7 +215,7 @@ export function Sheet({
         />
         <GestureDetector gesture={pan}>
           <Animated.View
-            style={[s.sheet, { maxHeight: screen * FULL }, sheet]}
+            style={[s.sheet, { maxHeight: screen * FULL - keyboard }, sheet]}
             accessibilityViewIsModal
             onLayout={(event) => {
               measured(event.nativeEvent.layout.height);
@@ -199,6 +239,7 @@ export function Sheet({
             ) : null}
             <GestureDetector gesture={native}>
               <Animated.ScrollView
+                ref={scroll}
                 style={s.scroll}
                 scrollEnabled={!tall || whole}
                 bounces={false}
@@ -215,7 +256,11 @@ export function Sheet({
               </Animated.ScrollView>
             </GestureDetector>
             {footer ? (
-              <View style={{ paddingBottom: space.lg + insets.bottom }}>
+              <View
+                style={{
+                  paddingBottom: space.lg + (keyboard > 0 ? 0 : insets.bottom),
+                }}
+              >
                 {footer}
               </View>
             ) : null}
