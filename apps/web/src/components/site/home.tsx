@@ -586,6 +586,7 @@ function Shops() {
           </p>
           <Slides
             label="Kinds of shop"
+            moves
             className="mt-12 gap-7.5 pr-5 lg:pl-0"
             itemClassName="w-[min(21.25rem,80vw)]"
             dotsClassName="mt-8 justify-center"

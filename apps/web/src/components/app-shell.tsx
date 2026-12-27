@@ -2,6 +2,7 @@
 
 import {
   ChevronDown,
+  Globe,
   LogOut,
   type LucideIcon,
   Menu,
@@ -492,6 +493,13 @@ export function AppShell({
                 Settings
               </DropdownMenuItem>
             ) : null}
+            {/* A tab of its own, so the work here stays open. */}
+            <DropdownMenuItem
+              render={<a href="/" target="_blank" rel="noopener" />}
+            >
+              <Globe aria-hidden />
+              Omari website
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               variant="destructive"
