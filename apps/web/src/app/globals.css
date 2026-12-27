@@ -238,6 +238,12 @@ body:not(:has(.site)) {
   }
 }
 
+@keyframes site-reel-wait {
+  from {
+    transform: scaleX(0);
+  }
+}
+
 @keyframes page-enter {
   from {
     opacity: 0;
@@ -974,6 +980,118 @@ body:has(.site) .app-topbar {
     width: 13px;
     height: 13px;
     opacity: 1;
+  }
+
+  /*
+   * Cards that go round. The row starts a little to the left of its place
+   * and fades there, so a card leaving goes softly, not at a hard edge.
+   */
+  .site-reel-row {
+    gap: 1.875rem;
+    margin: 3rem 0 0 -1.25rem;
+    padding: 0 1.25rem 0.5rem;
+    scroll-padding-left: 1.25rem;
+    mask-image: linear-gradient(to right, transparent, #000 1.25rem);
+  }
+  .site-reel-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 1.5rem;
+    padding-right: 1.25rem;
+  }
+  @media (min-width: 64rem) {
+    .site-reel-bar {
+      padding-right: max(2.5rem, calc(50vw - 42.5rem));
+    }
+  }
+  .site-reel-mark {
+    display: grid;
+    height: 2.75rem;
+    padding: 0 0.25rem;
+    place-items: center;
+    cursor: pointer;
+  }
+  .site-reel-mark > span {
+    display: block;
+    overflow: hidden;
+    width: 1.25rem;
+    height: 0.25rem;
+    border-radius: 9999px;
+    background: rgb(26 26 26 / 0.18);
+    transition:
+      width 0.4s ease,
+      background-color 0.2s ease;
+  }
+  .site-reel-mark:hover > span {
+    background: rgb(26 26 26 / 0.4);
+  }
+  .site-reel-mark[aria-current="true"] > span {
+    width: 3rem;
+  }
+  .site-reel-mark > span > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--site-ink);
+    transform-origin: left;
+  }
+  .site-reel-wait {
+    animation: site-reel-wait 5s linear both;
+  }
+  .site-reel[data-held] .site-reel-wait,
+  .site-reel:has(:focus-visible) .site-reel-wait {
+    animation-play-state: paused;
+  }
+  @media (hover: hover) {
+    .site-reel:hover .site-reel-wait {
+      animation-play-state: paused;
+    }
+  }
+  @media (max-width: 24rem) {
+    .site-reel-bar {
+      gap: 0.5rem;
+    }
+    .site-reel-mark > span {
+      width: 0.875rem;
+    }
+    .site-reel-mark[aria-current="true"] > span {
+      width: 2.25rem;
+    }
+  }
+  .site-reel-key {
+    display: grid;
+    width: 2.75rem;
+    height: 2.75rem;
+    place-items: center;
+    border-radius: 9999px;
+    background: var(--site-ink);
+    color: #fff;
+    cursor: pointer;
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease,
+      transform 0.15s ease;
+  }
+  .site-reel-key svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  .site-reel-key:hover {
+    background: var(--site-accent);
+    color: var(--site-ink);
+  }
+  .site-reel-key:active {
+    transform: scale(0.94);
+  }
+  .site-reel-quiet:not(:hover) {
+    background: transparent;
+    color: var(--site-ink);
+  }
+  .site-reel-quiet svg {
+    width: 1rem;
+    height: 1rem;
   }
 
   /* The questions: a green row that opens into an orange block. */

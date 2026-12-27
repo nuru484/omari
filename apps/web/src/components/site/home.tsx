@@ -17,6 +17,7 @@ import Link from "next/link";
 
 import { site } from "@/lib/site";
 
+import { Carousel } from "./carousel";
 import { FEATURES } from "./features-data";
 import { Fa } from "./icons";
 import { type Cutout, CUTOUTS, PHOTOS, STEP_SCREENS } from "./photos";
@@ -586,12 +587,10 @@ function Shops() {
             One app for the counter, the shelf
             <span className="block">and the credit book.</span>
           </p>
-          <Slides
+          <Carousel
             label="Kinds of shop"
-            moves
-            className="mt-12 gap-7.5 pr-5 lg:pl-0"
+            names={SHOPS.map(({ title }) => title)}
             itemClassName="w-[min(21.25rem,80vw)]"
-            dotsClassName="mt-8 justify-center"
           >
             {SHOPS.map(({ body, focus, kind, photo, title }) => (
               <Link
@@ -625,7 +624,7 @@ function Shops() {
                 </span>
               </Link>
             ))}
-          </Slides>
+          </Carousel>
         </div>
       </div>
     </section>

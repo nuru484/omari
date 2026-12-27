@@ -194,7 +194,6 @@ function Footer({ contact }: { contact: SiteContact }) {
               your mobile money PIN.
             </p>
             <Channels contact={contact} solid />
-            <StoreButtons />
           </div>
           <nav
             aria-label="Useful links"
@@ -235,9 +234,12 @@ function Footer({ contact }: { contact: SiteContact }) {
           </div>
         </div>
       </div>
-      <p className="site-wrap py-10 text-center text-sm text-[rgb(26_26_26/0.7)]">
-        Copyright © {new Date().getFullYear()} Omari. Made for shops in Ghana.
-      </p>
+      <div className="site-wrap flex flex-col items-center gap-6 py-10 lg:flex-row lg:justify-between">
+        <StoreButtons className="justify-center lg:order-last" />
+        <p className="text-center text-sm text-[rgb(26_26_26/0.7)]">
+          Copyright © {new Date().getFullYear()} Omari. Made for shops in Ghana.
+        </p>
+      </div>
     </footer>
   );
 }

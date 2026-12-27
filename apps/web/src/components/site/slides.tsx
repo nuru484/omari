@@ -1,6 +1,5 @@
 "use client";
 
-import { Pause, Play } from "lucide-react";
 import {
   Children,
   type ReactNode,
@@ -13,33 +12,24 @@ import {
 /**
  * A row that slides sideways under a finger, with a dot for each place it
  * can stop. The browser does the sliding; the dots only follow and lead.
- * With `moves` it also goes on by itself, one place at a time and round
- * again, but never under a pointer or the keyboard, out of sight, or for a
- * visitor who asks for less motion.
  */
-const PLACE_MS = 4000;
-
 export function Slides({
   children,
   className = "",
   dotsClassName = "",
   itemClassName,
   label,
-  moves = false,
 }: {
   children: ReactNode;
   className?: string;
   dotsClassName?: string;
   itemClassName: string;
   label: string;
-  moves?: boolean;
 }) {
-  const group = useRef<HTMLDivElement>(null);
   const row = useRef<HTMLUListElement>(null);
   const items = Children.toArray(children);
   const [at, setAt] = useState(0);
   const [stops, setStops] = useState(items.length);
-  const [playing, setPlaying] = useState(moves);
 
   const step = () => {
     const [first, second] = row.current?.children ?? [];
@@ -68,30 +58,11 @@ export function Slides({
       window.removeEventListener("resize", read);
     };
   }, [read]);
-  // Counted again from each place reached, so a swipe gets its full wait.
-  useEffect(() => {
-    if (!playing || stops < 2) return;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    // A finger leaves :hover behind it: only a real pointer holds the row.
-    const held = matchMedia("(hover: hover)").matches
-      ? ":hover, :has(:focus-visible)"
-      : ":has(:focus-visible)";
-    const timer = setInterval(() => {
-      const box = group.current;
-      if (!box || document.hidden || box.matches(held)) return;
-      const { bottom, top } = box.getBoundingClientRect();
-      if (bottom < 0 || top > window.innerHeight) return;
-      row.current?.scrollTo({ left: at + 1 < stops ? (at + 1) * step() : 0 });
-    }, PLACE_MS);
-    return () => {
-      clearInterval(timer);
-    };
-  }, [at, playing, stops]);
 
   return (
     // Arrives whole: a card still waiting below its place would let the row
     // be dragged up and down, and jump as it was reached.
-    <div ref={group} role="group" aria-label={label} className="site-slides">
+    <div role="group" aria-label={label} className="site-slides">
       <ul
         ref={row}
         tabIndex={0}
@@ -117,22 +88,6 @@ export function Slides({
               }}
             />
           ))}
-          {moves ? (
-            <button
-              type="button"
-              aria-label={playing ? "Stop moving" : "Start moving"}
-              className="ml-2 before:!hidden motion-reduce:!hidden"
-              onClick={() => {
-                setPlaying(!playing);
-              }}
-            >
-              {playing ? (
-                <Pause aria-hidden className="size-4" />
-              ) : (
-                <Play aria-hidden className="size-4" />
-              )}
-            </button>
-          ) : null}
         </div>
       ) : null}
     </div>
