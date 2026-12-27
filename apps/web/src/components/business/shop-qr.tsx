@@ -4,7 +4,8 @@ import { FactList } from "@/components/business/detail";
 import { can, type MembershipView } from "@omari/core";
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
 
-import { Copyable, ShareLink } from "@/components/copyable";
+import { Copyable } from "@/components/copyable";
+import { ShareLink } from "@/components/share-dialog";
 import { PageBody } from "@/components/page-skeletons";
 import { PosterSkeleton } from "@/components/skeletons";
 import { Button, ButtonLink } from "@/components/ui/button";

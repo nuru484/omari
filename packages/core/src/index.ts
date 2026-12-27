@@ -44,6 +44,7 @@ export {
   newToken,
   saleCode,
 } from "./codes";
+export { SHARE_CHANNELS, type ShareChannel } from "./share";
 export { BRAND_BLACK, BRAND_GOLD, dotColour, LOGO } from "./brand";
 export {
   type ConsoleSession,

@@ -66,7 +66,8 @@ function DialogOverlay({
 }
 
 // A modal is 480, 640 or 960 wide. Anything that needs more room than that
-// is a page, never an overlay.
+// is a page, never an overlay. On a phone it is a drawer: it comes up from
+// the bottom, edge to edge, at the height its content needs.
 function DialogContent({
   className,
   children,
@@ -77,8 +78,8 @@ function DialogContent({
   showCloseButton?: boolean;
   size?: OverlaySize;
 }) {
-  // A tablet's on-screen keyboard shortens the modal rather than covering
-  // it, and the control being typed in is scrolled clear of the keys.
+  // The on-screen keyboard shortens the modal rather than covering it, and
+  // the control being typed in is scrolled clear of the keys.
   const keyboard = useKeyboardInset();
   // Covered by an overlay opened from it: kept open, not drawn.
   const place = useOverlayPlace();
@@ -92,18 +93,12 @@ function DialogContent({
         data-slot="dialog-content"
         data-covered={place.covered ? "" : undefined}
         data-keyboard={keyboard > 0 ? "" : undefined}
-        style={
-          keyboard > 0
-            ? {
-                maxHeight: `calc(100dvh - ${String(keyboard)}px - 1rem)`,
-                top: `calc((100dvh - ${String(keyboard)}px) / 2)`,
-              }
-            : undefined
-        }
+        style={{ "--keyboard": `${String(keyboard)}px` } as React.CSSProperties}
         onFocusCapture={revealOnFocus}
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-x-hidden overflow-y-auto overscroll-contain rounded-surface bg-popover p-5 text-sm text-popover-foreground shadow-floating ring-1 ring-popup-edge duration-(--motion-standard) ease-(--motion-ease) outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:ease-(--motion-ease-exit) data-closed:fade-out-0 data-closed:zoom-out-95 [&_fieldset]:min-w-0 [&>*]:min-w-0",
+          "fixed top-[calc((100dvh-var(--keyboard))/2)] left-1/2 z-50 grid max-h-[calc(100dvh-var(--keyboard)-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-x-hidden overflow-y-auto overscroll-contain rounded-surface bg-popover p-5 text-sm text-popover-foreground shadow-floating ring-1 ring-popup-edge duration-(--motion-standard) ease-(--motion-ease) outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:ease-(--motion-ease-exit) data-closed:fade-out-0 data-closed:zoom-out-95 [&_fieldset]:min-w-0 [&>*]:min-w-0",
           overlayWidthClass[size],
+          "max-sm:top-auto max-sm:bottom-(--keyboard) max-sm:left-0 max-sm:max-h-[calc(92dvh-var(--keyboard))] max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))] max-sm:data-open:zoom-in-100 max-sm:data-open:slide-in-from-bottom max-sm:data-closed:zoom-out-100 max-sm:data-closed:slide-out-to-bottom",
           className,
           // Covered by one opened from it: faded out and out of reach, but
           // kept, so it fades back as it was. One opened from another fades
@@ -113,6 +108,10 @@ function DialogContent({
         )}
         {...props}
       >
+        <div
+          aria-hidden
+          className="mx-auto -mt-2 h-1 w-10 rounded-full bg-border sm:hidden"
+        />
         {children}
         {showCloseButton &&
           (place.opened ? (

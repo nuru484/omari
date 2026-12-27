@@ -19,7 +19,7 @@ import {
 import { useState } from "react";
 
 import { Download, ReceiptText } from "lucide-react";
-import { ShareLink } from "@/components/copyable";
+import { ShareLink } from "@/components/share-dialog";
 import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import { ListState, when } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
