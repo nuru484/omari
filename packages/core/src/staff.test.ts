@@ -38,6 +38,7 @@ const APPENDIX_A: [string, string][] = [
   ["campaign.manage", "OM"],
   ["sms_credits.buy", "OM"],
   ["expense.record", "OM"],
+  ["invoice.manage", "OM"],
   ["report.view_operational", "OMCS"],
   ["report.view_financial", "OM"],
   ["staff.manage", "OM"],

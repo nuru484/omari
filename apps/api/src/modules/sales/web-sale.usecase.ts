@@ -210,7 +210,10 @@ async function refuseUnapproved(
  * The next number of the sales made in browsers, which count together:
  * W-000001 on. One at a time, so no two draw the same.
  */
-async function nextNumber(tx: Tx, businessId: string): Promise<string> {
+export async function nextWebNumber(
+  tx: Tx,
+  businessId: string,
+): Promise<string> {
   await tx.$executeRaw`
     SELECT pg_advisory_xact_lock(hashtextextended(${`web-sale:${businessId}`}, 0))`;
   const last = await tx.sale.findFirst({
@@ -276,7 +279,7 @@ export async function sellOnWeb(
         ...sale,
         customerId: input.customerId,
         note: input.note,
-        number: await nextNumber(tx, businessId),
+        number: await nextWebNumber(tx, businessId),
         overrideId: null,
         receiptToken: newToken(),
         saleId: input.id,

@@ -27,6 +27,7 @@ export async function payOnPage(
       where: {
         OR: [
           { platformCharge: { payToken } },
+          { repayment: { payToken } },
           { tender: { sale: { payToken } } },
         ],
       },

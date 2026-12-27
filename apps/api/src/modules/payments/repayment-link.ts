@@ -115,13 +115,19 @@ export async function completeRepayment(
   });
   if (claimed.count === 0) return false;
   const link = await tx.creditRepayment.findFirstOrThrow({
-    select: { amount: true, businessId: true, customerId: true },
+    select: {
+      amount: true,
+      businessId: true,
+      customerId: true,
+      invoiceId: true,
+    },
     where: { id: repaymentId },
   });
   return recordCreditPayment(tx, {
     amount: link.amount,
     businessId: link.businessId,
     customerId: link.customerId,
+    ...(link.invoiceId ? { invoiceId: link.invoiceId } : {}),
     occurredAt: now,
     repaymentId,
   });

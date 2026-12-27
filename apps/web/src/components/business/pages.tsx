@@ -57,6 +57,9 @@ import { ShopQrs } from "./shop-qr";
 import { Sell } from "@/components/sales/sell";
 import { ReceiveStock } from "@/components/stock/restock";
 import { SupplierRecord, Suppliers } from "@/components/stock/suppliers";
+import { EditInvoice } from "@/components/invoices/editor";
+import { Invoices } from "@/components/invoices/list";
+import { InvoiceRecord } from "@/components/invoices/record";
 import { PhoneApp } from "./phone-app";
 import { Profile } from "./profile";
 import { Support } from "./support";
@@ -498,6 +501,34 @@ export function ReceiptsPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <Receipts me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function InvoicesPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <Invoices me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function InvoicePage() {
+  const { invoiceId } = useParams<{ invoiceId: string }>();
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <InvoiceRecord me={me} id={invoiceId} />}
+    </BusinessShell>
+  );
+}
+
+export function EditInvoicePage() {
+  const { invoiceId } = useParams<{ invoiceId?: string }>();
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => (
+        <EditInvoice me={me} {...(invoiceId ? { id: invoiceId } : {})} />
+      )}
     </BusinessShell>
   );
 }

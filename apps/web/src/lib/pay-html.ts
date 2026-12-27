@@ -16,6 +16,8 @@ import {
   type SaleReceiptView,
   type ShopPayView,
   type StopView,
+  type InvoiceState,
+  type PublicInvoice,
 } from "@omari/core";
 
 /*
@@ -364,6 +366,11 @@ export function payPage(
 
 const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 const two = (n: number) => String(n).padStart(2, "0");
+/** "9 Nov 2026", from 2026-11-09. */
+const dayText = (day: string) => {
+  const [year = "", month = "", date = ""] = day.split("-");
+  return `${String(Number(date))} ${MONTHS[Number(month) - 1] ?? ""} ${year}`;
+};
 /** "9 Nov 2026, 14:05" in Ghana's time, which is the world's own. */
 const when = (iso: string) => {
   const at = new Date(iso);
@@ -441,6 +448,80 @@ export function receiptPage(receipt: SaleReceiptView, token: string): string {
   });
 }
 
+const STANDS: Record<InvoiceState, string> = {
+  ACCEPTED: "You accepted this quote.",
+  DECLINED: "This quote was turned down.",
+  DRAFT: "",
+  LAPSED: "This quote is out of date. Ask the shop for a new one.",
+  OVERDUE: "This invoice is overdue.",
+  PAID: "This invoice is paid. Thank you.",
+  PART_PAID: "Part of this invoice is paid.",
+  SENT: "",
+  VOID: "This invoice was cancelled. There is nothing to pay.",
+};
+
+/** A quote or an invoice, for the customer it was sent to: what it is for, what is left, and a way to pay. */
+export function invoicePage(
+  invoice: PublicInvoice,
+  token: string,
+  problem = false,
+): string {
+  const quote = invoice.kind === "QUOTE";
+  const word = quote ? "Quote" : "Invoice";
+  const part = invoice.left !== "0" && invoice.left !== invoice.total;
+  const row = (label: string, value: string) =>
+    `<li><span>${e(label)}</span><span>${e(value)}</span></li>`;
+  const words = (title: string, text: null | string) =>
+    text
+      ? `<section style="margin-top:24px"><h2>${title}</h2><p style="margin-top:6px;white-space:pre-line;overflow-wrap:anywhere">${e(text)}</p></section>`
+      : "";
+  return page({
+    body: `<header>${
+      invoice.brand.logoUrl
+        ? `<img src="/api/v1${e(invoice.brand.logoUrl)}" alt="" style="display:block;max-width:160px;max-height:72px;margin-bottom:14px">`
+        : ""
+    }<p class="help">${word} from</p><h1>${e(invoice.business)}</h1><p class="help" style="margin-top:4px;overflow-wrap:anywhere">${[
+      invoice.brand.tagline,
+      invoice.branch,
+      invoice.brand.contactPhone && localPhone(invoice.brand.contactPhone),
+      invoice.tin && `TIN ${invoice.tin}`,
+    ]
+      .flatMap((line) => (line ? [e(line)] : []))
+      .join("<br>")}</p></header><p class="amount">${e(
+      money(part ? invoice.left : invoice.total),
+    )}</p><p class="help" style="margin-top:4px">${part ? `Left of ${e(money(invoice.total))}. ` : ""}${word} <span class="id">${e(invoice.number ?? "")}</span>${
+      invoice.issuedOn ? `, ${e(dayText(invoice.issuedOn))}` : ""
+    }</p><p class="help" style="margin-top:4px">${quote ? "Good until" : "Due"} ${e(dayText(invoice.dueOn))}</p>${
+      STANDS[invoice.state]
+        ? `<div class="box${invoice.state === "OVERDUE" ? " wait" : ""}"><p style="margin:0">${STANDS[invoice.state]}</p></div>`
+        : ""
+    }${
+      problem
+        ? '<div class="alert" role="alert" style="margin-top:20px">This cannot be paid here just now. Try again in a minute, or ask the shop.</div>'
+        : ""
+    }${
+      invoice.payable
+        ? `<form method="post" action="/i/${e(token)}/pay"><button type="submit">Pay ${e(money(invoice.left))} with mobile money</button></form>`
+        : ""
+    }<section style="margin-top:24px"><h2>For ${e(invoice.customer.name)}</h2><ul>${invoice.lines
+      .map(
+        (line) =>
+          `<li><span>${e(line.name)}<small>${e(count(line.count))} ${e(line.unit)} at ${e(money(line.unitPrice))}${line.discount === "0" ? "" : `, less ${e(money(line.discount))}`}</small></span><span>${e(money(line.lineTotal))}</span></li>`,
+      )
+      .join("")}${(invoice.tax?.parts ?? [])
+      .map((one) =>
+        row(
+          `${one.name}, ${rateWord(one.rateBp)}${invoice.tax?.inclusive ? ", inside the prices" : ""}`,
+          money(one.amount),
+        ),
+      )
+      .join("")}${row("Total", money(invoice.total))}${
+      invoice.paid === "0" ? "" : row("Paid", money(invoice.paid))
+    }${part ? row("Left to pay", money(invoice.left)) : ""}</ul></section>${words("Note", invoice.note)}${words("Terms", invoice.terms)}<a class="link" href="/i/${e(token)}/pdf">Download it as a PDF</a>`,
+    title: `${word} ${invoice.number ?? ""} from ${invoice.business}`,
+  });
+}
+
 /**
  * A customer's stop link (design 7.18, UI-SPEC item 205): one press stops
  * a business's messages, and says so with the business's name. Opening the
@@ -470,7 +551,7 @@ export function stopPage(token: string, view: StopView): string {
 
 /** A link that opens nothing: said plainly, with what to do. */
 export function notFoundPage(
-  kind: "pay" | "receipt" | "shop" | "stop",
+  kind: "invoice" | "pay" | "receipt" | "shop" | "stop",
 ): string {
   return page({
     body:
@@ -480,13 +561,17 @@ export function notFoundPage(
           ? '<h1>This shop code does not work</h1><p style="margin-top:12px">The shop may have replaced it. Nothing was paid. Ask the shop for their new code, or pay another way.</p>'
           : kind === "pay"
             ? '<h1>This payment link does not work</h1><p style="margin-top:12px">It may be typed wrongly, or the sale may be closed. Ask the shop for a new link or QR code.</p>'
-            : '<h1>This receipt link does not work</h1><p style="margin-top:12px">It may be typed wrongly, or the shop\'s phone may not have sent the sale yet. Try again in a little while, or ask the shop.</p>',
+            : kind === "invoice"
+              ? '<h1>This invoice link does not work</h1><p style="margin-top:12px">It may be typed wrongly, or the shop may not have sent it yet. Ask the shop for the link again.</p>'
+              : '<h1>This receipt link does not work</h1><p style="margin-top:12px">It may be typed wrongly, or the shop\'s phone may not have sent the sale yet. Try again in a little while, or ask the shop.</p>',
     title:
       kind === "receipt"
         ? "Your receipt"
-        : kind === "stop"
-          ? "Stop messages"
-          : "Pay with Omari",
+        : kind === "invoice"
+          ? "Your invoice"
+          : kind === "stop"
+            ? "Stop messages"
+            : "Pay with Omari",
   });
 }
 

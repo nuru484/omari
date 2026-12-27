@@ -1240,6 +1240,38 @@ const BUSINESS: Record<string, Shape> = {
       </Loading>
     ),
   },
+  invoices: {
+    bar: (
+      <Row end={<Press width="w-30" />}>
+        <span className="flex gap-2">
+          <Skeleton className="h-9 w-22 rounded-full" />
+          <Skeleton className="h-9 w-20 rounded-full" />
+        </span>
+      </Row>
+    ),
+    body: (
+      <TableSkeleton
+        columns={[
+          "Number",
+          "Customer",
+          "Sent",
+          "Due",
+          "Total",
+          "Left to pay",
+          "Status",
+        ]}
+        right={["Total", "Left to pay"]}
+        end="badge"
+      />
+    ),
+  },
+  "invoices/new": { body: <FormSkeleton fields={6} className="panel" /> },
+  "invoices/:id/edit": { body: <FormSkeleton fields={6} className="panel" /> },
+  "invoices/:id": recordOf(
+    <RecordSkeleton buttons={3} facts={6}>
+      <Lines rows={4} />
+    </RecordSkeleton>,
+  ),
   suppliers: {
     bar: (
       <Row end={<Press width="w-36" />}>

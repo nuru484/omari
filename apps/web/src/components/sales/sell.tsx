@@ -436,7 +436,7 @@ function Shelf({
 }
 
 /** Whoever is buying: found by name or number, or added here. */
-function PickCustomer({
+export function PickCustomer({
   businessId,
   mayAdd,
   onClose,

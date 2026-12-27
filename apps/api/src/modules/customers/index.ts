@@ -13,3 +13,4 @@ export { recordConsent, stopTokenOf } from "./consent.usecase";
 export { owingSince } from "./credit.usecase";
 export { customerFromPayer } from "./records.usecase";
 export { customerRoutes } from "./routes";
+export { leftOn } from "./invoice-payments";

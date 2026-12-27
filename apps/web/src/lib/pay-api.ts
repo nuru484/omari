@@ -2,6 +2,7 @@ import {
   type ErrorCode,
   isErrorCode,
   type PayView,
+  type PublicInvoice,
   type SaleReceiptView,
   type ShopPayView,
   type StopView,
@@ -35,6 +36,35 @@ export async function readReceipt(
   if (!response.ok)
     throw new Error(`receipt failed: ${String(response.status)}`);
   return (await response.json()) as SaleReceiptView;
+}
+
+/** The invoice or quote a token opens, or null when it opens nothing. */
+export async function readInvoice(
+  token: string,
+): Promise<null | PublicInvoice> {
+  if (!isPayToken(token)) return null;
+  const response = await fetch(`${API}/v1/invoices/${token}`, {
+    cache: "no-store",
+  });
+  if (response.status === 404) return null;
+  if (!response.ok)
+    throw new Error(`invoice failed: ${String(response.status)}`);
+  return (await response.json()) as PublicInvoice;
+}
+
+/** Where what is left on it is paid, or null when it cannot be paid now. */
+export async function payInvoicePath(
+  request: Request,
+  token: string,
+): Promise<null | string> {
+  if (!isPayToken(token)) return null;
+  const response = await fetch(`${API}/v1/invoices/${token}/pay`, {
+    cache: "no-store",
+    headers: vouch(request.headers),
+    method: "POST",
+  });
+  if (!response.ok) return null;
+  return ((await response.json()) as { payPath: string }).payPath;
 }
 
 /** A picture the API keeps, or nothing when there is none or it does not come. */

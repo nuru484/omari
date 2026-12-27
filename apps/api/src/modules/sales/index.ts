@@ -12,5 +12,6 @@ export {
   SaleAlreadyRecorded,
 } from "./record-sale.usecase";
 export { salesRoutes } from "./routes";
-export { webPayment } from "./web-sale.usecase";
+export { returnByMember } from "./return-sale.usecase";
+export { nextWebNumber, webPayment } from "./web-sale.usecase";
 export { SellerNotActive } from "./seller";

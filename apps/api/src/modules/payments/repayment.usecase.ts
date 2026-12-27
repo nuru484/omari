@@ -126,6 +126,7 @@ async function makeLink(
   customerId: string,
   amount: bigint,
   now: Date,
+  invoiceId: null | string = null,
 ): Promise<string> {
   const { businessId } = actor;
   await endOpenLink(tx, businessId, customerId);
@@ -142,6 +143,7 @@ async function makeLink(
         now.getTime() + (await setting("credit.link_days")) * DAY_MS,
       ),
       id,
+      invoiceId,
       number,
       payToken,
     },
@@ -220,3 +222,60 @@ export const cancelRepayment = (
       });
     return viewOf(tx, businessId, customerId, new Date());
   });
+
+/**
+ * The pay token of a link for what is left on an invoice, made as its
+ * customer presses Pay: the one in use while it still asks for that, a new
+ * one otherwise. One somebody is paying this second is given back as it is.
+ */
+export async function linkForInvoice(
+  tx: Tx,
+  invoice: {
+    businessId: string;
+    /** Who made the invoice, and so asked for its money. */
+    createdBy: string;
+    customerId: string;
+    invoiceId: string;
+    left: bigint;
+  },
+  now: Date = new Date(),
+): Promise<string> {
+  const { businessId, customerId, invoiceId } = invoice;
+  // Two presses at once make one link.
+  const [customer] = await tx.$queryRaw<{ balance: bigint }[]>`
+    SELECT balance FROM customer
+    WHERE business_id = ${businessId}::uuid AND id = ${customerId}::uuid
+    FOR UPDATE`;
+  const owed = customer?.balance ?? 0n;
+  const amount = invoice.left < owed ? invoice.left : owed;
+  if (amount <= 0n) throw new AppError("CONFLICT", "nothing is owed");
+  const open = await tx.creditRepayment.findFirst({
+    select: { amount: true, id: true, invoiceId: true, payToken: true },
+    where: { businessId, customerId, expiresAt: { gt: now }, status: "OPEN" },
+  });
+  if (open) {
+    const last = await lastAttemptOf(tx, open.id);
+    if (
+      (open.invoiceId === invoiceId && open.amount === amount) ||
+      (last && LIVE_ATTEMPT.includes(last.status))
+    )
+      return open.payToken;
+  }
+  const member = await tx.membership.findUniqueOrThrow({
+    select: { personId: true },
+    where: { businessId_id: { businessId, id: invoice.createdBy } },
+  });
+  return makeLink(
+    tx,
+    {
+      businessId,
+      membershipId: invoice.createdBy,
+      personId: member.personId,
+      via: "WEB",
+    },
+    customerId,
+    amount,
+    now,
+    invoiceId,
+  );
+}

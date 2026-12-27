@@ -5,6 +5,7 @@ import {
   can,
   Cost,
   costPerBaseUnit,
+  type DeliveryPayment,
   localPhone,
   Money,
   Quantity,
@@ -110,8 +111,13 @@ export async function readReceipt(
       variantId: line.variantId,
     })),
     note: receipt.note,
-    paid: wire(receipt.paid),
-    paidBy: receipt.paidBy as ReceiptView["paidBy"],
+    // What was paid is a cost: for who may see those, and whoever typed it.
+    ...(costs || receipt.receivedBy === actor.membershipId
+      ? {
+          paid: wire(receipt.paid),
+          paidBy: (receipt.paidBy ?? null) as DeliveryPayment | null,
+        }
+      : {}),
     receivedAt: receipt.receivedAt.toISOString(),
     receivedOn: (receipt.receivedOn ?? receipt.receivedAt)
       .toISOString()

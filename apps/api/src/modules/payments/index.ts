@@ -18,3 +18,4 @@ export {
   openFirstAccount,
   retireFinished,
 } from "./settlement.usecase";
+export { linkForInvoice } from "./repayment.usecase";

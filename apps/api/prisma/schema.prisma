@@ -588,6 +588,7 @@ model Membership {
   syncOps  SyncOp[]               @relation("SyncOpMember")
   reviewed SyncOp[]               @relation("SyncOpReviewer")
   support  SupportRequest[]
+  invoices Invoice[]
 
   @@id([businessId, id])
   @@unique([businessId, personId])
@@ -813,6 +814,7 @@ model Branch {
   stocktakes   Stocktake[]
 
   expenses Expense[]
+  invoices Invoice[]
 
   @@id([businessId, id])
   @@map("branch")
@@ -991,6 +993,7 @@ model SellingUnit {
   receiptLines StockReceiptLine[]
 
   transferLines StockTransferLine[]
+  invoiceLines  InvoiceLine[]
 
   @@id([businessId, id])
   @@index([businessId, variantId])
@@ -1279,6 +1282,7 @@ model Customer {
   credit    CreditEntry[]
 
   repayments CreditRepayment[]
+  invoices   Invoice[]
 
   @@id([businessId, id])
   @@unique([businessId, phone])
@@ -1361,6 +1365,7 @@ model Sale {
   returns      SaleReturn[]
   details      SaleDetailAttachment?
   reservations StockReservation[]
+  invoice      Invoice?
 
   @@id([businessId, id])
   @@unique([businessId, number])
@@ -1468,11 +1473,13 @@ model CreditEntry {
   /// The member who wrote it; none for one a provider confirmed.
   createdBy     String?       @map("created_by") @db.Uuid
 
-  customer Customer @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
-  sale     Sale?    @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)
+  customer        Customer         @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
+  sale            Sale?            @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)
+  invoicePayments InvoicePayment[]
 
   @@id([businessId, id])
   @@index([businessId, customerId, occurredAt])
+  @@index([businessId, saleId])
   @@map("credit_entry")
 }
 
@@ -2198,13 +2205,116 @@ model CreditRepayment {
   createdBy  String          @map("created_by") @db.Uuid
   createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   paidAt     DateTime?       @map("paid_at") @db.Timestamptz(6)
+  /// The invoice it was made for, which its payment then goes to.
+  invoiceId  String?         @map("invoice_id") @db.Uuid
 
+  invoice  Invoice?         @relation(fields: [businessId, invoiceId], references: [businessId, id], onDelete: Restrict)
   customer Customer         @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
   attempts PaymentAttempt[]
 
   @@id([businessId, id])
   @@index([businessId, customerId])
+  @@index([businessId, invoiceId])
   @@map("credit_repayment")
+}
+
+/// A quote or an invoice to a customer. An invoice that is issued is also a
+/// credit sale, which holds its stock and its debt. Changed only while a
+/// draft: a trigger in the migration holds the rest still.
+model Invoice {
+  businessId      String    @map("business_id") @db.Uuid
+  id              String    @db.Uuid
+  /// INVOICE or QUOTE.
+  kind            String    @db.VarChar(8)
+  /// DRAFT, SENT, ACCEPTED, DECLINED or VOID. Paid and overdue are worked out.
+  status          String    @default("DRAFT") @db.VarChar(10)
+  /// INV-0001 or QUO-0001, given as it is issued.
+  number          String?   @db.VarChar(16)
+  branchId        String    @map("branch_id") @db.Uuid
+  customerId      String    @map("customer_id") @db.Uuid
+  customerAddress String?   @map("customer_address") @db.VarChar(300)
+  customerTin     String?   @map("customer_tin") @db.VarChar(20)
+  /// The customer's own order number.
+  reference       String?   @db.VarChar(60)
+  issuedOn        DateTime? @map("issued_on") @db.Date
+  /// When it is due, or how long a quote stands.
+  dueOn           DateTime  @map("due_on") @db.Date
+  note            String?   @db.VarChar(1000)
+  terms           String?   @db.VarChar(1000)
+  discount        BigInt    @default(0)
+  tax             BigInt    @default(0)
+  taxInclusive    Boolean   @default(true) @map("tax_inclusive")
+  taxParts        Json?     @map("tax_parts")
+  total           BigInt
+  /// What the customer's link ends in.
+  token           String    @unique @db.VarChar(22)
+  saleId          String?   @map("sale_id") @db.Uuid
+  /// The quote it came from.
+  quoteId         String?   @map("quote_id") @db.Uuid
+  voidedAt        DateTime? @map("voided_at") @db.Timestamptz(6)
+  voidReason      String?   @map("void_reason") @db.VarChar(300)
+  createdBy       String    @map("created_by") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  branch     Branch            @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  customer   Customer          @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
+  sale       Sale?             @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)
+  quote      Invoice?          @relation("QuoteInvoice", fields: [businessId, quoteId], references: [businessId, id], onDelete: Restrict)
+  invoices   Invoice[]         @relation("QuoteInvoice")
+  author     Membership        @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: Restrict)
+  lines      InvoiceLine[]
+  payments   InvoicePayment[]
+  repayments CreditRepayment[]
+
+  @@id([businessId, id])
+  @@unique([businessId, number])
+  @@unique([businessId, saleId])
+  @@index([businessId, customerId])
+  @@index([businessId, branchId])
+  @@index([businessId, quoteId])
+  @@map("invoice")
+}
+
+model InvoiceLine {
+  businessId    String  @map("business_id") @db.Uuid
+  id            String  @db.Uuid
+  invoiceId     String  @map("invoice_id") @db.Uuid
+  position      Int
+  /// Null for something outside the catalogue, such as delivery.
+  sellingUnitId String? @map("selling_unit_id") @db.Uuid
+  name          String  @db.VarChar(250)
+  unit          String  @db.VarChar(40)
+  count         BigInt
+  unitPrice     BigInt  @map("unit_price")
+  discount      BigInt  @default(0)
+  lineTotal     BigInt  @map("line_total")
+
+  invoice     Invoice      @relation(fields: [businessId, invoiceId], references: [businessId, id], onDelete: Cascade)
+  sellingUnit SellingUnit? @relation(fields: [businessId, sellingUnitId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, invoiceId])
+  @@index([businessId, sellingUnitId])
+  @@map("invoice_line")
+}
+
+/// Which part of a payment in the credit book went to which invoice.
+model InvoicePayment {
+  businessId    String   @map("business_id") @db.Uuid
+  id            String   @db.Uuid
+  invoiceId     String   @map("invoice_id") @db.Uuid
+  creditEntryId String   @map("credit_entry_id") @db.Uuid
+  amount        BigInt
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  invoice Invoice     @relation(fields: [businessId, invoiceId], references: [businessId, id], onDelete: Restrict)
+  entry   CreditEntry @relation(fields: [businessId, creditEntryId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@unique([businessId, invoiceId, creditEntryId])
+  @@index([businessId, creditEntryId])
+  @@map("invoice_payment")
 }
 
 /// A lot of a variant, with its number and the last day it may be sold

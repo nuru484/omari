@@ -282,6 +282,11 @@ export const ERRORS = {
     status: 409,
   },
   UNAUTHENTICATED: { message: "Please sign in again.", status: 401 },
+  INVOICE_PAID: {
+    message:
+      "Something was already paid on this invoice, so it cannot be cancelled. Take a return on its sale instead.",
+    status: 409,
+  },
   SUPPLIER_EXISTS: {
     message: "You already have a supplier with that name.",
     status: 409,

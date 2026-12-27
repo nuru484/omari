@@ -15,6 +15,7 @@ import { writeAudit } from "../../platform/audit";
 import { requireTrading, withActor } from "../../platform/authz";
 import { isUniqueViolation, type Tx } from "../../platform/db";
 import { recordConsent } from "./consent.usecase";
+import { shareOverInvoices } from "./invoice-payments";
 import { resolveCustomer } from "./resolve";
 
 export { resolveCustomer };
@@ -209,6 +210,8 @@ export async function recordCreditPayment(
     customerId: string;
     /** Made by whoever records it; one is made here when none is given. */
     id?: string;
+    /** The invoice it was paid for, where it names one. */
+    invoiceId?: string;
     note?: null | string;
     occurredAt: Date;
     repaymentId?: string;
@@ -222,6 +225,7 @@ export async function recordCreditPayment(
     });
     if (written > 0) return false;
   }
+  const entryId = payment.id ?? newId();
   await tx.creditEntry.create({
     data: {
       amount: 0n - amount,
@@ -229,7 +233,7 @@ export async function recordCreditPayment(
       createdBy: payment.createdBy ?? null,
       customerId,
       evidenceClass: repaymentId ? "PROVIDER_VERIFIED" : "MERCHANT_REPORTED",
-      id: payment.id ?? newId(),
+      id: entryId,
       note: payment.note ?? null,
       occurredAt: payment.occurredAt,
       repaymentId: repaymentId ?? null,
@@ -239,6 +243,13 @@ export async function recordCreditPayment(
   await tx.customer.update({
     data: { balance: { decrement: amount } },
     where: { businessId_id: { businessId, id: customerId } },
+  });
+  await shareOverInvoices(tx, {
+    amount,
+    businessId,
+    customerId,
+    entryId,
+    invoiceId: payment.invoiceId,
   });
   return true;
 }

@@ -214,6 +214,7 @@ const MENU: {
     label: "Customers",
     pages: [
       { href: "customers", label: "Customers", permission: "customer.view" },
+      { href: "invoices", label: "Invoices", permission: "invoice.manage" },
       {
         href: "customers/credit-book",
         label: "Credit book",

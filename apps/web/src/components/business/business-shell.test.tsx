@@ -46,7 +46,14 @@ describe("the menu of a business", () => {
         "Expiry",
         "Movements",
       ],
-      ["Customers", "Customers", "Credit book", "Messages", "SMS balance"],
+      [
+        "Customers",
+        "Customers",
+        "Invoices",
+        "Credit book",
+        "Messages",
+        "SMS balance",
+      ],
       [
         "Money",
         "Expenses",

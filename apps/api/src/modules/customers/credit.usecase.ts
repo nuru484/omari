@@ -18,6 +18,7 @@ import { requireTrading, withActor } from "../../platform/authz";
 import { type Db, opsDb, type Tx } from "../../platform/db";
 import { alert } from "../../platform/logging";
 import { recordCreditPayment, resolveCustomer } from "./customers.usecase";
+import { shareOverInvoices } from "./invoice-payments";
 
 /*
  * The credit book (design 7.17): what each customer owes, entry by entry.
@@ -192,7 +193,10 @@ export async function payCredit(
   tx: Tx,
   by: Bookkeeper,
   customerId: string,
-  payment: Pick<CreditPayment, "amount" | "id"> & { note?: null | string },
+  payment: Pick<CreditPayment, "amount" | "id"> & {
+    invoiceId?: string;
+    note?: null | string;
+  },
   occurredAt: Date,
 ): Promise<void> {
   if (!can(by, "credit.collect"))
@@ -211,6 +215,7 @@ export async function payCredit(
     createdBy: by.membershipId,
     customerId: customer.id,
     id: payment.id,
+    ...(payment.invoiceId ? { invoiceId: payment.invoiceId } : {}),
     note: payment.note ?? null,
     occurredAt,
   });
@@ -277,6 +282,13 @@ export const writeOffCredit = (
     await tx.customer.update({
       data: { balance: { decrement: input.amount } },
       where: { businessId_id: { businessId, id: customer.id } },
+    });
+    // What was forgiven is no longer waited for on their invoices either.
+    await shareOverInvoices(tx, {
+      amount: input.amount,
+      businessId,
+      customerId: customer.id,
+      entryId: input.id,
     });
     await writeAudit(tx, {
       action: "credit.written_off",

@@ -143,6 +143,16 @@ describe("suppliers", () => {
       supplier: "Kwame Wholesale",
       supplierId: kwame.id,
     });
+    // Whoever recorded it sees what was paid; another without cost does not.
+    const colleague = await shop.join("CASHIER");
+    const seen = (
+      await colleague.as
+        .get(`${shop.path}/stock/receipts/${saved.id}`)
+        .expect(200)
+    ).body as ReceiptView;
+    expect(seen.reference).toBe("INV-884");
+    expect(seen).not.toHaveProperty("paid");
+    expect(seen).not.toHaveProperty("paidBy");
     expect(
       (
         await shop.owner.as

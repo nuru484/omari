@@ -59,6 +59,8 @@ export const PERMISSIONS = {
   /** Put the phone one is signed in on forward for a branch. */
   "device.register": ALL,
   "expense.record": MANAGERS,
+  /** Write quotes and invoices, send them and take payment for them. */
+  "invoice.manage": MANAGERS,
   "ownership.transfer": OWNER,
   "price.manage": MANAGERS,
   /**

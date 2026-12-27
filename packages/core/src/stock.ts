@@ -248,8 +248,9 @@ export interface ReceiptView {
   id: string;
   lines: ReceiptLineView[];
   note: null | string;
-  paid: null | string;
-  paidBy: DeliveryPayment | null;
+  /** What was paid and how: for who may see cost, or who recorded it. */
+  paid?: null | string;
+  paidBy?: DeliveryPayment | null;
   receivedAt: string;
   /** The day it came, which may be before it was recorded. */
   receivedOn: string;

@@ -67,6 +67,7 @@ export const ACCESS_GROUPS: readonly {
       },
       { label: "Sell on credit", permissions: ["credit.give"] },
       { label: "Take credit repayments", permissions: ["credit.collect"] },
+      { label: "Send quotes and invoices", permissions: ["invoice.manage"] },
       {
         label: "Set credit limits and due dates",
         permissions: ["credit.terms"],
@@ -157,6 +158,7 @@ const NEEDS: Partial<Record<Permission, readonly Permission[]>> = {
   "credit.terms": ["customer.view"],
   "credit.write_off": ["customer.view"],
   "customer.create": ["customer.view"],
+  "invoice.manage": ["customer.view", "credit.give", "credit.collect"],
   "customer.erase": ["customer.view"],
   "customer.export": ["customer.view"],
   "customer.import": ["customer.view", "customer.create"],
