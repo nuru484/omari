@@ -175,6 +175,7 @@ describe("POST /v1/businesses", () => {
           brand: { contactPhone: null, logoUrl: null, tagline: null },
           businessId: who.businessId,
           hasPin: false,
+          madeToOrder: false,
           membershipId: business.memberships[0]?.id,
           myEmail: null,
           myName: null,

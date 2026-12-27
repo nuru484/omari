@@ -593,7 +593,14 @@ describe("the reports of a seeded two days", () => {
       },
     });
     expect((await report<SalesReport>(shop, "sales")).state).toMatchObject({
-      unsynced: [{ name: "Counter phone", since: since.toISOString() }],
+      unsynced: [
+        {
+          deviceId: shop.deviceId,
+          name: "Counter phone",
+          phone: "Counter phone",
+          since: since.toISOString(),
+        },
+      ],
       updating: true,
     });
     // A period that ended before the phone fell behind is not warned about.

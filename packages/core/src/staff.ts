@@ -340,6 +340,8 @@ export interface MembershipView {
   /** Absent from what a phone remembered before businesses had their own look. */
   brand?: BrandingView;
   businessId: string;
+  /** Whether it makes things to order, and so sees recipes. Absent from what an older phone kept. */
+  madeToOrder?: boolean;
   /** Whether the person has set the PIN that switches staff on a phone. */
   hasPin: boolean;
   /** Their membership's id: what a sale names as its seller. */

@@ -60,7 +60,15 @@ export type HistoryPeriod = z.infer<typeof zHistoryPeriod>;
 /** Where a report's figures stand. */
 export interface ReportState {
   /** Phones that hold sales of the period they have not sent yet. */
-  unsynced: { name: string; since: string }[];
+  unsynced: {
+    deviceId: string;
+    lastSeenAt: null | string;
+    /** Whoever sells on it. */
+    name: string;
+    /** What the phone itself is called. */
+    phone: null | string;
+    since: string;
+  }[];
   /** When the newest day in the period was last worked out; null when it has no figures yet. */
   updatedAt: null | string;
   /** Days in the period are being worked out again: the figures may move. */

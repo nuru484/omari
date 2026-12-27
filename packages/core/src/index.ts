@@ -356,7 +356,7 @@ export type {
   PlatformReport,
   StalePhoneRow,
 } from "./pilot";
-export { zId, zMoney, zPhone, zQuantity } from "./schemas";
+export { phoneSearch, zId, zMoney, zPhone, zQuantity } from "./schemas";
 export { isVersionBelow, zAppVersion } from "./versions";
 export {
   ACCESS_GROUPS,
@@ -708,6 +708,7 @@ export {
   type SupportRequestInput,
   type SupportRequestView,
   type SupportTopic,
+  type AppSettingsChange,
   zAppSettings,
   zSupportReply,
   zSupportRequest,

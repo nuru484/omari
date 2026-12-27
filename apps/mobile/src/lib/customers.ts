@@ -2,6 +2,7 @@ import {
   CONSENT_WORDING,
   type CustomerView,
   localPhone,
+  phoneSearch,
   newId,
   zCustomerInput,
 } from "@omari/core";
@@ -98,17 +99,12 @@ export async function searchCustomers(
     );
   const escape = (part: string) =>
     part.replace(/[\\%_]/g, (char) => `\\${char}`);
-  // 024 123 4567 is kept as +233241234567: the leading 0 is not in it.
-  const digits = typed.replace(/\D/g, "").replace(/^(233|0)/, "");
+  const digits = phoneSearch(typed);
   return db.all<CustomerView>(
     `SELECT id, name, phone FROM customers
-     WHERE name LIKE ? ESCAPE '\\'${digits.length >= 3 ? " OR phone LIKE ?" : ""}
+     WHERE name LIKE ? ESCAPE '\\'${digits ? " OR phone LIKE ?" : ""}
      ORDER BY name COLLATE NOCASE LIMIT ?`,
-    [
-      `%${escape(typed)}%`,
-      ...(digits.length >= 3 ? [`%${digits}%`] : []),
-      limit,
-    ],
+    [`%${escape(typed)}%`, ...(digits ? [`%${digits}%`] : []), limit],
   );
 }
 

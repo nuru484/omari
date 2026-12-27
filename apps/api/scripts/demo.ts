@@ -447,13 +447,6 @@ async function shop(plan: ShopPlan, operatorId: string) {
         status: "ACTIVE" as const,
       })),
   );
-  const stale = plan.full ? devices.at(-1) : undefined;
-  if (stale)
-    Object.assign(stale, {
-      lastSeenAt: new Date(NOW - 3 * DAY),
-      oldestQueuedAt: new Date(NOW - 3 * DAY),
-      queueLength: 7,
-    });
 
   const wallet = {
     ...own,

@@ -479,7 +479,13 @@ function Form({
             set({ kind: kind as ProductDraft["kind"] });
           }}
         >
-          {PRODUCT_KINDS.map((kind) => (
+          {PRODUCT_KINDS.filter(
+            // Offered to a shop that makes things to order, or kept where it is one.
+            (kind) =>
+              kind !== "RECIPE" ||
+              draft.kind === "RECIPE" ||
+              me.madeToOrder === true,
+          ).map((kind) => (
             <div key={kind} className="flex items-start gap-2">
               <RadioGroupItem
                 id={`${id}-${kind}`}

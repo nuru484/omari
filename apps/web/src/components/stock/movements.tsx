@@ -172,15 +172,25 @@ export function Movements({ me }: { me: MembershipView }) {
                   <TableCell className="whitespace-nowrap">
                     {when(row.occurredAt)}
                   </TableCell>
-                  <TableCell className="max-w-[30%] whitespace-normal line-clamp-2 [overflow-wrap:anywhere]">
-                    {itemName(row)}
+                  <TableCell className="w-[36%] max-w-0 whitespace-normal">
+                    <span
+                      className="line-clamp-2 [overflow-wrap:anywhere]"
+                      title={itemName(row)}
+                    >
+                      {itemName(row)}
+                    </span>
                   </TableCell>
                   <TableCell className="font-semibold whitespace-nowrap">
                     {signed(row.quantity)}
                   </TableCell>
                   <TableCell>{TYPE_WORDS[row.type]}</TableCell>
-                  <TableCell className="whitespace-normal [overflow-wrap:anywhere]">
-                    {name(row.branchId)}
+                  <TableCell className="w-[20%] max-w-0 whitespace-normal">
+                    <span
+                      className="line-clamp-2 [overflow-wrap:anywhere]"
+                      title={name(row.branchId)}
+                    >
+                      {name(row.branchId)}
+                    </span>
                   </TableCell>
                   {costs ? (
                     <TableCell className="whitespace-nowrap">

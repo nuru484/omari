@@ -1,7 +1,24 @@
 import { describe, expect, it } from "vitest";
 
 import { newId } from "./codes";
-import { zId, zMoney, zPhone, zQuantity } from "./schemas";
+import { phoneSearch, zId, zMoney, zPhone, zQuantity } from "./schemas";
+
+describe("phoneSearch", () => {
+  it.each([
+    ["0546488115", "546488115"],
+    ["233546488115", "546488115"],
+    ["+233546488115", "546488115"],
+    ["+233 0546488115", "546488115"],
+    ["00233 54 648", "54648"],
+    ["054 648", "54648"],
+    ["8115", "8115"],
+    ["Ama", null],
+    ["Shop 24", null],
+    ["+233", null],
+  ])("reads %j as part of a kept number", (typed, digits) => {
+    expect(phoneSearch(typed)).toBe(digits);
+  });
+});
 
 describe("zPhone", () => {
   it.each([
@@ -12,6 +29,11 @@ describe("zPhone", () => {
     ["233244123456", "+233244123456"],
     ["00233244123456", "+233244123456"],
     ["(030) 123 4567", "+233301234567"],
+    ["+233 0546488115", "+233546488115"],
+    ["+233 (0) 54 648 8115", "+233546488115"],
+    ["2330546488115", "+233546488115"],
+    ["002330546488115", "+233546488115"],
+    ["546488115", "+233546488115"],
     ["0551234567", "+233551234567"],
   ])("normalises %j to E.164", (input, e164) => {
     expect(zPhone.parse(input)).toBe(e164);

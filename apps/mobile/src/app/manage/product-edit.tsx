@@ -67,6 +67,7 @@ export default function ProductEdit() {
   return (
     <Editor
       businessId={id}
+      madeToOrder={business?.madeToOrder ?? false}
       categories={data.categories}
       saved={data.product}
       scanned={barcode ? scannedBarcode(barcode) : null}
@@ -164,11 +165,13 @@ function opening(saved: null | ProductView, scanned: null | string) {
 
 function Editor({
   businessId,
+  madeToOrder,
   categories,
   saved,
   scanned,
 }: {
   businessId: string;
+  madeToOrder: boolean;
   categories: CategoryView[];
   saved: null | ProductView;
   /** A barcode just scanned for this product. */
@@ -275,10 +278,15 @@ function Editor({
             label: "Not counted: a service, or sold without counting",
             value: "UNTRACKED",
           },
-          {
-            label: "Made to order: each sale uses up its recipe's ingredients",
-            value: "RECIPE",
-          },
+          ...(madeToOrder || draft.kind === "RECIPE"
+            ? [
+                {
+                  label:
+                    "Made to order: each sale uses up its recipe's ingredients",
+                  value: "RECIPE" as const,
+                },
+              ]
+            : []),
         ]}
         value={draft.kind}
         onChange={(kind) => {

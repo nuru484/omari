@@ -261,7 +261,10 @@ export function stateNotes(
           ? "A phone has not sent all its sales"
           : `${String(state.unsynced.length)} phones have not sent all their sales`
       }: ${state.unsynced
-        .map((device) => `${device.name}, since ${when(device.since)}`)
+        .map(
+          ({ name, phone, since }) =>
+            `${name}${phone && phone !== name ? ` (${phone})` : ""}, since ${when(since)}`,
+        )
         .join("; ")}. What they hold is not in these figures yet.`,
       tone: "warning",
     });

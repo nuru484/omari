@@ -132,7 +132,9 @@ function Overview({ me }: { me: MembershipView }) {
         ) : null}
       </div>
 
-      {sales.data ? <State live={false} state={sales.data.state} /> : null}
+      {sales.data ? (
+        <State live={false} me={me} state={sales.data.state} />
+      ) : null}
       <ListState
         error={sales.error}
         loading={false}

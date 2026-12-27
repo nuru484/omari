@@ -9,6 +9,7 @@ import {
   CAMPAIGN_TEXT_MAX,
   type CampaignRow,
   campaignWord,
+  can,
   isSmsDaytime,
   type MembershipView,
   newId,
@@ -124,11 +125,16 @@ export function CampaignList({ me }: { me: MembershipView }) {
           Every message ends with a link to stop.
         </p>
       </div>
-      {me.status === "APPROVED" ? (
-        <div>
+      <div className="flex flex-wrap gap-2">
+        {me.status === "APPROVED" ? (
           <ButtonLink href={`${base}/new`}>New message</ButtonLink>
-        </div>
-      ) : null}
+        ) : null}
+        {can(me, "sms_credits.buy") ? (
+          <ButtonLink variant="outline" href={`/app/b/${businessId}/texts`}>
+            Top up SMS
+          </ButtonLink>
+        ) : null}
+      </div>
       <ListState
         error={found.error}
         loading={found.isLoading}

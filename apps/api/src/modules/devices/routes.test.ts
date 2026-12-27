@@ -314,6 +314,39 @@ describe("managing phones", () => {
     await pull(cashier).expect(200);
   });
 
+  it("stops waiting for a lost phone's sales, and hears it again if it comes back", async () => {
+    const shop = await shopWithOwner(app);
+    const cashier = await shop.join("CASHIER");
+    const mine = await device(register(cashier, shop.branchId));
+    const where = {
+      businessId_id: { businessId: shop.businessId, id: mine.id },
+    };
+    await opsDb.device.update({
+      data: { oldestQueuedAt: new Date(), queueLength: 7 },
+      where,
+    });
+    const lost = `${shop.path}/devices/${mine.id}/lost`;
+    await cashier.as.post(lost).expect(403);
+    const other = (await shopWithOwner(app)).owner;
+    await other.as.post(lost).expect(404);
+    await other.as.post(`${other.path}/devices/${mine.id}/lost`).expect(404);
+
+    await shop.owner.as.post(lost).expect(200);
+    await shop.owner.as.post(lost).expect(200);
+    expect(await opsDb.device.findUniqueOrThrow({ where })).toMatchObject({
+      oldestQueuedAt: null,
+      queueLength: 0,
+      status: "ACTIVE",
+    });
+    // Written down once, though asked twice.
+    expect(
+      await opsDb.deviceEvent.count({
+        where: { deviceId: mine.id, kind: "LOST" },
+      }),
+    ).toBe(1);
+    await pull(cashier).expect(200);
+  });
+
   it("is the owner's alone", async () => {
     const shop = await shopWithOwner(app);
     const cashier = await shop.join("CASHIER");
@@ -321,6 +354,7 @@ describe("managing phones", () => {
     const mine = await device(register(cashier, shop.branchId));
 
     for (const who of [cashier, manager]) {
+      await who.as.post(`${shop.path}/devices/${mine.id}/lost`).expect(403);
       await who.as.get(`${shop.path}/devices`).expect(403);
       await who.as.post(`${shop.path}/devices/${mine.id}/revoke`).expect(403);
     }

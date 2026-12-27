@@ -21,7 +21,7 @@ import { useState } from "react";
 import { Download, ReceiptText } from "lucide-react";
 import { ShareLink } from "@/components/share-dialog";
 import { BackTo, Part, RecordPage } from "@/components/business/detail";
-import { ListState, when } from "@/components/business/shared";
+import { Confirm, ListState, when } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
 import { useBranch } from "@/components/stock/shared";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -141,6 +141,7 @@ export function SaleRecord({
   const found = useSaleQuery({ businessId, saleId });
   const sale = found.data;
   const [returning, setReturning] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const returns =
     can(me, "sale.return_within_limit") && me.status === "APPROVED";
   return (
@@ -183,14 +184,15 @@ export function SaleRecord({
                       name={`Receipt ${sale.number}`}
                       words={`Your receipt from ${me.name}`}
                     />
-                    <ButtonLink
+                    <Button
                       variant="outline"
-                      href={`${sale.receiptPath}/pdf`}
-                      download
+                      onClick={() => {
+                        setDownloading(true);
+                      }}
                     >
                       <Download aria-hidden />
                       Download
-                    </ButtonLink>
+                    </Button>
                   </div>
                 </>
               ) : null}
@@ -432,6 +434,25 @@ export function SaleRecord({
                 </ul>
               )}
             </Part>
+          ) : null}
+          {downloading && sale.receiptPath ? (
+            <Confirm
+              title={`Download receipt ${sale.number}?`}
+              confirmLabel="Download"
+              onClose={() => {
+                setDownloading(false);
+              }}
+              onConfirm={() => {
+                const link = document.createElement("a");
+                link.href = `${sale.receiptPath ?? ""}/pdf`;
+                link.download = "";
+                link.click();
+                return Promise.resolve(undefined);
+              }}
+            >
+              It is saved as a PDF with what was sold, what was paid and your
+              shop&apos;s name.
+            </Confirm>
           ) : null}
           {returning ? (
             <ReturnDialog

@@ -85,9 +85,17 @@ async function stateOf(tx: Tx, scope: Scope): Promise<ReportState> {
       AND ${inBranches(scope, Prisma.sql`d.branch_id`)}`;
   // A phone that still holds sales made on or before the last day of the period.
   const behind = await tx.$queryRaw<
-    { code: string; name: null | string; since: Date }[]
+    {
+      code: string;
+      id: string;
+      name: null | string;
+      phone: null | string;
+      seen: Date | null;
+      since: Date;
+    }[]
   >`
-    SELECT v.code, COALESCE(m.name, v.name) AS name, v.oldest_queued_at AS since
+    SELECT v.id, v.code, COALESCE(m.name, v.name) AS name, v.name AS phone,
+      v.last_seen_at AS seen, v.oldest_queued_at AS since
     FROM device v
     LEFT JOIN membership m ON m.business_id = v.business_id AND m.id = v.registered_by
     WHERE v.business_id = ${scope.businessId}::uuid AND v.status = 'ACTIVE'
@@ -97,7 +105,10 @@ async function stateOf(tx: Tx, scope: Scope): Promise<ReportState> {
     ORDER BY v.oldest_queued_at LIMIT 20`;
   return {
     unsynced: behind.map((device) => ({
+      deviceId: device.id,
+      lastSeenAt: device.seen?.toISOString() ?? null,
       name: device.name ?? device.code,
+      phone: device.phone,
       since: device.since.toISOString(),
     })),
     updatedAt: kept?.at?.toISOString() ?? null,

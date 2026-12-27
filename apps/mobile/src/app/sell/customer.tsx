@@ -111,7 +111,7 @@ export default function ChooseCustomer() {
             onChangeText={setPhone}
             error={problems.phone}
             keyboardType="phone-pad"
-            maxLength={16}
+            maxLength={20}
           />
           <Button
             label="Cancel"

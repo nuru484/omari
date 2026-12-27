@@ -35,7 +35,7 @@ describe("the menu of a business", () => {
       ["Home", "Home"],
       ["Shop QR", "Shop QR"],
       ["Sales and reports", "Sales", "Needs attention", "Reports"],
-      ["Items", "Products", "Categories", "Recipes"],
+      ["Items", "Products", "Categories"],
       [
         "Stock",
         "Stock levels",
@@ -59,6 +59,11 @@ describe("the menu of a business", () => {
     ]);
   });
 
+  it("shows recipes to a shop that makes things to order", () => {
+    const pages = tabsFor({ ...member("OWNER"), madeToOrder: true });
+    expect(pages.map((page) => page.label)).toContain("Recipes");
+  });
+
   it("opens the settings from the person's own menu, by what they may change", () => {
     const settings = (role: MemberRole) =>
       settingsFor(member(role)).map((page) => page.label);
@@ -66,7 +71,7 @@ describe("the menu of a business", () => {
       "Branding",
       "Text messages",
       "Tax",
-      "Phone app",
+      "Features",
       "Plan and billing",
       "Audit trail",
     ]);

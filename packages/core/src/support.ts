@@ -49,6 +49,16 @@ export interface SupportQueueRow extends SupportRequestView {
   phone: string;
 }
 
-/** What an owner decides the phone app shows their staff. */
-export const zAppSettings = z.strictObject({ stockTools: z.boolean() });
-export type AppSettings = z.infer<typeof zAppSettings>;
+/** What an owner decides Omari shows them and their staff. */
+export interface AppSettings {
+  /** It makes things to order: recipes are shown. */
+  madeToOrder: boolean;
+  /** The finer stock work shows on phones. */
+  stockTools: boolean;
+}
+/** A change to it: what is left out stays as it is. */
+export const zAppSettings = z.strictObject({
+  madeToOrder: z.boolean().optional(),
+  stockTools: z.boolean().optional(),
+});
+export type AppSettingsChange = z.infer<typeof zAppSettings>;

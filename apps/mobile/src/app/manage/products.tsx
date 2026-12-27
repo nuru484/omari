@@ -45,7 +45,6 @@ export default function Products() {
   const [loading, setLoading] = useState(false);
   const [failure, setFailure] = useState<string>();
   const filter = { status, ...(search ? { search } : {}) };
-  const made = useRemote(() => catalogue.recipes(id), id, { keep: "recipes" });
   const { data, problem, reload } = useRemote(
     async () => {
       setMore([]);
@@ -96,20 +95,18 @@ export default function Products() {
                 }}
               />
             ),
-            // Offered only once something is made to order: a shop that
-            // makes nothing never sees recipes.
-            right:
-              (made.data?.recipes.length ?? 0) > 0 ? (
-                <Pressable
-                  accessibilityRole="button"
-                  hitSlop={12}
-                  onPress={() => {
-                    router.push("/manage/recipes");
-                  }}
-                >
-                  <Text style={s.link}>Recipes</Text>
-                </Pressable>
-              ) : undefined,
+            // Only a shop that makes things to order has recipes.
+            right: business?.madeToOrder ? (
+              <Pressable
+                accessibilityRole="button"
+                hitSlop={12}
+                onPress={() => {
+                  router.push("/manage/recipes");
+                }}
+              >
+                <Text style={s.link}>Recipes</Text>
+              </Pressable>
+            ) : undefined,
           })}
     >
       {barcode ? (

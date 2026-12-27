@@ -7,6 +7,7 @@ import {
   type MemberRole,
   type Permission,
   newId,
+  phoneSearch,
 } from "@omari/core";
 
 import { pageSize } from "../../platform/page-size";
@@ -157,7 +158,7 @@ export const listCustomers = (
 ): Promise<{ customers: CustomerRow[]; next: null | string }> =>
   withActor(session, businessId, "customer.view", async (tx) => {
     const { after, search } = filter;
-    const digits = search?.replace(/\D/g, "").replace(/^0/, "");
+    const digits = search ? phoneSearch(search) : null;
     const rows = await tx.customer.findMany({
       orderBy: [{ name: "asc" }, { id: "asc" }],
       select: { ...VIEW, balance: true },
@@ -172,9 +173,7 @@ export const listCustomers = (
           ? {
               OR: [
                 { name: { contains: search, mode: "insensitive" } },
-                ...(digits && digits.length >= 3
-                  ? [{ phone: { contains: digits } }]
-                  : []),
+                ...(digits ? [{ phone: { contains: digits } }] : []),
               ],
             }
           : {}),

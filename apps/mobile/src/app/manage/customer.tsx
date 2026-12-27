@@ -232,7 +232,7 @@ export default function Customer() {
           }}
           error={problems.phone}
           keyboardType="phone-pad"
-          maxLength={16}
+          maxLength={20}
         />
       </Screen>
     );

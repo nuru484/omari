@@ -269,7 +269,7 @@ const SETTINGS: readonly MenuPage[] = [
   { href: "branding", label: "Branding", permission: "settings.business" },
   { href: "sms", label: "Text messages", permission: "campaign.manage" },
   { href: "tax", label: "Tax", permission: "settings.business" },
-  { href: "phone-app", label: "Phone app", permission: "settings.business" },
+  { href: "phone-app", label: "Features", permission: "settings.business" },
   {
     href: "plan",
     label: "Plan and billing",
@@ -282,10 +282,17 @@ export const settingsFor = (membership: Access) =>
   SETTINGS.filter((page) => can(membership, page.permission));
 
 /** The headings a member may open, each holding only the pages their role may. */
-export const menuFor = (membership: Access) =>
+export const menuFor = (
+  membership: Access & Pick<MembershipView, "madeToOrder">,
+) =>
   MENU.map((group) => ({
     ...group,
-    pages: group.pages.filter((page) => can(membership, page.permission)),
+    pages: group.pages.filter(
+      (page) =>
+        can(membership, page.permission) &&
+        // Only a shop that makes things to order has recipes.
+        (page.href !== "recipes" || membership.madeToOrder),
+    ),
   })).filter((group) => group.pages.length > 0);
 
 /** What the page at an address is called, before it is known who may open it. */

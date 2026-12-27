@@ -273,6 +273,24 @@ describe("taking the customer list out", () => {
 });
 
 describe("bringing a sheet of customers in", () => {
+  it("starts from a template that reads back with nothing wrong", async () => {
+    const shop = await shopWithOwner(app);
+    const template = await shop.owner.as
+      .get(`${shop.path}/customers/import/template`)
+      .expect(200);
+    expect(template.headers["content-disposition"]).toContain("attachment");
+    const plan = (
+      await shop.owner.as
+        .post(`${shop.path}/customers/import/preview`)
+        .set("Content-Type", "text/csv")
+        .send(template.text)
+        .expect(200)
+    ).body as CustomerImportPlan;
+    expect(plan).toEqual({ existing: 0, problems: [], valid: 2 });
+    const cashier = await shop.join("CASHIER");
+    await cashier.as.get(`${shop.path}/customers/import/template`).expect(403);
+  });
+
   it("looks first, adds only with the owner's word, and leaves who is already there", async () => {
     const shop = await shopWithOwner(app);
     const held = await customerOf(shop);

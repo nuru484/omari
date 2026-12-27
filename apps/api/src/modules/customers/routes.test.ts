@@ -153,6 +153,12 @@ describe("customers", () => {
     expect(
       (await list(shop.owner, "?search=055%20987")).map((row) => row.name),
     ).toEqual(["Kofi Boateng"]);
+    for (const typed of ["233559876543", "+233559876543", "+233 0559876543"])
+      expect(
+        (await list(shop.owner, `?search=${encodeURIComponent(typed)}`)).map(
+          (row) => row.name,
+        ),
+      ).toEqual(["Kofi Boateng"]);
     const first = (
       await shop.owner.as.get(`${shop.path}/customers`).expect(200)
     ).body as { customers: CustomerView[]; next: null | string };

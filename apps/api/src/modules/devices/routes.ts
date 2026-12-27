@@ -8,6 +8,7 @@ import {
   approveDevice,
   currentDevice,
   listDevices,
+  loseDevice,
   registerDevice,
   renameDevice,
   revokeDevice,
@@ -67,6 +68,16 @@ export function deviceRoutes(): Router {
       const { businessId, deviceId } = zDevice.parse(req.params);
       const { name } = zRenameDevice.parse(req.body);
       res.json(await renameDevice(personOf(res), businessId, deviceId, name));
+    },
+  );
+
+  router.post(
+    `${devices}/:deviceId/lost`,
+    MANAGE,
+    requirePerson,
+    async (req, res) => {
+      const { businessId, deviceId } = zDevice.parse(req.params);
+      res.json(await loseDevice(personOf(res), businessId, deviceId));
     },
   );
 

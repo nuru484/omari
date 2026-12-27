@@ -6,6 +6,7 @@ import { type SubmitEvent, useId, useState } from "react";
 
 import { ChangeError, ListState } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -280,6 +281,13 @@ export function SmsPacks() {
         }
         skeleton={<PageBody of="sms-packs" side="console" />}
       />
+      {rows.length > 0 && !rows.some((row) => row.active) ? (
+        <Alert variant="warning">
+          <AlertDescription>
+            No pack is on sale, so no business can top up its SMS.
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {rows.length > 0 ? (
         <>
           <ul className="grid gap-3 @[50rem]/main:hidden">

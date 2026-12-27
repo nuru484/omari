@@ -23,6 +23,7 @@ import type {
   SubscriptionView,
   WalletView,
   AppSettings,
+  AppSettingsChange,
   BrandingInput,
   BrandingView,
   SupportRequestInput,
@@ -237,9 +238,9 @@ export const businessApi = tagged.injectEndpoints({
     }),
     saveAppSettings: build.mutation<
       null,
-      { businessId: string; settings: AppSettings }
+      { businessId: string; settings: AppSettingsChange }
     >({
-      invalidatesTags: ["AppSettings"],
+      invalidatesTags: ["AppSettings", "Memberships"],
       query: ({ businessId, settings }) => ({
         body: settings,
         method: "PUT",

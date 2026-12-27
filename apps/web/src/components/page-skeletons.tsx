@@ -770,9 +770,11 @@ const BUSINESS: Record<string, Shape> = {
   "phone-app": {
     body: (
       <Loading>
-        <div className="panel">
-          <ListSkeleton bare rows={1} lines={3} end="switch" />
-        </div>
+        {[0, 1].map((at) => (
+          <div key={at} className="panel">
+            <ListSkeleton bare rows={1} lines={3} end="switch" />
+          </div>
+        ))}
       </Loading>
     ),
   },
@@ -1067,7 +1069,7 @@ const BUSINESS: Record<string, Shape> = {
         from="60rem"
         columns={[
           "Item",
-          "Why",
+          "Why, and what to do",
           "Sent by",
           "Made",
           "Amount",

@@ -43,6 +43,7 @@ import { columns } from "@/lib/chart";
 import { cn } from "@/lib/utils";
 import {
   useRecordReportExportMutation,
+  useLosePhoneMutation,
   useReportQuery,
   useSalesHistoryMutation,
 } from "@/redux/reports-api";
@@ -175,25 +176,94 @@ function Part({ children, title }: { children: ReactNode; title: string }) {
   );
 }
 
+type Unsent = ReportState["unsynced"][number];
+
+/** The phone in words: "Efua Addo's phone, Second till". */
+const phoneWord = ({ name, phone }: Unsent) =>
+  phone && phone !== name ? `${name}'s phone, ${phone}` : `${name}'s phone`;
+
+/** Phones that said they hold sales, and a way to stop waiting for one that is gone. */
+function UnsentSales({ me, phones }: { me: MembershipView; phones: Unsent[] }) {
+  const [lost, setLost] = useState<Unsent>();
+  const [lose] = useLosePhoneMutation();
+  return (
+    <Alert variant="warning">
+      <AlertTitle>
+        {phones.length === 1
+          ? "One phone has sales it has not sent yet"
+          : `${String(phones.length)} phones have sales they have not sent yet`}
+      </AlertTitle>
+      <AlertDescription className="grid gap-3 [overflow-wrap:anywhere]">
+        <p>
+          They were sold with no internet and are not in these figures. Open
+          Omari on the phone with internet on and they send themselves.
+        </p>
+        <ul className="grid gap-2">
+          {phones.map((phone) => (
+            <li
+              key={phone.deviceId}
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"
+            >
+              <span className="min-w-0">
+                {phoneWord(phone)}. Waiting since {when(phone.since)}
+                {phone.lastSeenAt
+                  ? `, last seen ${when(phone.lastSeenAt)}`
+                  : ""}
+                .
+              </span>
+              {can(me, "device.manage") ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  aria-label={`${phoneWord(phone)} is lost`}
+                  onClick={() => {
+                    setLost(phone);
+                  }}
+                >
+                  This phone is lost
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      </AlertDescription>
+      {lost ? (
+        <Confirm
+          title="Stop waiting for this phone?"
+          confirmLabel="Stop waiting"
+          onClose={() => {
+            setLost(undefined);
+          }}
+          onConfirm={async () =>
+            (
+              await lose({
+                businessId: me.businessId,
+                deviceId: lost.deviceId,
+              })
+            ).error
+          }
+        >
+          {`For a phone that is lost, broken or had Omari put on it again: ${phoneWord(lost)}. This warning goes away. If the phone is ever opened again, its sales are still taken. To stop someone using it, change the person's password.`}
+        </Confirm>
+      ) : null}
+    </Alert>
+  );
+}
+
 /** Where the figures stand: no figures yet, being worked out, and sales not sent yet. */
-export function State({ live, state }: { live: boolean; state: ReportState }) {
+export function State({
+  live,
+  me,
+  state,
+}: {
+  live: boolean;
+  me: MembershipView;
+  state: ReportState;
+}) {
   return (
     <div className="grid gap-2 print:hidden">
       {state.unsynced.length > 0 ? (
-        <Alert variant="warning">
-          <AlertTitle>
-            {state.unsynced.length === 1
-              ? `${state.unsynced[0]?.name ?? "Someone"} has sales not sent yet`
-              : `${String(state.unsynced.length)} people have sales not sent yet`}
-          </AlertTitle>
-          <AlertDescription className="[overflow-wrap:anywhere]">
-            {state.unsynced
-              .map(({ name, since }) => `${name}, since ${when(since)}`)
-              .join("; ")}
-            . They sold with no internet. Ask them to open Omari with it on;
-            until then those sales are not in these figures.
-          </AlertDescription>
-        </Alert>
+        <UnsentSales me={me} phones={state.unsynced} />
       ) : null}
       {state.updating ? (
         <Alert>
@@ -1202,7 +1272,7 @@ export function ReportPage({ me }: { me: MembershipView }) {
             found.isFetching && "opacity-60",
           )}
         >
-          <State live={live} state={found.data.state} />
+          <State live={live} me={me} state={found.data.state} />
           {body.view}
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap print:hidden">
             {name === "sales" ? (

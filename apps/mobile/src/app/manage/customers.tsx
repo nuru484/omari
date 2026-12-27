@@ -224,7 +224,7 @@ export default function Customers() {
             onChangeText={setPhone}
             error={problems.phone}
             keyboardType="phone-pad"
-            maxLength={16}
+            maxLength={20}
           />
           <Agree
             label="Text them offers and news"

@@ -73,6 +73,7 @@ describe("customers on the phone", () => {
     expect(await names("MENS")).toEqual(["Ama Mensah"]);
     expect(await names("055 987")).toEqual(["Kofi Boateng"]);
     expect(await names("+233241")).toEqual(["Ama Mensah"]);
+    expect(await names("+233 0241234567")).toEqual(["Ama Mensah"]);
     expect(await names("100%")).toEqual([]);
     expect(await names("zz")).toEqual([]);
   });

@@ -49,25 +49,35 @@ import { useAttentionQuery, useReviewOpMutation } from "@/redux/sales-api";
 
 /** Why the server did not simply apply it, in a manager's words. */
 const WHY: Record<string, string> = {
-  AMOUNT_MISMATCH: "Its numbers did not add up.",
-  BUSINESS_SUSPENDED: "Sent while the business was suspended.",
-  CONFLICT: "Its sale number is already used by another sale.",
-  CUSTOMER_REQUIRED: "A credit sale that names no customer.",
-  DEVICE_REVOKED: "Sent by a phone after it was revoked.",
-  NOT_FOUND: "It names a product or a customer the business does not have.",
+  AMOUNT_MISMATCH: "The items and the total on it do not add up.",
+  BUSINESS_SUSPENDED: "It was sent while this business was suspended.",
+  CONFLICT: "Another sale already has its number.",
+  CUSTOMER_REQUIRED: "It was sold on credit, but no customer was chosen.",
+  DEVICE_REVOKED:
+    "It came from a phone that had been removed from this business.",
+  NOT_FOUND: "It has a product or a customer that is not in your lists.",
   OPERATION_UNKNOWN:
-    "Sent by a version of the app this server does not know yet.",
-  VALIDATION_FAILED: "The server could not read it.",
+    "The app on that phone is a version Omari cannot read yet.",
+  VALIDATION_FAILED: "Something on it was missing or not written properly.",
 };
 export function whyWord(row: Pick<AttentionRow, "code" | "status">): string {
   if (row.code === "FORBIDDEN")
     return row.status === "HELD"
-      ? "Done by someone since suspended, or no longer allowed to."
-      : "Sold by someone who may not sell at this branch.";
+      ? "Whoever made it has since been suspended, or may no longer do this."
+      : "Whoever sold it may not sell at this branch.";
   if (row.code && WHY[row.code]) return WHY[row.code] ?? "";
   return row.code && isErrorCode(row.code)
     ? ERRORS[row.code].message
-    : "The server did not apply it.";
+    : "Omari could not record it by itself.";
+}
+
+/** What a manager can do about it, and what each choice does. */
+export function nextWord(row: Pick<AttentionRow, "status" | "type">): string {
+  if (row.status === "REJECTED")
+    return "It will not be recorded. If money or goods changed hands, record it again yourself, then press I have seen it to take it off this list.";
+  return row.type === "sale.record"
+    ? "Accept if the sale really happened: it joins your sales and its items leave your stock. Reject if it did not: nothing is recorded."
+    : "Accept if it is right: it is recorded as it was sent. Reject if it is not: nothing is recorded.";
 }
 
 /** "Sale K7-000012", "Customer Ama Mensah": what an operation is, in words. */
@@ -79,7 +89,7 @@ export function whatWord(row: Pick<AttentionRow, "about" | "type">): string {
         ? "Customer"
         : row.type === "credit.repayment"
           ? "Credit repayment"
-          : "Something this server does not know";
+          : "Something Omari cannot read";
   return row.about ? `${kind} ${row.about}` : kind;
 }
 
@@ -172,7 +182,7 @@ function Reject({
 
 const status = (row: AttentionRow) => (
   <Badge variant={row.status === "HELD" ? "warning" : "destructive"}>
-    {row.status === "HELD" ? "Held" : "Rejected"}
+    {row.status === "HELD" ? "Waiting for you" : "Not recorded"}
   </Badge>
 );
 
@@ -267,12 +277,7 @@ function Look({
               ]}
             />
           </div>
-          {decides && held ? (
-            <p className="type-help">
-              Accept records it exactly as the phone sent it, and takes its
-              items from stock. Reject records nothing.
-            </p>
-          ) : null}
+          {decides ? <p className="type-help">{nextWord(row)}</p> : null}
           <DialogFooter>
             <DialogClose render={<Button variant="outline" />}>
               Close
@@ -312,7 +317,7 @@ function Look({
 
 const COLUMNS = [
   "Item",
-  "Why",
+  "Why, and what to do",
   "Sent by",
   "Made",
   "Amount",
@@ -321,8 +326,8 @@ const COLUMNS = [
 ] as const;
 const SHOWN = [
   ["", "All"],
-  ["HELD", "Held"],
-  ["REJECTED", "Rejected"],
+  ["HELD", "Waiting for you"],
+  ["REJECTED", "Not recorded"],
 ] as const;
 
 /**
@@ -371,9 +376,8 @@ export function NeedsAttention({ me }: { me: MembershipView }) {
       <h1 className="sr-only">Needs attention</h1>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="type-help max-w-prose min-w-0 flex-1 basis-64">
-          What your phones sent that Omari did not simply record. Held items
-          wait for you to accept or reject them. Rejected ones stay until you
-          have seen them.
+          Sales and payments your staff made that Omari could not record by
+          itself. None of them is in your figures yet.
         </p>
         <ButtonLink variant="outline" href={`${base}?flagged=1`}>
           Sales to look at
@@ -417,6 +421,7 @@ export function NeedsAttention({ me }: { me: MembershipView }) {
                       {whatWord(row)}
                     </p>
                     <p className="type-body">{whyWord(row)}</p>
+                    <p className="type-help">{nextWord(row)}</p>
                     <p className="type-help [overflow-wrap:anywhere]">
                       {[row.member, when(row.occurredAt ?? row.receivedAt)]
                         .filter(Boolean)
@@ -452,17 +457,24 @@ export function NeedsAttention({ me }: { me: MembershipView }) {
             <TableBody>
               {rows.map((row) => (
                 <TableRow key={row.opId}>
-                  <TableCell className="font-medium whitespace-normal [overflow-wrap:anywhere]">
+                  <TableCell className="min-w-32 font-medium whitespace-normal [overflow-wrap:anywhere]">
                     {whatWord(row)}
                   </TableCell>
-                  <TableCell className="min-w-52 whitespace-normal">
-                    {whyWord(row)}
+                  <TableCell className="min-w-72 whitespace-normal">
+                    <p>{whyWord(row)}</p>
+                    <p className="type-help">{nextWord(row)}</p>
                   </TableCell>
                   <TableCell className="whitespace-normal">
-                    <p className="[overflow-wrap:anywhere]">
+                    <p
+                      className="line-clamp-2 [overflow-wrap:anywhere]"
+                      title={row.member ?? undefined}
+                    >
                       {row.member ?? "Nobody named"}
                     </p>
-                    <p className="type-help [overflow-wrap:anywhere]">
+                    <p
+                      className="type-help line-clamp-2 [overflow-wrap:anywhere]"
+                      title={row.device}
+                    >
                       {row.device}
                     </p>
                   </TableCell>

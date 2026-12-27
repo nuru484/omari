@@ -1,18 +1,27 @@
 "use client";
 
 import { can, type CustomerImportPlan, type MembershipView } from "@omari/core";
+import { Download } from "lucide-react";
 import { useId, useState } from "react";
 
 import { BackTo } from "@/components/business/detail";
 import { ChangeError } from "@/components/business/shared";
 import { DropSheet, SheetFigures, Steps } from "@/components/import-steps";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useImportCustomersMutation } from "@/redux/customers-api";
 
 /** One megabyte, as the API takes. */
 const MAX_BYTES = 1024 * 1024;
+
+/** The columns of a sheet, as the template has them. */
+const COLUMNS = [
+  { example: "Ama Mensah", name: "name", needed: true },
+  { example: "024 123 4567", name: "phone", needed: true },
+  { example: "What they owe you, 120.50", name: "owes", needed: false },
+] as const;
 
 const count = (n: number, one: string, many: string) =>
   `${String(n)} ${n === 1 ? one : many}`;
@@ -189,22 +198,58 @@ export function ImportCustomers({ me }: { me: MembershipView }) {
           <Problems plan={plan} />
         </>
       ) : (
-        <section className="panel grid gap-4">
-          <div className="grid gap-1">
-            <h2 className="type-section-title">Upload your sheet</h2>
-            <p className="type-help max-w-prose">
-              One customer a row, with a column headed &quot;name&quot; and a
-              column headed &quot;phone&quot;. A number you already have is left
-              as it is.
-            </p>
-          </div>
-          <DropSheet
-            busy={state.isLoading}
-            limit="A CSV file, up to 5,000 customers and 1 MB"
-            problem={problem}
-            onFile={take}
-          />
-        </section>
+        <div className="grid items-start gap-4 @4xl/main:grid-cols-2">
+          <section className="panel grid gap-4">
+            <div className="grid gap-1">
+              <h2 className="type-section-title">Upload your sheet</h2>
+              <p className="type-help max-w-prose">
+                One customer a row. A number you already have is left as it is.
+              </p>
+            </div>
+            <DropSheet
+              busy={state.isLoading}
+              limit="A CSV file, up to 5,000 customers and 1 MB"
+              problem={problem}
+              onFile={take}
+            />
+          </section>
+          <section className="panel grid gap-4">
+            <div className="grid gap-1">
+              <h2 className="type-section-title">What goes in it</h2>
+              <p className="type-help">
+                The first row names the columns. A number may start with 0, 233
+                or +233.
+              </p>
+            </div>
+            <ul className="grid">
+              {COLUMNS.map(({ example, name, needed }) => (
+                <li
+                  key={name}
+                  className="flex items-center justify-between gap-3 border-b py-2 last:border-b-0"
+                >
+                  <span className="type-identifier">
+                    {name}
+                    {needed ? (
+                      <Badge variant="outline" className="ml-2">
+                        Needed
+                      </Badge>
+                    ) : null}
+                  </span>
+                  <span className="type-help">{example}</span>
+                </li>
+              ))}
+            </ul>
+            <ButtonLink
+              variant="outline"
+              href={`/api/v1/businesses/${businessId}/customers/import/template`}
+              prefetch={false}
+              download
+            >
+              <Download aria-hidden />
+              Download the template
+            </ButtonLink>
+          </section>
+        </div>
       )}
     </section>
   );

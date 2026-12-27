@@ -125,7 +125,7 @@ function AskForChange({
           value={msisdn}
           inputMode="tel"
           autoComplete="off"
-          maxLength={16}
+          maxLength={20}
           aria-invalid={problem ? true : undefined}
           onChange={(event) => {
             setMsisdn(event.target.value);

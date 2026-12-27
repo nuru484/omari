@@ -20,6 +20,7 @@ export async function listMemberships(
           select: {
             ...BRAND,
             id: true,
+            madeToOrder: true,
             name: true,
             rolePermissions: true,
             status: true,
@@ -54,6 +55,7 @@ export async function listMemberships(
       brand: toBrand(business),
       businessId: business.id,
       hasPin: pinVerifier !== null,
+      madeToOrder: business.madeToOrder,
       membershipId: id,
       myEmail: person.email,
       myName: name,

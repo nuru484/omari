@@ -60,7 +60,7 @@ async function record(
   tx: Tx,
   actor: Actor,
   deviceId: string,
-  kind: "APPROVED" | "MOVED" | "REGISTERED" | "RENAMED" | "REVOKED",
+  kind: "APPROVED" | "LOST" | "MOVED" | "REGISTERED" | "RENAMED" | "REVOKED",
   change: { after?: object; before?: object } = {},
 ) {
   await tx.deviceEvent.create({
@@ -303,6 +303,38 @@ export const renameDevice = (
       before: { name: device.name },
     });
     return toView({ ...device, name }, session);
+  });
+
+/**
+ * The phone is not coming back, or its app was put on afresh: stop waiting
+ * for what it last said it holds. It stays registered, so if it does come
+ * back it says so again and its sales are taken as any others.
+ */
+export const loseDevice = (
+  session: Session,
+  businessId: string,
+  deviceId: string,
+): Promise<DeviceView> =>
+  withActor(session, businessId, "device.manage", async (tx, actor) => {
+    const device = await managed(tx, actor, deviceId);
+    const held = await tx.device.findUniqueOrThrow({
+      select: { oldestQueuedAt: true, queueLength: true },
+      where: { businessId_id: { businessId, id: deviceId } },
+    });
+    if (!held.queueLength && !held.oldestQueuedAt)
+      return toView(device, session);
+    await tx.device.update({
+      data: { oldestQueuedAt: null, queueLength: 0 },
+      where: { businessId_id: { businessId, id: deviceId } },
+    });
+    await record(tx, actor, deviceId, "LOST", {
+      after: { queueLength: 0 },
+      before: {
+        oldestQueuedAt: held.oldestQueuedAt?.toISOString() ?? null,
+        queueLength: held.queueLength,
+      },
+    });
+    return toView(device, session);
   });
 
 /**

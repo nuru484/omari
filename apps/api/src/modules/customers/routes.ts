@@ -34,6 +34,7 @@ import {
   exportCustomers,
   forgetCustomer,
   getCustomer,
+  customerTemplate,
   importCustomers,
   noteCustomer,
 } from "./records.usecase";
@@ -95,6 +96,18 @@ export function customerRoutes(): Router {
         .set("Content-Disposition", 'attachment; filename="customers.csv"')
         .set("Cache-Control", "no-store")
         .send(await exportCustomers(personOf(res), businessId));
+    },
+  );
+  router.get(
+    `${base}/import/template`,
+    access("customer.import"),
+    requirePerson,
+    async (req, res) => {
+      const { businessId } = zBusiness.parse(req.params);
+      res
+        .type("text/csv")
+        .attachment("omari-customers.csv")
+        .send(await customerTemplate(personOf(res), businessId));
     },
   );
   // The body is the sheet itself, as text. A preview changes nothing.

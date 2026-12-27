@@ -1,4 +1,8 @@
-import type { SupportQueueRow, SupportRequestView } from "@omari/core";
+import type {
+  MembershipView,
+  SupportQueueRow,
+  SupportRequestView,
+} from "@omari/core";
 
 import { newId } from "@omari/core";
 import { afterAll, describe, expect, it } from "vitest";
@@ -94,11 +98,33 @@ describe("the stock work shown in the app", () => {
       ).settings.stockTools;
 
     expect((await shop.owner.as.get(path).expect(200)).body).toEqual({
+      madeToOrder: false,
       stockTools: false,
     });
     expect(await onPhone()).toBe(false);
     await manager.as.put(path, { stockTools: true }).expect(403);
     await shop.owner.as.put(path, { stockTools: true }).expect(204);
     expect(await onPhone()).toBe(true);
+  });
+
+  it("shows recipes only to a business that says it makes things to order", async () => {
+    const shop = await shopWithOwner(app);
+    const manager = await shop.join("MANAGER");
+    const path = `${shop.path}/app-settings`;
+    const shown = async () =>
+      (
+        (await manager.as.get("/me/businesses").expect(200)).body as {
+          businesses: MembershipView[];
+        }
+      ).businesses[0]?.madeToOrder;
+    expect(await shown()).toBe(false);
+    await manager.as.put(path, { madeToOrder: true }).expect(403);
+    await shop.owner.as.put(path, { madeToOrder: true }).expect(204);
+    expect(await shown()).toBe(true);
+    // The other switch was not touched.
+    expect((await shop.owner.as.get(path).expect(200)).body).toEqual({
+      madeToOrder: true,
+      stockTools: false,
+    });
   });
 });

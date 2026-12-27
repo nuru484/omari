@@ -128,7 +128,15 @@ describe("a report on the phone", () => {
 
   it("says which phones are behind, and no time for what is read as it stands", () => {
     const behind: ReportState = {
-      unsynced: [{ name: "Counter 2", since: "2026-03-09T08:00:00.000Z" }],
+      unsynced: [
+        {
+          deviceId: "d1",
+          lastSeenAt: null,
+          name: "Efua",
+          phone: "Counter 2",
+          since: "2026-03-09T08:00:00.000Z",
+        },
+      ],
       updatedAt: "2026-03-10T09:00:00.000Z",
       updating: true,
     };

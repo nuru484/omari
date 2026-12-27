@@ -509,6 +509,8 @@ model Business {
   contactPhone      String?              @map("contact_phone") @db.VarChar(16)
   /// A few words about it, under its name.
   tagline           String?              @db.VarChar(80)
+  /// Whether it makes things to order, and so is shown recipes.
+  madeToOrder       Boolean              @default(false) @map("made_to_order")
 
   branches           Branch[]
   memberships        Membership[]

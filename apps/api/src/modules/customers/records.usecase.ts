@@ -246,6 +246,23 @@ export const exportCustomers = (
       .join("\r\n")}\r\n`;
   });
 
+/** The sheet an owner starts from: spaces keep the leading 0 in a spreadsheet. */
+const CUSTOMER_TEMPLATE = `${[
+  ["name", "phone", "owes"],
+  ["Ama Mensah", "024 123 4567", "120.50"],
+  ["Kofi Boateng", "055 987 6543", ""],
+]
+  .map(csvLine)
+  .join("\r\n")}\r\n`;
+
+export const customerTemplate = (
+  session: Session,
+  businessId: string,
+): Promise<string> =>
+  withActor(session, businessId, "customer.import", () =>
+    Promise.resolve(CUSTOMER_TEMPLATE),
+  );
+
 /** Reads a sheet of customers: who can be added, and what is wrong with the rest. */
 function readSheet(text: string) {
   const problems: CustomerImportPlan["problems"] = [];
