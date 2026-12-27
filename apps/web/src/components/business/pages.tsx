@@ -26,7 +26,7 @@ import { StockOverview } from "@/components/stock/overview";
 import {
   ReceiptRecord,
   Receipts,
-  ReceiveStock,
+  ReceiptLines,
 } from "@/components/stock/receipts";
 import { RecipeRecord, Recipes } from "@/components/catalogue/recipes";
 import { CreditBookPage } from "@/components/customers/credit";
@@ -55,6 +55,8 @@ import { BusinessRoles } from "./roles";
 import { PaymentAccounts } from "./payment-account";
 import { ShopQrs } from "./shop-qr";
 import { Sell } from "@/components/sales/sell";
+import { ReceiveStock } from "@/components/stock/restock";
+import { SupplierRecord, Suppliers } from "@/components/stock/suppliers";
 import { PhoneApp } from "./phone-app";
 import { Profile } from "./profile";
 import { Support } from "./support";
@@ -500,10 +502,32 @@ export function ReceiptsPage() {
   );
 }
 
+export function SuppliersPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <Suppliers me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function SupplierPage() {
+  const { supplierId } = useParams<{ supplierId: string }>();
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <SupplierRecord me={me} supplierId={supplierId} />}
+    </BusinessShell>
+  );
+}
+
 export function ReceiveStockPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
-      {(me) => <ReceiveStock me={me} />}
+      {(me) => (
+        <ReceiveStock
+          me={me}
+          shown={(receipt) => <ReceiptLines receipt={receipt} />}
+        />
+      )}
     </BusinessShell>
   );
 }

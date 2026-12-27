@@ -23,7 +23,9 @@ import {
 } from "../../platform/authz";
 import { type Tx } from "../../platform/db";
 import { appendEvent } from "../../platform/outbox";
+import { reprice } from "../catalogue";
 import { moveStock } from "./ledger";
+import { supplierOf } from "./suppliers.usecase";
 
 interface Session {
   personId: string;
@@ -108,8 +110,15 @@ export async function readReceipt(
       variantId: line.variantId,
     })),
     note: receipt.note,
+    paid: wire(receipt.paid),
+    paidBy: receipt.paidBy as ReceiptView["paidBy"],
     receivedAt: receipt.receivedAt.toISOString(),
+    receivedOn: (receipt.receivedOn ?? receipt.receivedAt)
+      .toISOString()
+      .slice(0, 10),
+    reference: receipt.reference,
     supplier: receipt.supplier,
+    supplierId: receipt.supplierId,
   };
 }
 
@@ -238,15 +247,25 @@ export const receiveStock = (
       });
 
     const now = new Date();
+    if (input.receivedOn && input.receivedOn > now.toISOString().slice(0, 10))
+      throw new AppError("VALIDATION_FAILED", "a delivery has already come");
+    const from = await supplierOf(tx, actor, input);
     await tx.stockReceipt.create({
       data: {
         branchId: input.branchId,
         businessId,
         id: input.id,
         note: input.note,
+        paid: input.paid,
+        paidBy: input.paid === null ? null : input.paidBy,
         receivedAt: now,
         receivedBy: actor.membershipId,
-        supplier: input.supplier,
+        receivedOn: input.receivedOn
+          ? new Date(`${input.receivedOn}T00:00:00.000Z`)
+          : now,
+        reference: input.reference,
+        supplier: from?.name ?? null,
+        supplierId: from?.id ?? null,
       },
     });
     // Positions are taken in one order by everything that moves stock.
@@ -295,6 +314,15 @@ export const receiveStock = (
       if (line.unitCost !== null)
         value += Cost.value(line.unitCost, line.baseQuantity);
     }
+    // A new selling price goes with the delivery or not at all: refused, it
+    // takes the delivery back with it.
+    for (const line of lines)
+      if (line.price !== null)
+        await reprice(tx, actor, {
+          branchId: input.branchId,
+          price: line.price,
+          unitId: line.unitId,
+        });
     await appendEvent(tx, {
       aggregateId: input.id,
       aggregateType: "stock_receipt",
@@ -307,7 +335,7 @@ export const receiveStock = (
       after: {
         branchId: input.branchId,
         lines: lines.length,
-        supplier: input.supplier,
+        supplier: from?.name ?? null,
         value: Money.toWire(Money.of(value)),
       },
       realm: actor.via,

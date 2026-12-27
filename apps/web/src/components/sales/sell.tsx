@@ -14,16 +14,20 @@ import {
   zCustomerEdit,
 } from "@omari/core";
 import {
+  ArrowLeft,
   Banknote,
   CircleCheck,
   HandCoins,
   Landmark,
+  LayoutGrid,
+  List,
   type LucideIcon,
+  Maximize2,
   Minus,
   Plus,
   QrCode,
-  Trash2,
   UserRound,
+  X,
 } from "lucide-react";
 import {
   type ReactNode,
@@ -31,6 +35,7 @@ import {
   useId,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 
 import {
@@ -40,6 +45,7 @@ import {
 } from "@/components/business/shared";
 import { money, Thumb } from "@/components/catalogue/shared";
 import { CustomerFields, owesWords } from "@/components/customers/customers";
+import { Picture } from "@/components/picture";
 import { ListSkeleton } from "@/components/skeletons";
 import {
   amount as stockAmount,
@@ -117,17 +123,91 @@ function lineProblem(line: BasketLine): string | undefined {
   return undefined;
 }
 
+const leftWord = (item: SellableRow) =>
+  item.onHand === null
+    ? item.unit
+    : `${item.unit}, ${stockAmount(item.onHand, item.baseUnit)} left`;
+
+const VIEW = "omari.sell.view";
+const viewers = new Set<() => void>();
+const heardView = (heard: () => void) => {
+  viewers.add(heard);
+  return () => {
+    viewers.delete(heard);
+  };
+};
+/** Pictures or a list: this browser keeps the choice where it can. */
+const isList = () => {
+  try {
+    return localStorage.getItem(VIEW) === "list";
+  } catch {
+    return false;
+  }
+};
+const chooseView = (view: "list" | "tiles") => {
+  try {
+    localStorage.setItem(VIEW, view);
+  } catch {
+    // It cannot be kept here: the pictures stay.
+  }
+  for (const heard of viewers) heard();
+};
+
+/** How many of a thing are in the sale already. */
+function InSale({ count }: { count: string | undefined }) {
+  return count ? (
+    <span className="grid h-6 min-w-6 flex-none place-items-center rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground tabular-nums">
+      {count}
+      <span className="sr-only"> in the sale</span>
+    </span>
+  ) : null;
+}
+
+/** A thing's picture: pressed, it is shown large. One with none is only its initials. */
+function Look({
+  className,
+  item,
+  onOpen,
+}: {
+  className: string;
+  item: SellableRow;
+  onOpen: (item: SellableRow) => void;
+}) {
+  const face = (
+    <Thumb imageUrl={item.imageUrl} name={item.name} className={className} />
+  );
+  return item.imageUrl ? (
+    <button
+      type="button"
+      aria-label={`See ${item.name} larger`}
+      className="flex-none cursor-zoom-in rounded-control outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      onClick={() => {
+        onOpen(item);
+      }}
+    >
+      {face}
+    </button>
+  ) : (
+    face
+  );
+}
+
 /** What is on sale at the branch. Typing narrows it; a scanned barcode adds straight away. */
 function Shelf({
   branchId,
   businessId,
+  inSale,
   onPick,
 }: {
   branchId: string;
   businessId: string;
+  /** How many of each are in the sale, by unit. */
+  inSale: ReadonlyMap<string, string>;
   onPick: (item: SellableRow) => void;
 }) {
   const id = useId();
+  const asList = useSyncExternalStore(heardView, isList, () => false);
+  const [looking, setLooking] = useState<SellableRow>();
   const box = useRef<HTMLInputElement>(null);
   const [typed, setTyped] = useState("");
   const search = useDebounced(typed.trim(), 250);
@@ -154,9 +234,9 @@ function Shelf({
   };
   const items = found.data?.items ?? [];
   return (
-    <section className="panel grid content-start gap-4">
-      <form onSubmit={enter}>
-        <Field>
+    <section className="panel grid content-start gap-4 @[64rem]/main:max-h-[calc(100dvh-11.5rem)] @[64rem]/main:overflow-y-auto">
+      <form onSubmit={enter} className="flex items-start gap-2">
+        <Field className="min-w-0 flex-1">
           <FieldLabel htmlFor={`${id}-search`}>
             Find an item, or scan its barcode
           </FieldLabel>
@@ -177,6 +257,29 @@ function Shelf({
             <FieldError>Nothing on sale matches {missing}.</FieldError>
           ) : null}
         </Field>
+        <div role="group" aria-label="Show items as" className="mt-7 flex">
+          {(
+            [
+              ["tiles", LayoutGrid, "Pictures"],
+              ["list", List, "List"],
+            ] as const
+          ).map(([view, Icon, label]) => (
+            <Button
+              key={view}
+              type="button"
+              variant={asList === (view === "list") ? "default" : "ghost"}
+              className="size-11 p-0"
+              aria-label={label}
+              title={label}
+              aria-pressed={asList === (view === "list")}
+              onClick={() => {
+                chooseView(view);
+              }}
+            >
+              <Icon aria-hidden />
+            </Button>
+          ))}
+        </div>
       </form>
       <ListState
         error={found.error}
@@ -191,43 +294,143 @@ function Shelf({
         }
         skeleton={<ListSkeleton bare rows={6} thumb="square" end="money" />}
       />
-      <ul
-        className={cn(
-          "grid gap-2 @[40rem]/main:grid-cols-2 @[64rem]/main:max-h-[62dvh] @[64rem]/main:overflow-y-auto",
-          found.isFetching && "opacity-70",
-        )}
-      >
-        {items.map((item) => (
-          <li key={item.unitId} className="min-w-0">
-            <button
-              type="button"
-              className="flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-control border p-2.5 text-left transition-surface outline-none hover:border-border-strong hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99]"
-              onClick={() => {
-                onPick(item);
-              }}
-            >
-              <Thumb imageUrl={item.imageUrl} name={item.name} />
-              <span className="grid min-w-0 flex-1 gap-0.5">
-                <span
-                  className="line-clamp-2 text-sm font-medium [overflow-wrap:anywhere]"
-                  title={item.name}
+      {items.length > 0 ? (
+        <div
+          className={cn("transition-opacity", found.isFetching && "opacity-70")}
+        >
+          {asList ? (
+            <ul className="grid divide-y">
+              {items.map((item) => (
+                <li
+                  key={item.unitId}
+                  className="flex min-w-0 items-center gap-3"
                 >
-                  {item.name}
-                </span>
-                <span className="type-help line-clamp-1 [overflow-wrap:anywhere]">
-                  {item.unit}
-                  {item.onHand === null
-                    ? ""
-                    : `, ${stockAmount(item.onHand, item.baseUnit)} left`}
-                </span>
-              </span>
-              <span className="flex-none text-sm font-semibold tabular-nums">
-                {money(item.price)}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+                  <Look item={item} onOpen={setLooking} className="size-12" />
+                  <button
+                    type="button"
+                    className="flex min-h-15 min-w-0 flex-1 cursor-pointer items-center gap-3 py-2 text-left transition-surface outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                    onClick={() => {
+                      onPick(item);
+                    }}
+                  >
+                    {/* The price has a line of its own: a long name never squeezes it. */}
+                    <span className="grid min-w-0 flex-1 gap-0.5">
+                      <span
+                        className="line-clamp-2 text-sm font-medium [overflow-wrap:anywhere]"
+                        title={item.name}
+                      >
+                        {item.name}
+                      </span>
+                      <span className="flex min-w-0 items-baseline justify-between gap-3">
+                        <span className="type-help truncate">
+                          {leftWord(item)}
+                        </span>
+                        <span className="flex-none text-sm font-semibold tabular-nums">
+                          {money(item.price)}
+                        </span>
+                      </span>
+                    </span>
+                  </button>
+                  <InSale count={inSale.get(item.unitId)} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ul className="grid grid-cols-2 gap-2.5 @[34rem]/main:grid-cols-3 @[64rem]/main:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))]">
+              {items.map((item) => (
+                <li key={item.unitId} className="relative min-w-0">
+                  <button
+                    type="button"
+                    className="grid h-full w-full cursor-pointer content-start overflow-hidden rounded-control border text-left transition-surface outline-none hover:border-primary focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99]"
+                    onClick={() => {
+                      onPick(item);
+                    }}
+                  >
+                    <Thumb
+                      imageUrl={item.imageUrl}
+                      name={item.name}
+                      className="aspect-[4/3] size-auto w-full rounded-none text-2xl"
+                    />
+                    <span className="grid gap-1 p-2.5">
+                      {/* Two lines are held for every name, so the prices line up. */}
+                      <span
+                        className="line-clamp-2 min-h-[2lh] text-sm leading-snug font-medium [overflow-wrap:anywhere]"
+                        title={item.name}
+                      >
+                        {item.name}
+                      </span>
+                      <span className="text-sm font-semibold tabular-nums">
+                        {money(item.price)}
+                      </span>
+                      <span className="type-help truncate">
+                        {leftWord(item)}
+                      </span>
+                    </span>
+                  </button>
+                  {item.imageUrl ? (
+                    <button
+                      type="button"
+                      aria-label={`See ${item.name} larger`}
+                      className="absolute top-1 right-1 grid size-11 cursor-pointer place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      onClick={() => {
+                        setLooking(item);
+                      }}
+                    >
+                      <span className="grid size-8 place-items-center rounded-full bg-black/60 text-white">
+                        <Maximize2 aria-hidden className="size-4" />
+                      </span>
+                    </button>
+                  ) : null}
+                  <span className="pointer-events-none absolute top-2 left-2">
+                    <InSale count={inSale.get(item.unitId)} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : null}
+      {looking ? (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setLooking(undefined);
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle className="pr-8 [overflow-wrap:anywhere]">
+                {looking.name}
+              </DialogTitle>
+              <DialogDescription>
+                {money(looking.price)} a {looking.unit}. {leftWord(looking)}
+              </DialogDescription>
+            </DialogHeader>
+            <Picture
+              url={looking.imageUrl}
+              alt={looking.name}
+              className="max-h-[55dvh] w-full rounded-control bg-muted object-contain"
+              fallback={
+                <Thumb
+                  imageUrl={null}
+                  name={looking.name}
+                  className="aspect-[4/3] size-auto w-full text-5xl"
+                />
+              }
+            />
+            <DialogFooter>
+              <Button
+                onClick={() => {
+                  onPick(looking);
+                  setLooking(undefined);
+                }}
+              >
+                Add to the sale
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
     </section>
   );
 }
@@ -382,6 +585,130 @@ function PickCustomer({
             ) : null}
           </>
         )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** One line opened: how many, and what is taken off it. */
+function EditLine({
+  line,
+  onChange,
+  onClose,
+  onRemove,
+  problem,
+}: {
+  line: BasketLine;
+  onChange: (with_: Partial<BasketLine>) => void;
+  onClose: () => void;
+  onRemove: () => void;
+  problem: string | undefined;
+}) {
+  const id = useId();
+  const step = (by: bigint) => {
+    const next = (countOf(line) ?? 0n) + by;
+    if (next > 0n)
+      onChange({
+        count: Quantity.format(Quantity.of(next)).replaceAll(",", ""),
+      });
+  };
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent>
+        <form
+          noValidate
+          className="grid gap-5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!problem) onClose();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle className="pr-8 [overflow-wrap:anywhere]">
+              {line.item.name}
+            </DialogTitle>
+            <DialogDescription>
+              {money(line.item.price)} a {line.item.unit}
+            </DialogDescription>
+          </DialogHeader>
+          <Field>
+            <FieldLabel htmlFor={`${id}-count`}>How many</FieldLabel>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="size-12 p-0"
+                aria-label="One less"
+                disabled={(countOf(line) ?? 0n) <= 1000n}
+                onClick={() => {
+                  step(-1000n);
+                }}
+              >
+                <Minus aria-hidden />
+              </Button>
+              <Input
+                id={`${id}-count`}
+                className="h-12 min-w-0 flex-1 text-center text-lg"
+                inputMode="decimal"
+                autoComplete="off"
+                maxLength={12}
+                placeholder="1"
+                value={line.count}
+                onFocus={(event) => {
+                  event.target.select();
+                }}
+                onChange={(event) => {
+                  onChange({ count: event.target.value });
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                className="size-12 p-0"
+                aria-label="One more"
+                onClick={() => {
+                  step(1000n);
+                }}
+              >
+                <Plus aria-hidden />
+              </Button>
+            </div>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={`${id}-discount`}>
+              Discount on this line (GHS)
+            </FieldLabel>
+            <Input
+              id={`${id}-discount`}
+              inputMode="decimal"
+              autoComplete="off"
+              maxLength={12}
+              placeholder="0.00"
+              value={line.discount}
+              onChange={(event) => {
+                onChange({ discount: event.target.value });
+              }}
+            />
+          </Field>
+          {problem ? <FieldError>{problem}</FieldError> : null}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="destructive-outline"
+              onClick={onRemove}
+            >
+              Take it off
+            </Button>
+            <Button type="submit" disabled={problem !== undefined}>
+              Done
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );
@@ -596,6 +923,9 @@ function Counter({
   const [note, setNote] = useState("");
   const [customer, setCustomer] = useState<{ id: string; name: string }>();
   const [choosing, setChoosing] = useState(false);
+  /** The line whose count and discount are being changed. */
+  const [editing, setEditing] = useState<string>();
+  const [paying, setPaying] = useState(false);
   const [way, setWay] = useState<Way>("CASH");
   /** What this payment is, as typed; empty is all that is left. */
   const [given, setGiven] = useState("");
@@ -669,15 +999,6 @@ function Counter({
       now.map((line) => (line.id === lineId ? { ...line, ...with_ } : line)),
     );
   };
-  const step = (line: BasketLine, by: bigint) => {
-    const next = (countOf(line) ?? 0n) + by;
-    if (next <= 0n) setLines((now) => now.filter((one) => one.id !== line.id));
-    else
-      edit(line.id, {
-        count: Quantity.format(Quantity.of(next)).replaceAll(",", ""),
-      });
-  };
-
   const send = (tenders: Tender[]) => {
     if (total === null) return;
     void sell({
@@ -756,6 +1077,7 @@ function Counter({
       />
     );
 
+  const edited = lines.find((line) => line.id === editing);
   const ways = WAYS.filter(
     (one) =>
       (one.way !== "CREDIT" || can(me, "credit.give")) &&
@@ -835,7 +1157,14 @@ function Counter({
           </section>
         ) : (
           <div className="grid min-w-0 gap-4">
-            <Shelf branchId={branchId} businessId={businessId} onPick={add} />
+            <Shelf
+              branchId={branchId}
+              businessId={businessId}
+              inSale={
+                new Map(lines.map((line) => [line.item.unitId, line.count]))
+              }
+              onPick={add}
+            />
             {/* On a phone the basket is under the shelf: this says it is filling. */}
             {lines.length > 0 ? (
               <a
@@ -857,96 +1186,69 @@ function Counter({
         <section
           id="sale"
           aria-label="The sale"
-          className="panel grid min-w-0 scroll-mt-20 content-start gap-4 @[64rem]/main:sticky @[64rem]/main:top-21"
+          className="panel flex min-w-0 scroll-mt-20 flex-col gap-4 @[64rem]/main:sticky @[64rem]/main:top-21 @[64rem]/main:h-[calc(100dvh-11.5rem)] @[64rem]/main:overflow-y-auto"
         >
           {justAmount ? null : lines.length === 0 ? (
-            <p className="type-body py-6 text-center text-muted-foreground">
+            <p className="type-body py-6 text-center text-muted-foreground @[64rem]/main:my-auto">
               Choose what the customer is buying.
             </p>
           ) : (
-            <ul className="grid gap-3 @[64rem]/main:max-h-[36dvh] @[64rem]/main:overflow-y-auto @[64rem]/main:p-0.5">
+            <ol
+              aria-label="Items in the sale"
+              className="-mx-2 divide-y @[64rem]/main:min-h-0 @[64rem]/main:flex-1 @[64rem]/main:overflow-y-auto"
+            >
               {lines.map((line, at) => {
                 const priced = quote.data?.lines.find(
                   (one) => one.id === line.id,
                 );
                 return (
-                  <li key={line.id} className="grid gap-2 border-b pb-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <p className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">
-                        {line.item.name}
-                        <span className="type-help block">
-                          {money(line.item.price)} a {line.item.unit}
+                  <li key={line.id} className="flex items-stretch">
+                    <button
+                      type="button"
+                      aria-label={`Change ${line.item.name}, ${line.count}`}
+                      className="grid min-h-12 min-w-0 flex-1 cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-control px-2 py-2 text-left text-sm transition-surface outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                      onClick={() => {
+                        setEditing(line.id);
+                      }}
+                    >
+                      <span className="line-clamp-2 [overflow-wrap:anywhere]">
+                        {line.item.name}{" "}
+                        <span className="text-muted-foreground tabular-nums">
+                          x {line.count || "0"}
                         </span>
-                      </p>
-                      <span className="flex-none text-sm font-semibold tabular-nums">
+                      </span>
+                      <span className="font-medium tabular-nums">
                         {priced && !wrong[at] ? money(priced.total) : ""}
                       </span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        variant="outline"
-                        className="size-11 p-0"
-                        aria-label={`One less ${line.item.name}`}
-                        onClick={() => {
-                          step(line, -1000n);
-                        }}
-                      >
-                        <Minus aria-hidden />
-                      </Button>
-                      <Input
-                        aria-label={`How many ${line.item.name}`}
-                        className="w-18 text-center"
-                        inputMode="decimal"
-                        maxLength={12}
-                        value={line.count}
-                        aria-invalid={wrong[at] ? true : undefined}
-                        onChange={(event) => {
-                          edit(line.id, { count: event.target.value });
-                        }}
-                      />
-                      <Button
-                        variant="outline"
-                        className="size-11 p-0"
-                        aria-label={`One more ${line.item.name}`}
-                        onClick={() => {
-                          step(line, 1000n);
-                        }}
-                      >
-                        <Plus aria-hidden />
-                      </Button>
-                      <Input
-                        aria-label={`Discount on ${line.item.name} in cedis`}
-                        className="w-16 min-w-0 flex-1"
-                        inputMode="decimal"
-                        placeholder="Discount"
-                        maxLength={12}
-                        value={line.discount}
-                        onChange={(event) => {
-                          edit(line.id, { discount: event.target.value });
-                        }}
-                      />
-                      <Button
-                        variant="ghost"
-                        className="size-11 p-0 text-destructive"
-                        aria-label={`Remove ${line.item.name}`}
-                        onClick={() => {
-                          setLines((now) =>
-                            now.filter((one) => one.id !== line.id),
-                          );
-                        }}
-                      >
-                        <Trash2 aria-hidden />
-                      </Button>
-                    </div>
-                    {wrong[at] ? (
-                      <p role="alert" className="text-sm text-destructive">
-                        {wrong[at]}
-                      </p>
-                    ) : null}
+                      {wrong[at] ? (
+                        <span className="col-span-2 text-xs text-destructive">
+                          {wrong[at]}
+                        </span>
+                      ) : line.discount.trim() ? (
+                        <span className="type-help col-span-2">
+                          Less{" "}
+                          {money(
+                            Money.toWire(discountOf(line) ?? Money.of(0n)),
+                          )}
+                        </span>
+                      ) : null}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Take off ${line.item.name}`}
+                      className="grid w-11 flex-none cursor-pointer place-items-center rounded-control text-muted-foreground transition-surface outline-none hover:bg-destructive-tint hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                      onClick={() => {
+                        setLines((now) =>
+                          now.filter((one) => one.id !== line.id),
+                        );
+                      }}
+                    >
+                      <X aria-hidden className="size-4" />
+                    </button>
                   </li>
                 );
               })}
-            </ul>
+            </ol>
           )}
 
           <div className="flex items-center justify-between gap-2">
@@ -1026,101 +1328,141 @@ function Counter({
             ) : null}
           </dl>
 
-          <form onSubmit={pay} noValidate className="grid gap-4">
-            <div
-              role="radiogroup"
-              aria-label="How they pay"
-              className="grid grid-cols-2 gap-2"
-            >
-              {ways.map(({ icon: Icon, label, way: one }) => (
-                <label
-                  key={one}
-                  className={cn(
-                    "flex min-h-12 cursor-pointer items-center gap-2.5 rounded-control border px-3 text-sm font-medium transition-surface has-focus-visible:ring-2 has-focus-visible:ring-ring",
-                    way === one
-                      ? "border-primary bg-primary-tint"
-                      : "hover:border-border-strong",
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name={`${id}-way`}
-                    className="sr-only"
-                    checked={way === one}
-                    onChange={() => {
-                      setWay(one);
-                      setProblem(undefined);
-                    }}
-                  />
-                  <Icon aria-hidden className="size-4.5 flex-none" />
-                  {label}
-                </label>
-              ))}
-            </div>
-            <Field {...(problem ? { "data-invalid": true } : {})}>
-              <FieldLabel htmlFor={`${id}-given`}>
-                {way === "CASH" ? "Cash given (GHS)" : "Amount (GHS)"}
-              </FieldLabel>
-              <Input
-                id={`${id}-given`}
-                inputMode="decimal"
-                autoComplete="off"
-                maxLength={14}
-                placeholder={
-                  due === null ? "0.00" : Money.format(due).replace("GHS ", "")
-                }
-                value={given}
-                aria-invalid={problem ? true : undefined}
-                onChange={(event) => {
-                  setGiven(event.target.value);
-                  setProblem(undefined);
+          {paying && total !== null ? (
+            <form onSubmit={pay} noValidate className="grid gap-4">
+              <button
+                type="button"
+                className="type-help flex min-h-11 cursor-pointer items-center gap-1.5 justify-self-start underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={() => {
+                  setPaying(false);
                 }}
-              />
-              {problem ? (
-                <FieldError>{problem}</FieldError>
-              ) : (
-                <FieldDescription>
-                  {due !== null &&
-                  typedNow !== null &&
-                  typedNow > due &&
-                  way === "CASH"
-                    ? `Change to give: ${Money.format(Money.of(typedNow - due))}.`
-                    : "Leave it empty if they pay it all. Less than that, and you choose how the rest is paid."}
-                </FieldDescription>
-              )}
-            </Field>
-            {way === "EXTERNAL" ? (
-              <Field>
-                <FieldLabel htmlFor={`${id}-reference`}>
-                  Where it went (if you want)
+              >
+                <ArrowLeft aria-hidden className="size-4" />
+                Back to the items
+              </button>
+              <div
+                role="radiogroup"
+                aria-label="How they pay"
+                className="grid grid-cols-2 gap-2"
+              >
+                {ways.map(({ icon: Icon, label, way: one }) => (
+                  <label
+                    key={one}
+                    className={cn(
+                      "flex min-h-12 cursor-pointer items-center gap-2.5 rounded-control border px-3 text-sm font-medium transition-surface has-focus-visible:ring-2 has-focus-visible:ring-ring",
+                      way === one
+                        ? "border-primary bg-primary-tint"
+                        : "hover:border-border-strong",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name={`${id}-way`}
+                      className="sr-only"
+                      checked={way === one}
+                      onChange={() => {
+                        setWay(one);
+                        setProblem(undefined);
+                      }}
+                    />
+                    <Icon aria-hidden className="size-4.5 flex-none" />
+                    {label}
+                  </label>
+                ))}
+              </div>
+              <Field {...(problem ? { "data-invalid": true } : {})}>
+                <FieldLabel htmlFor={`${id}-given`}>
+                  {way === "CASH" ? "Cash given (GHS)" : "Amount (GHS)"}
                 </FieldLabel>
                 <Input
-                  id={`${id}-reference`}
-                  placeholder="MoMo 024 123 4567"
-                  maxLength={80}
+                  id={`${id}-given`}
+                  inputMode="decimal"
                   autoComplete="off"
-                  value={reference}
+                  maxLength={14}
+                  placeholder={
+                    due === null
+                      ? "0.00"
+                      : Money.format(due).replace("GHS ", "")
+                  }
+                  value={given}
+                  aria-invalid={problem ? true : undefined}
                   onChange={(event) => {
-                    setReference(event.target.value);
+                    setGiven(event.target.value);
+                    setProblem(undefined);
                   }}
                 />
+                {problem ? (
+                  <FieldError>{problem}</FieldError>
+                ) : (
+                  <FieldDescription>
+                    {due !== null &&
+                    typedNow !== null &&
+                    typedNow > due &&
+                    way === "CASH"
+                      ? `Change to give: ${Money.format(Money.of(typedNow - due))}.`
+                      : "Leave it empty if they pay it all. Less than that, and you choose how the rest is paid."}
+                  </FieldDescription>
+                )}
               </Field>
-            ) : null}
-            <ChangeError error={state.error} />
-            <Button type="submit" disabled={total === null || state.isLoading}>
-              {state.isLoading
-                ? "Recording the sale"
-                : total === null || due === null
-                  ? "Record the sale"
-                  : typedNow !== null && typedNow > 0n && typedNow < due
-                    ? `Take ${Money.format(Money.of(typedNow))}, then the rest`
-                    : way === "QR"
-                      ? `Ask for ${Money.format(due)}`
-                      : `Record ${Money.format(due)}`}
+              {way === "EXTERNAL" ? (
+                <Field>
+                  <FieldLabel htmlFor={`${id}-reference`}>
+                    Where it went (if you want)
+                  </FieldLabel>
+                  <Input
+                    id={`${id}-reference`}
+                    placeholder="MoMo 024 123 4567"
+                    maxLength={80}
+                    autoComplete="off"
+                    value={reference}
+                    onChange={(event) => {
+                      setReference(event.target.value);
+                    }}
+                  />
+                </Field>
+              ) : null}
+              <ChangeError error={state.error} />
+              <Button type="submit" disabled={state.isLoading}>
+                {state.isLoading
+                  ? "Recording the sale"
+                  : due === null
+                    ? "Record the sale"
+                    : typedNow !== null && typedNow > 0n && typedNow < due
+                      ? `Take ${Money.format(Money.of(typedNow))}, then the rest`
+                      : way === "QR"
+                        ? `Ask for ${Money.format(due)}`
+                        : `Record ${Money.format(due)}`}
+              </Button>
+            </form>
+          ) : (
+            <Button
+              className="min-h-14 text-base"
+              disabled={total === null}
+              onClick={() => {
+                setPaying(true);
+              }}
+            >
+              {total === null ? "Charge" : `Charge ${Money.format(total)}`}
             </Button>
-          </form>
+          )}
         </section>
       </div>
+      {edited ? (
+        <EditLine
+          line={edited}
+          problem={lineProblem(edited)}
+          onChange={(with_) => {
+            edit(edited.id, with_);
+          }}
+          onClose={() => {
+            setEditing(undefined);
+          }}
+          onRemove={() => {
+            setEditing(undefined);
+            setLines((now) => now.filter((one) => one.id !== edited.id));
+          }}
+        />
+      ) : null}
       {choosing ? (
         <PickCustomer
           businessId={businessId}

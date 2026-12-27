@@ -194,6 +194,7 @@ const MENU: {
     pages: [
       { href: "stock", label: "Stock levels", permission: "stock.view" },
       { href: "stock/receipts", label: "Receipts", permission: "stock.view" },
+      { href: "suppliers", label: "Suppliers", permission: "stock.view" },
       {
         href: "stock/transfers",
         label: "Transfers",

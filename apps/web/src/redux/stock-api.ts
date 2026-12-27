@@ -1,4 +1,9 @@
 import type {
+  DeliveryPayment,
+  RestockRow,
+  SupplierInputWire,
+  SupplierRow,
+  SupplierView,
   AdjustmentReason,
   BatchBuyerRow,
   BatchRow,
@@ -23,6 +28,10 @@ const tagged = apiSlice.enhanceEndpoints({
     "Batches",
     "Transfers",
     "Stocktakes",
+    "Suppliers",
+    "Products",
+    "Product",
+    "Prices",
   ],
 });
 
@@ -46,10 +55,16 @@ export interface ReceiptBody {
     cost: null | string;
     count: string;
     id: string;
+    /** What one sells for from now on; null leaves it. */
+    price: null | string;
     unitId: string;
   }[];
   note: null | string;
-  supplier: null | string;
+  paid: null | string;
+  paidBy: DeliveryPayment | null;
+  receivedOn: string;
+  reference: null | string;
+  supplierId: null | string;
 }
 
 export const stockApi = tagged.injectEndpoints({
@@ -256,7 +271,13 @@ export const stockApi = tagged.injectEndpoints({
     }),
     receipts: build.query<
       { next: null | string; receipts: ReceiptRow[] },
-      { after?: string; limit?: number; branchId?: string; businessId: string }
+      {
+        after?: string;
+        limit?: number;
+        branchId?: string;
+        businessId: string;
+        supplierId?: string;
+      }
     >({
       providesTags: ["Receipts"],
       query: ({ businessId, ...filter }) =>
@@ -266,11 +287,82 @@ export const stockApi = tagged.injectEndpoints({
       ReceiptView,
       { body: ReceiptBody; businessId: string }
     >({
-      invalidatesTags: ["Stock", "Movements", "Receipts", "Batches"],
+      // A selling price may have changed with it.
+      invalidatesTags: [
+        "Stock",
+        "Movements",
+        "Receipts",
+        "Batches",
+        "Suppliers",
+        "Products",
+        "Product",
+        "Prices",
+      ],
       query: ({ body, businessId }) => ({
         body,
         method: "POST",
         url: at(businessId, "/receipts"),
+      }),
+    }),
+    restock: build.query<
+      { exact: boolean; items: RestockRow[] },
+      { branchId: string; businessId: string; search?: string }
+    >({
+      providesTags: ["Stock"],
+      query: ({ businessId, ...filter }) =>
+        at(businessId, `/restock${query(filter)}`),
+    }),
+    suppliers: build.query<
+      { suppliers: SupplierRow[] },
+      { archived?: "1"; businessId: string; search?: string }
+    >({
+      providesTags: ["Suppliers"],
+      query: ({ businessId, ...filter }) =>
+        `/businesses/${businessId}/suppliers${query(filter)}`,
+    }),
+    supplier: build.query<
+      SupplierView,
+      { businessId: string; supplierId: string }
+    >({
+      providesTags: ["Suppliers"],
+      query: ({ businessId, supplierId }) =>
+        `/businesses/${businessId}/suppliers/${supplierId}`,
+    }),
+    addSupplier: build.mutation<
+      SupplierView,
+      { businessId: string; supplier: SupplierInputWire }
+    >({
+      invalidatesTags: ["Suppliers"],
+      query: ({ businessId, supplier }) => ({
+        body: supplier,
+        method: "POST",
+        url: `/businesses/${businessId}/suppliers`,
+      }),
+    }),
+    editSupplier: build.mutation<
+      SupplierView,
+      {
+        businessId: string;
+        edit: Omit<SupplierInputWire, "id">;
+        supplierId: string;
+      }
+    >({
+      invalidatesTags: ["Suppliers"],
+      query: ({ businessId, edit, supplierId }) => ({
+        body: edit,
+        method: "PUT",
+        url: `/businesses/${businessId}/suppliers/${supplierId}`,
+      }),
+    }),
+    archiveSupplier: build.mutation<
+      null,
+      { archived: boolean; businessId: string; supplierId: string }
+    >({
+      invalidatesTags: ["Suppliers"],
+      query: ({ archived, businessId, supplierId }) => ({
+        body: { archived },
+        method: "POST",
+        url: `/businesses/${businessId}/suppliers/${supplierId}/archive`,
       }),
     }),
     setThreshold: build.mutation<
@@ -322,7 +414,14 @@ export const {
   useCorrectBatchMutation,
   useWriteOffMutation,
   useMovementsQuery,
+  useAddSupplierMutation,
+  useArchiveSupplierMutation,
+  useEditSupplierMutation,
+  useLazyRestockQuery,
   useReceiptQuery,
+  useRestockQuery,
+  useSupplierQuery,
+  useSuppliersQuery,
   useReceiptsQuery,
   useReceiveStockMutation,
   useSetThresholdMutation,

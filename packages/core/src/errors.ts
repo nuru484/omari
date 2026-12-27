@@ -282,6 +282,10 @@ export const ERRORS = {
     status: 409,
   },
   UNAUTHENTICATED: { message: "Please sign in again.", status: 401 },
+  SUPPLIER_EXISTS: {
+    message: "You already have a supplier with that name.",
+    status: 409,
+  },
   VALIDATION_FAILED: {
     message: "Some details are not right. Check them and try again.",
     status: 400,

@@ -23,7 +23,7 @@ import {
   when,
 } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { dayWord } from "@/lib/day";
 import { cn } from "@/lib/utils";
 import {
@@ -172,14 +172,11 @@ export function Texts({ me }: { me: MembershipView }) {
                   {count(view.held)} more are set aside for messages being sent.
                 </p>
               )}
-              <ButtonLink href="#top-up" className="mt-2 justify-self-start">
-                Top up SMS
-              </ButtonLink>
             </div>
             {view.month ? <Month month={view.month} /> : null}
           </section>
 
-          <section id="top-up" className="grid scroll-mt-24 gap-3">
+          <section className="grid gap-3">
             <div className="grid gap-1">
               <h2 className="type-section-title">Top up SMS</h2>
               <p className="type-help max-w-prose">
@@ -189,18 +186,10 @@ export function Texts({ me }: { me: MembershipView }) {
               </p>
             </div>
             {view.packs.length === 0 ? (
-              <div className="grid justify-items-start gap-3">
-                <p className="type-body">
-                  No SMS bundle is on sale yet. Write to Omari and say how many
-                  you need.
-                </p>
-                <ButtonLink
-                  variant="outline"
-                  href={`/app/b/${businessId}/help`}
-                >
-                  Write to Omari
-                </ButtonLink>
-              </div>
+              <p className="type-body">
+                No SMS bundles are on sale at the moment. Omari will show them
+                here once there are some.
+              </p>
             ) : buys ? (
               <Buy businessId={businessId} packs={view.packs} />
             ) : (

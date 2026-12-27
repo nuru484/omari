@@ -1223,7 +1223,48 @@ const BUSINESS: Record<string, Shape> = {
       <Rows columns={5} rows={4} />
     </RecordSkeleton>,
   ),
-  "stock/receipts/new": { body: <FormSkeleton fields={5} className="panel" /> },
+  "stock/receipts/new": {
+    body: (
+      <Loading>
+        <div className="grid gap-4">
+          <FormSkeleton fields={4} className="panel" />
+          <div className="grid items-start gap-4 @[64rem]/main:grid-cols-[minmax(0,1fr)_26rem]">
+            <div className="panel">
+              <ListSkeleton bare rows={6} thumb="square" />
+            </div>
+            <div className="panel">
+              <Lines rows={4} />
+            </div>
+          </div>
+        </div>
+      </Loading>
+    ),
+  },
+  suppliers: {
+    bar: (
+      <Row end={<Press width="w-36" />}>
+        <Skeleton className="h-11 w-72 max-w-full" />
+      </Row>
+    ),
+    body: (
+      <TableSkeleton
+        columns={[
+          "Supplier",
+          "Phone",
+          "Where",
+          "Deliveries",
+          "Last one",
+          "Spent",
+        ]}
+        right={["Deliveries", "Spent"]}
+      />
+    ),
+  },
+  "suppliers/:id": recordOf(
+    <RecordSkeleton buttons={3} facts={5}>
+      <Lines rows={5} />
+    </RecordSkeleton>,
+  ),
   "stock/stocktakes": {
     bar: (
       <Row

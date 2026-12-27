@@ -547,6 +547,7 @@ model Business {
   subscription       Subscription?
 
   ownPaymentAccounts OwnPaymentAccount[]
+  suppliers          Supplier[]
 
   @@map("business")
 }
@@ -1115,21 +1116,54 @@ enum StockExceptionKind {
 }
 
 /// Stock that came in at a branch (design 7.5). Its lines never change.
+model Supplier {
+  businessId String    @map("business_id") @db.Uuid
+  id         String    @db.Uuid
+  /// One a name, however it is capitalised: a unique index in the migration.
+  name       String    @db.VarChar(120)
+  phone      String?   @db.VarChar(16)
+  location   String?   @db.VarChar(160)
+  /// The person to ask for.
+  contact    String?   @db.VarChar(80)
+  note       String?   @db.VarChar(300)
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdBy  String?   @map("created_by") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  business Business       @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  receipts StockReceipt[]
+
+  @@id([businessId, id])
+  @@map("supplier")
+}
+
 model StockReceipt {
-  businessId String   @map("business_id") @db.Uuid
+  businessId String    @map("business_id") @db.Uuid
   /// Made by the phone or browser, so a receipt sent twice is kept once.
-  id         String   @db.Uuid
-  branchId   String   @map("branch_id") @db.Uuid
-  supplier   String?  @db.VarChar(120)
-  note       String?  @db.VarChar(300)
+  id         String    @db.Uuid
+  branchId   String    @map("branch_id") @db.Uuid
+  supplier   String?   @db.VarChar(120)
+  note       String?   @db.VarChar(300)
   /// The member who recorded it.
-  receivedBy String   @map("received_by") @db.Uuid
-  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(6)
+  receivedBy String    @map("received_by") @db.Uuid
+  receivedAt DateTime  @default(now()) @map("received_at") @db.Timestamptz(6)
+  /// `supplier` is its name as it was that day.
+  supplierId String?   @map("supplier_id") @db.Uuid
+  /// The number on the supplier's own invoice or waybill.
+  reference  String?   @db.VarChar(60)
+  /// The day it came. Null for one recorded before days were asked for.
+  receivedOn DateTime? @map("received_on") @db.Date
+  /// Pesewas paid for it on the day, and how: CASH, MOMO, BANK or OTHER.
+  paid       BigInt?
+  paidBy     String?   @map("paid_by") @db.VarChar(12)
 
   branch Branch             @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  from   Supplier?          @relation(fields: [businessId, supplierId], references: [businessId, id], onDelete: Restrict)
   lines  StockReceiptLine[]
 
   @@id([businessId, id])
+  @@index([businessId, supplierId, id])
   @@index([businessId, branchId, receivedAt])
   @@map("stock_receipt")
 }
@@ -1163,6 +1197,7 @@ model StockReceiptLine {
 
   @@id([businessId, id])
   @@index([businessId, receiptId])
+  @@index([businessId, variantId])
   @@map("stock_receipt_line")
 }
 

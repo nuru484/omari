@@ -244,7 +244,7 @@ export const listMovements = (
 export const listReceipts = (
   session: Session,
   businessId: string,
-  filter: { after?: string; branchId?: string },
+  filter: { after?: string; branchId?: string; supplierId?: string },
 ): Promise<{ next: null | string; receipts: ReceiptRow[] }> =>
   withActor(session, businessId, "stock.view", async (tx, actor) => {
     const { after, branchId } = filter;
@@ -254,10 +254,13 @@ export const listReceipts = (
       select: {
         branchId: true,
         id: true,
-        lines: { select: { id: true } },
+        lines: { select: { cost: true, count: true } },
         receivedAt: true,
         receivedBy: true,
+        receivedOn: true,
+        reference: true,
         supplier: true,
+        supplierId: true,
       },
       take: pageSize() + 1,
       where: {
@@ -267,10 +270,12 @@ export const listReceipts = (
           : actor.branches === "ALL"
             ? {}
             : { branchId: { in: [...actor.branches] } }),
+        ...(filter.supplierId ? { supplierId: filter.supplierId } : {}),
         ...(after ? { id: { lt: after } } : {}),
       },
     });
     const page = rows.slice(0, pageSize());
+    const costs = can(actor, "cost.view");
     const members = await tx.membership.findMany({
       select: { id: true, name: true, person: { select: { phone: true } } },
       where: {
@@ -288,7 +293,27 @@ export const listReceipts = (
           id: row.id,
           lines: row.lines.length,
           receivedAt: row.receivedAt.toISOString(),
+          receivedOn: (row.receivedOn ?? row.receivedAt)
+            .toISOString()
+            .slice(0, 10),
+          reference: row.reference,
           supplier: row.supplier,
+          supplierId: row.supplierId,
+          ...(costs
+            ? {
+                total: row.lines
+                  .reduce(
+                    (sum, line) =>
+                      sum +
+                      Money.times(
+                        Money.of(line.cost ?? 0n),
+                        Quantity.of(line.count),
+                      ),
+                    0n,
+                  )
+                  .toString(),
+              }
+            : {}),
         };
       }),
     };

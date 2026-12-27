@@ -16,6 +16,8 @@ import {
   zTransferFilter,
   zTransferInput,
   zTransferReceive,
+  zSupplierEdit,
+  zSupplierInput,
 } from "@omari/core";
 import { Router } from "express";
 import { z } from "zod";
@@ -57,14 +59,34 @@ import {
   stockItem,
 } from "./read-stock.usecase";
 
+import {
+  addSupplier,
+  archiveSupplier,
+  editSupplier,
+  listSuppliers,
+  readSupplier,
+  restockable,
+} from "./suppliers.usecase";
+
 const zBusiness = z.strictObject({ businessId: zId });
 const zVariant = z.strictObject({ businessId: zId, variantId: zId });
+const zSupplier = z.strictObject({ businessId: zId, supplierId: zId });
+const zSupplierFilter = z.strictObject({
+  archived: z.literal("1").optional(),
+  search: z.string().trim().min(1).max(120).optional(),
+});
+const zArchive = z.strictObject({ archived: z.boolean() });
+const zRestock = z.strictObject({
+  branchId: zId,
+  search: z.string().trim().min(1).max(120).optional(),
+});
 const zReceipt = z.strictObject({ businessId: zId, receiptId: zId });
 const zBatch = z.strictObject({ batchId: zId, businessId: zId });
 const zTransfer = z.strictObject({ businessId: zId, transferId: zId });
 const zStocktake = z.strictObject({ businessId: zId, stocktakeId: zId });
 const zAfter = z.strictObject({ after: zId.optional() });
 const zReceiptFilter = z.strictObject({
+  supplierId: zId.optional(),
   after: zId.optional(),
   branchId: zId.optional(),
 });
@@ -257,6 +279,54 @@ export function stockRoutes(): Router {
     const filter = present(zMovementFilter.parse(req.query));
     res.json(await listMovements(personOf(res), businessId, filter));
   });
+
+  const RECEIVE = access("stock.receive");
+  router.get(`${base}/restock`, RECEIVE, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    const filter = zRestock.parse(req.query);
+    res.json(await restockable(personOf(res), businessId, filter));
+  });
+  const suppliers = "/businesses/:businessId/suppliers";
+  router.get(suppliers, VIEW, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    const filter = zSupplierFilter.parse(req.query);
+    res.json(await listSuppliers(personOf(res), businessId, filter));
+  });
+  router.post(suppliers, RECEIVE, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    const input = zSupplierInput.parse(req.body);
+    res.status(201).json(await addSupplier(personOf(res), businessId, input));
+  });
+  router.get(
+    `${suppliers}/:supplierId`,
+    VIEW,
+    requirePerson,
+    async (req, res) => {
+      const { businessId, supplierId } = zSupplier.parse(req.params);
+      res.json(await readSupplier(personOf(res), businessId, supplierId));
+    },
+  );
+  router.put(
+    `${suppliers}/:supplierId`,
+    RECEIVE,
+    requirePerson,
+    async (req, res) => {
+      const { businessId, supplierId } = zSupplier.parse(req.params);
+      const edit = zSupplierEdit.parse(req.body);
+      res.json(await editSupplier(personOf(res), businessId, supplierId, edit));
+    },
+  );
+  router.post(
+    `${suppliers}/:supplierId/archive`,
+    RECEIVE,
+    requirePerson,
+    async (req, res) => {
+      const { businessId, supplierId } = zSupplier.parse(req.params);
+      const { archived } = zArchive.parse(req.body);
+      await archiveSupplier(personOf(res), businessId, supplierId, archived);
+      res.status(204).end();
+    },
+  );
 
   router.get(`${base}/receipts`, VIEW, requirePerson, async (req, res) => {
     const { businessId } = zBusiness.parse(req.params);

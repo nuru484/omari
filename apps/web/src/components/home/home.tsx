@@ -23,7 +23,7 @@ import { Figures, State } from "@/components/reports/reports";
 import { shownError } from "@/lib/api-error";
 import { columns } from "@/lib/chart";
 import { useIssuesQuery, usePayoutsQuery } from "@/redux/payments-api";
-import { ButtonLink } from "@/components/ui/button";
+import { TopUpSms } from "@/components/messages/top-up";
 import { useReportQuery } from "@/redux/reports-api";
 
 const cedis = (wire: string) => Money.format(Money.fromWire(wire));
@@ -188,16 +188,7 @@ export function Home({ me }: { me: MembershipView }) {
     <section className="@container grid gap-4">
       <div className="grid gap-2">
         <h1 className="sr-only">Home</h1>
-        {can(me, "sms_credits.buy") ? (
-          <ButtonLink
-            variant="outline"
-            size="sm"
-            href={`${base}/texts`}
-            className="justify-self-end"
-          >
-            Top up SMS
-          </ButtonLink>
-        ) : null}
+        <TopUpSms me={me} size="sm" className="justify-self-end" />
         {day.data ? (
           <State live={false} me={me} state={day.data.state} />
         ) : null}

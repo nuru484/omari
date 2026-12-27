@@ -9,7 +9,6 @@ import {
   CAMPAIGN_TEXT_MAX,
   type CampaignRow,
   campaignWord,
-  can,
   isSmsDaytime,
   type MembershipView,
   newId,
@@ -35,6 +34,7 @@ import {
   Pager,
   when,
 } from "@/components/business/shared";
+import { TopUpSms } from "./top-up";
 import { SelectField } from "@/components/ui/select-field";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -129,11 +129,7 @@ export function CampaignList({ me }: { me: MembershipView }) {
         {me.status === "APPROVED" ? (
           <ButtonLink href={`${base}/new`}>New message</ButtonLink>
         ) : null}
-        {can(me, "sms_credits.buy") ? (
-          <ButtonLink variant="outline" href={`/app/b/${businessId}/texts`}>
-            Top up SMS
-          </ButtonLink>
-        ) : null}
+        <TopUpSms me={me} />
       </div>
       <ListState
         error={found.error}

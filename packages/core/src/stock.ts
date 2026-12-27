@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { Cost, Money, Quantity } from "./amounts";
 import { zId, zMoney, zQuantity } from "./schemas";
+import { DELIVERY_PAYMENTS, type DeliveryPayment } from "./suppliers";
 
 /** Why stock was changed by hand (design 7.5). OTHER needs a note saying why. */
 export const ADJUSTMENT_REASONS = [
@@ -109,14 +110,34 @@ export const zReceiptInput = z
           /** How many of the selling unit: "3" cartons is "3000". */
           count: positive,
           id: zId,
+          /** What one sells for from now on. Null leaves the price as it is. */
+          price: zMoney
+            .refine((n) => n >= 0n, "Cannot be below zero")
+            .nullable()
+            .default(null),
           unitId: zId,
         }),
       )
       .min(1)
       .max(200),
     note: zNote.nullable(),
-    /** Who it came from, in the business's own words. */
-    supplier: zNote.pipe(z.string().max(120)).nullable(),
+    /** What was paid for it, in pesewas, and how. Null when nobody said. */
+    paid: zMoney
+      .refine((n) => n >= 0n, "Cannot be below zero")
+      .nullable()
+      .default(null),
+    paidBy: z.enum(DELIVERY_PAYMENTS).nullable().default(null),
+    /** The day it came, as YYYY-MM-DD. Null is today. */
+    receivedOn: z.iso.date().nullable().default(null),
+    /** The number on the supplier's invoice or waybill. */
+    reference: zNote
+      .pipe(z.string().max(60))
+      .transform((text) => text || null)
+      .nullable()
+      .default(null),
+    /** Who it came from, as an app that knows no suppliers types it. */
+    supplier: zNote.pipe(z.string().max(120)).nullable().default(null),
+    supplierId: zId.nullable().default(null),
   })
   .superRefine((receipt, ctx) => {
     const ids = receipt.lines.map((line) => line.id);
@@ -227,8 +248,14 @@ export interface ReceiptView {
   id: string;
   lines: ReceiptLineView[];
   note: null | string;
+  paid: null | string;
+  paidBy: DeliveryPayment | null;
   receivedAt: string;
+  /** The day it came, which may be before it was recorded. */
+  receivedOn: string;
+  reference: null | string;
   supplier: null | string;
+  supplierId: null | string;
 }
 
 export interface ReceiptRow {
@@ -237,7 +264,12 @@ export interface ReceiptRow {
   id: string;
   lines: number;
   receivedAt: string;
+  receivedOn: string;
+  reference: null | string;
   supplier: null | string;
+  supplierId: null | string;
+  /** What it cost altogether, for whoever may see cost. */
+  total?: string;
 }
 
 const REASON_WORDS: Record<AdjustmentReason, string> = {
