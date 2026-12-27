@@ -894,7 +894,7 @@ export function Expenses({ me }: { me: MembershipView }) {
                     <TableCell className="whitespace-nowrap">
                       {dayWord(row.spentOn)}
                     </TableCell>
-                    <TableCell className="max-w-64">
+                    <TableCell className="max-w-64 whitespace-normal">
                       <button
                         type="button"
                         className="text-left font-medium underline-offset-4 hover:underline line-clamp-2 [overflow-wrap:anywhere]"
