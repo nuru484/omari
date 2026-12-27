@@ -104,13 +104,13 @@ function Hero({ offers }: { offers: null | SiteOffers }) {
             aria-hidden
             className="absolute inset-0 -left-40 overflow-hidden lg:-right-10"
           >
-            <span className="absolute top-36 left-[calc(50%+1rem)] block size-60 rounded-full bg-[var(--site-accent)] lg:top-73 lg:left-50 lg:size-152" />
+            <span className="absolute top-36 left-[min(50%+1rem,100%-15.5rem)] block aspect-square w-60 rounded-full bg-[var(--site-accent)] lg:top-73 lg:left-50 lg:w-[min(38rem,100%-13rem)]" />
           </div>
           <Figure
             cut={CUTOUTS.owner}
             priority
             sizes="(min-width: 1024px) 40rem, 20rem"
-            className="bottom-0 left-1/2 h-[19rem] w-auto max-w-none -translate-x-1/2 lg:left-[42%] lg:h-[42.5rem]"
+            className="bottom-0 left-[44%] h-[19rem] w-auto max-w-none -translate-x-1/2 lg:left-[40%] lg:h-[40rem]"
           />
           {offers ? (
             <p className="absolute top-52 right-4 grid justify-items-end font-display font-bold lg:top-77 lg:-right-5.5">

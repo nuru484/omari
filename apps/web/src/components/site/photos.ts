@@ -61,9 +61,9 @@ export const CUTOUTS = {
     alt: "A hand holding a phone with the Omari app open: today's sales, mobile money, cash, and what is running low",
     src: cutApp,
   },
-  /* Drawn by an image generator for Omari: nobody real is pictured. */
+  /* Supplied by the owner, 27 December 2026. */
   owner: {
-    alt: "A business owner in glasses smiling at her tablet",
+    alt: "A business owner in a yellow jacket smiling, a tablet in her hand",
     src: cutOwner,
   },
   /* Mirrored. Her phone holds the app's own first screen; the next two are laid over it. */
