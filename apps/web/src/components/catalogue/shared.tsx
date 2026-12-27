@@ -3,6 +3,7 @@
 import { Money, PRODUCT_KIND_WORDS, type ProductRow } from "@omari/core";
 
 import { initials } from "@/components/business/detail";
+import { Picture } from "@/components/picture";
 import { cn } from "@/lib/utils";
 
 /** "GHS 4.50" from pesewas on the wire. */
@@ -29,24 +30,22 @@ export function Thumb({
   name: string;
 }) {
   const box = cn("size-10 shrink-0 overflow-hidden rounded-control", className);
-  return imageUrl ? (
-    // A picture kept by the API under its own address; nothing for next/image to resize.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={`/api/v1${imageUrl}`}
-      alt=""
+  return (
+    <Picture
+      url={imageUrl}
       loading="lazy"
       className={cn(box, "object-cover")}
+      fallback={
+        <span
+          aria-hidden="true"
+          className={cn(
+            box,
+            "type-body flex items-center justify-center bg-muted font-medium text-foreground",
+          )}
+        >
+          {initials(name) || "#"}
+        </span>
+      }
     />
-  ) : (
-    <span
-      aria-hidden="true"
-      className={cn(
-        box,
-        "type-body flex items-center justify-center bg-muted font-medium text-foreground",
-      )}
-    >
-      {initials(name) || "#"}
-    </span>
   );
 }

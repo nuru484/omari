@@ -139,7 +139,7 @@ export function Movements({ me }: { me: MembershipView }) {
           <ul className="grid gap-3 @[50rem]/main:hidden">
             {rows.map((row) => (
               <li key={row.id} className="list-line grid gap-1">
-                <p className="type-body [overflow-wrap:anywhere]">
+                <p className="type-body line-clamp-2 [overflow-wrap:anywhere]">
                   <span className="font-semibold">{signed(row.quantity)}</span>{" "}
                   {itemName(row)}
                 </p>
@@ -172,7 +172,7 @@ export function Movements({ me }: { me: MembershipView }) {
                   <TableCell className="whitespace-nowrap">
                     {when(row.occurredAt)}
                   </TableCell>
-                  <TableCell className="max-w-[30%] whitespace-normal [overflow-wrap:anywhere]">
+                  <TableCell className="max-w-[30%] whitespace-normal line-clamp-2 [overflow-wrap:anywhere]">
                     {itemName(row)}
                   </TableCell>
                   <TableCell className="font-semibold whitespace-nowrap">

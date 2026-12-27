@@ -104,6 +104,7 @@ input[aria-invalid=true]{border:2px solid #b42318}
 .networks label{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 8px;border:1px solid #d0d3dc;border-radius:10px;background:#fff;font-weight:400;cursor:pointer}
 .networks label:has(:checked){border-color:#f0a30a;background:#fef2d3}
 .check{display:flex;align-items:flex-start;gap:10px;font-size:13px;font-weight:400;color:#5d6472}
+.check span{min-width:0;overflow-wrap:anywhere}
 .check input{flex:none;width:20px;height:20px;margin:0;accent-color:#f0a30a}
 button,.button{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;padding:8px 16px;text-align:center;border:0;border-radius:10px;background:#f0a30a;color:#101114;font:inherit;font-size:16px;font-weight:600;text-decoration:none;cursor:pointer}
 button:hover,.button:hover{background:#d99308}

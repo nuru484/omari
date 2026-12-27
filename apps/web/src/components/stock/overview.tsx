@@ -474,7 +474,7 @@ export function StockOverview({ me }: { me: MembershipView }) {
                 <div className="flex flex-wrap items-center gap-2">
                   <Link
                     href={history(row)}
-                    className="type-body min-w-0 font-medium underline-offset-4 hover:underline [overflow-wrap:anywhere]"
+                    className="type-body min-w-0 font-medium underline-offset-4 hover:underline line-clamp-2 [overflow-wrap:anywhere]"
                   >
                     {itemName(row)}
                   </Link>

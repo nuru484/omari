@@ -593,7 +593,7 @@ export function StaffRegister({ me }: { me: MembershipView }) {
                     {localPhone(member.phone)}
                   </TableCell>
                   <TableCell>{standing(member)}</TableCell>
-                  <TableCell>
+                  <TableCell className="min-w-32">
                     <span
                       title={branchesLine(member, all)}
                       className="line-clamp-1 min-w-0 whitespace-normal [overflow-wrap:anywhere]"

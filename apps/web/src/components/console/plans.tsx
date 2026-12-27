@@ -482,7 +482,10 @@ export function Plans() {
                 {COLUMNS.map((column) => (
                   <TableHead
                     key={column}
-                    className={AT_RIGHT.includes(column) ? "text-right" : ""}
+                    className={cn(
+                      "whitespace-normal",
+                      AT_RIGHT.includes(column) && "text-right",
+                    )}
                   >
                     {column}
                   </TableHead>

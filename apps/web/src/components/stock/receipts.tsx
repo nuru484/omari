@@ -114,11 +114,11 @@ export function Receipts({ me }: { me: MembershipView }) {
           <li key={row.id} className="list-line grid gap-1">
             <Link
               href={`${base}/receipts/${row.id}`}
-              className="type-body font-medium underline-offset-4 hover:underline [overflow-wrap:anywhere]"
+              className="type-body font-medium underline-offset-4 hover:underline line-clamp-2 [overflow-wrap:anywhere]"
             >
               {row.supplier ?? "No supplier named"}
             </Link>
-            <p className="type-help [overflow-wrap:anywhere]">
+            <p className="type-help line-clamp-2 [overflow-wrap:anywhere]">
               {row.lines} {row.lines === 1 ? "line" : "lines"} at{" "}
               {name(row.branchId)}, {when(row.receivedAt)}
               {row.by ? `, by ${row.by}` : ""}

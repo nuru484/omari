@@ -1204,7 +1204,7 @@ export function ReportPage({ me }: { me: MembershipView }) {
         >
           <State live={live} state={found.data.state} />
           {body.view}
-          <div className="flex flex-col gap-2 sm:flex-row print:hidden">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap print:hidden">
             {name === "sales" ? (
               <Button
                 onClick={() => {

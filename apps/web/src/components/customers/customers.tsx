@@ -300,7 +300,7 @@ export function Customers({ me }: { me: MembershipView }) {
   const name = (row: CustomerRow) => (
     <Link
       href={`${base}/${row.id}`}
-      className="font-medium underline-offset-4 hover:underline [overflow-wrap:anywhere]"
+      className="font-medium underline-offset-4 hover:underline line-clamp-2 [overflow-wrap:anywhere]"
     >
       {row.name}
     </Link>

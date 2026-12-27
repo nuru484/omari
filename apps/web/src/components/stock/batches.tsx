@@ -412,7 +412,7 @@ export function Expiry({ me }: { me: MembershipView }) {
           <ul className="grid gap-3 @[50rem]/main:hidden">
             {rows.map((row) => (
               <li key={row.id} className="list-line grid gap-1">
-                <p className="type-body font-semibold [overflow-wrap:anywhere]">
+                <p className="type-body font-semibold line-clamp-2 [overflow-wrap:anywhere]">
                   {itemName(row)}
                 </p>
                 <p className="type-body [overflow-wrap:anywhere]">

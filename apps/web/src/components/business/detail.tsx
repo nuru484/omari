@@ -120,7 +120,7 @@ export function FigureRow({
   }[];
 }) {
   return (
-    <dl className="figure-row grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
+    <dl className="figure-row grid-cols-2 max-sm:[&>:last-child:nth-child(odd)]:col-span-2 sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
       {items.map(({ label, tone = "plain", value }) => (
         <div key={label} className="grid content-start gap-0.5">
           <dt className="type-help">{label}</dt>

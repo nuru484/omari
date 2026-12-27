@@ -924,7 +924,7 @@ export function CreditBookPage({ me }: { me: MembershipView }) {
               <li key={row.id} className="list-line grid gap-0.5">
                 <Link
                   href={`${base}/${row.id}`}
-                  className="type-body font-medium underline-offset-4 hover:underline [overflow-wrap:anywhere]"
+                  className="type-body font-medium underline-offset-4 hover:underline line-clamp-2 [overflow-wrap:anywhere]"
                 >
                   {row.name}
                 </Link>
@@ -959,7 +959,7 @@ export function CreditBookPage({ me }: { me: MembershipView }) {
                     >
                       <Link
                         href={`${base}/${row.id}`}
-                        className="font-medium underline-offset-4 hover:underline [overflow-wrap:anywhere]"
+                        className="font-medium underline-offset-4 hover:underline line-clamp-2 [overflow-wrap:anywhere]"
                       >
                         {row.name}
                       </Link>

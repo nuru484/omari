@@ -401,7 +401,9 @@ export function Operators({ me }: { me: string }) {
                 </div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   {standing(operator)}
-                  <span className="type-body">{operator.roleName}</span>
+                  <span className="type-body min-w-0 [overflow-wrap:anywhere]">
+                    {operator.roleName}
+                  </span>
                   <span className="type-help">{signsIn(operator)}</span>
                 </div>
                 <div className="-ml-2.5">{actions(operator)}</div>

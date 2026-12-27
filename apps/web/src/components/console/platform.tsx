@@ -2,6 +2,7 @@
 
 import { usePageSize } from "@/hooks/use-page-size";
 import { type SubmitEvent, useId, useState } from "react";
+import { notFound } from "next/navigation";
 
 import { ListSkeleton, Loading, PanelSkeleton } from "@/components/skeletons";
 import { ListState } from "@/components/business/shared";
@@ -158,6 +159,7 @@ export function PlatformSettings({ slug }: { slug: string }) {
   const settings = useSettingsQuery();
   const group = SETTING_GROUPS.find((one) => one.slug === slug);
   const rows = settingsIn(slug, settings.data ?? []);
+  if (!group) notFound();
   return (
     <section className="grid gap-4">
       <h1 className="sr-only">Settings</h1>
@@ -182,7 +184,7 @@ export function PlatformSettings({ slug }: { slug: string }) {
           </Loading>
         }
       />
-      {group && rows.length > 0 ? (
+      {rows.length > 0 ? (
         <section className="panel grid gap-3">
           <h2 className="type-section-title">{group.label}</h2>
           <ul className="grid">

@@ -34,6 +34,7 @@ import {
 import { SelectField } from "@/components/ui/select-field";
 import { PAGE_SIZES, setPageSize, usePageSize } from "@/hooks/use-page-size";
 import { shownError } from "@/lib/api-error";
+import { Picture } from "@/components/picture";
 import { cn } from "@/lib/utils";
 import {
   useRequestStepUpMutation,
@@ -189,24 +190,23 @@ export function BusinessLogo({
   className?: string;
   name: string;
 }) {
-  return brand?.logoUrl ? (
-    // Kept by the API at the size it is shown; nothing for next/image to do.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={`/api/v1${brand.logoUrl}`}
+  return (
+    <Picture
+      url={brand?.logoUrl}
       alt={`${name}'s logo`}
       className={cn("flex-none rounded-control object-contain", className)}
+      fallback={
+        <span
+          aria-hidden
+          className={cn(
+            "grid flex-none place-items-center rounded-control bg-primary-tint font-display font-bold text-primary-strong",
+            className,
+          )}
+        >
+          {name.trim().charAt(0).toUpperCase()}
+        </span>
+      }
     />
-  ) : (
-    <span
-      aria-hidden
-      className={cn(
-        "grid flex-none place-items-center rounded-control bg-primary-tint font-display font-bold text-primary-strong",
-        className,
-      )}
-    >
-      {name.trim().charAt(0).toUpperCase()}
-    </span>
   );
 }
 

@@ -128,7 +128,7 @@ export function VerificationQueue() {
               <li key={row.businessId} className="list-line grid gap-2">
                 <Link
                   href={`/console/verification/${row.businessId}`}
-                  className="type-body font-medium underline-offset-4 hover:underline [overflow-wrap:anywhere]"
+                  className="type-body font-medium underline-offset-4 hover:underline line-clamp-2 [overflow-wrap:anywhere]"
                 >
                   {row.name}
                 </Link>

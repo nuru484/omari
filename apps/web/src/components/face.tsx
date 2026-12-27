@@ -1,4 +1,5 @@
 import { initials } from "@/components/business/detail";
+import { Picture } from "@/components/picture";
 import { cn } from "@/lib/utils";
 
 /** A person: their photo, or their initials until they have one. */
@@ -12,23 +13,21 @@ export function Face({
   photoUrl: null | string | undefined;
 }) {
   const shape = cn("size-10 flex-none rounded-full", className);
-  return photoUrl ? (
-    // Kept by the API at the size it is shown; nothing for next/image to do.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={`/api/v1${photoUrl}`}
-      alt=""
+  return (
+    <Picture
+      url={photoUrl}
       className={cn(shape, "object-cover")}
+      fallback={
+        <span
+          aria-hidden
+          className={cn(
+            "grid place-items-center bg-primary-tint font-medium text-primary-strong",
+            shape,
+          )}
+        >
+          {initials(name) || "#"}
+        </span>
+      }
     />
-  ) : (
-    <span
-      aria-hidden
-      className={cn(
-        "grid place-items-center bg-primary-tint font-medium text-primary-strong",
-        shape,
-      )}
-    >
-      {initials(name) || "#"}
-    </span>
   );
 }

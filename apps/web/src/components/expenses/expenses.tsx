@@ -854,7 +854,7 @@ export function Expenses({ me }: { me: MembershipView }) {
                   <div className="flex items-baseline justify-between gap-3">
                     <button
                       type="button"
-                      className="type-body min-w-0 text-left font-medium underline-offset-4 hover:underline [overflow-wrap:anywhere]"
+                      className="type-body min-w-0 text-left font-medium underline-offset-4 hover:underline line-clamp-2 [overflow-wrap:anywhere]"
                       onClick={() => {
                         setDoing({ id: row.id, kind: "record" });
                       }}
@@ -894,10 +894,10 @@ export function Expenses({ me }: { me: MembershipView }) {
                     <TableCell className="whitespace-nowrap">
                       {dayWord(row.spentOn)}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="max-w-64">
                       <button
                         type="button"
-                        className="text-left font-medium underline-offset-4 hover:underline [overflow-wrap:anywhere]"
+                        className="text-left font-medium underline-offset-4 hover:underline line-clamp-2 [overflow-wrap:anywhere]"
                         onClick={() => {
                           setDoing({ id: row.id, kind: "record" });
                         }}

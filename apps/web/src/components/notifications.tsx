@@ -115,13 +115,13 @@ function Items({
             <span className="grid min-w-0 flex-1 gap-0.5">
               <span
                 className={cn(
-                  "text-sm leading-snug [overflow-wrap:anywhere]",
+                  "line-clamp-2 text-sm leading-snug [overflow-wrap:anywhere]",
                   one.read ? "font-medium" : "font-semibold",
                 )}
               >
                 {one.title}
               </span>
-              <span className="type-help [overflow-wrap:anywhere]">
+              <span className="type-help line-clamp-3 [overflow-wrap:anywhere]">
                 {one.body}
               </span>
             </span>
@@ -279,7 +279,7 @@ export function NotificationsList({ side }: { side: NoticeSide }) {
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-3">
         <h1 className="type-section-title">
           {found.data?.unread
-            ? `${String(found.data.unread)} unread`
+            ? `${found.data.unread.toLocaleString("en-GH")} unread`
             : "You are up to date"}
         </h1>
         {found.data?.unread ? (
