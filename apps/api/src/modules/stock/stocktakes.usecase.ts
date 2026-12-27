@@ -713,8 +713,8 @@ export const listStocktakes = (
     if (branchId) authorize(actor, "stock.view", { branchId, businessId });
     const rows = await tx.stocktake.findMany({
       include: {
-        _count: { select: { lines: true } },
         branch: { select: { id: true, name: true } },
+        lines: { select: { id: true } },
       },
       orderBy: { id: "desc" },
       take: pageSize() + 1,
@@ -735,7 +735,7 @@ export const listStocktakes = (
       stocktakes: page.map((row) => ({
         branch: row.branch,
         closedAt: row.closedAt?.toISOString() ?? null,
-        counted: row._count.lines,
+        counted: row.lines.length,
         id: row.id,
         number: row.number,
         startedAt: row.startedAt.toISOString(),

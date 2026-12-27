@@ -30,8 +30,9 @@ interface Session {
   via: "APP" | "WEB";
 }
 
+// Its lines and returns are read and counted here, never by Prisma's `_count`:
+// that adds up every line the business ever sold to count one page's.
 const ROW = {
-  _count: { select: { lines: true, returns: true } },
   branchId: true,
   customer: { select: { name: true } },
   flags: true,
@@ -40,11 +41,11 @@ const ROW = {
   lines: {
     orderBy: { id: "asc" },
     select: { nameSnapshot: true },
-    take: 1,
   },
   note: true,
   number: true,
   occurredAt: true,
+  returns: { select: { id: true } },
   seller: { select: { name: true, person: { select: { phone: true } } } },
   source: true,
   status: true,
@@ -68,7 +69,7 @@ const toRow = (sale: Kept): SaleRow => ({
   flags: sale.flags,
   id: sale.id,
   items: sale.lines[0]
-    ? { first: sale.lines[0].nameSnapshot, more: sale._count.lines - 1 }
+    ? { first: sale.lines[0].nameSnapshot, more: sale.lines.length - 1 }
     : // A quick sale has no items, only what the seller typed it was for.
       sale.note
       ? { first: sale.note, more: 0 }
@@ -78,8 +79,8 @@ const toRow = (sale: Kept): SaleRow => ({
   needsDetails:
     sale.kind === "AMOUNT_ONLY" &&
     sale.status === "COMPLETED" &&
-    sale._count.lines === 0 &&
-    sale._count.returns === 0,
+    sale.lines.length === 0 &&
+    sale.returns.length === 0,
   number: sale.number,
   occurredAt: sale.occurredAt.toISOString(),
   seller: sale.seller

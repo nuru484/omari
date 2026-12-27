@@ -252,9 +252,9 @@ export const listReceipts = (
     const rows = await tx.stockReceipt.findMany({
       orderBy: { id: "desc" },
       select: {
-        _count: { select: { lines: true } },
         branchId: true,
         id: true,
+        lines: { select: { id: true } },
         receivedAt: true,
         receivedBy: true,
         supplier: true,
@@ -286,7 +286,7 @@ export const listReceipts = (
           branchId: row.branchId,
           by: by ? (by.name ?? localPhone(by.person.phone)) : null,
           id: row.id,
-          lines: row._count.lines,
+          lines: row.lines.length,
           receivedAt: row.receivedAt.toISOString(),
           supplier: row.supplier,
         };

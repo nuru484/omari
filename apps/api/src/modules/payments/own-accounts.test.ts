@@ -297,6 +297,32 @@ describe("a payment through the shop's own account", () => {
     );
   });
 
+  it("does not stop the sweep when the shop's keys can no longer be opened", async () => {
+    const shop = await shopOn("OWN");
+    await add(shop, PAYSTACK);
+    const { attempt, state } = await pay(shop);
+    const { businessId } = shop;
+    await withTenant(businessId, (tx) =>
+      tx.ownPaymentAccount.updateMany({
+        data: { credentialsEnc: "sealed with a key nobody holds" },
+        where: { businessId },
+      }),
+    );
+
+    const swept = await sweepAttempts(new Date(Date.now() + 90_000), {
+      businessId,
+    });
+
+    expect(swept).toMatchObject({ asked: 1, moved: 0 });
+    // It is asked about again later, behind everyone else's.
+    const [row] = await opsDb.paymentAttempt.findMany({
+      select: { checks: true, nextCheckAt: true },
+      where: { requestReference: attempt.requestReference },
+    });
+    expect(row?.checks).toBeGreaterThan(0);
+    expect(await state()).toBe("WAITING");
+  });
+
   it("ignores what the account takes for anyone else, and never settles another shop's payment", async () => {
     const [shop, other] = [await shopOn("OWN"), await shopOn("OWN")];
     await add(shop, PAYSTACK);

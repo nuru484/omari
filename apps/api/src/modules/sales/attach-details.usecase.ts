@@ -57,12 +57,13 @@ export async function attachDetails(
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${saleId}, 0))`;
   const sale = await tx.sale.findFirst({
     select: {
-      _count: { select: { lines: true, returns: true } },
       branchId: true,
       details: { select: { id: true } },
       id: true,
       kind: true,
+      lines: { select: { id: true }, take: 1 },
       occurredAt: true,
+      returns: { select: { id: true }, take: 1 },
       status: true,
       total: true,
     },
@@ -77,8 +78,8 @@ export async function attachDetails(
   if (
     sale.status !== "COMPLETED" ||
     sale.kind !== "AMOUNT_ONLY" ||
-    sale._count.lines > 0 ||
-    sale._count.returns > 0
+    sale.lines.length > 0 ||
+    sale.returns.length > 0
   )
     throw new AppError("CONFLICT", "that sale takes no products");
 

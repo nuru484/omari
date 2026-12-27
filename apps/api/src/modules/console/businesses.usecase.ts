@@ -120,12 +120,6 @@ export const businessProfile = (
     async (tx) => {
       const business = await tx.business.findUnique({
         select: {
-          _count: {
-            select: {
-              branches: true,
-              memberships: { where: { status: { not: "REMOVED" } } },
-            },
-          },
           category: true,
           createdAt: true,
           id: true,
@@ -137,7 +131,7 @@ export const businessProfile = (
         where: { id: businessId },
       });
       if (!business) throw new AppError("NOT_FOUND", "no such business");
-      const { _count, createdAt, ...rest } = business;
+      const { createdAt, ...rest } = business;
       const settings = await tx.businessSettings.findUnique({
         select: { smsPausedAt: true, smsPausedReason: true },
         where: { businessId },
@@ -200,7 +194,7 @@ export const businessProfile = (
           id: entry.id,
           reason: entry.reason,
         })),
-        branches: _count.branches,
+        branches: await tx.branch.count({ where: { businessId } }),
         createdAt: createdAt.toISOString(),
         messages: {
           complaintNotes: complaintNotes.map((one) => ({
@@ -238,7 +232,9 @@ export const businessProfile = (
             paidThrough: sub?.paidThrough?.toISOString() ?? null,
             status: sub?.status ?? "TRIAL",
           })),
-        staff: _count.memberships,
+        staff: await tx.membership.count({
+          where: { businessId, status: { not: "REMOVED" } },
+        }),
       };
     },
   );

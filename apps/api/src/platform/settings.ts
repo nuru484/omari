@@ -260,20 +260,26 @@ export const settingSchema = (key: SettingKey) =>
 // One read of the table serves every request for a short while. A change
 // made in this process is seen at once; another process sees it within this.
 const FRESH_MS = 30_000;
-let cached: { at: number; values: Map<string, unknown> } | null = null;
+let cached: { at: number; values: Promise<Map<string, unknown>> } | null = null;
 
 /** Forgets what was read, so the next read sees a change just made. */
 export function forgetSettings(): void {
   cached = null;
 }
 
-async function stored(): Promise<Map<string, unknown>> {
+// The read itself is what is kept, so requests that arrive together as it
+// goes stale wait for one read and do not each make their own.
+function stored(): Promise<Map<string, unknown>> {
   if (!cached || Date.now() - cached.at > FRESH_MS) {
-    const rows = await appDb.platformSetting.findMany({ take: 500 });
-    cached = {
-      at: Date.now(),
-      values: new Map(rows.map((row) => [row.key, row.value])),
-    };
+    const values = appDb.platformSetting
+      .findMany({ take: 500 })
+      .then((rows) => new Map(rows.map((row) => [row.key, row.value])));
+    const mine = { at: Date.now(), values };
+    cached = mine;
+    values.catch(() => {
+      // A read that failed is not kept.
+      if (cached === mine) cached = null;
+    });
   }
   return cached.values;
 }

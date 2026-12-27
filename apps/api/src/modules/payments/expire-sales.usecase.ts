@@ -1,3 +1,4 @@
+import { Prisma } from "../../../generated/prisma/client";
 import { opsDb, withTenant } from "../../platform/db";
 import { reportError } from "../../platform/logging";
 import { endUnpaidSale } from "../sales";
@@ -19,6 +20,13 @@ export async function expireSales(
   now: Date = new Date(),
   only?: { businessId: string },
 ): Promise<{ completed: number; expired: number }> {
+  // The status written out, so the index of waiting sales is used (sweep).
+  const waiting = await opsDb.$queryRaw<{ businessId: string; id: string }[]>`
+    SELECT business_id AS "businessId", id FROM sale
+    WHERE status = 'AWAITING_PAYMENT' AND expires_at <= ${now}
+      ${only ? Prisma.sql`AND business_id = ${only.businessId}::uuid` : Prisma.empty}
+    ORDER BY expires_at LIMIT 200`;
+  if (waiting.length === 0) return { completed: 0, expired: 0 };
   const due = await opsDb.sale.findMany({
     orderBy: { expiresAt: "asc" },
     select: {
@@ -39,11 +47,9 @@ export async function expireSales(
         },
       },
     },
-    take: 200,
     where: {
-      expiresAt: { lte: now },
-      status: "AWAITING_PAYMENT",
-      ...(only ? { businessId: only.businessId } : {}),
+      businessId: { in: waiting.map((sale) => sale.businessId) },
+      id: { in: waiting.map((sale) => sale.id) },
     },
   });
   let completed = 0;

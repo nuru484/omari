@@ -825,6 +825,7 @@ model Device {
   @@id([businessId, id])
   @@unique([businessId, code])
   @@index([businessId, branchId])
+  @@index([installationHash])
   @@map("device")
 }
 
@@ -1063,6 +1064,7 @@ model StockMovement {
   // index made by hand in SQL, since a batch may be absent.
   @@index([businessId, branchId, variantId, occurredAt])
   @@index([businessId, variantId])
+  @@index([businessId, occurredAt])
   @@map("stock_movement")
 }
 
@@ -1219,6 +1221,7 @@ model Customer {
 
   @@id([businessId, id])
   @@unique([businessId, phone])
+  @@index([businessId, name, id])
   @@index([businessId, updatedAt, id])
   @@map("customer")
 }
@@ -1301,7 +1304,7 @@ model Sale {
   @@id([businessId, id])
   @@unique([businessId, number])
   @@index([businessId, businessDate])
-  @@index([businessId, branchId])
+  @@index([businessId, branchId, id])
   @@index([businessId, deviceId])
   @@index([businessId, createdBy])
   @@index([businessId, customerId])

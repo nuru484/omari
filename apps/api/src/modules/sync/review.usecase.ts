@@ -6,6 +6,7 @@ import {
 } from "@omari/core";
 import { z } from "zod";
 
+import { Prisma } from "../../../generated/prisma/client";
 import { writeAudit } from "../../platform/audit";
 import { pageSize } from "../../platform/page-size";
 import { authorize, requireTrading, withActor } from "../../platform/authz";
@@ -53,6 +54,17 @@ export const listAttention = (
   filter: { after?: string; status?: "HELD" | "REJECTED" },
 ): Promise<{ next: null | string; ops: AttentionRow[] }> =>
   withActor(session, businessId, REVIEW, async (tx, actor) => {
+    // Found in SQL with the statuses written out, so the small index of what
+    // is waiting is used: a phone's every sale is a row of this table.
+    const found = await tx.$queryRaw<{ op_id: string }[]>`
+      SELECT o.op_id FROM sync_op o
+      JOIN device d ON d.business_id = o.business_id AND d.id = o.device_id
+      WHERE o.business_id = ${businessId}::uuid
+        AND o.status IN ('HELD', 'REJECTED') AND o.reviewed_at IS NULL
+        ${filter.status ? Prisma.sql`AND o.status::text = ${filter.status}` : Prisma.empty}
+        ${actor.branches === "ALL" ? Prisma.empty : Prisma.sql`AND d.branch_id = ANY(${[...actor.branches]}::uuid[])`}
+        ${filter.after ? Prisma.sql`AND o.op_id < ${filter.after}::uuid` : Prisma.empty}
+      ORDER BY o.op_id DESC LIMIT ${pageSize() + 1}`;
     const rows = await tx.syncOp.findMany({
       orderBy: { opId: "desc" },
       select: {
@@ -68,16 +80,7 @@ export const listAttention = (
         status: true,
         type: true,
       },
-      take: pageSize() + 1,
-      where: {
-        businessId,
-        reviewedAt: null,
-        status: filter.status ?? { in: ["HELD", "REJECTED"] },
-        ...(actor.branches === "ALL"
-          ? {}
-          : { device: { branchId: { in: [...actor.branches] } } }),
-        ...(filter.after ? { opId: { lt: filter.after } } : {}),
-      },
+      where: { businessId, opId: { in: found.map((row) => row.op_id) } },
     });
     const page = rows.slice(0, pageSize());
     return {

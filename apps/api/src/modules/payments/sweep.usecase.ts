@@ -1,5 +1,7 @@
 import type { Signal } from "./domain/attempt-machine";
 
+import { Prisma } from "../../../generated/prisma/client";
+
 import { opsDb, type Tx, withTenant } from "../../platform/db";
 import { reportError } from "../../platform/logging";
 import { applySignal, type Reported } from "./apply-signal.usecase";
@@ -26,50 +28,50 @@ export async function sweepAttempts(
   now: Date = new Date(),
   only?: { businessId: string },
 ): Promise<{ asked: number; moved: number; stale: number }> {
-  const scope = only ? { businessId: only.businessId } : {};
-  const stale = await opsDb.paymentAttempt.findMany({
-    select: { businessId: true, id: true },
-    take: 500,
-    where: {
-      ...scope,
-      initiatedAt: { lt: new Date(now.getTime() - STALE_AFTER_MS) },
-      status: "CREATED",
-    },
-  });
+  // In SQL with the statuses written out: Prisma sends each as a cast
+  // parameter, which no partial index matches, and this runs all day.
+  const scope = only
+    ? Prisma.sql`AND business_id = ${only.businessId}::uuid`
+    : Prisma.empty;
+  const stale = await opsDb.$queryRaw<{ businessId: string; id: string }[]>`
+    SELECT business_id AS "businessId", id FROM payment_attempt
+    WHERE status = 'CREATED'
+      AND initiated_at < ${new Date(now.getTime() - STALE_AFTER_MS)} ${scope}
+    LIMIT 500`;
   for (const { businessId, id } of stale)
     await withTenant(businessId, (tx) =>
       applySignal(tx, id, { kind: "stale" }, "STATUS_QUERY", undefined, now),
     );
 
-  const due = await opsDb.paymentAttempt.findMany({
-    orderBy: { nextCheckAt: { nulls: "first", sort: "asc" } },
-    select: {
-      businessId: true,
-      checks: true,
-      id: true,
-      ownAccount: true,
-      provider: true,
-      requestReference: true,
-    },
-    take: 200,
-    where: {
-      ...scope,
-      OR: [{ nextCheckAt: null }, { nextCheckAt: { lte: now } }],
-      status: { in: ["PENDING", "UNKNOWN"] },
-    },
-  });
+  const due = await opsDb.$queryRaw<
+    {
+      businessId: string;
+      checks: number;
+      id: string;
+      ownAccount: boolean;
+      provider: string;
+      requestReference: string;
+    }[]
+  >`
+    SELECT business_id AS "businessId", checks, id, own_account AS "ownAccount",
+      provider, request_reference AS "requestReference"
+    FROM payment_attempt
+    WHERE status IN ('PENDING', 'UNKNOWN')
+      AND (next_check_at IS NULL OR next_check_at <= ${now}) ${scope}
+    ORDER BY next_check_at NULLS FIRST
+    LIMIT 200`;
   let moved = 0;
   for (const attempt of due) {
     const { businessId, id } = attempt;
     // Outside any transaction, like every call to a provider.
-    const said = await (
-      await providerOf(attempt)
-    )
-      ?.fetchStatus(attempt.requestReference)
-      .catch((error: unknown) => {
-        reportError(error, { attemptId: id }, "status query not answered");
-        return undefined;
-      });
+    // Finding the provider can fail too (a shop's own keys that no longer
+    // open), and one shop's trouble must not stop everyone else's.
+    const ask = async () =>
+      (await providerOf(attempt))?.fetchStatus(attempt.requestReference);
+    const said = await ask().catch((error: unknown) => {
+      reportError(error, { attemptId: id }, "status query not answered");
+      return undefined;
+    });
     let signal: Signal | undefined;
     let reported: Reported | undefined;
     if (said?.status === "succeeded") {

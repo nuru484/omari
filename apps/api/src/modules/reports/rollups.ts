@@ -261,6 +261,8 @@ export async function computeDay(db: Reader, key: DayKey): Promise<DayRollups> {
   const variants = [
     ...new Set([...lines, ...backOf].map((row) => row.variant_id)),
   ].sort();
+  const lineOf = new Map(lines.map((row) => [row.variant_id, row]));
+  const backOfVariant = new Map(backOf.map((row) => [row.variant_id, row]));
   const members = [
     ...new Set([...sellers, ...backBy].map((row) => row.membership_id)),
   ].sort();
@@ -287,8 +289,8 @@ export async function computeDay(db: Reader, key: DayKey): Promise<DayRollups> {
       verified: paid((row) => row.evidence_class === "PROVIDER_VERIFIED"),
     },
     products: variants.map((variantId) => {
-      const line = lines.find((row) => row.variant_id === variantId);
-      const back = backOf.find((row) => row.variant_id === variantId);
+      const line = lineOf.get(variantId);
+      const back = backOfVariant.get(variantId);
       return {
         cost: line?.cost ?? 0n,
         costed: line?.costed ?? 0n,

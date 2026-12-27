@@ -514,7 +514,7 @@ export const listTransfers = (
       OR: [{ fromBranchId: { in: ids } }, { toBranchId: { in: ids } }],
     });
     const rows = await tx.stockTransfer.findMany({
-      include: { ...BRANCHES, _count: { select: { lines: true } } },
+      include: { ...BRANCHES, lines: { select: { id: true } } },
       orderBy: { id: "desc" },
       take: pageSize() + 1,
       where: {
@@ -535,7 +535,7 @@ export const listTransfers = (
         closedAt: row.closedAt?.toISOString() ?? null,
         from: row.from,
         id: row.id,
-        lines: row._count.lines,
+        lines: row.lines.length,
         number: row.number,
         sentAt: row.sentAt.toISOString(),
         status: row.status,
