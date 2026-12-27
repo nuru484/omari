@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { Carousel } from "./carousel";
@@ -6,13 +6,16 @@ import { Carousel } from "./carousel";
 const WIDTH = 100;
 
 beforeEach(() => {
-  // Less motion, so each move lands at once.
-  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  vi.useFakeTimers();
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
   vi.stubGlobal(
     "IntersectionObserver",
     class {
+      constructor(private seen: (entries: object[]) => void) {}
       disconnect = vi.fn();
-      observe = vi.fn();
+      observe = () => {
+        this.seen([{ isIntersecting: true }]);
+      };
     },
   );
   vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(
@@ -22,6 +25,7 @@ beforeEach(() => {
   );
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -40,39 +44,35 @@ const show = () => {
     fireEvent.scroll(row);
     return row.scrollLeft / WIDTH;
   };
-  const press = (name: string) => {
-    fireEvent.click(screen.getByRole("button", { name }));
+  /** Lets time pass: a wait, then a glide. */
+  const pass = (ms: number) => {
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+    return at();
   };
-  return { at, press };
+  return { at, group: screen.getByRole("group"), pass };
 };
 
-it("brings the next card when the wait is over, and goes round", () => {
-  const { at } = show();
-  const places = [1, 2, 3, 4].map(() => {
-    // The name React listens for where, as in jsdom, animations are unknown.
-    fireEvent(
-      screen.getByTestId("wait"),
-      new Event("webkitAnimationEnd", { bubbles: true }),
-    );
-    return at();
-  });
-  expect(places).toEqual([1, 2, 0, 1]);
+it("brings the next card when the wait is over, and goes round without an end", () => {
+  const { pass } = show();
+  expect([1, 2, 3, 4].map(() => pass(6000))).toEqual([1, 2, 0, 1]);
 });
 
-it("goes back from the first card to the last, and straight to any", () => {
-  const { at, press } = show();
-  press("Previous");
-  expect(at()).toBe(2);
-  press("Show One");
-  expect(at()).toBe(0);
-  press("Show Three");
-  expect(at()).toBe(2);
+it("stands still while the pointer is over it, and goes on after", () => {
+  const { group, pass } = show();
+  fireEvent.pointerEnter(group, { pointerType: "mouse" });
+  expect(pass(30_000)).toBe(0);
+  fireEvent.pointerLeave(group);
+  expect(pass(6000)).toBe(1);
 });
 
-it("stops when told to, and offers each card once to the keyboard", () => {
-  const { press } = show();
-  expect(screen.getByTestId("wait").className).toBe("site-reel-wait");
-  press("Stop moving");
-  expect(screen.getByTestId("wait").className).toBe("");
+it("goes to the card of the dot pressed, and has no other control", () => {
+  const { pass } = show();
+  expect(
+    screen.getAllByRole("button").map((one) => one.getAttribute("aria-label")),
+  ).toEqual(["Show One", "Show Two", "Show Three"]);
+  fireEvent.click(screen.getByRole("button", { name: "Show Three" }));
+  expect(pass(1000)).toBe(2);
   expect(screen.getAllByRole("link")).toHaveLength(3);
 });

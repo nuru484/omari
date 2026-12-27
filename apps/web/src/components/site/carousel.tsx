@@ -1,6 +1,5 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import {
   Children,
   type ReactNode,
@@ -11,29 +10,34 @@ import {
 } from "react";
 
 const GLIDE_MS = 750;
+/** How long a card stands before the next one comes. */
+const WAIT_MS = 5000;
 /** Enough of the same cards that the widest screen never sees the row end. */
 const COPIES = 3;
 
 const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 
 /**
- * Cards that go round without an end, one at a time. The bar of the card
- * being shown fills as it waits (`.site-reel` in globals.css) and the next
- * card comes when it is full, so whatever holds the bar holds the cards:
- * a pointer over them, the keyboard among them, being out of sight, or a
- * visitor who asks for less motion. A finger slides the row as any other.
+ * Cards that go round without an end, one at a time, with a dot for each.
+ * They stop while a pointer is over them or the keyboard is among them,
+ * while they are out of sight, and for a visitor who asks for less motion.
+ * A finger slides the row as any other.
  */
 export function Carousel({
   children,
+  dotsClassName = "",
   itemClassName,
   label,
   names,
+  rowClassName = "",
 }: {
   children: ReactNode;
+  dotsClassName?: string;
   itemClassName: string;
   label: string;
   /** What each card is about, for the button that shows it. */
   names: string[];
+  rowClassName?: string;
 }) {
   const row = useRef<HTMLUListElement>(null);
   const frame = useRef(0);
@@ -42,10 +46,11 @@ export function Carousel({
   const items = Children.toArray(children);
   const count = items.length;
   const [at, setAt] = useState(0);
-  const [playing, setPlaying] = useState(true);
-  /** Starts the bar again where a glide was cut short. */
+  /** Starts the wait again where a glide was cut short. */
   const [turn, setTurn] = useState(0);
   const [away, setAway] = useState(true);
+  const [over, setOver] = useState(false);
+  const [among, setAmong] = useState(false);
 
   const step = () => {
     const [first, second] = row.current?.children ?? [];
@@ -134,19 +139,45 @@ export function Carousel({
     };
   }, [count, settle]);
 
+  const next = useRef(go);
+  useEffect(() => {
+    next.current = go;
+  });
+  const held = away || over || among;
+  useEffect(() => {
+    if (held || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const wait = setTimeout(() => {
+      next.current(1);
+    }, WAIT_MS);
+    return () => {
+      clearTimeout(wait);
+    };
+  }, [at, held, turn]);
+
   return (
     <div
       role="group"
       aria-roledescription="carousel"
       aria-label={label}
-      className="site-slides site-reel"
-      data-held={away || undefined}
+      className="site-slides"
+      onPointerEnter={(event) => {
+        if (event.pointerType === "mouse") setOver(true);
+      }}
+      onPointerLeave={() => {
+        setOver(false);
+      }}
+      onFocus={(event) => {
+        setAmong(event.target.matches(":focus-visible"));
+      }}
+      onBlur={() => {
+        setAmong(false);
+      }}
     >
       <ul
         ref={row}
         onPointerDown={letGo}
         onWheel={letGo}
-        className="site-reel-row no-scrollbar flex snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain"
+        className={`no-scrollbar flex snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain ${rowClassName}`}
       >
         {Array.from({ length: COPIES }, (_, copy) =>
           items.map((item, index) => (
@@ -160,66 +191,18 @@ export function Carousel({
           )),
         )}
       </ul>
-      <div className="site-reel-bar">
-        <div className="flex">
-          {names.map((name, index) => (
-            <button
-              key={name}
-              type="button"
-              aria-label={`Show ${name}`}
-              aria-current={index === at}
-              className="site-reel-mark"
-              onClick={() => {
-                go(index - (place.current % count));
-              }}
-            >
-              <span>
-                {index === at ? (
-                  <span
-                    key={turn}
-                    data-testid="wait"
-                    className={playing ? "site-reel-wait" : undefined}
-                    onAnimationEnd={() => {
-                      go(1);
-                    }}
-                  />
-                ) : null}
-              </span>
-            </button>
-          ))}
-        </div>
-        <div className="flex gap-2">
+      <div className={`site-dots flex ${dotsClassName}`}>
+        {names.map((name, index) => (
           <button
+            key={name}
             type="button"
-            aria-label={playing ? "Stop moving" : "Start moving"}
-            className="site-reel-key site-reel-quiet motion-reduce:hidden"
+            aria-label={`Show ${name}`}
+            aria-current={index === at}
             onClick={() => {
-              setPlaying(!playing);
+              go(index - (place.current % count));
             }}
-          >
-            {playing ? <Pause aria-hidden /> : <Play aria-hidden />}
-          </button>
-          <button
-            type="button"
-            aria-label="Previous"
-            className="site-reel-key"
-            onClick={() => {
-              go(-1);
-            }}
-          >
-            <ChevronLeft aria-hidden />
-          </button>
-          <button
-            type="button"
-            aria-label="Next"
-            className="site-reel-key"
-            onClick={() => {
-              go(1);
-            }}
-          >
-            <ChevronRight aria-hidden />
-          </button>
-        </div>
+          />
+        ))}
       </div>
     </div>
   );

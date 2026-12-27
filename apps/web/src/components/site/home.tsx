@@ -23,7 +23,6 @@ import { Fa } from "./icons";
 import { type Cutout, CUTOUTS, PHOTOS, STEP_SCREENS } from "./photos";
 import { cheapest } from "./plans";
 import { ArrowLink, NextLink, SectionHead } from "./site-shell";
-import { Slides } from "./slides";
 import { StoreButtons } from "./store-buttons";
 
 /** A person cut out of their photograph, standing on a block of colour. */
@@ -276,8 +275,9 @@ function Day() {
       />
       <div className="site-wrap relative mt-12 grid grid-cols-[minmax(0,1fr)] lg:mt-20 lg:grid-cols-2">
         <div className="relative rounded-[10px_10px_10px_50px] bg-white px-7 pt-14 pb-8 sm:px-15 lg:mt-45 lg:min-h-140 lg:rounded-[10px_0_10px_50px] lg:px-27.5 lg:pt-27.5 lg:pb-12">
-          <Slides
+          <Carousel
             label="A day with Omari"
+            names={DAY.map(({ name }) => name)}
             itemClassName="w-full"
             dotsClassName="mt-8 justify-end"
           >
@@ -307,7 +307,7 @@ function Day() {
                 </div>
               </article>
             ))}
-          </Slides>
+          </Carousel>
         </div>
         <div className="relative mt-24 h-90 rounded-[10px_50px_10px_10px] bg-[var(--site-accent)] max-lg:mx-auto max-lg:w-full max-lg:max-w-lg sm:h-115 lg:mt-19 lg:mb-25 lg:h-141.5 xl:mb-8 xl:h-160 lg:rounded-[10px_50px_0_10px]">
           {/* The photograph stops at his shoulders, so he fills the panel from side to side. */}
@@ -590,7 +590,9 @@ function Shops() {
           <Carousel
             label="Kinds of shop"
             names={SHOPS.map(({ title }) => title)}
+            rowClassName="site-reel-row"
             itemClassName="w-[min(21.25rem,80vw)]"
+            dotsClassName="mt-6"
           >
             {SHOPS.map(({ body, focus, kind, photo, title }) => (
               <Link
