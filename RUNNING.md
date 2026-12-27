@@ -26,6 +26,7 @@ npm run db:setup -w @omari/api           # once: roles, the omari and omari_test
 npm run seed -w @omari/api               # once a business exists: puts a demo product with stock in each of its branches
 npm run demo -w @omari/api               # needs an operator: fills every screen (a shop with 90 days of trade, console queues) and makes an owner with an empty shop; prints both logins
 npm run demo:today -w @omari/api         # after demo, with the API running: rings up about 45 sales for today, so today's screens have something on them
+npm run demo:worst -w @omari/api         # after demo: copies the database to omari_worst and fills the copy with two years of trade and every text at its longest; takes about five minutes
 npm run api                              # API on :4000: /health, /ready
 npm run worker                           # outbox relay and scheduled jobs
 ```
@@ -83,6 +84,12 @@ npm run migrate:deploy                                                     # app
 ```
 
 A table with `business_id` needs, in its migration: `business_id NOT NULL`, a primary or unique key on `(business_id, id)`, foreign keys to other tenant tables through `business_id`, `ENABLE` and `FORCE ROW LEVEL SECURITY`, a policy on `business_id = app_business_id()`, and explicit grants to `omari_app` and `omari_ops`. The tenant guard test fails the suite otherwise. Tenant work runs inside `withTenant`.
+
+### The worst case
+
+`npm run demo:worst -w @omari/api` makes `omari_worst`, about 1.5 GB, and only reads the database it copies. Start the API with `DATABASE_URL` and `OPS_DATABASE_URL` naming it, sign in as the demo shop's owner, and walk any page a change touches at 1440, 1024, 768, 390 and 344. A query that is slow there will be slow for a busy shop: a list never counts a relation with Prisma's `_count` (it adds up every row the business has), and a frequent job names its statuses in SQL, since a status sent as a parameter matches no partial index.
+
+`DB_POOL_MAX` is how many connections each of a process's two database roles may hold (10). Processes times two times this stays under what the database allows.
 
 ### Image
 
