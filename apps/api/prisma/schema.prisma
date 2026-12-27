@@ -255,8 +255,9 @@ model Operator {
   photoKey        String?        @map("photo_key") @db.VarChar(80)
   createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  role     OperatorRole      @relation(fields: [roleId], references: [id], onDelete: Restrict)
-  sessions OperatorSession[]
+  role          OperatorRole      @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  sessions      OperatorSession[]
+  announcements Announcement[]
 
   @@index([roleId])
   @@map("operator")
@@ -292,6 +293,28 @@ model PlatformSetting {
 enum LegalKind {
   TERMS
   PRIVACY
+}
+
+/// What Omari told its businesses. Each got it as a notification.
+model Announcement {
+  id          String    @id @db.Uuid
+  title       String    @db.VarChar(120)
+  body        String    @db.VarChar(1000)
+  /// INFO, MAINTENANCE or INCIDENT.
+  kind        String    @db.VarChar(12)
+  /// Only businesses on this plan. Null is every business.
+  planId      String?   @map("plan_id") @db.Uuid
+  endsAt      DateTime? @map("ends_at") @db.Timestamptz(6)
+  withdrawnAt DateTime? @map("withdrawn_at") @db.Timestamptz(6)
+  /// How many businesses it went to.
+  businesses  Int
+  createdBy   String    @map("created_by") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  plan   Plan?    @relation(fields: [planId], references: [id], onDelete: Restrict)
+  author Operator @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+
+  @@map("announcement")
 }
 
 /// A published version of the merchant terms or the privacy notice (design
@@ -524,6 +547,7 @@ model Business {
   subscription       Subscription?
 
   ownPaymentAccounts OwnPaymentAccount[]
+
   @@map("business")
 }
 
@@ -1263,7 +1287,7 @@ model Sale {
   taxInclusive  Boolean    @default(true) @map("tax_inclusive")
   /// What each rule came to over the whole sale; none when it carried no tax.
   taxParts      Json?      @map("tax_parts")
-  /// The phone it was made on. Null for a sale the customer started
+  /// The phone it was made on. Null for one made in a browser, and for one the customer started
   /// themselves, from a shop's own QR or by USSD.
   deviceId      String?    @map("device_id") @db.Uuid
   occurredAt    DateTime   @map("occurred_at") @db.Timestamptz(6)
@@ -3024,6 +3048,7 @@ model Plan {
 
   subscriptions Subscription[]
   invoices      PlatformCharge[]
+  announcements Announcement[]
 
   @@map("plan")
 }
@@ -3101,7 +3126,7 @@ model Notification {
   /// Only for those who work at this branch.
   branchId     String?  @map("branch_id") @db.Uuid
   title        String   @db.VarChar(160)
-  body         String   @db.VarChar(300)
+  body         String   @db.VarChar(1000)
   /// The page it opens: under the business's own on the web, or a console address.
   link         String?  @db.VarChar(200)
   /// The same thing said twice is said once.

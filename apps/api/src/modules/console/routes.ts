@@ -38,6 +38,7 @@ import {
   zProviderRefund,
   zCollectionFilter,
   zSetCollection,
+  zAnnouncementInput,
 } from "@omari/core";
 import express, { type CookieOptions, type Request, Router } from "express";
 import { z } from "zod";
@@ -67,6 +68,11 @@ import {
   setUpOperator,
 } from "./operators.usecase";
 import { listCollection, setCollection } from "./collection.usecase";
+import {
+  listAnnouncements,
+  publishAnnouncement,
+  withdrawAnnouncement,
+} from "./announcements.usecase";
 import { listLegal, publishLegal, readLegal } from "./legal.usecase";
 import { browseAudit, changeSetting, listSettings } from "./platform.usecase";
 import {
@@ -377,6 +383,35 @@ export function consoleRoutes(): Router {
   );
 
   const SETTINGS = access("settings.manage");
+
+  router.get(
+    "/console/announcements",
+    SETTINGS,
+    requireOperator,
+    async (req, res) => {
+      const { after } = zPage.parse(req.query);
+      res.json(await listAnnouncements(operatorOf(res), after));
+    },
+  );
+  router.post(
+    "/console/announcements",
+    SETTINGS,
+    requireOperator,
+    async (req, res) => {
+      const input = zAnnouncementInput.parse(req.body);
+      res.status(201).json(await publishAnnouncement(operatorOf(res), input));
+    },
+  );
+  router.post(
+    "/console/announcements/:id/withdraw",
+    SETTINGS,
+    requireOperator,
+    async (req, res) => {
+      const { id } = zTarget.parse(req.params);
+      await withdrawAnnouncement(operatorOf(res), id);
+      res.status(204).end();
+    },
+  );
 
   // Whose account takes each business's mobile money.
   router.get(

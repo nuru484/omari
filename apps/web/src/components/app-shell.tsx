@@ -21,7 +21,11 @@ import {
 import { BrandLogo, BrandMark } from "@/components/brand-mark";
 import { ConfirmSignOut } from "@/components/business/shared";
 import { Face } from "@/components/face";
-import { type NoticeSide, NotificationsBell } from "@/components/notifications";
+import {
+  Announcements,
+  type NoticeSide,
+  NotificationsBell,
+} from "@/components/notifications";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
   DropdownMenu,
@@ -625,6 +629,7 @@ export function AppShell({
           docked ? "md:pl-64 lg:pl-68" : "md:pl-18",
         )}
       >
+        {notices ? <Announcements side={notices} /> : null}
         <main
           id="content"
           tabIndex={-1}

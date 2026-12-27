@@ -34,17 +34,31 @@ async function page(
     where: { AND: [where, after ? { id: { lt: after } } : {}] },
   });
   const shown = rows.slice(0, pageSize(PAGE));
+  const view = (row: (typeof rows)[number]) => ({
+    body: row.body,
+    createdAt: row.createdAt.toISOString(),
+    id: row.id,
+    kind: row.kind,
+    link: row.link,
+    read: row.reads.length > 0 || row.expiresAt <= now,
+    title: row.title,
+  });
+  const announced = await tx.notification.findMany({
+    include: { reads: { select: { readerId: true }, where: { readerId } } },
+    orderBy: { id: "desc" },
+    take: 3,
+    where: {
+      AND: [
+        where,
+        { expiresAt: { gt: now }, reads: { none: { readerId } } },
+        { kind: { startsWith: "announcement." } },
+      ],
+    },
+  });
   return {
+    announcements: announced.map(view),
     next: rows.length > pageSize(PAGE) ? (shown.at(-1)?.id ?? null) : null,
-    notifications: shown.map((row) => ({
-      body: row.body,
-      createdAt: row.createdAt.toISOString(),
-      id: row.id,
-      kind: row.kind,
-      link: row.link,
-      read: row.reads.length > 0 || row.expiresAt <= now,
-      title: row.title,
-    })),
+    notifications: shown.map(view),
     unread,
   };
 }

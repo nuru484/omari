@@ -714,8 +714,15 @@ export {
   zSupportRequest,
 } from "./support";
 export {
+  ANNOUNCEMENT_KINDS,
+  ANNOUNCEMENT_WORDS,
+  type AnnouncementInput,
+  announcementKind,
+  type AnnouncementKind,
+  type AnnouncementRow,
   type NotificationPage,
   type NotificationView,
+  zAnnouncementInput,
   zNotificationsRead,
 } from "./notifications";
 export { type BrandingInput, type BrandingView, zBranding } from "./branding";
@@ -752,3 +759,13 @@ export {
   type StarterView,
   zStarterChoice,
 } from "./starter-products";
+export {
+  type SellableRow,
+  type WebQuote,
+  type WebQuoteView,
+  type WebSale,
+  type WebSaleDone,
+  type WebSaleWire,
+  zWebQuote,
+  zWebSale,
+} from "./web-sale";

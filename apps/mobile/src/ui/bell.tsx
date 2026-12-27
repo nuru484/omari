@@ -1,10 +1,11 @@
-import type { NotificationPage } from "@omari/core";
+import { announcementKind, type NotificationPage } from "@omari/core";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, StyleSheet, View } from "react-native";
 
 import { freshNotice } from "../lib/notices";
 import { manage } from "../lib/runtime";
+import { AnnouncementSheet } from "./announcement";
 import { Bell as BellIcon } from "./icons";
 import { BarButton } from "./kit";
 import { Text } from "./text";
@@ -21,13 +22,15 @@ const EVERY_MS = 60_000;
 export function Bell({ businessId }: { businessId: string }) {
   const [page, setPage] = useState<NotificationPage | null>(null);
   const known = useRef<string>(undefined);
+  const [away, setAway] = useState<ReadonlySet<string>>(new Set());
   const look = useCallback(() => {
     if (AppState.currentState !== "active") return;
     manage.notifications(businessId).then(
       (next) => {
         const fresh = freshNotice(known.current, next.notifications);
         known.current = next.notifications[0]?.id ?? "";
-        if (fresh) toast(fresh.title, "info");
+        // An announcement comes up whole, below; the rest are said in passing.
+        if (fresh && !announcementKind(fresh.kind)) toast(fresh.title, "info");
         setPage(next);
       },
       () => undefined,
@@ -42,24 +45,34 @@ export function Bell({ businessId }: { businessId: string }) {
   }, [look]);
   const unread = page?.unread ?? 0;
 
+  const announced = page?.announcements?.find((one) => !away.has(one.id));
+  const putAway = (id: string) => {
+    setAway((was) => new Set([...was, id]));
+    // Not heard by the server, it comes up again the next time the app opens.
+    manage.readNotifications(businessId, [id]).then(look, () => undefined);
+  };
+
   return (
-    <BarButton
-      label={
-        unread > 0
-          ? `Notifications, ${String(unread)} unread`
-          : "Notifications, none unread"
-      }
-      onPress={() => {
-        router.push("/notifications");
-      }}
-    >
-      <BellIcon size={21} color={color.text} strokeWidth={1.9} />
-      {unread > 0 ? (
-        <View style={s.badge}>
-          <Text style={s.count}>{unread > 99 ? "99+" : String(unread)}</Text>
-        </View>
-      ) : null}
-    </BarButton>
+    <>
+      <AnnouncementSheet one={announced} onClose={putAway} />
+      <BarButton
+        label={
+          unread > 0
+            ? `Notifications, ${String(unread)} unread`
+            : "Notifications, none unread"
+        }
+        onPress={() => {
+          router.push("/notifications");
+        }}
+      >
+        <BellIcon size={21} color={color.text} strokeWidth={1.9} />
+        {unread > 0 ? (
+          <View style={s.badge}>
+            <Text style={s.count}>{unread > 99 ? "99+" : String(unread)}</Text>
+          </View>
+        ) : null}
+      </BarButton>
+    </>
   );
 }
 

@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { AuditBrowser, PlatformSettings } from "./platform";
 import { BusinessList, BusinessRecordPage } from "./businesses";
 import { ExceptionCase, ExceptionQueue } from "./exceptions";
+import { AnnouncementList } from "./announcements";
 import { LegalVersions } from "./legal";
 import { Operators, Roles } from "./operators";
 import { OperatorProfile } from "./profile";
@@ -108,6 +109,9 @@ export const ProfilePage = () => (
   <ConsoleGate>
     {({ operator }) => <OperatorProfile operator={operator} />}
   </ConsoleGate>
+);
+export const AnnouncementsPage = () => (
+  <ConsoleGate>{() => <AnnouncementList />}</ConsoleGate>
 );
 export const LegalVersionsPage = () => (
   <ConsoleGate>{() => <LegalVersions />}</ConsoleGate>

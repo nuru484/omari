@@ -1,6 +1,10 @@
 "use client";
 
-import type { NotificationView } from "@omari/core";
+import {
+  ANNOUNCEMENT_WORDS,
+  announcementKind,
+  type NotificationView,
+} from "@omari/core";
 import { usePageSize } from "@/hooks/use-page-size";
 import {
   Banknote,
@@ -9,6 +13,7 @@ import {
   CreditCard,
   LifeBuoy,
   type LucideIcon,
+  Megaphone,
   MessageSquare,
   Receipt,
   ShieldCheck,
@@ -17,6 +22,7 @@ import {
   Truck,
   UserRound,
   Wallet,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -25,6 +31,14 @@ import { toast } from "sonner";
 import { ListSkeleton } from "@/components/skeletons";
 import { ListState, Pager } from "@/components/business/shared";
 import { Button, ButtonLink } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Popover,
   PopoverContent,
@@ -51,6 +65,7 @@ const NONE_READ = 0;
 
 /** What a notice is about, by the first word of its kind. */
 const ICONS: Record<string, LucideIcon> = {
+  announcement: Megaphone,
   business: ShieldCheck,
   campaign: MessageSquare,
   charge: CreditCard,
@@ -92,13 +107,17 @@ function Items({
   side: NoticeSide;
 }) {
   const [mark] = useMarkNotificationsReadMutation();
+  // An announcement has no page of its own: pressed, it opens where it is.
+  const [whole, setWhole] = useState<string>();
   return (
     <ul>
       {notifications.map((one) => {
         const Icon = iconOf(one.kind);
+        const announced = announcementKind(one.kind) !== null;
         const open = () => {
           if (!one.read) void mark({ base: side.api, ids: [one.id] });
-          onOpen?.();
+          if (announced) setWhole(whole === one.id ? undefined : one.id);
+          else onOpen?.();
         };
         const className = cn(
           "flex w-full items-start gap-3 px-4 py-3 text-left transition-surface outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
@@ -121,7 +140,12 @@ function Items({
               >
                 {one.title}
               </span>
-              <span className="type-help line-clamp-3 [overflow-wrap:anywhere]">
+              <span
+                className={cn(
+                  "type-help [overflow-wrap:anywhere]",
+                  whole === one.id ? "whitespace-pre-line" : "line-clamp-3",
+                )}
+              >
                 {one.body}
               </span>
             </span>
@@ -150,7 +174,12 @@ function Items({
                 {body}
               </Link>
             ) : (
-              <button type="button" onClick={open} className={className}>
+              <button
+                type="button"
+                onClick={open}
+                className={className}
+                {...(announced ? { "aria-expanded": whole === one.id } : {})}
+              >
                 {body}
               </button>
             )}
@@ -183,7 +212,14 @@ export function NotificationsBell({ side }: { side: NoticeSide }) {
     if (!loaded) return;
     const known = newest.current;
     newest.current = latest?.id ?? "";
-    if (known !== undefined && latest && latest.id > known && !latest.read)
+    if (
+      known !== undefined &&
+      latest &&
+      latest.id > known &&
+      !latest.read &&
+      // The strip under the bar says it already.
+      announcementKind(latest.kind) === null
+    )
       toast(latest.title, { description: latest.body });
   }, [latest, loaded]);
 
@@ -260,6 +296,113 @@ export function NotificationsBell({ side }: { side: NoticeSide }) {
         </div>
       </PopoverContent>
     </Popover>
+  );
+}
+
+const TONES = {
+  INCIDENT: "bg-destructive-tint text-destructive",
+  INFO: "bg-primary-tint text-foreground",
+  MAINTENANCE: "bg-warning-tint text-warning",
+} as const;
+
+/**
+ * What Omari has announced, a slim line each under the bar until this person
+ * puts it away: its title, the start of what it says, and the whole of it a
+ * press away. The bell keeps it after.
+ */
+export function Announcements({ side }: { side: NoticeSide }) {
+  const { data } = useNotificationsQuery({ base: side.api });
+  const [mark] = useMarkNotificationsReadMutation();
+  const [reading, setReading] = useState<NotificationView>();
+  // Gone at once when dismissed, before the server has said so.
+  const [away, setAway] = useState<ReadonlySet<string>>(new Set());
+  const dismiss = (id: string) => {
+    setAway((was) => new Set([...was, id]));
+    void mark({ base: side.api, ids: [id] }).then((result) => {
+      if (result.error)
+        setAway((was) => new Set([...was].filter((one) => one !== id)));
+    });
+  };
+  const shown = (data?.announcements ?? []).filter((one) => !away.has(one.id));
+  const word = (one: NotificationView) =>
+    ANNOUNCEMENT_WORDS[announcementKind(one.kind) ?? "INFO"];
+  return (
+    <>
+      {shown.map((one) => (
+        <div
+          key={one.id}
+          role="status"
+          className={cn(
+            "flex min-h-11 items-center gap-1 border-b pr-1 pl-3 text-sm sm:pl-5 lg:pl-6 print:hidden",
+            TONES[announcementKind(one.kind) ?? "INFO"],
+          )}
+        >
+          <Megaphone aria-hidden className="mr-2 size-4 flex-none" />
+          <p className="min-w-0 flex-1 truncate">
+            <span className="font-semibold">
+              <span className="sr-only">{word(one)}: </span>
+              {one.title}
+            </span>
+            <span className="max-sm:hidden">
+              {/[.!?]$/.test(one.title) ? " " : ". "}
+              {one.body}
+            </span>
+          </p>
+          <button
+            type="button"
+            aria-label={`Read ${one.title}`}
+            className="min-h-11 flex-none cursor-pointer rounded-control px-2.5 font-semibold underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            onClick={() => {
+              setReading(one);
+            }}
+          >
+            Read
+          </button>
+          <button
+            type="button"
+            aria-label={`Dismiss ${one.title}`}
+            className="grid size-11 flex-none cursor-pointer place-items-center rounded-full outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            onClick={() => {
+              dismiss(one.id);
+            }}
+          >
+            <X aria-hidden className="size-4.5" />
+          </button>
+        </div>
+      ))}
+      {reading ? (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setReading(undefined);
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle className="pr-8 [overflow-wrap:anywhere]">
+                {reading.title}
+              </DialogTitle>
+              <DialogDescription>
+                {word(reading)} from Omari, {since(reading.createdAt)}
+              </DialogDescription>
+            </DialogHeader>
+            <p className="type-body max-h-[55dvh] overflow-y-auto whitespace-pre-line [overflow-wrap:anywhere]">
+              {reading.body}
+            </p>
+            <DialogFooter>
+              <Button
+                onClick={() => {
+                  dismiss(reading.id);
+                  setReading(undefined);
+                }}
+              >
+                Got it
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
+    </>
   );
 }
 

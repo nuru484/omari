@@ -54,6 +54,7 @@ import { BusinessShell, tabsFor } from "./business-shell";
 import { BusinessRoles } from "./roles";
 import { PaymentAccounts } from "./payment-account";
 import { ShopQrs } from "./shop-qr";
+import { Sell } from "@/components/sales/sell";
 import { PhoneApp } from "./phone-app";
 import { Profile } from "./profile";
 import { Support } from "./support";
@@ -167,6 +168,14 @@ export function SalesPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <SalesRegister me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function SellPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <Sell me={me} />}
     </BusinessShell>
   );
 }

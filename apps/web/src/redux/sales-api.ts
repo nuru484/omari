@@ -3,9 +3,14 @@ import type {
   DaySummary,
   ReturnInputWire,
   ReturnView,
+  SalePaymentView,
   SaleRow,
   SaleView,
+  SellableRow,
   TenderMethod,
+  WebQuoteView,
+  WebSaleDone,
+  WebSaleWire,
 } from "@omari/core";
 
 import { apiSlice } from "./api-slice";
@@ -56,6 +61,58 @@ export const salesApi = tagged.injectEndpoints({
         url: `/businesses/${businessId}/sync/attention/${opId}`,
       }),
     }),
+    /** What can be sold at a branch, with its price there. */
+    sellable: build.query<
+      { exact: boolean; items: SellableRow[] },
+      { branchId: string; businessId: string; search?: string }
+    >({
+      providesTags: ["Stock"],
+      query: ({ businessId, ...filter }) =>
+        at(businessId, `/sellable${query(filter)}`),
+    }),
+    /** What a basket comes to: asked, not changed, though it is sent as a body. */
+    quoteSale: build.query<
+      WebQuoteView,
+      {
+        basket: Pick<WebSaleWire, "amount" | "branchId" | "lines">;
+        businessId: string;
+      }
+    >({
+      keepUnusedDataFor: 0,
+      query: ({ basket, businessId }) => ({
+        body: basket,
+        method: "POST",
+        url: at(businessId, "/quote"),
+      }),
+    }),
+    sell: build.mutation<
+      WebSaleDone,
+      { businessId: string; sale: WebSaleWire }
+    >({
+      invalidatesTags: ["Sales", "Stock", "Movements"],
+      query: ({ businessId, sale }) => ({
+        body: sale,
+        method: "POST",
+        url: at(businessId, ""),
+      }),
+    }),
+    salePayment: build.query<
+      SalePaymentView,
+      { businessId: string; saleId: string }
+    >({
+      keepUnusedDataFor: 0,
+      query: ({ businessId, saleId }) => at(businessId, `/${saleId}/payment`),
+    }),
+    cancelWaitingSale: build.mutation<
+      null,
+      { businessId: string; saleId: string }
+    >({
+      invalidatesTags: ["Sales", "Stock"],
+      query: ({ businessId, saleId }) => ({
+        method: "POST",
+        url: at(businessId, `/${saleId}/cancel`),
+      }),
+    }),
     returnSale: build.mutation<
       ReturnView,
       { body: ReturnInputWire; businessId: string; saleId: string }
@@ -103,7 +160,13 @@ export const {
   useAttentionQuery,
   useReturnSaleMutation,
   useReviewOpMutation,
+  useCancelWaitingSaleMutation,
+  useLazySellableQuery,
+  useQuoteSaleQuery,
+  useSalePaymentQuery,
   useSaleQuery,
+  useSellableQuery,
+  useSellMutation,
   useSalesQuery,
   useSaleSummaryQuery,
 } = salesApi;

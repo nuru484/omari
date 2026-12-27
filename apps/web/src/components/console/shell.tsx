@@ -92,6 +92,11 @@ const MENU: {
         permission: "settings.manage",
       },
       { href: "/console/pilot", label: "Pilot", permission: "merchant.read" },
+      {
+        href: "/console/announcements",
+        label: "Announcements",
+        permission: "settings.manage",
+      },
     ],
   },
   {

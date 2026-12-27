@@ -1,4 +1,4 @@
-import type { NotificationView } from "@omari/core";
+import { announcementKind, type NotificationView } from "@omari/core";
 import { type Href, router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { failureText } from "../lib/auth-form";
 import { noticePath, since } from "../lib/notices";
 import { manage } from "../lib/runtime";
+import { AnnouncementSheet } from "../ui/announcement";
 import { Button, Empty, Group, Loading, Screen } from "../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../ui/manage";
 import { Text } from "../ui/text";
@@ -29,6 +30,7 @@ export default function Notifications() {
   );
   // Read here before the server has said so.
   const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
+  const [reading, setReading] = useState<NotificationView>();
   const rows = [...(data?.notifications ?? []), ...older];
   const after = next === undefined ? data?.next : next;
   const isRead = (one: NotificationView) => one.read || seen.has(one.id);
@@ -40,6 +42,10 @@ export default function Notifications() {
     if (!isRead(one)) {
       setSeen((was) => new Set([...was, one.id]));
       manage.readNotifications(id, [one.id]).catch(failed);
+    }
+    if (announcementKind(one.kind)) {
+      setReading(one);
+      return;
     }
     const path = noticePath(one.link) as Href | undefined;
     if (path) router.push(path);
@@ -83,6 +89,12 @@ export default function Notifications() {
         ) : undefined
       }
     >
+      <AnnouncementSheet
+        one={reading}
+        onClose={() => {
+          setReading(undefined);
+        }}
+      />
       {problem ? (
         <LoadProblem text={problem} onRetry={() => void reload()} />
       ) : data === null ? (

@@ -23,7 +23,7 @@ import { overLimit, resolveCustomer } from "../customers";
 import { sellLines } from "../stock";
 import { batchFlags, keepAllocations } from "./batches";
 import { businessDate } from "./domain/business-date";
-import { sellerOf } from "./seller";
+import { type SellingPlace, sellerOf } from "./seller";
 import { issueReceipt } from "./receipt";
 import { saleTax } from "./tax";
 
@@ -112,11 +112,12 @@ export async function variantsOf(
  */
 export async function completeSale(
   tx: Tx,
-  device: DeviceContext,
+  device: SellingPlace,
   record: SaleRecord2,
   occurredAt: Date,
   /** A manager accepted this sale after it was held: its seller is taken as they were. */
   vouched = false,
+  via: "APP" | "WEB" = "APP",
 ): Promise<void> {
   const { branchId, businessId, deviceId } = device;
   const mismatch = checkSaleRecord2(record);
@@ -196,7 +197,13 @@ export async function completeSale(
   // ingredients (designs 7.6 and 7.7). Nothing is refused for stock.
   const taken = await sellLines(
     tx,
-    { branchId, businessId, deviceId, occurredAt, sourceId: record.saleId },
+    {
+      branchId,
+      businessId,
+      ...(deviceId ? { deviceId } : {}),
+      occurredAt,
+      sourceId: record.saleId,
+    },
     lines.map((line) => ({
       lineId: line.id,
       quantity: line.amounts.baseQuantity,
@@ -305,8 +312,8 @@ export async function completeSale(
       number: record.number,
       total: record.total.toString(),
     },
-    deviceId,
-    realm: "APP",
+    ...(deviceId ? { deviceId } : {}),
+    realm: via,
     resource: { id: record.saleId, type: "sale" },
   });
   await appendEvent(

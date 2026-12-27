@@ -4,6 +4,11 @@ import type { DeviceContext } from "../devices";
 import { ACCESS, permissionsIn } from "../../platform/authz";
 import type { Tx } from "../../platform/db";
 
+/** Where a sale is made and by whom: at a phone, or in a browser, which has no phone. */
+export type SellingPlace = Omit<DeviceContext, "code" | "deviceId"> & {
+  deviceId: null | string;
+};
+
 /** The seller exists, but may not do this now: suspended, gone, or no longer allowed to. */
 export class SellerNotActive extends AppError {
   constructor() {
@@ -25,7 +30,7 @@ export class SellerNotActive extends AppError {
 
 export async function sellerOf(
   tx: Tx,
-  device: DeviceContext,
+  device: SellingPlace,
   staffId: string | undefined,
   permission: Permission,
   vouched = false,

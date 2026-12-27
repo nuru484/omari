@@ -1049,6 +1049,26 @@ const BUSINESS: Record<string, Shape> = {
       />
     ),
   },
+  "sales/new": {
+    bar: (
+      <span className="flex gap-2">
+        <Skeleton className="h-9 w-18 rounded-full" />
+        <Skeleton className="h-9 w-32 rounded-full" />
+      </span>
+    ),
+    body: (
+      <Loading>
+        <div className="grid items-start gap-4 @[64rem]/main:grid-cols-[minmax(0,1fr)_25rem]">
+          <div className="panel">
+            <ListSkeleton bare rows={7} thumb="square" end="money" />
+          </div>
+          <div className="panel">
+            <Lines rows={5} />
+          </div>
+        </div>
+      </Loading>
+    ),
+  },
   "sales/:id": recordOf(
     <RecordSkeleton facts={5}>
       <Lines rows={3} />
@@ -1720,6 +1740,29 @@ const CONSOLE: Record<string, Shape> = {
   },
   "settings/:id": settingRows(6),
   "settings/fees": settingRows(2),
+  announcements: {
+    bar: (
+      <Row end={<Press width="w-40" />}>
+        <Words />
+      </Row>
+    ),
+    body: (
+      <TableSkeleton
+        columns={[
+          "Announcement",
+          "For",
+          "Published",
+          "Shows until",
+          "Read by",
+          "Status",
+          "Actions",
+        ]}
+        right={["Read by"]}
+        rows={5}
+        end="button"
+      />
+    ),
+  },
   "sms-packs": {
     bar: (
       <Row end={<Press width="w-28" />}>

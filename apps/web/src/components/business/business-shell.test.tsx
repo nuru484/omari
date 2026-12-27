@@ -34,7 +34,7 @@ describe("the menu of a business", () => {
     ).toEqual([
       ["Home", "Home"],
       ["Shop QR", "Shop QR"],
-      ["Sales and reports", "Sales", "Needs attention", "Reports"],
+      ["Sales and reports", "Sell", "Sales", "Needs attention", "Reports"],
       ["Items", "Products", "Categories"],
       [
         "Stock",
@@ -89,6 +89,7 @@ describe("the menu of a business", () => {
     expect(labels("CASHIER")).toEqual([
       "Home",
       "Shop QR",
+      "Sell",
       "Sales",
       "Reports",
       "Products",

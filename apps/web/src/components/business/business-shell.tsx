@@ -161,6 +161,7 @@ const MENU: {
     icon: ChartColumn,
     label: "Sales and reports",
     pages: [
+      { href: "sales/new", label: "Sell", permission: "sale.create" },
       { href: "sales", label: "Sales", permission: "sale.view_own" },
       {
         href: "sales/attention",

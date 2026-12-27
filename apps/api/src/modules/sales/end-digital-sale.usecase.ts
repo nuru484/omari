@@ -1,11 +1,10 @@
 import { AppError } from "@omari/core";
 
-import type { DeviceContext } from "../devices";
-
 import { writeAudit } from "../../platform/audit";
 import { type Tx, withTenant } from "../../platform/db";
 import { appendEvent } from "../../platform/outbox";
 import { endHolds } from "../stock";
+import type { SellingPlace } from "./seller";
 
 /**
  * Ends a sale that was never paid, inside the caller's transaction: its
@@ -44,7 +43,7 @@ export async function endUnpaidSale(
     after: { status: to },
     before: { status: "AWAITING_PAYMENT" },
     ...(by.deviceId ? { deviceId: by.deviceId } : {}),
-    realm: by.personId ? "APP" : "SYSTEM",
+    realm: by.personId ? (by.deviceId ? "APP" : "WEB") : "SYSTEM",
     resource: { id: saleId, type: "sale" },
   });
   await appendEvent(tx, {
@@ -63,7 +62,7 @@ export async function endUnpaidSale(
  * cashier waits for the payment to end, one way or the other (design 7.9).
  */
 export const cancelDigitalSale = (
-  device: DeviceContext,
+  device: SellingPlace,
   saleId: string,
 ): Promise<void> =>
   withTenant(device.businessId, async (tx) => {
@@ -81,7 +80,7 @@ export const cancelDigitalSale = (
     });
     if (live > 0) throw new AppError("ATTEMPT_IN_PROGRESS", `sale ${saleId}`);
     const cancelled = await endUnpaidSale(tx, saleId, "CANCELLED", {
-      deviceId: device.deviceId,
+      ...(device.deviceId ? { deviceId: device.deviceId } : {}),
       personId: device.personId,
     });
     if (!cancelled && sale.status !== "CANCELLED")

@@ -13,8 +13,6 @@ import {
 import { Prisma } from "../../../generated/prisma/client";
 import { randomInt } from "node:crypto";
 
-import type { DeviceContext } from "../devices";
-
 import { takesMobileMoney } from "../../platform/collection";
 import { writeAudit } from "../../platform/audit";
 import { isUniqueViolation, withTenant } from "../../platform/db";
@@ -24,7 +22,7 @@ import { refuseWhileSuspended } from "../plans";
 import { holdStock, recipeInForce, wouldSellExpired } from "../stock";
 import { businessDate } from "./domain/business-date";
 import { approved, variantsOf } from "./record-sale.usecase";
-import { sellerOf } from "./seller";
+import { type SellingPlace, sellerOf } from "./seller";
 import { saleTax } from "./tax";
 
 export interface CreatedDigitalSale {
@@ -58,7 +56,7 @@ export interface CreatedDigitalSale {
  * sale's lines are never written again (INV-3).
  */
 export async function createDigitalSale(
-  device: DeviceContext,
+  device: SellingPlace,
   record: DigitalSaleRecord,
   now: Date = new Date(),
   again = false,
@@ -285,8 +283,8 @@ export async function createDigitalSale(
         action: "sale.created",
         actor: { id: seller.personId, type: "PERSON" },
         after: { number: record.number, total: record.total.toString() },
-        deviceId,
-        realm: "APP",
+        ...(deviceId ? { deviceId } : {}),
+        realm: deviceId ? "APP" : "WEB",
         resource: { id: record.saleId, type: "sale" },
       });
       return {

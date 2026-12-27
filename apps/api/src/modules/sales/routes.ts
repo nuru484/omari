@@ -10,6 +10,8 @@ import {
   zSalesFilter,
   zSummaryFilter,
   zExpiryCheck,
+  zWebQuote,
+  zWebSale,
 } from "@omari/core";
 import { Router } from "express";
 import { z } from "zod";
@@ -33,10 +35,20 @@ import {
   unexplainedAtCounter,
 } from "./read-sales.usecase";
 import { receiptSettings, saveReceiptSettings } from "./receipt";
+import {
+  cancelWebSale,
+  quoteWebSale,
+  sellable,
+  sellOnWeb,
+} from "./web-sale.usecase";
 import { returnAtCounter, returnByMember } from "./return-sale.usecase";
 
 const zBusiness = z.strictObject({ businessId: zId });
 const zSale = z.strictObject({ businessId: zId, saleId: zId });
+const zSellable = z.strictObject({
+  branchId: zId,
+  search: z.string().trim().min(1).max(120).optional(),
+});
 const zCounterSale = z.strictObject({ saleId: zId });
 /** A return from a phone also says who was active on it. */
 const zCounterReturn = zReturnInput.extend({ staffId: zId.optional() });
@@ -164,6 +176,34 @@ export function salesRoutes(config: { minimumAppVersion: string }): Router {
     const filter = present(zSummaryFilter.parse(req.query));
     res.json(await daySummary(personOf(res), businessId, filter));
   });
+
+  // Selling in a browser: what can be sold, what it comes to, and the sale.
+  const SELL = access("sale.create");
+  router.get(`${sales}/sellable`, SELL, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    const filter = zSellable.parse(req.query);
+    res.json(await sellable(personOf(res), businessId, filter));
+  });
+  router.post(`${sales}/quote`, SELL, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    const basket = zWebQuote.parse(req.body);
+    res.json(await quoteWebSale(personOf(res), businessId, basket));
+  });
+  router.post(sales, SELL, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    const sale = zWebSale.parse(req.body);
+    res.status(201).json(await sellOnWeb(personOf(res), businessId, sale));
+  });
+  router.post(
+    `${sales}/:saleId/cancel`,
+    access("sale.collect_digital"),
+    requirePerson,
+    async (req, res) => {
+      const { businessId, saleId } = zSale.parse(req.params);
+      await cancelWebSale(personOf(res), businessId, saleId);
+      res.status(204).end();
+    },
+  );
 
   router.get(`${sales}/:saleId`, VIEW, requirePerson, async (req, res) => {
     const { businessId, saleId } = zSale.parse(req.params);

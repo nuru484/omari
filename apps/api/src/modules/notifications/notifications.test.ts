@@ -1,9 +1,13 @@
-import { newId, type NotificationPage } from "@omari/core";
+import {
+  type AnnouncementRow,
+  newId,
+  type NotificationPage,
+} from "@omari/core";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { ownerDb } from "../../../test/db";
 import { roleWith, signedInOperator } from "../../../test/console";
-import { shopWithOwner, type TestMember } from "../../../test/shop";
+import { onPlan, shopWithOwner, type TestMember } from "../../../test/shop";
 import { createApp } from "../../app";
 import { appDb, opsDb } from "../../platform/db";
 import { mountRoutes } from "../../routes";
@@ -133,5 +137,88 @@ describe("notifications", () => {
     await ended(91);
     await sweepNotifications();
     expect(await seen(shop.owner)).toMatchObject({ notifications: [] });
+  });
+});
+
+describe("announcements", () => {
+  it("reach everyone at the businesses they are for, until each puts them away or Omari takes them back", async () => {
+    const [shop, elsewhere] = [
+      await shopWithOwner(app),
+      await shopWithOwner(app),
+    ];
+    const cashier = await shop.join("CASHIER");
+    const planId = await onPlan(shop.businessId);
+    const operator = await signedInOperator(app);
+    const outsider = await signedInOperator(
+      app,
+      await roleWith(["merchant.read"]),
+    );
+    const input = {
+      body: "Omari will be away from 2 to 3 on Sunday morning.",
+      endsOn: null,
+      id: newId(),
+      kind: "MAINTENANCE",
+      planId,
+      title: "Planned work on Sunday",
+    };
+    await outsider.as.post("/announcements", input).expect(403);
+    const sent = await operator.as.post("/announcements", input).expect(201);
+    expect(sent.body).toEqual({ businesses: 1 });
+    // Pressed twice, it is said once.
+    await operator.as.post("/announcements", input).expect(201);
+
+    const mine = await seen(cashier);
+    expect(mine).toMatchObject({
+      announcements: [
+        {
+          body: input.body,
+          kind: "announcement.maintenance",
+          read: false,
+          title: input.title,
+        },
+      ],
+      unread: 1,
+    });
+    expect((await seen(elsewhere.owner)).announcements).toEqual([]);
+
+    await cashier.as
+      .post(`${shop.path}/notifications/read`, {
+        ids: mine.notifications.map((one) => one.id),
+      })
+      .expect(204);
+    // Put away by one, kept for the other, and still in the list to look back at.
+    expect(await seen(cashier)).toMatchObject({
+      announcements: [],
+      notifications: [{ read: true, title: input.title }],
+    });
+    expect((await seen(shop.owner)).announcements).toHaveLength(1);
+    const listed = (await operator.as.get("/announcements").expect(200))
+      .body as { announcements: AnnouncementRow[] };
+    expect(
+      listed.announcements.find((row) => row.id === input.id),
+    ).toMatchObject({ businesses: 1, readers: 1, withdrawnAt: null });
+
+    const withdraw = `/announcements/${input.id}/withdraw`;
+    await outsider.as.post(withdraw).expect(403);
+    await operator.as.post(withdraw).expect(204);
+    await operator.as.post(withdraw).expect(404);
+    expect(await seen(shop.owner)).toMatchObject({
+      announcements: [],
+      notifications: [],
+    });
+  });
+
+  it("refuses a last day already gone", async () => {
+    const operator = await signedInOperator(app);
+    await operator.as
+      .post("/announcements", {
+        body: "Too late.",
+        endsOn: "2026-01-01",
+        id: newId(),
+        kind: "INFO",
+        planId: null,
+        title: "Yesterday's news",
+      })
+      .expect(400);
   });
 });

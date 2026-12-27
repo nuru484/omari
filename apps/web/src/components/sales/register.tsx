@@ -1,8 +1,10 @@
 "use client";
 
+import { ButtonLink } from "@/components/ui/button";
 import { PageBody } from "@/components/page-skeletons";
 import { usePageSize } from "@/hooks/use-page-size";
 import {
+  can,
   flagWord,
   type MembershipView,
   methodWord,
@@ -172,10 +174,13 @@ export function SalesRegister({ me }: { me: MembershipView }) {
         <div className="grid gap-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h1 className="sr-only">Sales</h1>
+            {can(me, "sale.create") ? (
+              <ButtonLink href={`${base}/new`}>New sale</ButtonLink>
+            ) : null}
           </div>
           <p className="type-help max-w-prose">
-            Every sale your phones have sent, newest first. A sale still on a
-            phone with no internet appears once that phone syncs.
+            Every sale, newest first. One still on a phone with no internet
+            appears once that phone syncs.
           </p>
         </div>
         <div className="list-filters grid gap-3">

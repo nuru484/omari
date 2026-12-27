@@ -1,4 +1,6 @@
 import type {
+  AnnouncementInput,
+  AnnouncementRow,
   AuthenticatorSecret,
   BusinessCategory,
   BusinessRegistration,
@@ -43,7 +45,7 @@ import type {
 
 import { humanHeaders } from "@/lib/human";
 
-import { apiSlice } from "./api-slice";
+import { apiSlice, paged } from "./api-slice";
 
 export interface QueueRow {
   businessId: string;
@@ -214,6 +216,7 @@ const query = (values: Record<string, number | string | undefined>) => {
 
 const tagged = apiSlice.enhanceEndpoints({
   addTagTypes: [
+    "Announcements",
     "Collection",
     "SenderIds",
     "Sms",
@@ -786,6 +789,25 @@ export const consoleApi = tagged.injectEndpoints({
       providesTags: ["Revenue"],
       query: () => "/console/revenue",
     }),
+    announcements: build.query<
+      { announcements: AnnouncementRow[]; next: null | string },
+      { after?: string; limit?: number }
+    >({
+      providesTags: ["Announcements"],
+      query: ({ after, limit }) =>
+        `/console/announcements${paged(after, limit)}`,
+    }),
+    publishAnnouncement: build.mutation<
+      { businesses: number },
+      AnnouncementInput
+    >({
+      invalidatesTags: ["Announcements", "Audit"],
+      query: (body) => post("/console/announcements", body),
+    }),
+    withdrawAnnouncement: build.mutation<null, string>({
+      invalidatesTags: ["Announcements", "Audit"],
+      query: (id) => post(`/console/announcements/${id}/withdraw`),
+    }),
     plans: build.query<{ plans: PlanRow[] }, void>({
       providesTags: ["Plans"],
       query: () => "/console/plans",
@@ -869,6 +891,9 @@ export const {
   useSetSmsAllowanceMutation,
   useGiveSubscriptionTimeMutation,
   useRecordSubscriptionPaymentMutation,
+  useAnnouncementsQuery,
+  usePublishAnnouncementMutation,
+  useWithdrawAnnouncementMutation,
   usePlansQuery,
   useSetPersonLockedMutation,
   usePilotMeasuresQuery,

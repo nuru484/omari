@@ -19,6 +19,7 @@ import { access } from "../../platform/access";
 import { z } from "zod";
 
 import type { RawBodyRequest } from "../../app";
+import { webPayment } from "../sales";
 import { deviceOf, requireDevice } from "../devices";
 import { personOf, requirePerson, requireStepUp } from "../identity";
 import { chooseLate, listIssues, readIssue } from "./exceptions.usecase";
@@ -153,6 +154,19 @@ export function paymentRoutes(): Router {
   );
 
   // The code a customer's network texted them, typed on the payment page.
+  // The same, for a sale made in a browser.
+  router.get(
+    "/businesses/:businessId/sales/:id/payment",
+    access("sale.collect_digital"),
+    requirePerson,
+    async (req, res) => {
+      const { businessId, id } = zOne.parse(req.params);
+      res.json(
+        await webPayment(personOf(res), businessId, id, viewForBusiness),
+      );
+    },
+  );
+
   router.post("/pay/:token/code", access("public"), async (req, res) => {
     const { code } = zPayCode.parse(req.body);
     res.json(await submitPayCode(token(req.params.token), code));
