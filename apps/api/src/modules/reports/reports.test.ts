@@ -25,7 +25,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import request from "supertest";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { ownerDb } from "../../../test/db";
 import { newPhone } from "../../../test/person";
@@ -47,6 +47,12 @@ import {
  * worked out by hand; and each role opens only what it may, for its own
  * branches.
  */
+// A row at a time, so that a file is always more than one reading.
+vi.mock("../../platform/page-size", async (original) => ({
+  ...(await original<typeof import("../../platform/page-size")>()),
+  FILE_PAGE: 1,
+}));
+
 const app = createApp({
   mount: mountRoutes,
   ready: () => Promise.resolve(true),

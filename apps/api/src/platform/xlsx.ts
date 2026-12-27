@@ -1,4 +1,4 @@
-import { zipOf } from "./zip";
+import { type Write, type ZipFile, zipOf } from "./zip";
 
 /** A cell: words, an amount in pesewas, a day and time, or a plain count. */
 export type Cell = Date | null | number | string | { pesewas: bigint };
@@ -7,7 +7,6 @@ export interface Sheet {
   /** Repeated at the top of every part of a sheet too long for one. */
   head: readonly string[];
   name: string;
-  rows: readonly (readonly Cell[])[];
   widths: readonly number[];
 }
 
@@ -50,7 +49,7 @@ function cell(value: Cell): string {
   return `<c t="inlineStr"><is><t xml:space="preserve">${words(value)}</t></is></c>`;
 }
 
-const page = (sheet: Sheet): string =>
+const top = (sheet: Sheet): string =>
   [
     `${XML}<worksheet xmlns="${MAIN}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>`,
     ...sheet.widths.map(
@@ -62,51 +61,81 @@ const page = (sheet: Sheet): string =>
       (title) => `<c s="1" t="inlineStr"><is><t>${words(title)}</t></is></c>`,
     ),
     "</row>",
-    ...sheet.rows.map((row) => `<row>${row.map(cell).join("")}</row>`),
-    "</sheetData></worksheet>",
   ].join("");
+const BOTTOM = "</sheetData></worksheet>";
 
 const STYLES = `${XML}<styleSheet xmlns="${MAIN}"><numFmts count="1"><numFmt numFmtId="164" formatCode="d mmm yyyy hh:mm"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFEFC7"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf numFmtId="4" applyNumberFormat="1"/><xf numFmtId="164" applyNumberFormat="1"/></cellXfs></styleSheet>`;
 
+/** Adds rows to the end of a sheet, by its name. */
+export type AddRows = (
+  sheet: string,
+  rows: readonly (readonly Cell[])[],
+) => Promise<void>;
+
 /**
- * An Excel workbook. A sheet longer than Excel can open goes on in a
- * second one, "Sales 2", and so on.
+ * An Excel workbook, its sheets in the order given. `fill` adds rows to any
+ * of them as they are read, and none are held once written. A sheet longer
+ * than Excel can open goes on in a second one, "Sales 2", and so on.
  */
-export function workbook(sheets: readonly Sheet[], maxRows = MAX_ROWS): Buffer {
-  const room = maxRows - 1;
-  const parts = sheets.flatMap((sheet) =>
-    Array.from(
-      { length: Math.max(1, Math.ceil(sheet.rows.length / room)) },
-      (_, at) => ({
-        ...sheet,
-        name: at === 0 ? sheet.name : `${sheet.name} ${String(at + 1)}`,
-        rows: sheet.rows.slice(at * room, (at + 1) * room),
-      }),
-    ),
-  );
-  const each = (made: (n: string, part: Sheet) => string) =>
-    parts.map((part, at) => made(String(at + 1), part)).join("");
-  return zipOf([
-    {
-      name: "[Content_Types].xml",
-      text: `${XML}<Types xmlns="${PACKAGE}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${PART}.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${PART}.styles+xml"/>${each((n) => `<Override PartName="/xl/worksheets/sheet${n}.xml" ContentType="${PART}.worksheet+xml"/>`)}</Types>`,
-    },
-    {
-      name: "_rels/.rels",
-      text: `${XML}<Relationships xmlns="${PACKAGE}/relationships"><Relationship Id="r1" Type="${RELS}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
-    },
-    {
-      name: "xl/workbook.xml",
-      text: `${XML}<workbook xmlns="${MAIN}" xmlns:r="${RELS}"><sheets>${each((n, part) => `<sheet name="${words(part.name)}" sheetId="${n}" r:id="r${n}"/>`)}</sheets></workbook>`,
-    },
-    {
-      name: "xl/_rels/workbook.xml.rels",
-      text: `${XML}<Relationships xmlns="${PACKAGE}/relationships">${each((n) => `<Relationship Id="r${n}" Type="${RELS}/worksheet" Target="worksheets/sheet${n}.xml"/>`)}<Relationship Id="s" Type="${RELS}/styles" Target="styles.xml"/></Relationships>`,
-    },
-    { name: "xl/styles.xml", text: STYLES },
-    ...parts.map((part, at) => ({
-      name: `xl/worksheets/sheet${String(at + 1)}.xml`,
-      text: page(part),
-    })),
-  ]);
-}
+export const workbook = (
+  sheets: readonly Sheet[],
+  fill: (add: AddRows) => Promise<void>,
+  maxRows = MAX_ROWS,
+): Promise<ZipFile> =>
+  zipOf(async (open) => {
+    // Readers look for the list of parts first; it is written last.
+    const types = open("[Content_Types].xml");
+    const parts: { n: string; name: string; sheet: Sheet; write: Write }[] = [];
+    const start = async (sheet: Sheet, nth: number) => {
+      const n = String(parts.length + 1);
+      const part = {
+        n,
+        name: nth === 1 ? sheet.name : `${sheet.name} ${String(nth)}`,
+        sheet,
+        write: open(`xl/worksheets/sheet${n}.xml`),
+      };
+      parts.push(part);
+      await part.write(top(sheet));
+      return { nth, part, room: maxRows - 1 };
+    };
+    const now = new Map<string, Awaited<ReturnType<typeof start>>>();
+    for (const sheet of sheets) now.set(sheet.name, await start(sheet, 1));
+
+    await fill(async (name, rows) => {
+      for (let at = 0; at < rows.length;) {
+        let into = now.get(name);
+        if (!into) throw new Error(`No sheet ${name}`);
+        if (into.room === 0) {
+          into = await start(into.part.sheet, into.nth + 1);
+          now.set(name, into);
+        }
+        const fits = rows.slice(at, at + into.room);
+        into.room -= fits.length;
+        at += fits.length;
+        await into.part.write(
+          fits.map((row) => `<row>${row.map(cell).join("")}</row>`).join(""),
+        );
+      }
+    });
+
+    for (const { write } of parts) await write(BOTTOM);
+    // A second "Sales" stands beside the first, whenever it was begun.
+    const shown = sheets.flatMap((sheet) =>
+      parts.filter((part) => part.sheet === sheet),
+    );
+    const each = (made: (n: string, name: string) => string) =>
+      shown.map(({ n, name }) => made(n, name)).join("");
+    await types(
+      `${XML}<Types xmlns="${PACKAGE}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${PART}.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${PART}.styles+xml"/>${each((n) => `<Override PartName="/xl/worksheets/sheet${n}.xml" ContentType="${PART}.worksheet+xml"/>`)}</Types>`,
+    );
+    await open("_rels/.rels")(
+      `${XML}<Relationships xmlns="${PACKAGE}/relationships"><Relationship Id="r1" Type="${RELS}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    );
+    await open("xl/workbook.xml")(
+      `${XML}<workbook xmlns="${MAIN}" xmlns:r="${RELS}"><sheets>${each((n, name) => `<sheet name="${words(name)}" sheetId="${n}" r:id="r${n}"/>`)}</sheets></workbook>`,
+    );
+    await open("xl/_rels/workbook.xml.rels")(
+      `${XML}<Relationships xmlns="${PACKAGE}/relationships">${each((n) => `<Relationship Id="r${n}" Type="${RELS}/worksheet" Target="worksheets/sheet${n}.xml"/>`)}<Relationship Id="s" Type="${RELS}/styles" Target="styles.xml"/></Relationships>`,
+    );
+    await open("xl/styles.xml")(STYLES);
+  });

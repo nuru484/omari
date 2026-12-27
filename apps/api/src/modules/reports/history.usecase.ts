@@ -10,6 +10,7 @@ import {
 import { z } from "zod";
 
 import { writeAudit } from "../../platform/audit";
+import { FILE_PAGE } from "../../platform/page-size";
 import { claim } from "../../platform/rate-limit";
 import {
   AUDIENCES,
@@ -18,7 +19,8 @@ import {
 } from "../../platform/auth";
 import { type Actor, withActor } from "../../platform/authz";
 import type { Tx } from "../../platform/db";
-import { type Cell, type Sheet, workbook } from "../../platform/xlsx";
+import { type Cell, workbook } from "../../platform/xlsx";
+import type { ZipFile } from "../../platform/zip";
 
 /*
  * A business's sales history as an Excel file: every sale, what was in it
@@ -36,8 +38,7 @@ type Period = z.infer<typeof zHistoryPeriod>;
 
 /** Long enough to press Download, and no longer. */
 const LINK_SECONDS = 10 * 60;
-const PAGE = 5000;
-const TIMEOUT_MS = 60_000;
+const TIMEOUT_MS = 120_000;
 const DAY_MS = 86_400_000;
 
 const money = (pesewas: bigint): Cell => ({ pesewas });
@@ -56,7 +57,12 @@ function branchesOf(actor: Actor, branchId?: string): null | string[] {
   return [branchId];
 }
 
-/** Every row of a table that is read by id, a page at a time. */
+/**
+ * Every row of a table that is read by id, a page at a time.
+ *
+ * ponytail: held in memory, for what is given back and paid back, which are
+ * few and small beside the sales; read them by day too if they ever are not.
+ */
 async function all<T extends { id: string }>(
   read: (page: { AND: { id?: { gt: string } }; take: number }) => Promise<T[]>,
 ): Promise<T[]> {
@@ -65,10 +71,10 @@ async function all<T extends { id: string }>(
     const last = rows.at(-1)?.id;
     const page = await read({
       AND: last ? { id: { gt: last } } : {},
-      take: PAGE,
+      take: FILE_PAGE,
     });
     rows.push(...page);
-    if (page.length < PAGE) return rows;
+    if (page.length < FILE_PAGE) return rows;
   }
 }
 
@@ -83,15 +89,88 @@ interface Month {
   transfers: bigint;
 }
 
-async function sheets(
+/** A month nothing has happened in yet. */
+const none = (): Month => ({
+  cash: 0n,
+  credit: 0n,
+  givenBack: 0n,
+  mobile: 0n,
+  paidBack: 0n,
+  sales: 0,
+  sold: 0n,
+  transfers: 0n,
+});
+
+/** The sheets of the file, in order. */
+const SHEETS = [
+  {
+    head: [
+      "Month",
+      "Sales",
+      "Sold (GHS)",
+      "Cash (GHS)",
+      "Mobile money, confirmed (GHS)",
+      "Transfers (GHS)",
+      "Sold on credit (GHS)",
+      "Credit paid back (GHS)",
+      "Given back (GHS)",
+      "Money received (GHS)",
+    ],
+    name: "Summary",
+    widths: [12, 9, 15, 15, 30, 16, 21, 23, 17, 21],
+  },
+  {
+    head: [
+      "Date",
+      "Sale",
+      "What was sold",
+      "Branch",
+      "Sold by",
+      "Customer",
+      "Paid by",
+      "Tax (GHS)",
+      "Total (GHS)",
+    ],
+    name: "Sales",
+    widths: [19, 14, 46, 16, 20, 20, 22, 11, 13],
+  },
+  {
+    head: [
+      "Date",
+      "Sale",
+      "Item",
+      "How many",
+      "Price (GHS)",
+      "Discount (GHS)",
+      "Total (GHS)",
+    ],
+    name: "Items sold",
+    widths: [19, 14, 40, 11, 13, 15, 13],
+  },
+  {
+    head: [
+      "Date",
+      "What for",
+      "Customer",
+      "How",
+      "Reference",
+      "Whose word",
+      "Amount (GHS)",
+    ],
+    name: "Money received",
+    widths: [19, 28, 20, 22, 24, 27, 15],
+  },
+] as const;
+
+async function history(
   tx: Tx,
   branches: null | string[],
   period: Period,
-): Promise<Sheet[]> {
+): Promise<ZipFile> {
   const from = new Date(`${period.from}T00:00:00.000Z`);
-  const last = new Date(`${period.to}T00:00:00.000Z`);
+  const until = new Date(`${period.to}T00:00:00.000Z`);
   // Ghana keeps UTC all year, so a day there is a day here.
-  const during = { gte: from, lt: new Date(last.getTime() + DAY_MS) };
+  const during = { gte: from, lt: new Date(until.getTime() + DAY_MS) };
   const inBranch = branches ? { branchId: { in: branches } } : {};
   const orderBy = { id: "asc" as const };
   const member = {
@@ -99,26 +178,6 @@ async function sheets(
   };
   const customer = { select: { name: true } };
 
-  const sales = await all(({ AND, take }) =>
-    tx.sale.findMany({
-      include: {
-        branch: { select: { name: true } },
-        customer,
-        lines: { orderBy },
-        seller: member,
-        tenders: { orderBy, where: { status: "CONFIRMED" } },
-      },
-      orderBy,
-      take,
-      where: {
-        AND,
-        ...inBranch,
-        businessDate: { gte: from, lte: last },
-        status: "COMPLETED",
-      },
-    }),
-  );
-  sales.sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime());
   // Money handed back. Taking it off what a customer owes moves no money.
   const refunds = await all(({ AND, take }) =>
     tx.refund.findMany({
@@ -152,16 +211,7 @@ async function sheets(
   const months = new Map<string, Month>();
   const month = (at: Date): Month => {
     const key = at.toISOString().slice(0, 7);
-    const found = months.get(key) ?? {
-      cash: 0n,
-      credit: 0n,
-      givenBack: 0n,
-      mobile: 0n,
-      paidBack: 0n,
-      sales: 0,
-      sold: 0n,
-      transfers: 0n,
-    };
+    const found = months.get(key) ?? none();
     months.set(key, found);
     return found;
   };
@@ -178,31 +228,18 @@ async function sheets(
       USSD: "mobile",
     };
 
-  const moves: { at: Date; row: Cell[] }[] = [];
-  for (const sale of sales) {
-    const sum = month(sale.businessDate);
-    sum.sales += 1;
-    sum.sold += sale.total;
-    for (const tender of sale.tenders) {
-      sum[HOW[tender.method]] += tender.amount;
-      if (tender.method === "CREDIT") continue;
-      moves.push({
-        at: sale.occurredAt,
-        row: [
-          sale.occurredAt,
-          `Sale ${sale.number}`,
-          who(sale.customer),
-          methodWord(tender.method),
-          tender.reference,
-          proof(tender.evidenceClass),
-          money(tender.amount),
-        ],
-      });
-    }
+  interface Move {
+    at: Date;
+    row: Cell[];
   }
+  const inTime = (a: { at: Date }, b: { at: Date }) =>
+    a.at.getTime() - b.at.getTime();
+  // Money in and out with no sale of its own, which takes its place in time
+  // among the sales' payments.
+  const others: Move[] = [];
   for (const entry of repaid) {
     month(entry.occurredAt).paidBack -= entry.amount;
-    moves.push({
+    others.push({
       at: entry.occurredAt,
       row: [
         entry.occurredAt,
@@ -220,7 +257,7 @@ async function sheets(
   for (const refund of refunds) {
     const { createdAt, sale } = refund.return;
     month(createdAt).givenBack += refund.amount;
-    moves.push({
+    others.push({
       at: createdAt,
       row: [
         createdAt,
@@ -233,7 +270,7 @@ async function sheets(
       ],
     });
   }
-  moves.sort((a, b) => a.at.getTime() - b.at.getTime());
+  others.sort(inTime);
 
   const line = (label: string, m: Month): Cell[] => [
     label,
@@ -247,118 +284,147 @@ async function sheets(
     money(m.givenBack),
     money(m.cash + m.mobile + m.transfers + m.paidBack - m.givenBack),
   ];
-  const byMonth = [...months].sort(([a], [b]) => a.localeCompare(b));
-  const total = byMonth.reduce<Month>(
-    (sum, [, m]) => ({
-      cash: sum.cash + m.cash,
-      credit: sum.credit + m.credit,
-      givenBack: sum.givenBack + m.givenBack,
-      mobile: sum.mobile + m.mobile,
-      paidBack: sum.paidBack + m.paidBack,
-      sales: sum.sales + m.sales,
-      sold: sum.sold + m.sold,
-      transfers: sum.transfers + m.transfers,
-    }),
-    {
-      cash: 0n,
-      credit: 0n,
-      givenBack: 0n,
-      mobile: 0n,
-      paidBack: 0n,
-      sales: 0,
-      sold: 0n,
-      transfers: 0n,
-    },
-  );
+  /** A page of sales in the order they were rung up, from the day and sale after. */
+  const salesAfter = (last?: { businessDate: Date; id: string }) =>
+    tx.sale.findMany({
+      include: {
+        branch: { select: { name: true } },
+        customer,
+        lines: { orderBy },
+        seller: member,
+        tenders: { orderBy, where: { status: "CONFIRMED" } },
+      },
+      orderBy: [{ businessDate: "asc" }, { id: "asc" }],
+      take: FILE_PAGE,
+      where: {
+        ...inBranch,
+        businessDate: { gte: last?.businessDate ?? from, lte: until },
+        status: "COMPLETED",
+        ...(last
+          ? {
+              OR: [
+                { businessDate: { gt: last.businessDate } },
+                { id: { gt: last.id } },
+              ],
+            }
+          : {}),
+      },
+    });
+  type Sold = Awaited<ReturnType<typeof salesAfter>>;
 
-  return [
-    {
-      head: [
-        "Month",
+  return workbook(SHEETS, async (add) => {
+    let next = 0;
+    /** Writes whole days: their sales, what was in them, and the money that moved. */
+    const write = async (days: Sold) => {
+      days.sort(
+        (a, b) =>
+          a.businessDate.getTime() - b.businessDate.getTime() ||
+          a.occurredAt.getTime() - b.occurredAt.getTime(),
+      );
+      const moves: Move[] = [];
+      for (const sale of days) {
+        const sum = month(sale.businessDate);
+        sum.sales += 1;
+        sum.sold += sale.total;
+        for (;;) {
+          const other = others[next];
+          if (!other || other.at >= sale.occurredAt) break;
+          moves.push(other);
+          next += 1;
+        }
+        for (const tender of sale.tenders) {
+          sum[HOW[tender.method]] += tender.amount;
+          if (tender.method === "CREDIT") continue;
+          moves.push({
+            at: sale.occurredAt,
+            row: [
+              sale.occurredAt,
+              `Sale ${sale.number}`,
+              who(sale.customer),
+              methodWord(tender.method),
+              tender.reference,
+              proof(tender.evidenceClass),
+              money(tender.amount),
+            ],
+          });
+        }
+      }
+      await add(
         "Sales",
-        "Sold (GHS)",
-        "Cash (GHS)",
-        "Mobile money, confirmed (GHS)",
-        "Transfers (GHS)",
-        "Sold on credit (GHS)",
-        "Credit paid back (GHS)",
-        "Given back (GHS)",
-        "Money received (GHS)",
-      ],
-      name: "Summary",
-      rows: [...byMonth.map(([key, m]) => line(key, m)), line("Total", total)],
-      widths: [12, 9, 15, 15, 30, 16, 21, 23, 17, 21],
-    },
-    {
-      head: [
-        "Date",
-        "Sale",
-        "What was sold",
-        "Branch",
-        "Sold by",
-        "Customer",
-        "Paid by",
-        "Tax (GHS)",
-        "Total (GHS)",
-      ],
-      name: "Sales",
-      rows: sales.map((sale) => [
-        sale.occurredAt,
-        sale.number,
-        sale.lines.map((one) => item(one.nameSnapshot)).join("; ") ||
-          (sale.note ?? "Not recorded"),
-        sale.branch.name,
-        sale.seller
-          ? (sale.seller.name ?? localPhone(sale.seller.person.phone))
-          : "Paid by the customer's own scan",
-        who(sale.customer),
-        [...new Set(sale.tenders.map((one) => methodWord(one.method)))].join(
-          ", ",
-        ),
-        money(sale.tax),
-        money(sale.total),
-      ]),
-      widths: [19, 14, 46, 16, 20, 20, 22, 11, 13],
-    },
-    {
-      head: [
-        "Date",
-        "Sale",
-        "Item",
-        "How many",
-        "Price (GHS)",
-        "Discount (GHS)",
-        "Total (GHS)",
-      ],
-      name: "Items sold",
-      rows: sales.flatMap((sale) =>
-        sale.lines.map((one) => [
+        days.map((sale) => [
           sale.occurredAt,
           sale.number,
-          item(one.nameSnapshot),
-          Number(Quantity.format(Quantity.of(one.count))),
-          money(one.unitPrice),
-          money(one.discount),
-          money(one.lineTotal),
+          sale.lines.map((one) => item(one.nameSnapshot)).join("; ") ||
+            (sale.note ?? "Not recorded"),
+          sale.branch.name,
+          sale.seller
+            ? (sale.seller.name ?? localPhone(sale.seller.person.phone))
+            : "Paid by the customer's own scan",
+          who(sale.customer),
+          [...new Set(sale.tenders.map((one) => methodWord(one.method)))].join(
+            ", ",
+          ),
+          money(sale.tax),
+          money(sale.total),
         ]),
-      ),
-      widths: [19, 14, 40, 11, 13, 15, 13],
-    },
-    {
-      head: [
-        "Date",
-        "What for",
-        "Customer",
-        "How",
-        "Reference",
-        "Whose word",
-        "Amount (GHS)",
-      ],
-      name: "Money received",
-      rows: moves.map((move) => move.row),
-      widths: [19, 28, 20, 22, 24, 27, 15],
-    },
-  ];
+      );
+      await add(
+        "Items sold",
+        days.flatMap((sale) =>
+          sale.lines.map((one) => [
+            sale.occurredAt,
+            sale.number,
+            item(one.nameSnapshot),
+            Number(Quantity.format(Quantity.of(one.count))),
+            money(one.unitPrice),
+            money(one.discount),
+            money(one.lineTotal),
+          ]),
+        ),
+      );
+      await add(
+        "Money received",
+        moves.map((move) => move.row),
+      );
+    };
+
+    let held: Sold = [];
+    for (;;) {
+      const page = await salesAfter(held.at(-1));
+      held.push(...page);
+      if (page.length < FILE_PAGE) break;
+      // The last day may go on in the next page: it waits for the rest.
+      const day = held.at(-1)?.businessDate.getTime();
+      const open = held.findIndex((one) => one.businessDate.getTime() === day);
+      const rest = held.slice(open);
+      await write(held.slice(0, open));
+      held = rest;
+    }
+    await write(held);
+    await add(
+      "Money received",
+      others.slice(next).map((move) => move.row),
+    );
+
+    const byMonth = [...months].sort(([a], [b]) => a.localeCompare(b));
+    const total = byMonth.reduce<Month>(
+      (sum, [, m]) => ({
+        cash: sum.cash + m.cash,
+        credit: sum.credit + m.credit,
+        givenBack: sum.givenBack + m.givenBack,
+        mobile: sum.mobile + m.mobile,
+        paidBack: sum.paidBack + m.paidBack,
+        sales: sum.sales + m.sales,
+        sold: sum.sold + m.sold,
+        transfers: sum.transfers + m.transfers,
+      }),
+      none(),
+    );
+    await add("Summary", [
+      ...byMonth.map(([key, m]) => line(key, m)),
+      line("Total", total),
+    ]);
+  });
 }
 
 /** What a link carries, signed. */
@@ -401,18 +467,18 @@ export async function historyLink(
 /** The file behind a link, while the person who asked may still see it. */
 export async function historyFile(
   token: string,
-): Promise<{ file: Buffer; period: Period }> {
+): Promise<{ file: ZipFile; period: Period }> {
   const claims = await verifyAccessToken(AUDIENCES.HISTORY, token);
   if (!claims) throw new AppError("NOT_FOUND", "the link has ended");
   const { businessId, period } = zLink.parse(JSON.parse(claims.sessionId));
   if (!(await claim(`history:${businessId}`, 10, 600)))
     throw new AppError("RATE_LIMITED", "sales histories of one business");
-  const made = await withActor(
+  const file = await withActor(
     { personId: claims.subject, via: "APP" },
     businessId,
     "report.view_financial",
-    (tx, actor) => sheets(tx, branchesOf(actor, period.branchId), period),
+    (tx, actor) => history(tx, branchesOf(actor, period.branchId), period),
     TIMEOUT_MS,
   );
-  return { file: workbook(made), period };
+  return { file, period };
 }

@@ -6,6 +6,9 @@ import { currentContext } from "./logging";
 /** The most rows one page of any list may hold. */
 const MOST = 100;
 
+/** Rows read at a time into a file of everything a business has: none of it is held. */
+export const FILE_PAGE = 1000;
+
 /**
  * Reads `limit`, how many rows a reader wants on a page, from any list's
  * address. It is taken off the query here, so each route's own rules on its

@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import { access } from "../../platform/access";
 import { placeNear } from "../../platform/geocoder";
+import { sendZip } from "../../platform/zip";
 import { personOf, requirePerson, requireStepUp } from "../identity";
 import { readAppSettings, saveAppSettings } from "./app-settings.usecase";
 import { removeLogo, saveBranding, setLogo } from "./branding.usecase";
@@ -83,11 +84,7 @@ export function businessRoutes(): Router {
     const { token } = z
       .strictObject({ token: z.string().max(600) })
       .parse(req.params);
-    res
-      .type("application/zip")
-      .set("Content-Disposition", 'attachment; filename="omari-records.zip"')
-      .set("Cache-Control", "no-store")
-      .send(await exportFile(token));
+    await sendZip(res, await exportFile(token), { name: "omari-records.zip" });
   });
 
   const branding = "/businesses/:businessId/branding";

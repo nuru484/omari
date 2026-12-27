@@ -9,6 +9,7 @@ import { Router } from "express";
 import { z } from "zod";
 
 import { access } from "../../platform/access";
+import { sendZip } from "../../platform/zip";
 import { personOf, requirePerson } from "../identity";
 import { historyFile, historyLink } from "./history.usecase";
 import { readReport, recordExport } from "./reports.usecase";
@@ -59,14 +60,10 @@ export function reportRoutes(): Router {
       .strictObject({ token: z.string().max(600) })
       .parse(req.params);
     const { file, period } = await historyFile(token);
-    res
-      .type("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-      .set(
-        "Content-Disposition",
-        `attachment; filename="sales-history-${period.from}-to-${period.to}.xlsx"`,
-      )
-      .set("Cache-Control", "no-store")
-      .send(file);
+    await sendZip(res, file, {
+      name: `sales-history-${period.from}-to-${period.to}.xlsx`,
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
   });
   // Taking a report out is said first, so it is on record (design 7.24).
   router.post(
