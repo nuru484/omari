@@ -4,7 +4,7 @@ import type { PersonSession } from "./require-person";
 
 import { writeAudit } from "../../platform/audit";
 import { appDb, type Tx } from "../../platform/db";
-import { hashPassword } from "../../platform/password";
+import { hashPassword, refuseWeak } from "../../platform/password";
 import { revokeAllSessions, type RevokedReason } from "./sessions";
 
 const auditSelf = (tx: Tx, session: PersonSession, action: string) =>
@@ -24,6 +24,11 @@ export async function changePassword(
   session: PersonSession,
   password: string,
 ): Promise<void> {
+  const { phone } = await appDb.person.findUniqueOrThrow({
+    select: { phone: true },
+    where: { id: session.personId },
+  });
+  await refuseWeak(password, phone);
   const passwordHash = await hashPassword(password);
   await appDb.$transaction(async (tx) => {
     await tx.personCredential.upsert({

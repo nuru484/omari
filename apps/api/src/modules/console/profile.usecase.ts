@@ -1,7 +1,7 @@
 import { AppError, newToken, type SignedInBrowser } from "@omari/core";
 
 import { isUniqueViolation, opsDb } from "../../platform/db";
-import { hashPassword } from "../../platform/password";
+import { hashPassword, refuseWeak } from "../../platform/password";
 import { FACE_SIDE, keptPicture } from "../../platform/picture";
 import { scan } from "../../platform/scanner";
 import { putPublic } from "../../platform/storage";
@@ -76,6 +76,7 @@ export async function changeOperatorPassword(
     password: input.password,
   });
   if ("step" in checked) throw new AppError("OTP_INVALID", "a code is needed");
+  await refuseWeak(input.newPassword);
   const passwordHash = await hashPassword(input.newPassword);
   await opsDb.$transaction(async (tx) => {
     await tx.operator.update({

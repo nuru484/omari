@@ -319,6 +319,12 @@ describe("console sign-in", () => {
       })
       .expect(400);
     await as
+      .put("/auth/password", {
+        newPassword: "Password12345",
+        password: OPERATOR_PASSWORD,
+      })
+      .expect(400);
+    await as
       .put("/auth/password", { newPassword: next, password: OPERATOR_PASSWORD })
       .expect(204);
 
@@ -453,6 +459,7 @@ describe("console sign-in", () => {
       anyone.post("/auth/setup", { password, token });
 
     await setup(invited.setupToken, "short").expect(400);
+    await setup(invited.setupToken, "Password12345").expect(400);
     await setup(invited.setupToken).expect(204);
     expect(code(await setup(invited.setupToken).expect(410))).toBe(
       "INVITATION_GONE",

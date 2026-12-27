@@ -229,6 +229,10 @@ export const ERRORS = {
     message: "Too many tries. Wait a few minutes and try again.",
     status: 429,
   },
+  PASSWORD_WEAK: {
+    message: "That password is too easy to guess. Choose another one.",
+    status: 400,
+  },
   PHONE_TAKEN: {
     message: "This number already has an account. Sign in instead.",
     status: 409,

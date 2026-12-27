@@ -1,4 +1,6 @@
+import { AppError } from "@omari/core";
 import { argon2, randomBytes, timingSafeEqual } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
 
 const derive = promisify(argon2);
@@ -10,6 +12,35 @@ const PARAMETERS = { memory: 19_456, parallelism: 1, passes: 2 };
 const TAG_LENGTH = 32;
 
 const b64 = (bytes: Buffer) => bytes.toString("base64").replace(/=+$/, "");
+
+// The passwords people use most, small letters, a line each: those of the
+// NCSC's 100,000 (from github.com/danielmiessler/SecLists, MIT) that the
+// rule of eight characters and a number would let through.
+const LIST = new URL("common-passwords.txt", import.meta.url);
+let common: Promise<ReadonlySet<string>> | undefined;
+
+/** One of these with only numbers and signs about it: "Password2026", "omari@123". */
+const COMMON_WORD =
+  /^[^a-z]*(?:passw[o0]rd|qwerty|welcome|iloveyou|letmein|admin|omari|ghana|accra|kumasi|momo)[^a-z]*$/;
+
+/**
+ * Refuses a new password that would be among the first guessed: a common
+ * one, or one built on the person's own number. An old one still signs in.
+ */
+export async function refuseWeak(
+  password: string,
+  /** E.164. */
+  phone?: string,
+): Promise<void> {
+  common ??= readFile(LIST, "utf8").then((text) => new Set(text.split("\n")));
+  const typed = password.toLowerCase();
+  if (
+    COMMON_WORD.test(typed) ||
+    (phone && password.replace(/\D/g, "").includes(phone.slice(-9))) ||
+    (await common).has(typed)
+  )
+    throw new AppError("PASSWORD_WEAK");
+}
 
 /** argon2id in PHC string format. */
 export async function hashPassword(password: string): Promise<string> {

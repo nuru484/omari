@@ -10,7 +10,7 @@ import { pictureUrl } from "../../platform/brand";
 import { pageSize } from "../../platform/page-size";
 import { hashToken } from "../../platform/auth";
 import { isUniqueViolation, opsDb, type Tx } from "../../platform/db";
-import { hashPassword } from "../../platform/password";
+import { hashPassword, refuseWeak } from "../../platform/password";
 import {
   auditAs,
   type OperatorContext,
@@ -203,6 +203,7 @@ export async function setUpOperator(input: {
   password: string;
   token: string;
 }): Promise<void> {
+  await refuseWeak(input.password);
   const passwordHash = await hashPassword(input.password);
   const used = await opsDb.operator.updateMany({
     data: {

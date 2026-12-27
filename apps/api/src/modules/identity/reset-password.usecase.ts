@@ -3,7 +3,7 @@ import { AppError, newId } from "@omari/core";
 import { writeAudit } from "../../platform/audit";
 import { appDb } from "../../platform/db";
 import { currentContext } from "../../platform/logging";
-import { hashPassword } from "../../platform/password";
+import { hashPassword, refuseWeak } from "../../platform/password";
 import { checkOtp, otpError } from "./otp";
 import { revokeAllSessions } from "./sessions";
 
@@ -28,6 +28,7 @@ export async function resetPassword(input: {
     if (!person) return "INVALID";
     // Whoever holds the number of a locked person sets no password.
     if (person.lockedAt !== null) return "LOCKED";
+    await refuseWeak(input.password, phone);
     const passwordHash = await hashPassword(input.password);
     await tx.personCredential.upsert({
       create: { passwordHash, personId: person.id },

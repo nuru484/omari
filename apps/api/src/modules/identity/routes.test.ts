@@ -398,6 +398,24 @@ describe("POST /v1/auth/sign-up", () => {
     expect(await appDb.person.count({ where: { phone } })).toBe(0);
   });
 
+  it("refuses a password anybody would guess, and the code still works after", async () => {
+    const who = visitor();
+    const phone = newPhone();
+    await who.post("/auth/otp", { phone, purpose: "SIGN_UP" }).expect(202);
+    const signUp = (password: string) =>
+      who.post("/auth/sign-up", {
+        code: lastCode(phone),
+        installationId: randomUUID(),
+        password,
+        phone,
+      });
+    for (const weak of ["password1", `a${phone}`]) {
+      const refused = await signUp(weak).expect(400);
+      expect((refused.body as { code: string }).code).toBe("PASSWORD_WEAK");
+    }
+    await signUp(PASSWORD).expect(201);
+  });
+
   it("refuses a code after five minutes", async () => {
     const who = visitor();
     const phone = newPhone();
@@ -579,13 +597,14 @@ describe("POST /v1/auth/sign-in", () => {
     await visitor()
       .post("/auth/otp", { phone: owner.phone, purpose: "PASSWORD_RESET" })
       .expect(202);
-    await visitor()
-      .post("/auth/password-reset", {
+    const reset = (password: string) =>
+      visitor().post("/auth/password-reset", {
         code: lastCode(owner.phone),
-        password: "ama56789",
+        password,
         phone: owner.phone,
-      })
-      .expect(204);
+      });
+    await reset("password1").expect(400);
+    await reset("ama56789").expect(204);
     await visitor()
       .post("/auth/sign-in", { ...body, password: "ama56789" })
       .expect(200);
@@ -976,6 +995,8 @@ describe("POST /v1/auth/web/sign-in", () => {
       .post("/auth/step-up/verify", { code: lastCode(owner.phone) }, as(web))
       .expect(204);
     await change("short").expect(400);
+    await change("password1").expect(400);
+    await change(`a${owner.phone}`).expect(400);
     await change("newer5678").expect(204);
 
     await web.visitor.get("/auth/me", as(web)).expect(200);

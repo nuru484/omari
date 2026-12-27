@@ -3,7 +3,7 @@ import { AppError, type AppSession, newId, newToken } from "@omari/core";
 import { writeAudit } from "../../platform/audit";
 import { csrfTokenFor, hashToken } from "../../platform/auth";
 import { appDb, isUniqueViolation, type Tx } from "../../platform/db";
-import { hashPassword } from "../../platform/password";
+import { hashPassword, refuseWeak } from "../../platform/password";
 import { checkOtp, otpError } from "./otp";
 import { appSession, openDeviceSession, openWebSession } from "./sessions";
 import type { WebSignedIn } from "./sign-in.usecase";
@@ -29,6 +29,7 @@ async function createPerson<T>(
     .$transaction(async (tx) => {
       const verdict = await checkOtp(tx, phone, "SIGN_UP", input.code);
       if (verdict !== "OK") return { verdict };
+      await refuseWeak(input.password, phone);
       const id = newId();
       await tx.person.create({
         data: {
