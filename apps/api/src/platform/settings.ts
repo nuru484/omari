@@ -173,6 +173,27 @@ export const SETTINGS = {
     max: 60,
     min: 1,
   },
+  "retention.message_text_months": {
+    default: 12,
+    description:
+      "Months the words of a text message are kept. After that Omari still shows who it went to, when and what it cost, but not what it said.",
+    max: 84,
+    min: 3,
+  },
+  "retention.provider_event_years": {
+    default: 7,
+    description:
+      "Years what a payment provider sent Omari is kept as the proof of a payment. Never less than six, for tax.",
+    max: 20,
+    min: 6,
+  },
+  "retention.ussd_days": {
+    default: 90,
+    description:
+      "Days a USSD session is kept. The sale and the payment it led to are kept with the rest.",
+    max: 730,
+    min: 30,
+  },
   "sale.digital_expiry_minutes": {
     default: 15,
     description:

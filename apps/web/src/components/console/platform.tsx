@@ -48,6 +48,7 @@ export const SETTING_GROUPS: {
     label: "Sign-in and safety",
     slug: "safety",
   },
+  { keys: ["retention."], label: "How long to keep", slug: "retention" },
   // Last: whatever no other claims shows here rather than nowhere.
   { keys: [""], label: "Reconciliation", slug: "reconciliation" },
 ];

@@ -37,6 +37,7 @@ import {
 } from "./platform/jobs";
 import { logger } from "./platform/logging";
 import { checkOutboxLag, relayOutbox, routeEvent } from "./platform/outbox";
+import { sweepRetention } from "./platform/retention";
 import { markInUse } from "./platform/wake";
 
 let stopping = false;
@@ -101,6 +102,8 @@ const workers = [
     "notification-sweep": async () => ({
       deleted: await sweepNotifications(),
     }),
+    // What is no longer kept (design Appendix B).
+    retention: () => sweepRetention(),
     "rollup-recompute": () => recomputeRollups(),
     "rollup-check": () => checkRollups(),
     // Asks providers about payments that are not final, and tries again
@@ -161,6 +164,7 @@ await writeSchedules([
   at("credit-check", NIGHTLY),
   at("ledger-check", NIGHTLY),
   at("reconciliation", NIGHTLY),
+  at("retention", NIGHTLY),
   at("rollup-check", NIGHTLY),
 ]);
 

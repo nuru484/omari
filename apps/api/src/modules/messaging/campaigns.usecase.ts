@@ -538,6 +538,9 @@ export async function sendCampaigns(
 
 type Stored = Prisma.CampaignGetPayload<object>;
 
+/** Said where the words were, once retention has dropped them. */
+const NOT_KEPT = "The words of this message are no longer kept";
+
 const toRow = (
   campaign: Stored,
   sent: number,
@@ -553,7 +556,7 @@ const toRow = (
   sendAt: campaign.sendAt.toISOString(),
   sent,
   status: campaign.status,
-  text: campaign.body,
+  text: campaign.body === "" ? NOT_KEPT : campaign.body,
 });
 
 /** A campaign with what became of it. */
@@ -638,7 +641,7 @@ async function view(
       held: campaign.held.toString(),
       used: campaign.ownAccount ? "0" : (counts?.used ?? 0n).toString(),
     },
-    example: example?.body ?? null,
+    example: example?.body === "" ? null : (example?.body ?? null),
     results: {
       delivered: n(counts?.delivered),
       failed: n(counts?.failed),

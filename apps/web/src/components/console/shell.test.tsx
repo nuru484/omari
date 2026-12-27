@@ -50,6 +50,7 @@ describe("the console's sections", () => {
       "Payments",
       "Text limits",
       "Sign-in and safety",
+      "How long to keep",
       "Reconciliation",
       "Website",
       "Legal",

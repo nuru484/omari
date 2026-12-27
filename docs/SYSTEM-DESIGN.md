@@ -1380,7 +1380,7 @@ There is no legacy system, but merchants arrive with existing stock and customer
 
 ## 13.1 Deployment
 
-API and worker from one Docker image, migrated by the deploy script before start, on Docavra's `deploy.sh` pattern. Web deploys from `apps/web` on Vercel. Mobile by EAS Build and Update. CI is run locally as a gate (`npm run gate`), matching the owner's manual-CI setup. Deploy order: API first, then web and mobile, with the API staying compatible with older clients (3.8).
+API and worker from one Docker image, migrated by the deploy script before start, on Docavra's `deploy.sh` pattern. Web deploys from `apps/web` on Vercel. Mobile by EAS Build and Update. The gate runs before each push (`npm run gate`) and whole on GitHub after it (`.github/workflows/checks.yml`: format, lint, types, layer rules, build, critical advisories, migrations from nothing, every test with coverage floors). A failing run does not stop a deploy: look at it before deploying the API. Deploy order: API first, then web and mobile, with the API staying compatible with older clients (3.8).
 
 ## 13.2 Monitoring
 
@@ -1579,6 +1579,8 @@ Operator permissions (`verification.review`, `wallet.review`, `payment.resolve`,
 | Device and login events | 12 months |
 | OTP challenges | 24 hours |
 | Closed business | Records under the rows above, read-only and exportable on request |
+
+The nightly `retention` job (`platform/retention.ts`) drops USSD sessions, the words of texts (their rows and counts stay) and raw provider events. The periods are platform settings under `retention.`, so what a lawyer confirms is typed into the console with no release. The database itself refuses to delete a provider event younger than six years. Codes, sign-ins, sessions and notifications have hourly sweeps. Nothing yet deletes the seven-year records (sales, payments, stock, tax, audit): the first are due in November 2033.
 
 # Appendix C: Domain event catalogue (extract)
 
