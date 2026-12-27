@@ -41,8 +41,8 @@ export default function Notifications() {
       setSeen((was) => new Set([...was, one.id]));
       manage.readNotifications(id, [one.id]).catch(failed);
     }
-    const path = noticePath(one.link);
-    if (path) router.push(path as Href);
+    const path = noticePath(one.link) as Href | undefined;
+    if (path) router.push(path);
     else if (one.link) toast("Open Omari on the web for this.", "info");
   };
   const readAll = () => {

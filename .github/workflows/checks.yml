@@ -22,6 +22,9 @@ jobs:
     name: Format, lint, types, layers, build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # Lint reads every type in the repository, past Node's own 2 GB here.
+      NODE_OPTIONS: --max-old-space-size=5120
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -32,8 +35,9 @@ jobs:
       # High ones wait for the next Expo SDK (M-03 in qa/): tools that read only our own files.
       - run: npm audit --omit=dev --audit-level=critical
       - run: npx prettier --check .
-      - run: npm run lint
+      # Before lint, which reads the types this makes for the web.
       - run: npm run typecheck
+      - run: npm run lint
       - run: npm run depcruise
       - run: npm run build -w @omari/web
 
