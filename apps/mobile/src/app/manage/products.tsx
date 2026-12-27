@@ -45,12 +45,16 @@ export default function Products() {
   const [loading, setLoading] = useState(false);
   const [failure, setFailure] = useState<string>();
   const filter = { status, ...(search ? { search } : {}) };
-  const made = useRemote(() => catalogue.recipes(id), id);
-  const { data, problem, reload } = useRemote(async () => {
-    setMore([]);
-    setNext(undefined);
-    return catalogue.products(id, filter);
-  }, `${id}|${status}|${search}`);
+  const made = useRemote(() => catalogue.recipes(id), id, { keep: "recipes" });
+  const { data, problem, reload } = useRemote(
+    async () => {
+      setMore([]);
+      setNext(undefined);
+      return catalogue.products(id, filter);
+    },
+    `${id}|${status}|${search}`,
+    { keep: "products" },
+  );
   const rows = [...(data?.products ?? []), ...more];
   const after = next === undefined ? data?.next : next;
 

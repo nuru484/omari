@@ -8,7 +8,9 @@ import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 export default function Branches() {
   const business = useBusiness();
   const id = business?.businessId ?? "";
-  const { data, problem, reload } = useRemote(() => manage.branches(id), id);
+  const { data, problem, reload } = useRemote(() => manage.branches(id), id, {
+    keep: "branches",
+  });
 
   return (
     <Screen

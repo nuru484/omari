@@ -1,6 +1,5 @@
 import { can, stocktakeWord } from "@omari/core";
-import { router, useFocusEffect } from "expo-router";
-import { useCallback } from "react";
+import { router } from "expo-router";
 
 import { formatDate } from "../../lib/format";
 import { stock, useDevice } from "../../lib/runtime";
@@ -20,12 +19,7 @@ export default function Stocktakes() {
   const { data, problem, reload } = useRemote(
     () => stock.stocktakes(id, { branchId }),
     `${id}|${branchId}`,
-  );
-  // Coming back from counting or posting shows where it now stands.
-  useFocusEffect(
-    useCallback(() => {
-      void reload();
-    }, [reload]),
+    { again: true, keep: "stocktakes" },
   );
   const open = data?.stocktakes.some(
     (row) => row.status === "COUNTING" || row.status === "IN_REVIEW",

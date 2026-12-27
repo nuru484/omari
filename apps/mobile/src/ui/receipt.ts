@@ -4,11 +4,13 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 
 import { type Receipt, RECEIPT_PAPER, receiptHtml } from "../lib/receipt";
-import { API_URL } from "../lib/runtime";
+import { API_URL, RECEIPT_URL } from "../lib/runtime";
+import type { ShownSale } from "../lib/shown-sale";
+import { share } from "./share";
 import { toast } from "./toast";
 
 /** Makes the receipt's PDF on the phone and hands it to WhatsApp or anything else. */
-export async function shareReceiptPdf(
+async function shareReceiptPdf(
   receipt: Receipt,
   brand: BrandingView | undefined,
 ): Promise<void> {
@@ -36,4 +38,22 @@ export async function shareReceiptPdf(
   } catch {
     toast("Could not make the receipt. Try again.", "error");
   }
+}
+
+/** Shares a sale's receipt: its link to anyone, or a PDF where it has none. */
+export function shareReceipt(
+  { receipt, token }: Pick<ShownSale, "receipt" | "token">,
+  brand: BrandingView | undefined,
+): void {
+  const pdf = () => void shareReceiptPdf(receipt, brand);
+  if (!token) {
+    pdf();
+    return;
+  }
+  share({
+    link: `${RECEIPT_URL}/${token}`,
+    pdf,
+    title: "Share receipt",
+    words: `Your receipt for sale ${receipt.number}:`,
+  });
 }

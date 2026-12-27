@@ -51,12 +51,18 @@ export default function Expenses() {
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [doing, setDoing] = useState<Doing>(null);
-  const { data, problem, reload } = useRemote(async () => {
-    setMore([]);
-    setNext(undefined);
-    return manage.expenses(id, from);
-  }, id);
-  const categories = useRemote(() => manage.expenseCategories(id), id);
+  const { data, problem, reload } = useRemote(
+    async () => {
+      setMore([]);
+      setNext(undefined);
+      return manage.expenses(id, from);
+    },
+    id,
+    { keep: "expenses" },
+  );
+  const categories = useRemote(() => manage.expenseCategories(id), id, {
+    keep: "expense-categories",
+  });
 
   // The form. One id for it: sent twice, it is one expense.
   const [expenseId, setExpenseId] = useState(newId);

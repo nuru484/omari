@@ -1,6 +1,5 @@
 import { batchWord, can, Cost, type MovementType, Quantity } from "@omari/core";
-import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { useCallback } from "react";
+import { router, useLocalSearchParams } from "expo-router";
 
 import { formatDate } from "../../lib/format";
 import { stock, useDevice, useStockTools } from "../../lib/runtime";
@@ -36,22 +35,21 @@ export default function StockItem() {
   const device = useDevice();
   const id = business?.businessId ?? "";
   const branchId = device?.branchId ?? "";
-  const { data, problem, reload } = useRemote(async () => {
-    const [list, ledger, held] = await Promise.all([
-      stock.list(id, { branchId, search: name }),
-      stock.movements(id, { branchId, variantId }),
-      stock.batches(id, { branchId, variantId }),
-    ]);
-    return {
-      batches: held.batches,
-      movements: ledger.movements,
-      row: list.stock.find((row) => row.variantId === variantId) ?? null,
-    };
-  }, `${id}|${branchId}|${variantId}`);
-  useFocusEffect(
-    useCallback(() => {
-      void reload();
-    }, [reload]),
+  const { data, problem, reload } = useRemote(
+    async () => {
+      const [list, ledger, held] = await Promise.all([
+        stock.list(id, { branchId, search: name }),
+        stock.movements(id, { branchId, variantId }),
+        stock.batches(id, { branchId, variantId }),
+      ]);
+      return {
+        batches: held.batches,
+        movements: ledger.movements,
+        row: list.stock.find((row) => row.variantId === variantId) ?? null,
+      };
+    },
+    `${id}|${branchId}|${variantId}`,
+    { again: true, keep: "stock-item" },
   );
   const tools = useStockTools();
   const adjusts =

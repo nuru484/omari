@@ -36,11 +36,15 @@ export default function SmsCredits() {
   const id = business?.businessId ?? "";
   const [more, setMore] = useState<SmsCreditEntryView[]>([]);
   const [next, setNext] = useState<null | string>();
-  const { data, problem, reload } = useRemote(async () => {
-    setMore([]);
-    setNext(undefined);
-    return manage.smsCredits(id);
-  }, id);
+  const { data, problem, reload } = useRemote(
+    async () => {
+      setMore([]);
+      setNext(undefined);
+      return manage.smsCredits(id);
+    },
+    id,
+    { keep: "sms-credits" },
+  );
   const [loading, setLoading] = useState(false);
   const [failure, setFailure] = useState<string>();
   const rows = [...(data?.entries ?? []), ...more];

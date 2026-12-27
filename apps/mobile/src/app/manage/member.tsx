@@ -7,6 +7,7 @@ import {
 } from "@omari/core";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Linking from "expo-linking";
+import { Pressable } from "react-native";
 import { useState } from "react";
 
 import { failureText } from "../../lib/auth-form";
@@ -40,7 +41,7 @@ import {
   useRemote,
   useStepUp,
 } from "../../ui/manage";
-import { PhotoSheet } from "../../ui/photo";
+import { PhotoSheet, PictureSheet } from "../../ui/photo";
 import { toast } from "../../ui/toast";
 
 const toInput = (member: StaffView): StaffInput => ({
@@ -179,7 +180,20 @@ function Editor({
           <Head
             name={name}
             picture={
-              <Avatar name={name} photoUrl={member.photoUrl} size={72} />
+              member.photoUrl ? (
+                <Pressable
+                  accessibilityRole="imagebutton"
+                  accessibilityLabel="See the photo large"
+                  onPress={() => {
+                    setPicturing(true);
+                  }}
+                  style={({ pressed }) => pressed && { opacity: 0.7 }}
+                >
+                  <Avatar name={name} photoUrl={member.photoUrl} size={72} />
+                </Pressable>
+              ) : (
+                <Avatar name={name} size={72} />
+              )
             }
             title={name}
             subtitle={localPhone(member.phone)}
@@ -214,11 +228,23 @@ function Editor({
             }
           />
           {!editable ? (
-            <Body muted>
-              {mine
-                ? "This is you. Someone else changes your role."
-                : "You cannot change this person."}
-            </Body>
+            <>
+              <Body muted>
+                {mine
+                  ? "This is you. Someone else changes your role."
+                  : "You cannot change this person."}
+              </Body>
+              {member.photoUrl ? (
+                <PictureSheet
+                  title={`${name}'s photo`}
+                  open={picturing}
+                  path={member.photoUrl}
+                  onClose={() => {
+                    setPicturing(false);
+                  }}
+                />
+              ) : null}
+            </>
           ) : (
             <>
               <Group>
@@ -233,8 +259,8 @@ function Editor({
               <PhotoSheet
                 round
                 title={`${name}'s photo`}
-                has={member.photoUrl !== null}
                 open={picturing}
+                path={member.photoUrl}
                 removeAsk="Their initials show in its place."
                 onClose={() => {
                   setPicturing(false);

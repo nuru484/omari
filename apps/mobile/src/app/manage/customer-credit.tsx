@@ -8,7 +8,6 @@ import {
 } from "@omari/core";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Share } from "react-native";
 
 import { failureCode, failureText } from "../../lib/auth-form";
 import {
@@ -45,6 +44,7 @@ import {
 } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 import { remindOne } from "../../ui/remind";
+import { share } from "../../ui/share";
 import { toast } from "../../ui/toast";
 
 /**
@@ -447,7 +447,11 @@ export default function CustomerCredit() {
               icon={Share2}
               title="Share the link"
               onPress={() => {
-                void Share.share({ message }).catch(() => undefined);
+                share({
+                  link: url,
+                  title: "Share the link",
+                  words: message,
+                });
               }}
             />
             {collects && link.state !== "PAYING" && !busy ? (

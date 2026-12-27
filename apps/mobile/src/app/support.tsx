@@ -59,10 +59,12 @@ export default function Support() {
   const asked = useRemote(
     () => (id ? manage.supportRequests(id) : Promise.resolve([])),
     id,
+    { keep: "support" },
   );
   const issues = useRemote(
     async () => (seesMoney ? (await manage.issues(id, "OPEN")).issues : []),
     `${id}|${String(seesMoney)}`,
+    { keep: "support-issues" },
   );
   const [topic, setTopic] = useState<SupportTopic>("PAYMENT");
   const [message, setMessage] = useState("");

@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Image, StyleSheet, View } from "react-native";
+import { Image, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { failureText } from "../lib/auth-form";
+import { API_URL } from "../lib/runtime";
 import {
   CameraRefused,
   type SquarePhoto,
@@ -9,32 +10,68 @@ import {
 } from "../lib/capture";
 import { confirm } from "./confirm";
 import { Camera, Image as ImageIcon, Trash2 } from "./icons";
-import { Banner, Button, Group, Row } from "./kit";
+import { Banner, Button, Group, Row, Tile } from "./kit";
 import { Sheet } from "./sheet";
 import { color, radius, space } from "./theme";
 import { toast } from "./toast";
 
+/** A picture the API keeps, as large as the drawer it is in allows. */
+function Large({ path }: { path: string }) {
+  const { height, width } = useWindowDimensions();
+  // Short enough that the drawer opens whole, with what may be done under it.
+  const side = Math.min(width - space.lg * 2, height * 0.42);
+  return (
+    <Image
+      source={{ uri: `${API_URL}/v1${path}` }}
+      style={[s.large, { width: side, height: side }]}
+      resizeMode="contain"
+      accessibilityLabel="The photo, large"
+      accessibilityIgnoresInvertColors
+    />
+  );
+}
+
+/** A photo seen large in a drawer, for someone who may only look. */
+export function PictureSheet({
+  onClose,
+  open,
+  path,
+  title,
+}: {
+  onClose: () => void;
+  open: boolean;
+  /** The photo, as a path under the API. */
+  path: string;
+  title: string;
+}) {
+  return (
+    <Sheet open={open} onClose={onClose} title={title}>
+      <Large path={path} />
+    </Sheet>
+  );
+}
+
 /**
- * The one way a photo is set: take it or choose it, frame it, see it, and
- * send it. The drawer stays until it has gone, so a weak signal never loses
+ * The one way a photo is set: the one there now is shown large, and a new
+ * one is taken or chosen, framed, seen and sent. The drawer stays until it has gone, so a weak signal never loses
  * the picture.
  */
 export function PhotoSheet({
-  has,
   onClose,
   onRemove,
   onSend,
   open,
+  path,
   removeAsk,
   round = false,
   title,
 }: {
-  /** Whether there is one to take away. */
-  has: boolean;
   onClose: () => void;
   onRemove: () => Promise<unknown>;
   onSend: (photo: Blob) => Promise<unknown>;
   open: boolean;
+  /** The photo there now, as a path under the API; none while there is none. */
+  path: null | string | undefined;
   /** What taking it away will mean. */
   removeAsk: string;
   round?: boolean;
@@ -118,6 +155,34 @@ export function PhotoSheet({
               />
             )}
           </>
+        ) : path ? (
+          <>
+            <Large path={path} />
+            <View style={s.acts}>
+              <Tile
+                icon={Camera}
+                label="Take new"
+                onPress={() => {
+                  pick("camera");
+                }}
+              />
+              <Tile
+                icon={ImageIcon}
+                label="Gallery"
+                onPress={() => {
+                  pick("gallery");
+                }}
+              />
+              <Tile
+                danger
+                icon={Trash2}
+                label="Remove"
+                onPress={() => {
+                  void remove();
+                }}
+              />
+            </View>
+          </>
         ) : (
           <Group>
             <Row
@@ -134,16 +199,6 @@ export function PhotoSheet({
                 pick("gallery");
               }}
             />
-            {has ? (
-              <Row
-                danger
-                icon={Trash2}
-                title="Remove the photo"
-                onPress={() => {
-                  void remove();
-                }}
-              />
-            ) : null}
           </Group>
         )}
       </View>
@@ -161,4 +216,10 @@ const s = StyleSheet.create({
     backgroundColor: color.quiet,
   },
   round: { borderRadius: 100 },
+  large: {
+    alignSelf: "center",
+    borderRadius: radius.card,
+    backgroundColor: color.quiet,
+  },
+  acts: { flexDirection: "row", justifyContent: "center", gap: space.lg },
 });

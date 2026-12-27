@@ -13,7 +13,7 @@ import * as Crypto from "expo-crypto";
 import * as LocalAuthentication from "expo-local-authentication";
 import * as SecureStore from "expo-secure-store";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { AppState, Share } from "react-native";
+import { AppState } from "react-native";
 
 import { type Api, createApi, ApiError } from "./api";
 import type { Db } from "./db/db";
@@ -22,6 +22,7 @@ import { getMeta, setMeta } from "./db/schema";
 import { createCatalogue } from "./catalogue";
 import { type SaleDraft, updateDraft } from "./counter";
 import { createStock, STOCK_TOOLS } from "./stock";
+import { forgetAnswers } from "./kept";
 import { createManage } from "./manage";
 import { createOnboarding, placeFor } from "./onboarding";
 import { checkRelease, type Release } from "./release";
@@ -62,11 +63,6 @@ export const PAY_URL =
 /** Where a sale's receipt opens for the customer: the web app's /r/<token>. */
 export const RECEIPT_URL =
   process.env.EXPO_PUBLIC_RECEIPT_URL ?? PAY_URL.replace(/\/pay$/, "/r");
-/** Hands a receipt's link to whatever the customer uses: SMS, WhatsApp, anything. */
-export const shareReceipt = (number: string, token: string) =>
-  Share.share({
-    message: `Your receipt for sale ${number}: ${RECEIPT_URL}/${token}`,
-  }).catch(() => undefined);
 /** Calls that need nobody signed in: signing in itself, and the version check. */
 const publicApi = createApi({ appVersion: APP_VERSION, baseUrl: API_URL });
 
@@ -117,8 +113,9 @@ const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
-function set(change: Partial<State>) {
-  state = { ...state, ...change, version: state.version + 1 };
+/** `stored` is false for what only the server said: the local store is as it was. */
+function set(change: Partial<State>, stored = true) {
+  state = { ...state, ...change, version: state.version + (stored ? 1 : 0) };
   for (const listener of listeners) listener();
 }
 
@@ -182,18 +179,23 @@ export async function refreshDevice(): Promise<void> {
       DEVICE_ITEM,
       JSON.stringify({ device, personId: person.id }),
     );
-    if (session.person()?.id === person.id) set({ device });
+    if (session.person()?.id === person.id) set({ device }, false);
   } catch {
-    if (state.device !== undefined) return;
-    try {
-      const stored = JSON.parse((await getMeta(db, DEVICE_ITEM)) ?? "null") as {
-        device: CurrentDevice | null;
-        personId: string;
-      } | null;
-      if (stored?.personId === person.id) set({ device: stored.device });
-    } catch {
-      // Nothing remembered: the phone stays unknown until the server answers.
-    }
+    await recallDevice(person.id);
+  }
+}
+
+/** What this phone last heard it is registered as, until the server says. */
+async function recallDevice(personId: string): Promise<void> {
+  try {
+    const stored = JSON.parse(
+      (await getMeta(await openDb(), DEVICE_ITEM)) ?? "null",
+    ) as { device: CurrentDevice | null; personId: string } | null;
+    // The server may have answered already: its word stands.
+    if (stored?.personId === personId && state.device === undefined)
+      set({ device: stored.device }, false);
+  } catch {
+    // Nothing remembered: the phone stays unknown until the server answers.
   }
 }
 
@@ -305,7 +307,7 @@ export async function refreshMemberships(): Promise<void> {
       JSON.stringify({ list, personId: person.id }),
     );
     if (session.person()?.id === person.id)
-      set({ memberships: list, membershipsUnknown: false });
+      set({ memberships: list, membershipsUnknown: false }, false);
     if (placeFor(list).place === "HOME") await refreshDevice();
   } catch {
     if (state.memberships !== null || session.person()?.id !== person.id)
@@ -349,6 +351,7 @@ let servedPerson: null | string = null;
 function personChanged(person: null | PersonView): void {
   if ((person?.id ?? null) === servedPerson) return;
   servedPerson = person?.id ?? null;
+  forgetAnswers();
   set({
     application: null,
     device: undefined,
@@ -369,6 +372,9 @@ export async function boot(): Promise<void> {
     const remembered = await rememberedMemberships(person.id);
     if (remembered && state.memberships === null)
       set({ memberships: remembered, membershipsUnknown: false });
+    // Only a phone that remembers nothing waits: the memberships being asked
+    // for bring the registration up to date behind the open app.
+    await recallDevice(person.id);
     if (state.device === undefined) await refreshDevice();
     if (await hasLock(db)) set({ locked: true });
   }
@@ -403,7 +409,7 @@ export function sync(): Promise<void> {
   }
   running = (async () => {
     do {
-      set({ sync: { ...state.sync, running: true } });
+      set({ sync: { ...state.sync, running: true } }, false);
       const db = await openDb();
       // Only a phone registered and approved has anything to sync, unless
       // it still holds sales: a phone revoked since hands those over to be
@@ -416,7 +422,7 @@ export function sync(): Promise<void> {
       if (result.error?.startsWith("DEVICE_") || result.error === "FORBIDDEN")
         await refreshMemberships();
       await checkRelease(db, publicApi, APP_VERSION).then((release) => {
-        set({ release });
+        set({ release }, false);
       });
       set({ shop: await readShop(db), sync: { ...result, running: false } });
     } while (takeAgain());

@@ -5,9 +5,9 @@ import {
   type ProductView,
   unitExample,
 } from "@omari/core";
-import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { Fragment, useCallback, useState } from "react";
-import { Image } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
+import { Fragment, useState } from "react";
+import { Image, Pressable } from "react-native";
 
 import { failureText } from "../../lib/auth-form";
 import { API_URL, catalogue } from "../../lib/runtime";
@@ -22,7 +22,7 @@ import {
 } from "../../ui/icons";
 import { Banner, Button, Group, Loading, Row, Screen } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
-import { PhotoSheet } from "../../ui/photo";
+import { PhotoSheet, PictureSheet } from "../../ui/photo";
 import { toast } from "../../ui/toast";
 
 const cedis = (wire: string) => Money.format(Money.fromWire(wire));
@@ -37,17 +37,16 @@ export default function ProductRecord() {
   const { id: productId = "" } = useLocalSearchParams<{ id?: string }>();
   const business = useBusiness();
   const id = business?.businessId ?? "";
-  const { data, problem, reload } = useRemote(
-    () => catalogue.product(id, productId),
-    `${id}|${productId}`,
-  );
-  // Coming back from the form shows what was just saved.
-  useFocusEffect(
-    useCallback(() => {
-      void reload();
-    }, [reload]),
-  );
   const [changed, setChanged] = useState<null | ProductView>(null);
+  const { data, problem, reload } = useRemote(
+    async () => {
+      const read = await catalogue.product(id, productId);
+      setChanged(null);
+      return read;
+    },
+    `${id}|${productId}`,
+    { again: true, keep: "product" },
+  );
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [picturing, setPicturing] = useState(false);
@@ -151,11 +150,20 @@ export default function ProductRecord() {
         name={product.name}
         picture={
           product.imageUrl ? (
-            <Image
-              source={{ uri: `${API_URL}/v1${product.imageUrl}` }}
-              style={{ width: 96, height: 96, borderRadius: 16 }}
-              accessibilityIgnoresInvertColors
-            />
+            <Pressable
+              accessibilityRole="imagebutton"
+              accessibilityLabel="See the photo large"
+              onPress={() => {
+                setPicturing(true);
+              }}
+              style={({ pressed }) => pressed && { opacity: 0.7 }}
+            >
+              <Image
+                source={{ uri: `${API_URL}/v1${product.imageUrl}` }}
+                style={{ width: 96, height: 96, borderRadius: 16 }}
+                accessibilityIgnoresInvertColors
+              />
+            </Pressable>
           ) : undefined
         }
         title={product.name}
@@ -211,8 +219,8 @@ export default function ProductRecord() {
         <>
           <PhotoSheet
             title={product.name}
-            has={product.imageUrl !== null}
             open={picturing}
+            path={product.imageUrl}
             removeAsk="The product keeps everything else, and shows its initials again."
             onClose={() => {
               setPicturing(false);
@@ -243,6 +251,15 @@ export default function ProductRecord() {
             />
           </Group>
         </>
+      ) : product.imageUrl ? (
+        <PictureSheet
+          title={product.name}
+          open={picturing}
+          path={product.imageUrl}
+          onClose={() => {
+            setPicturing(false);
+          }}
+        />
       ) : null}
     </Screen>
   );

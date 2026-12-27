@@ -1,6 +1,6 @@
 import { type CampaignRow, campaignWord } from "@omari/core";
-import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { router } from "expo-router";
+import { useState } from "react";
 
 import { failureText } from "../../lib/auth-form";
 import { formatDate } from "../../lib/format";
@@ -22,20 +22,19 @@ export default function Messages() {
   const [next, setNext] = useState<null | string>();
   const [loading, setLoading] = useState(false);
   const [failure, setFailure] = useState<string>();
-  const { data, problem, reload } = useRemote(async () => {
-    setMore([]);
-    setNext(undefined);
-    return manage.campaigns(id);
-  }, id);
-  const texts = useRemote(() => manage.smsCredits(id), id);
-  const recount = texts.reload;
-  // Coming back from a new message shows it.
-  useFocusEffect(
-    useCallback(() => {
-      void reload();
-      void recount();
-    }, [recount, reload]),
+  const { data, problem, reload } = useRemote(
+    async () => {
+      setMore([]);
+      setNext(undefined);
+      return manage.campaigns(id);
+    },
+    id,
+    { again: true, keep: "messages" },
   );
+  const texts = useRemote(() => manage.smsCredits(id), id, {
+    again: true,
+    keep: "texts",
+  });
   const rows = [...(data?.campaigns ?? []), ...more];
   const after = next === undefined ? data?.next : next;
   const loadMore = () => {

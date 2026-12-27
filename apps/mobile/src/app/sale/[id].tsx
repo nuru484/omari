@@ -2,20 +2,13 @@ import { Money } from "@omari/core";
 import { router, useLocalSearchParams } from "expo-router";
 
 import { saleDetail } from "../../lib/counter";
-import {
-  local,
-  manage,
-  RECEIPT_URL,
-  shareReceipt,
-  useShop,
-} from "../../lib/runtime";
+import { local, manage, RECEIPT_URL, useShop } from "../../lib/runtime";
 import { fromPhone, fromShop } from "../../lib/shown-sale";
-import { pick } from "../../ui/confirm";
 import { Facts, Head, Heading, Slip } from "../../ui/detail";
 import { Link as Pencil, ReceiptText, Share2, Undo2 } from "../../ui/icons";
 import { Banner, Button, Loading, Screen, Group, Row } from "../../ui/kit";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
-import { shareReceiptPdf } from "../../ui/receipt";
+import { shareReceipt } from "../../ui/receipt";
 
 const cedis = (wire: string) => Money.format(Money.fromWire(wire));
 
@@ -45,7 +38,7 @@ export default function SaleRecord() {
       </Screen>
     );
   if (data === null) return <Loading kind="detail" label="Opening the sale" />;
-  const { receipt, token } = data;
+  const { receipt } = data;
 
   return (
     <Screen
@@ -59,20 +52,7 @@ export default function SaleRecord() {
           icon={Share2}
           label="Share receipt"
           onPress={() => {
-            if (!token) {
-              void shareReceiptPdf(receipt, business?.brand);
-              return;
-            }
-            void pick({
-              title: "Share receipt",
-              options: [
-                { label: "PDF", detail: "A file they can keep or print" },
-                { label: "Link", detail: "Opens on their phone" },
-              ],
-            }).then((at) => {
-              if (at === 0) void shareReceiptPdf(receipt, business?.brand);
-              if (at === 1) void shareReceipt(receipt.number, token);
-            });
+            shareReceipt(data, business?.brand);
           }}
         />
       }

@@ -7,8 +7,8 @@ import {
   stocktakeWord,
   stocktakeWorth,
 } from "@omari/core";
-import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { useCallback, useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
 
 import { failureText } from "../../lib/auth-form";
 import { formatDate, formatTime } from "../../lib/format";
@@ -93,12 +93,10 @@ export default function Stocktake() {
     data: take,
     problem,
     reload,
-  } = useRemote(() => stock.stocktake(id, stocktakeId), `${id}|${stocktakeId}`);
-  // Coming back from counting shows what has reached the server.
-  useFocusEffect(
-    useCallback(() => {
-      void reload();
-    }, [reload]),
+  } = useRemote(
+    () => stock.stocktake(id, stocktakeId),
+    `${id}|${stocktakeId}`,
+    { again: true },
   );
   const sheet = useLocal(readSheet);
   const waiting =

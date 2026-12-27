@@ -25,6 +25,7 @@ export default function Staff() {
       staff: await manage.staff(id),
     }),
     id,
+    { keep: "staff" },
   );
 
   return (

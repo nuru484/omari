@@ -1,6 +1,6 @@
 import { issueWords, type PaymentIssueView, resolutionWord } from "@omari/core";
-import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { router } from "expo-router";
+import { useState } from "react";
 
 import { formatDate } from "../../lib/format";
 import { issueAbout } from "../../lib/payouts";
@@ -27,12 +27,7 @@ export default function PaymentIssues() {
   const { data, problem, reload } = useRemote(
     () => manage.issues(id, status),
     `${id}|${status}`,
-  );
-  // Coming back from deciding one shows it gone from the open list.
-  useFocusEffect(
-    useCallback(() => {
-      void reload();
-    }, [reload]),
+    { again: true, keep: "issues" },
   );
   const back = () => {
     router.back();

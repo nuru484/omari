@@ -1,7 +1,6 @@
 import { Money, type SaleRow } from "@omari/core";
-import { useFocusEffect } from "expo-router";
 import { router } from "expo-router";
-import { Fragment, useCallback, useState } from "react";
+import { Fragment, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { byDay, type ListedSale, merged } from "../../lib/sale-list";
@@ -39,19 +38,18 @@ export default function Sales() {
   const [older, setOlder] = useState<SaleRow[]>([]);
   const [next, setNext] = useState<null | string>();
   const [busy, setBusy] = useState(false);
-  const { data, problem, reload } = useRemote(async () => {
-    const [page, day] = await Promise.all([
-      manage.sales(id, when === "today" ? { date: today } : {}),
-      when === "today" ? manage.daySales(id, today) : null,
-    ]);
-    setOlder([]);
-    setNext(page.next);
-    return { day, sales: page.sales, when };
-  }, `${id}|${when}|${today}`);
-  useFocusEffect(
-    useCallback(() => {
-      void reload();
-    }, [reload]),
+  const { data, problem, reload } = useRemote(
+    async () => {
+      const [page, day] = await Promise.all([
+        manage.sales(id, when === "today" ? { date: today } : {}),
+        when === "today" ? manage.daySales(id, today) : null,
+      ]);
+      setOlder([]);
+      setNext(page.next);
+      return { day, sales: page.sales, when };
+    },
+    `${id}|${when}|${today}`,
+    { again: true, keep: "sales" },
   );
 
   const fresh = data?.when === when ? data : null;

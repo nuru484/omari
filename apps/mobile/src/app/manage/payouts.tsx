@@ -34,7 +34,9 @@ const when = (iso: string) => {
 export default function Payouts() {
   const business = useBusiness();
   const id = business?.businessId ?? "";
-  const { data, problem, reload } = useRemote(() => manage.payouts(id), id);
+  const { data, problem, reload } = useRemote(() => manage.payouts(id), id, {
+    keep: "payouts",
+  });
   const back = () => {
     router.back();
   };

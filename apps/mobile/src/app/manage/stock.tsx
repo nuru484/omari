@@ -1,6 +1,6 @@
 import { can, Quantity, type StockRow } from "@omari/core";
-import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { useCallback, useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
 import { View } from "react-native";
 
 import { failureText } from "../../lib/auth-form";
@@ -50,16 +50,14 @@ export default function Stock() {
     ...(show === "low" ? { low: "1" as const } : {}),
     ...(search ? { search } : {}),
   };
-  const { data, problem, reload } = useRemote(async () => {
-    setMore([]);
-    setNext(undefined);
-    return stock.list(id, filter);
-  }, `${id}|${branchId}|${show}|${search}`);
-  // Coming back from receiving or adjusting shows the new count.
-  useFocusEffect(
-    useCallback(() => {
-      void reload();
-    }, [reload]),
+  const { data, problem, reload } = useRemote(
+    async () => {
+      setMore([]);
+      setNext(undefined);
+      return stock.list(id, filter);
+    },
+    `${id}|${branchId}|${show}|${search}`,
+    { again: true, keep: "stock" },
   );
   const rows = [...(data?.stock ?? []), ...more];
   const after = next === undefined ? data?.next : next;

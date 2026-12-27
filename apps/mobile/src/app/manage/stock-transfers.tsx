@@ -1,6 +1,6 @@
 import { can, type TransferStatus, transferWord } from "@omari/core";
-import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { router } from "expo-router";
+import { useState } from "react";
 
 import { formatDate } from "../../lib/format";
 import { stock, useDevice } from "../../lib/runtime";
@@ -30,12 +30,7 @@ export default function Transfers() {
   const { data, problem, reload } = useRemote(
     () => stock.transfers(id, { branchId, ...(show ? { status: show } : {}) }),
     `${id}|${branchId}|${show}`,
-  );
-  // Coming back from sending or confirming one shows it as it now stands.
-  useFocusEffect(
-    useCallback(() => {
-      void reload();
-    }, [reload]),
+    { again: true, keep: "transfers" },
   );
   const sends =
     business !== null &&

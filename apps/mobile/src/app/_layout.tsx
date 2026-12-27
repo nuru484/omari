@@ -26,6 +26,7 @@ import { useUpdateCheck } from "../ui/ota";
 import { Unlock } from "../ui/pin";
 import { FONTS } from "../ui/text";
 import { color } from "../ui/theme";
+import { ShareHost } from "../ui/share";
 import { ToastHost } from "../ui/toast";
 
 type Gate = "booting" | "ready" | { error: string };
@@ -269,6 +270,7 @@ export default function RootLayout() {
         )}
         <ToastHost />
         <ConfirmHost />
+        <ShareHost />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

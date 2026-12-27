@@ -57,18 +57,22 @@ const MARKS: Record<string, LucideIcon> = {
  */
 export function useToday(businessId: string) {
   const today = new Date().toISOString().slice(0, 10);
-  return useRemote(async () => {
-    const day = { from: today, to: today };
-    const [daily, stock, look] = await Promise.all([
-      manage.report(businessId, "daily", day),
-      manage.report(businessId, "stock", day),
-      manage.report(businessId, "exceptions", {
-        from: `${today.slice(0, 8)}01`,
-        to: today,
-      }),
-    ]);
-    return todayLines(daily, stock, look);
-  }, `${businessId}:${today}`);
+  return useRemote(
+    async () => {
+      const day = { from: today, to: today };
+      const [daily, stock, look] = await Promise.all([
+        manage.report(businessId, "daily", day),
+        manage.report(businessId, "stock", day),
+        manage.report(businessId, "exceptions", {
+          from: `${today.slice(0, 8)}01`,
+          to: today,
+        }),
+      ]);
+      return todayLines(daily, stock, look);
+    },
+    `${businessId}:${today}`,
+    { keep: "today" },
+  );
 }
 type Day = ReturnType<typeof useToday>;
 
@@ -178,6 +182,7 @@ export function RecentSales({ businessId }: { businessId: string }) {
   const shop = useRemote(
     async () => (await manage.sales(businessId, {})).sales,
     businessId,
+    { keep: "recent-sales" },
   );
   const none: SaleRow[] = [];
   const rows =

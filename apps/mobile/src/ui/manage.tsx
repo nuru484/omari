@@ -1,8 +1,10 @@
 import type { BranchView, MemberRole, OtpSent } from "@omari/core";
 
-import { useCallback, useEffect, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { failureCode, failureText } from "../lib/auth-form";
+import { keepAnswer, lastAnswer } from "../lib/kept";
 import { roleMeans, roleWord, type StaffInput } from "../lib/manage";
 import { placeFor } from "../lib/onboarding";
 import { manage, useMemberships, usePerson } from "../lib/runtime";
@@ -21,27 +23,65 @@ export function useBusiness() {
  * Reads something from the server for a screen: null while it loads, a
  * sentence when it failed, and a way to read it again.
  */
-export function useRemote<T>(read: () => Promise<T>, key: string) {
-  const [data, setData] = useState<null | T>(null);
+export function useRemote<T>(
+  read: () => Promise<T>,
+  key: string,
+  {
+    again = false,
+    keep,
+  }: {
+    /** Read once more each time the screen is come back to. */
+    again?: boolean;
+    /**
+     * The page's own name: its last answer is shown at once when it is
+     * opened again, while a new one is read. Never for a form that fills
+     * itself from what was read, which would start from old values.
+     */
+    keep?: string;
+  } = {},
+) {
+  const kept = keep === undefined ? null : `${keep}|${key}`;
+  const known = () =>
+    kept === null ? null : ((lastAnswer(kept) as T | undefined) ?? null);
+  const [data, setData] = useState<null | T>(known);
   const [problem, setProblem] = useState<string>();
+  // Asked about something else: what was last heard of that, if anything.
+  const [shownFor, setShownFor] = useState(key);
+  if (shownFor !== key) {
+    setShownFor(key);
+    const last = known();
+    if (last !== null) setData(last);
+  }
+  // Only the newest question's answer is shown, whichever comes back last.
+  const asked = useRef(0);
   const reload = useCallback(
-    () =>
-      read().then(
+    () => {
+      const turn = (asked.current += 1);
+      return read().then(
         (value) => {
+          if (turn !== asked.current) return;
+          if (kept !== null) keepAnswer(kept, value);
           setData(value);
           setProblem(undefined);
         },
         (error: unknown) => {
-          setProblem(failureText(error));
+          if (turn === asked.current) setProblem(failureText(error));
         },
-      ),
+      );
+    },
     // `read` is a new function each render; `key` says when it reads something else.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [key],
   );
+  // One of the two reads it as the screen opens, never both.
+  useFocusEffect(
+    useCallback(() => {
+      if (again) void reload();
+    }, [again, reload]),
+  );
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    if (!again) void reload();
+  }, [again, reload]);
   return { data, problem, reload };
 }
 

@@ -18,11 +18,15 @@ export default function Notifications() {
   const [older, setOlder] = useState<NotificationView[]>([]);
   const [next, setNext] = useState<null | string>();
   const [busy, setBusy] = useState(false);
-  const { data, problem, reload } = useRemote(async () => {
-    setOlder([]);
-    setNext(undefined);
-    return manage.notifications(id);
-  }, id);
+  const { data, problem, reload } = useRemote(
+    async () => {
+      setOlder([]);
+      setNext(undefined);
+      return manage.notifications(id);
+    },
+    id,
+    { keep: "notifications" },
+  );
   // Read here before the server has said so.
   const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
   const rows = [...(data?.notifications ?? []), ...older];

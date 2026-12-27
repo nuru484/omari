@@ -20,7 +20,9 @@ export default function Payout() {
     data: payout,
     problem,
     reload,
-  } = useRemote(() => manage.payout(id, payoutId), `${id}|${payoutId}`);
+  } = useRemote(() => manage.payout(id, payoutId), `${id}|${payoutId}`, {
+    keep: "payout",
+  });
   const back = () => {
     router.back();
   };

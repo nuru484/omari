@@ -1,5 +1,4 @@
-import { router, useFocusEffect } from "expo-router";
-import { useCallback } from "react";
+import { router } from "expo-router";
 
 import { catalogue } from "../../lib/runtime";
 import { Body, Empty, Loading, Row, Screen, Group } from "../../ui/kit";
@@ -12,13 +11,10 @@ import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 export default function Recipes() {
   const business = useBusiness();
   const id = business?.businessId ?? "";
-  const { data, problem, reload } = useRemote(() => catalogue.recipes(id), id);
-  // Coming back from changing a recipe shows its new version.
-  useFocusEffect(
-    useCallback(() => {
-      void reload();
-    }, [reload]),
-  );
+  const { data, problem, reload } = useRemote(() => catalogue.recipes(id), id, {
+    again: true,
+    keep: "recipes",
+  });
   return (
     <Screen
       title="Recipes"

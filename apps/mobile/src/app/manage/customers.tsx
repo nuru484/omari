@@ -115,6 +115,7 @@ export default function Customers() {
         ? (await manage.agreeing(business.businessId)).customers
         : ([] as CustomerRow[]),
     `${business?.businessId ?? ""}|${show}|messages`,
+    { keep: "agreeing" },
   );
   const owing = useRemote(
     async () =>
@@ -122,6 +123,7 @@ export default function Customers() {
         ? (await manage.creditBook(business.businessId)).customers
         : ([] as CreditBookRow[]),
     `${business?.businessId ?? ""}|${show}`,
+    { keep: "owing" },
   );
 
   useEffect(() => {

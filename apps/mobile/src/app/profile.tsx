@@ -27,7 +27,7 @@ import {
   Screen,
 } from "../ui/kit";
 import { useBusiness } from "../ui/manage";
-import { PhotoSheet } from "../ui/photo";
+import { PhotoSheet, PictureSheet } from "../ui/photo";
 import { Text } from "../ui/text";
 import { color, font, radius, space } from "../ui/theme";
 import { toast } from "../ui/toast";
@@ -202,11 +202,11 @@ export default function Profile() {
           </Text>
           <Text style={s.phone}>{phone}</Text>
         </View>
-        {mine ? (
+        {mine || me?.myPhotoUrl ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={
-              me.myPhotoUrl ? "Change your photo" : "Add your photo"
+              me.myPhotoUrl ? "See your photo" : "Add your photo"
             }
             hitSlop={8}
             onPress={() => {
@@ -215,9 +215,11 @@ export default function Profile() {
             style={({ pressed }) => pressed && { opacity: 0.7 }}
           >
             {face}
-            <View style={s.camera}>
-              <Camera size={14} color={color.onPrimary} />
-            </View>
+            {mine ? (
+              <View style={s.camera}>
+                <Camera size={14} color={color.onPrimary} />
+              </View>
+            ) : null}
           </Pressable>
         ) : (
           face
@@ -227,8 +229,8 @@ export default function Profile() {
         <PhotoSheet
           round
           title="Your photo"
-          has={Boolean(me.myPhotoUrl)}
           open={picturing}
+          path={me.myPhotoUrl}
           removeAsk="Your initials show in its place."
           onClose={() => {
             setPicturing(false);
@@ -240,6 +242,15 @@ export default function Profile() {
           onRemove={async () => {
             await manage.removePhoto(me.businessId);
             await refreshMemberships();
+          }}
+        />
+      ) : me?.myPhotoUrl ? (
+        <PictureSheet
+          title="Your photo"
+          open={picturing}
+          path={me.myPhotoUrl}
+          onClose={() => {
+            setPicturing(false);
           }}
         />
       ) : null}

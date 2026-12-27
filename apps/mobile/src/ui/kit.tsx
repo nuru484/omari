@@ -744,11 +744,14 @@ export function Hero({ children }: { children: ReactNode }) {
 
 /** One of a few things done many times a day: a round button with its word under it. */
 export function Tile({
+  danger = false,
   icon: Icon,
   label,
   onPress,
   strong = false,
 }: {
+  /** Takes something away: red. */
+  danger?: boolean;
   icon: LucideIcon;
   label: string;
   onPress: () => void;
@@ -769,9 +772,16 @@ export function Tile({
         style={s.tile}
       >
         <View style={[s.tileMark, strong && s.tileStrong]}>
-          <Icon size={23} color={color.text} strokeWidth={1.9} />
+          <Icon
+            size={23}
+            color={danger ? color.danger : color.text}
+            strokeWidth={1.9}
+          />
         </View>
-        <Text style={s.tileLabel} numberOfLines={1}>
+        <Text
+          style={[s.tileLabel, danger && { color: color.danger }]}
+          numberOfLines={1}
+        >
           {label}
         </Text>
       </Pressable>

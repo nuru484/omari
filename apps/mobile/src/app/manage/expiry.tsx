@@ -52,6 +52,7 @@ export default function Expiry() {
         ...(show === "expired" ? { expired: "1" as const } : { within: show }),
       }),
     `${id}|${branchId}|${show}`,
+    { keep: "expiry" },
   );
   const [chosen, setChosen] = useState<BatchRow | null>(null);
   // One id a batch chosen: sent twice, it is written off once.

@@ -8,7 +8,7 @@ import { fromPhone } from "../../lib/shown-sale";
 import { CircleCheck } from "../../ui/icons";
 import { Button, Loading, Screen } from "../../ui/kit";
 import { useBusiness } from "../../ui/manage";
-import { shareReceiptPdf } from "../../ui/receipt";
+import { shareReceipt } from "../../ui/receipt";
 import { Text } from "../../ui/text";
 import { color, font, space } from "../../ui/theme";
 
@@ -55,10 +55,7 @@ export default function SaleComplete() {
         label="Share receipt"
         tone="secondary"
         onPress={() => {
-          void shareReceiptPdf(
-            fromPhone(held, shop, RECEIPT_URL).receipt,
-            brand,
-          );
+          shareReceipt(fromPhone(held, shop, RECEIPT_URL), brand);
         }}
       />
       <Button

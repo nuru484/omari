@@ -8,9 +8,9 @@ import {
   newId,
   zCustomerEdit,
 } from "@omari/core";
-import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import * as Linking from "expo-linking";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { View } from "react-native";
 
 import { failureCode, failureText } from "../../lib/auth-form";
@@ -59,12 +59,7 @@ export default function Customer() {
   const { data, problem, reload } = useRemote(
     () => manage.customer(id, customerId),
     `${id}|${customerId}`,
-  );
-  // Coming back from their credit shows what they now owe.
-  useFocusEffect(
-    useCallback(() => {
-      void reload();
-    }, [reload]),
+    { again: true, keep: "customer" },
   );
   const [changed, setChanged] = useState<CustomerRecord | null>(null);
   const [editing, setEditing] = useState(false);

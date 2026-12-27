@@ -34,6 +34,7 @@ export default function Message() {
   const { data, problem, reload } = useRemote(
     () => manage.campaign(id, campaignId),
     `${id}|${campaignId}`,
+    { keep: "message" },
   );
   const [changed, setChanged] = useState<CampaignView | null>(null);
   const [failure, setFailure] = useState<string>();
