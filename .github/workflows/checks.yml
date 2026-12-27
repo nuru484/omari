@@ -1,0 +1,79 @@
+name: Checks
+
+# The whole gate, on every push and pull request: what `npm run gate:all`
+# runs before a release, with coverage, the web build and the lockfile's
+# advisories. The push hook runs the short one; this is what catches a push
+# that skipped it.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  code:
+    name: Format, lint, types, layers, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.19.0
+          cache: npm
+      - run: npm ci
+      # High ones wait for the next Expo SDK (M-03 in qa/): tools that read only our own files.
+      - run: npm audit --omit=dev --audit-level=critical
+      - run: npx prettier --check .
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run depcruise
+      - run: npm run build -w @omari/web
+
+  tests:
+    name: Tests, coverage, migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:8
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.19.0
+          cache: npm
+      - run: npm ci
+      # The example's addresses and passwords are for a machine like this one.
+      - run: cp apps/api/.env.example apps/api/.env
+      - name: Roles and databases, migrated from nothing
+        run: npm run db:setup -w @omari/api
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: postgres
+      - name: The migrations make the schema
+        working-directory: apps/api
+        run: npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+        env:
+          MIGRATE_DATABASE_URL: postgresql://omari_owner:omari_owner_local@localhost:5432/omari
+      - run: npm run coverage

@@ -176,6 +176,7 @@ Tests cover `src/lib` only, on Node's SQLite. Screens and native modules are wal
 
 ```bash
 npm run gate        # format and lint on files changed since the upstream, typecheck, layer rules, affected tests
+npm run coverage    # every test, with the share of the code they run and its floors
 npm run gate:all    # everything, then records a pass for the exact tree under ~/.cache/omari/green/
 npm test            # every test suite; the API's runs against TEST_* in apps/api/.env
 ```
