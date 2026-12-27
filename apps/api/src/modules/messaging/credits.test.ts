@@ -233,6 +233,12 @@ describe("SMS credits in the console", () => {
     const shop = await shopWithOwner(app);
     const operator = await signedInOperator(app);
     const name = `Starter ${newId().slice(-6)}`;
+    // The console lists the first hundred, and this database keeps the packs
+    // of every run before: they stand behind this one.
+    await opsDb.smsCreditPack.updateMany({
+      data: { position: 50 },
+      where: { name: { startsWith: "Starter " } },
+    });
     const made = (
       await operator.as
         .post("/sms-packs", {
