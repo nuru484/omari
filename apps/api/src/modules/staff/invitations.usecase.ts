@@ -9,7 +9,7 @@ import {
 
 import { Prisma } from "../../../generated/prisma/client";
 import { writeAudit } from "../../platform/audit";
-import { requireTrading, withActor } from "../../platform/authz";
+import { type Actor, requireTrading, withActor } from "../../platform/authz";
 import { isUniqueViolation, withPerson, withTenant } from "../../platform/db";
 import { setting } from "../../platform/settings";
 import { sendSms } from "../../platform/sms";
@@ -34,6 +34,15 @@ export function shortName(name: string, max = 40): string {
   const kept = space > 0 ? name.slice(0, space) : name.slice(0, max);
   return kept.replace(/[\s,.;:&-]+$/, "");
 }
+
+/** An offer a member may see and take back: one for the branches they work in, as with staff. */
+const within = (
+  actor: Actor,
+  offer: { allBranches: boolean; branchIds: readonly string[] },
+): boolean =>
+  actor.branches === "ALL" ||
+  (!offer.allBranches &&
+    offer.branchIds.every((id) => actor.branches.includes(id)));
 
 const VIEW = {
   allBranches: true,
@@ -146,7 +155,7 @@ export const listInvitations = (
   session: Session,
   businessId: string,
 ): Promise<InvitationView[]> =>
-  withActor(session, businessId, "staff.manage", async (tx) =>
+  withActor(session, businessId, "staff.manage", async (tx, actor) =>
     (
       await tx.invitation.findMany({
         orderBy: { createdAt: "desc" },
@@ -154,7 +163,9 @@ export const listInvitations = (
         take: 100,
         where: { businessId, expiresAt: { gt: new Date() }, status: "PENDING" },
       })
-    ).map(toView),
+    )
+      .filter((offer) => within(actor, offer))
+      .map(toView),
   );
 
 export const cancelInvitation = (
@@ -163,6 +174,12 @@ export const cancelInvitation = (
   invitationId: string,
 ): Promise<void> =>
   withActor(session, businessId, "staff.manage", async (tx, actor) => {
+    const offer = await tx.invitation.findUnique({
+      select: { allBranches: true, branchIds: true },
+      where: { businessId_id: { businessId, id: invitationId } },
+    });
+    if (!offer || !within(actor, offer))
+      throw new AppError("NOT_FOUND", "no open offer");
     const cancelled = await tx.invitation.updateMany({
       data: { decidedAt: new Date(), status: "CANCELLED" },
       where: { businessId, id: invitationId, status: "PENDING" },

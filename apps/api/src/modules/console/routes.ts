@@ -44,7 +44,7 @@ import { z } from "zod";
 
 import { demandHuman } from "../../platform/human";
 import { access } from "../../platform/access";
-import { env } from "../../platform/config";
+import { SECURE_COOKIES } from "../../platform/auth";
 import { MAX_PICTURE_BYTES } from "../../platform/picture";
 import {
   confirmAuthenticator,
@@ -143,7 +143,7 @@ const COOKIE: CookieOptions = {
   httpOnly: true,
   path: "/",
   sameSite: "strict",
-  secure: env.NODE_ENV === "production",
+  secure: SECURE_COOKIES,
 };
 
 const zBusiness = z.strictObject({ businessId: zId });

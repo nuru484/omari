@@ -3,7 +3,13 @@ import { AppError, newId } from "@omari/core";
 import type { CollectionProvider, InboundEvent } from "./domain/provider";
 
 import { appDb, isUniqueViolation, opsDb, withTenant } from "../../platform/db";
-import { alert, logger, reportError } from "../../platform/logging";
+import {
+  alert,
+  currentContext,
+  logger,
+  reportError,
+} from "../../platform/logging";
+import { claim } from "../../platform/rate-limit";
 import { applySignal } from "./apply-signal.usecase";
 import { attemptByReference } from "./infra/attempt-lookup";
 import { ownAccountOf, providerByKey } from "./infra/providers";
@@ -40,6 +46,13 @@ async function receiveFrom(
 ): Promise<boolean> {
   const valid = provider.verifyEvent(rawBody, headers);
   const event = provider.parseEvent(rawBody);
+  // Anyone can post here, so only so many forgeries from one address are
+  // kept as evidence: the rest are refused without a row.
+  if (
+    !valid &&
+    !(await claim(`forged:${currentContext()?.ip ?? "unknown"}`, 20, 3600))
+  )
+    return false;
   const id = newId();
   try {
     await appDb.providerEvent.create({

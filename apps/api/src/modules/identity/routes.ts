@@ -15,8 +15,8 @@ import {
 import { type CookieOptions, type Response, Router } from "express";
 import { z } from "zod";
 import { access } from "../../platform/access";
+import { SECURE_COOKIES } from "../../platform/auth";
 
-import { env } from "../../platform/config";
 import { demandHuman } from "../../platform/human";
 import { BROWSER_COOKIE_TTL_MS, WEB_SESSION_TTL_MS } from "./domain/policy";
 import {
@@ -47,7 +47,7 @@ const COOKIE: CookieOptions = {
   httpOnly: true,
   path: "/",
   sameSite: "lax",
-  secure: env.NODE_ENV === "production",
+  secure: SECURE_COOKIES,
 };
 
 const zSignOut = z

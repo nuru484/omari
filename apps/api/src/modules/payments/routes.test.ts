@@ -1,4 +1,5 @@
 import { type DigitalSaleWire, newId } from "@omari/core";
+import { randomInt } from "node:crypto";
 import request from "supertest";
 import { afterAll, describe, expect, it } from "vitest";
 
@@ -59,9 +60,17 @@ const start = (token: string, msisdn = "0241234567") =>
 
 const view = (token: string) => request(app).get(`/v1/pay/${token}`);
 
-const deliver = (event: { body: string; signature: string }) =>
+// Each delivery from an address of its own, unless a test names one: only so
+// many forgeries from one address are kept.
+const newAddress = () =>
+  `10.${[0, 0, 0].map(() => String(randomInt(256))).join(".")}`;
+const deliver = (
+  event: { body: string; signature: string },
+  from = newAddress(),
+) =>
   request(app)
     .post("/v1/webhooks/memory")
+    .set("X-Forwarded-For", from)
     .set("Content-Type", "application/json")
     .set("X-Omari-Signature", event.signature)
     .send(event.body);
@@ -352,6 +361,43 @@ describe("POST /v1/webhooks/memory", () => {
     });
     expect(body.startsWith(kept.rawBody)).toBe(true);
     expect(kept.rawBody.length).toBe(2000);
+  });
+
+  it("keeps so many forgeries from one address and refuses the rest without a row", async () => {
+    const reference = `forged_${newId()}`;
+    const from = newAddress();
+    const forged = {
+      body: JSON.stringify({ reference }),
+      signature: "0".repeat(64),
+    };
+
+    for (let sent = 0; sent < 23; sent++)
+      await deliver(forged, from).expect(401);
+
+    const before = await opsDb.providerEvent.count({
+      where: { rawBody: forged.body },
+    });
+    // Twenty in the hour; the hour may turn while this runs.
+    expect(before).toBeGreaterThanOrEqual(20);
+    expect(before).toBeLessThan(23);
+  });
+
+  it("shows a sale's payment to phones of its own branch only", async () => {
+    const { sale, shop } = await payingShop();
+    const read = () =>
+      request(app)
+        .get(`/v1/sales/${sale.saleId}/payment`)
+        .set("Authorization", `Bearer ${shop.deviceToken}`);
+    await read().expect(200);
+
+    const { businessId } = shop;
+    const id = newId();
+    await opsDb.branch.create({ data: { businessId, id, name: "Second" } });
+    await opsDb.device.update({
+      data: { branchId: id },
+      where: { businessId_id: { businessId, id: shop.deviceId } },
+    });
+    await read().expect(404);
   });
 
   it("completes once when two different events for one payment arrive together (INV-5)", async () => {

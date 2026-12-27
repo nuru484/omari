@@ -174,13 +174,19 @@ export async function dialOf(
 }
 
 export async function viewForBusiness(
-  businessId: string,
+  { branchId, businessId }: { branchId: string; businessId: string },
   saleId: string,
 ): Promise<SalePaymentView> {
-  const found = await withTenant(businessId, async (tx) => ({
-    payment: await readPayment(tx, saleId),
-    ussd: await dialOf(tx, businessId),
-  }));
+  const found = await withTenant(businessId, async (tx) => {
+    const here = await tx.sale.count({
+      where: { branchId, businessId, id: saleId },
+    });
+    if (here === 0) throw new AppError("NOT_FOUND", `sale ${saleId}`);
+    return {
+      payment: await readPayment(tx, saleId),
+      ussd: await dialOf(tx, businessId),
+    };
+  });
   const { payment, ussd } = found;
   if (!payment) throw new AppError("NOT_FOUND", `sale ${saleId}`);
   const { sale, view } = payment;

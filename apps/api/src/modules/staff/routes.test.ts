@@ -271,6 +271,68 @@ describe("inviting staff", () => {
   });
 });
 
+describe("a Manager of some branches", () => {
+  it("sees and takes back only the offers for those branches", async () => {
+    const shop = await shopWithOwner(app);
+    const second = (
+      await shop.owner.as
+        .post(`${shop.path}/branches`, { location: "Kumasi", name: "Second" })
+        .expect(201)
+    ).body as { id: string };
+    const here = await invited(shop, {
+      allBranches: false,
+      branchIds: [second.id],
+    });
+    const elsewhere = await invited(shop, {
+      allBranches: false,
+      branchIds: [shop.branchId],
+    });
+    const everywhere = await invited(shop);
+    const manager = await shop.join("MANAGER", { branchIds: [second.id] });
+
+    const seen = await manager.as.get(`${shop.path}/invitations`).expect(200);
+    expect(
+      (seen.body as { invitations: { id: string }[] }).invitations.map(
+        ({ id }) => id,
+      ),
+    ).toEqual([here.offer.id]);
+    for (const { offer } of [elsewhere, everywhere])
+      await manager.as
+        .post(`${shop.path}/invitations/${offer.id}/cancel`)
+        .expect(404);
+    await manager.as
+      .post(`${shop.path}/invitations/${here.offer.id}/cancel`)
+      .expect(204);
+  });
+
+  it("given the branches to manage, changes and closes only their own", async () => {
+    const shop = await shopWithOwner(app);
+    const second = (
+      await shop.owner.as
+        .post(`${shop.path}/branches`, { location: "Kumasi", name: "Second" })
+        .expect(201)
+    ).body as { id: string };
+    const manager = await shop.join("MANAGER", { branchIds: [second.id] });
+    await opsDb.membership.update({
+      data: { permissions: ["business.view", "branch.manage"] },
+      where: {
+        businessId_id: {
+          businessId: shop.businessId,
+          id: manager.membershipId,
+        },
+      },
+    });
+
+    const change = { location: "Tamale", name: "Renamed" };
+    const other = `${shop.path}/branches/${shop.branchId}`;
+    await manager.as.put(other, change).expect(403);
+    await manager.as.post(`${other}/close`).expect(403);
+    await manager.as
+      .put(`${shop.path}/branches/${second.id}`, change)
+      .expect(200);
+  });
+});
+
 describe("changing staff", () => {
   const change = (role: string, extra: object = {}) => ({
     allBranches: true,

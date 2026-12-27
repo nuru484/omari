@@ -68,3 +68,10 @@ export const csrfTokenFor = (sessionToken: string): string =>
   createHmac("sha256", env.AUTH_SECRET)
     .update(`csrf:${sessionToken}`)
     .digest("hex");
+
+/**
+ * Session cookies travel only over HTTPS wherever Omari is served over it:
+ * always in production, and on a preview by the address its pages have.
+ */
+export const SECURE_COOKIES =
+  env.NODE_ENV === "production" || env.PUBLIC_PAY_URL.startsWith("https:");

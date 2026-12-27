@@ -148,7 +148,7 @@ export function paymentRoutes(): Router {
     requireDevice,
     async (req, res) => {
       const saleId = zId.parse(req.params.id);
-      res.json(await viewForBusiness(deviceOf(res).businessId, saleId));
+      res.json(await viewForBusiness(deviceOf(res), saleId));
     },
   );
 
