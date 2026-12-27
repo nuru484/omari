@@ -1,4 +1,4 @@
-import { AppError, localPhone, Quantity } from "@omari/core";
+import { AppError, can, localPhone, Quantity } from "@omari/core";
 
 import {
   AUDIENCES,
@@ -6,9 +6,10 @@ import {
   verifyAccessToken,
 } from "../../platform/auth";
 import { writeAudit } from "../../platform/audit";
-import { withActor } from "../../platform/authz";
+import { type Actor, withActor } from "../../platform/authz";
 import { csvLine, plainCell } from "../../platform/csv";
 import type { Tx } from "../../platform/db";
+import { claim } from "../../platform/rate-limit";
 import { zipOf } from "../../platform/zip";
 
 interface Session {
@@ -207,6 +208,27 @@ async function sheets(tx: Tx): Promise<{ name: string; text: string }[]> {
 }
 
 /**
+ * The file holds everything, so it is for whoever may already see all of
+ * it: every sale, the stock, the expenses and the customers, at every branch.
+ */
+function seesAll(actor: Actor): void {
+  const needs = [
+    "sale.view_all",
+    "stock.view",
+    "expense.record",
+    "report.view_financial",
+  ] as const;
+  if (
+    actor.branches !== "ALL" ||
+    !needs.every((permission) => can(actor, permission))
+  )
+    throw new AppError("FORBIDDEN", "the records go beyond what they may see");
+}
+
+/** Files made for one business in ten minutes: each reads everything it has. */
+const FILES = 5;
+
+/**
  * Where the owner's phone downloads everything the business has recorded:
  * a link good for ten minutes, given after a fresh code (design 6.2).
  */
@@ -214,14 +236,15 @@ export async function exportLink(
   session: Session,
   businessId: string,
 ): Promise<{ path: string }> {
-  await withActor(session, businessId, "customer.export", (tx, actor) =>
-    writeAudit(tx, {
+  await withActor(session, businessId, "customer.export", (tx, actor) => {
+    seesAll(actor);
+    return writeAudit(tx, {
       action: "business.exported",
       actor: { id: actor.personId, type: "PERSON" },
       realm: actor.via,
       resource: { id: businessId, type: "business" },
-    }),
-  );
+    });
+  });
   const token = await signAccessToken(
     AUDIENCES.EXPORT,
     { sessionId: businessId, subject: session.personId },
@@ -234,11 +257,16 @@ export async function exportLink(
 export async function exportFile(token: string): Promise<Buffer> {
   const claims = await verifyAccessToken(AUDIENCES.EXPORT, token);
   if (!claims) throw new AppError("NOT_FOUND", "the link has ended");
+  if (!(await claim(`export:${claims.sessionId}`, FILES, 600)))
+    throw new AppError("RATE_LIMITED", "exports of one business");
   const files = await withActor(
     { personId: claims.subject, via: "APP" },
     claims.sessionId,
     "customer.export",
-    sheets,
+    (tx, actor) => {
+      seesAll(actor);
+      return sheets(tx);
+    },
     TIMEOUT_MS,
   );
   return zipOf(files);

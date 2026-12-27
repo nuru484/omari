@@ -548,6 +548,37 @@ describe("INVARIANT: the console and the merchant realms cannot cross", () => {
 });
 
 describe("operators and roles", () => {
+  it("lets nobody give, take or touch access beyond their own", async () => {
+    const small = await roleWith(["operator.manage"]);
+    const helper = await signedInOperator(app, small);
+    const target = await signedInOperator(app, small);
+    const admin = await signedInOperator(app);
+    const made = { email: `op-${newId()}@omari.test`, name: "Kojo Antwi" };
+
+    // Not to someone new, not to a colleague, not through a role.
+    await helper.as
+      .post("/operators", { ...made, roleId: ADMIN_ROLE })
+      .expect(403);
+    await helper.as
+      .put(`/operators/${target.id}`, { active: true, roleId: ADMIN_ROLE })
+      .expect(403);
+    await helper.as
+      .put(`/roles/${small}`, {
+        name: `more-${small.slice(-8)}`,
+        permissions: ["operator.manage", "merchant.suspend"],
+      })
+      .expect(403);
+    // Nor may they weaken someone who holds more.
+    await helper.as
+      .put(`/operators/${admin.id}`, { active: false, roleId: small })
+      .expect(403);
+    const strong = await roleWith(["merchant.suspend"]);
+    await helper.as.delete(`/roles/${strong}`).expect(403);
+
+    // What they do hold is theirs to give.
+    await helper.as.post("/operators", { ...made, roleId: small }).expect(201);
+  });
+
   it("holds each operator to their role's permissions", async () => {
     const support = await signedInOperator(
       app,

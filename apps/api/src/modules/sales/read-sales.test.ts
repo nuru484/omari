@@ -380,6 +380,17 @@ describe("a manager's approval at the counter", () => {
     // Even the right PIN waits now.
     expect(code(await guess("719203").expect(429))).toBe("RATE_LIMITED");
     await guess("12").expect(400);
+  });
+
+  it("counts wrong PINs sent all at once, and looks at no more than five", async () => {
+    const { cashier } = await counter();
+    const answers = await Promise.all(
+      Array.from({ length: 12 }, (_, at) =>
+        cashier.as.post("/sales/overrides", { pin: String(200_001 + at) }),
+      ),
+    );
+    expect(answers.filter(({ status }) => status === 403)).toHaveLength(5);
+    expect(answers.filter(({ status }) => status === 429)).toHaveLength(7);
     await caller(app).post("/sales/overrides", { pin: "719203" }).expect(401);
   });
 });

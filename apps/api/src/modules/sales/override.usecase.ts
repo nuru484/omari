@@ -42,7 +42,10 @@ export async function giveOverride(
   input: { pin: string; staffId?: string | undefined },
 ): Promise<OverrideGiven> {
   const { branchId, businessId, deviceId } = device;
-  const found = await withTenant(businessId, async (tx) => {
+  const given = await withTenant(businessId, async (tx) => {
+    // A phone's tries wait for one another, so each is counted by the next
+    // however many are sent at once.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${deviceId}, 2))`;
     const seller = await sellerOf(tx, device, input.staffId, "sale.create");
     const wrong = await tx.auditEvent.count({
       where: {
@@ -83,7 +86,17 @@ export async function giveOverride(
         member.pinVerifier !== null &&
         matches(member.pinVerifier, member.pinSalt, input.pin),
     );
-    if (!manager) return { seller };
+    if (!manager) {
+      // Nothing is thrown in here: that would undo the entry that counts.
+      await writeAudit(tx, {
+        action: "sale.override_refused",
+        actor: { id: seller.personId, type: "PERSON" },
+        deviceId,
+        realm: "APP",
+        resource: { id: deviceId, type: "device" },
+      });
+      return null;
+    }
     const overrideId = newId();
     await tx.saleOverride.create({
       data: {
@@ -104,23 +117,10 @@ export async function giveOverride(
       resource: { id: overrideId, type: "sale_override" },
     });
     return {
-      given: {
-        by: manager.name ?? localPhone(manager.person.phone),
-        overrideId,
-      },
-      seller,
+      by: manager.name ?? localPhone(manager.person.phone),
+      overrideId,
     };
   });
-  if (found.given) return found.given;
-  // The wrong try is kept in a transaction of its own: refusing does not undo it.
-  await withTenant(businessId, (tx) =>
-    writeAudit(tx, {
-      action: "sale.override_refused",
-      actor: { id: found.seller.personId, type: "PERSON" },
-      deviceId,
-      realm: "APP",
-      resource: { id: deviceId, type: "device" },
-    }),
-  );
+  if (given) return given;
   throw new AppError("FORBIDDEN", "no manager here has that PIN");
 }

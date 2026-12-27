@@ -37,6 +37,18 @@ describe("a business's own records", () => {
       .expect(201);
 
     await manager.as.post(`${shop.path}/export`).expect(403);
+    // Leave to export customers is not leave to take out everything else.
+    await opsDb.membership.update({
+      data: { permissions: ["customer.view", "customer.export"] },
+      where: {
+        businessId_id: {
+          businessId: shop.businessId,
+          id: manager.membershipId,
+        },
+      },
+    });
+    await stepUp(manager);
+    await manager.as.post(`${shop.path}/export`).expect(403);
     await shop.owner.as.post(`${shop.path}/export`).expect(403);
     await stepUp(shop.owner);
     const { path: link } = (

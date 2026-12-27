@@ -67,6 +67,30 @@ export async function createOperatorRow(
   return { id, setupToken };
 }
 
+/**
+ * Whoever manages operators works within their own access: they give no
+ * permission they lack, and change no role or person holding one.
+ */
+function withinOwn(
+  operator: OperatorContext,
+  touched: readonly OperatorPermission[],
+): void {
+  if (touched.some((permission) => !operator.permissions.has(permission)))
+    throw new AppError("FORBIDDEN", "that access is beyond the operator's own");
+}
+
+/** Checks a role may be handed out, and keeps it as it is until that is done. */
+async function mayHandOut(
+  tx: Tx,
+  operator: OperatorContext,
+  roleId: string,
+): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM operator_role WHERE id = ${roleId}::uuid FOR SHARE`;
+  const role = await tx.operatorRole.findUnique({ where: { id: roleId } });
+  if (!role) throw new AppError("VALIDATION_FAILED", "unknown role");
+  withinOwn(operator, permissionsOf(role));
+}
+
 /** The operators, 100 at a time in the order they were made. */
 export const listOperators = (
   operator: OperatorContext,
@@ -113,10 +137,7 @@ export async function createOperator(
       operator,
       { permission: "operator.manage" },
       async (tx) => {
-        const role = await tx.operatorRole.count({
-          where: { id: input.roleId },
-        });
-        if (role === 0) throw new AppError("VALIDATION_FAILED", "unknown role");
+        await mayHandOut(tx, operator, input.roleId);
         const created = await createOperatorRow(tx, input);
         await auditAs(tx, operator, {
           action: "operator.created",
@@ -146,12 +167,12 @@ export const changeOperator = (
     if (targetId === operator.id)
       throw new AppError("FORBIDDEN", "an operator does not change themselves");
     const before = await tx.operator.findUnique({
-      select: { passwordHash: true, roleId: true, status: true },
+      select: { passwordHash: true, role: true, roleId: true, status: true },
       where: { id: targetId },
     });
     if (!before) throw new AppError("NOT_FOUND", "no such operator");
-    const role = await tx.operatorRole.count({ where: { id: change.roleId } });
-    if (role === 0) throw new AppError("VALIDATION_FAILED", "unknown role");
+    withinOwn(operator, permissionsOf(before.role));
+    await mayHandOut(tx, operator, change.roleId);
     const status = !change.active
       ? ("DEACTIVATED" as const)
       : before.passwordHash
@@ -237,6 +258,8 @@ export async function saveRole(
         if (roleId && !before) throw new AppError("NOT_FOUND", "no such role");
         if (before?.system)
           throw new AppError("FORBIDDEN", "the built-in role is not changed");
+        withinOwn(operator, permissions);
+        if (before) withinOwn(operator, permissionsOf(before));
         const id = roleId ?? newId();
         const data = { name: input.name, permissions };
         if (roleId) await tx.operatorRole.update({ data, where: { id } });
@@ -272,6 +295,7 @@ export const deleteRole = (
     if (!role) throw new AppError("NOT_FOUND", "no such role");
     if (role.system || role._count.operators > 0)
       throw new AppError("CONFLICT", "the role is built in or still held");
+    withinOwn(operator, permissionsOf(role));
     await tx.operatorRole.delete({ where: { id: roleId } });
     await auditAs(tx, operator, {
       action: "operator_role.deleted",

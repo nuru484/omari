@@ -71,7 +71,12 @@ const workers = [
         const { published, skipped } = await relayOutbox(
           opsDb,
           (name, jobName, payload, jobId) =>
-            queue(name).add(jobName, payload, { jobId }),
+            queue(name).add(jobName, payload, {
+              // The event is marked sent once queued: nothing else asks again.
+              attempts: 5,
+              backoff: { delay: 5_000, type: "exponential" },
+              jobId,
+            }),
         );
         // What failed waits for its own next try.
         if (published + skipped === 0) break;

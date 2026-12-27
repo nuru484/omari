@@ -10,6 +10,7 @@ import {
 import { z } from "zod";
 
 import { writeAudit } from "../../platform/audit";
+import { claim } from "../../platform/rate-limit";
 import {
   AUDIENCES,
   signAccessToken,
@@ -404,6 +405,8 @@ export async function historyFile(
   const claims = await verifyAccessToken(AUDIENCES.HISTORY, token);
   if (!claims) throw new AppError("NOT_FOUND", "the link has ended");
   const { businessId, period } = zLink.parse(JSON.parse(claims.sessionId));
+  if (!(await claim(`history:${businessId}`, 10, 600)))
+    throw new AppError("RATE_LIMITED", "sales histories of one business");
   const made = await withActor(
     { personId: claims.subject, via: "APP" },
     businessId,
