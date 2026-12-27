@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Image, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { failureText } from "../lib/auth-form";
@@ -33,11 +33,14 @@ function Large({ path }: { path: string }) {
 
 /** A photo seen large in a drawer, for someone who may only look. */
 export function PictureSheet({
+  footer,
   onClose,
   open,
   path,
   title,
 }: {
+  /** What can be done with what is shown. */
+  footer?: ReactNode;
   onClose: () => void;
   open: boolean;
   /** The photo, as a path under the API. */
@@ -45,7 +48,7 @@ export function PictureSheet({
   title: string;
 }) {
   return (
-    <Sheet open={open} onClose={onClose} title={title}>
+    <Sheet open={open} onClose={onClose} title={title} footer={footer}>
       <Large path={path} />
     </Sheet>
   );

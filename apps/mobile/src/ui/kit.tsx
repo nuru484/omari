@@ -14,6 +14,7 @@ import {
   Phone,
   Search,
   ShieldCheck,
+  Maximize2,
 } from "./icons";
 import {
   type ComponentRef,
@@ -1045,15 +1046,17 @@ export function ProductRow({
 }
 
 /**
- * What the counter taps to sell one: a square in the thing's own colour,
- * two letters large, its name and price on a dark foot. In the basket it
- * carries its count, and a way back.
+ * What the counter taps to sell one, as on the web: its picture, or two
+ * letters in its own colour, then its name on up to two lines and its price
+ * on a line of its own. In the basket it carries its count, and a way back.
  */
 export function ProductTile({
   count,
   hue,
   name,
+  left,
   onAdd,
+  onLook,
   onRemove,
   picture,
   price,
@@ -1063,8 +1066,12 @@ export function ProductTile({
   count: number;
   /** What the colour is fixed by: a category, or the name where it has none. */
   hue: string;
+  /** Its unit and how many are left: "piece, 12 left". */
+  left: string;
   name: string;
   onAdd: () => void;
+  /** Shows its photo large; offered where it has one. */
+  onLook: () => void;
   onRemove: () => void;
   /** Its photo, as a path under the API. */
   picture?: null | string;
@@ -1082,11 +1089,7 @@ export function ProductTile({
         onPress={onAdd}
         onPressIn={press.onPressIn}
         onPressOut={press.onPressOut}
-        style={[
-          s.sellTile,
-          count > 0 && s.sellTileIn,
-          { minHeight: width * 1.16 },
-        ]}
+        style={[s.sellTile, count > 0 && s.sellTileIn]}
       >
         <Pic
           path={picture}
@@ -1101,13 +1104,29 @@ export function ProductTile({
             </View>
           }
         />
-        <Text style={s.sellName} numberOfLines={2}>
-          {name}
-        </Text>
-        <Text style={s.sellPrice} numberOfLines={1}>
-          {warn ? "Check stock" : price}
-        </Text>
+        <View style={s.sellWords}>
+          <Text style={s.sellName} numberOfLines={2}>
+            {name}
+          </Text>
+          <Text style={s.sellPrice} numberOfLines={1}>
+            {price}
+          </Text>
+          <Text style={[s.sellLeft, warn && s.negative]} numberOfLines={1}>
+            {warn ? "Check stock" : left}
+          </Text>
+        </View>
       </Pressable>
+      {picture ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`See ${name} larger`}
+          hitSlop={8}
+          onPress={onLook}
+          style={({ pressed }) => [s.sellLook, pressed && s.pressed]}
+        >
+          <Maximize2 size={14} color={color.onDark} />
+        </Pressable>
+      ) : null}
       {count > 0 ? (
         <>
           <View style={s.sellCount} pointerEvents="none">
@@ -1203,6 +1222,7 @@ type LoadingKind =
 function Outline({ kind }: { kind: LoadingKind }) {
   const { width } = useWindowDimensions();
   const three = Math.floor((width - space.lg * 2 - 16) / 3);
+  const two = Math.floor((width - space.lg * 2 - 10) / 2);
   const rows = (count: number) =>
     Array.from({ length: count }, (_, at) => (
       <View key={at} style={[s.row, s.rowFlat]}>
@@ -1223,8 +1243,8 @@ function Outline({ kind }: { kind: LoadingKind }) {
           <Skeleton height={16} width={64} />
         </View>
         <View style={s.outlineGrid}>
-          {Array.from({ length: 12 }, (_, at) => (
-            <Skeleton key={at} height={three} width={three} />
+          {Array.from({ length: 6 }, (_, at) => (
+            <Skeleton key={at} height={two * 1.35} width={two} />
           ))}
         </View>
       </>
@@ -1777,7 +1797,8 @@ const s = StyleSheet.create({
     color: color.text,
   },
   sellTile: {
-    padding: 10,
+    flex: 1,
+    overflow: "hidden",
     borderRadius: radius.card,
     borderWidth: 1,
     borderColor: color.line,
@@ -1785,34 +1806,44 @@ const s = StyleSheet.create({
   },
   sellTileIn: { borderColor: color.primary, backgroundColor: "#FFFCF4" },
   sellMark: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: "100%",
+    aspectRatio: 4 / 3,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: space.sm,
   },
   sellPicture: {
     width: "100%",
-    aspectRatio: 1.25,
-    borderRadius: 10,
-    marginBottom: space.sm,
+    aspectRatio: 4 / 3,
     backgroundColor: color.quiet,
   },
-  sellLetters: { fontSize: font.small, fontWeight: "700" },
+  sellLetters: { fontSize: 26, fontWeight: "600" },
+  sellWords: { flex: 1, gap: 2, padding: 10 },
+  // Room for two lines whatever the name, so the prices line up.
   sellName: {
-    flex: 1,
-    fontSize: 13,
-    lineHeight: 17,
+    minHeight: 38,
+    fontSize: 14,
+    lineHeight: 19,
+    fontWeight: "500",
     color: color.text,
   },
   sellPrice: {
-    marginTop: space.xs,
-    fontSize: 12.5,
-    lineHeight: 17,
-    fontWeight: "500",
-    color: color.muted,
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "600",
+    color: color.text,
     fontVariant: ["tabular-nums"],
+  },
+  sellLeft: { fontSize: 12, lineHeight: 16, color: color.muted },
+  sellLook: {
+    position: "absolute",
+    top: 8,
+    left: 8,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(0, 0, 0, 0.6)",
   },
   sellCount: {
     position: "absolute",

@@ -1,4 +1,4 @@
-import { Money } from "@omari/core";
+import { Money, Quantity } from "@omari/core";
 import { router } from "expo-router";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
@@ -31,10 +31,11 @@ import {
   ProductTile,
   Screen,
 } from "../../ui/kit";
+import { PictureSheet } from "../../ui/photo";
 import { color, space, touch } from "../../ui/theme";
 import { toast } from "../../ui/toast";
 
-const GAP = 8;
+const GAP = 10;
 /** What sold last, then everything, then the shop's own categories. */
 type Shelf = "all" | "recent" | (string & {});
 
@@ -52,8 +53,14 @@ export default function Sell() {
   const [text, setText] = useState("");
   const [chosen, setChosen] = useState<Shelf>("all");
   const [items, setItems] = useState<LocalItem[] | null>(null);
+  const [looking, setLooking] = useState<LocalItem>();
+  const [seen, setSeen] = useState<LocalItem>();
+  const look = useCallback((item: LocalItem) => {
+    setSeen(item);
+    setLooking(item);
+  }, []);
   const { width } = useWindowDimensions();
-  const across = width >= 900 ? 6 : width >= 600 ? 5 : 3;
+  const across = width >= 900 ? 5 : width >= 600 ? 4 : 2;
   const tile = Math.floor((width - space.lg * 2 - GAP * (across - 1)) / across);
 
   /*
@@ -248,10 +255,30 @@ export default function Sell() {
               count={held.get(item.unitId) ?? 0}
               add={add}
               less={less}
+              look={look}
             />
           ))}
         </View>
       )}
+      {seen?.imageUrl ? (
+        <PictureSheet
+          open={looking !== undefined}
+          path={seen.imageUrl}
+          title={seen.name}
+          footer={
+            <Button
+              label={`Add for ${Money.format(Money.fromWire(seen.price))}`}
+              onPress={() => {
+                add(seen);
+                setLooking(undefined);
+              }}
+            />
+          }
+          onClose={() => {
+            setLooking(undefined);
+          }}
+        />
+      ) : null}
     </Screen>
   );
 }
@@ -262,12 +289,14 @@ const Sellable = memo(function Sellable({
   count,
   item,
   less,
+  look,
   width,
 }: {
   add: (item: LocalItem) => void;
   count: number;
   item: LocalItem;
   less: (item: LocalItem) => void;
+  look: (item: LocalItem) => void;
   width: number;
 }) {
   return (
@@ -277,6 +306,14 @@ const Sellable = memo(function Sellable({
       hue={item.category ?? item.name}
       name={item.factor === "1000" ? item.name : `${item.name}, ${item.unit}`}
       price={Money.format(Money.fromWire(item.price))}
+      left={
+        item.counted === 1
+          ? `${item.unit}, ${Quantity.format(Quantity.fromWire(item.onHand))} left`
+          : item.unit
+      }
+      onLook={() => {
+        look(item);
+      }}
       warn={item.counted === 1 && BigInt(item.onHand) < 0n}
       count={count}
       onAdd={() => {

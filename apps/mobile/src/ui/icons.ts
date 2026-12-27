@@ -84,3 +84,4 @@ export { default as ShoppingBag } from "lucide-react-native/icons/shopping-bag";
 export { default as Copy } from "lucide-react-native/icons/copy";
 export { default as Fingerprint } from "lucide-react-native/icons/fingerprint-pattern";
 export { default as ListChecks } from "lucide-react-native/icons/list-checks";
+export { default as Maximize2 } from "lucide-react-native/icons/maximize-2";
