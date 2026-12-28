@@ -33,6 +33,7 @@
   },
   "dependencies": {
     "@omari/core": "*",
+    "@omari/paper": "*",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@sentry/node": "^11.11.0",

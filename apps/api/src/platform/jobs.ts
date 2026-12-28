@@ -8,6 +8,8 @@ import { markInUse, mayRun } from "./wake";
 
 /** Retry policy per queue (design 5.4). A queue is added when its first consumer arrives. */
 export const QUEUES = {
+  // Long work someone waits for: apart, so it never holds up a payment.
+  files: { attempts: 2, backoff: { delay: 5_000, type: "exponential" } },
   maintenance: { attempts: 1, backoff: { delay: 5_000, type: "exponential" } },
 } as const satisfies Record<
   string,
@@ -58,6 +60,12 @@ export type Handler = (job: Job) => Promise<unknown>;
 export function startWorker(
   name: QueueName,
   handlers: Record<string, Handler>,
+  options: {
+    /** Told of a job whose last try has failed. */
+    onLost?: (job: Job) => Promise<unknown>;
+    /** Jobs run side by side. */
+    side?: number;
+  } = {},
 ): Worker {
   const worker = new Worker(
     name,
@@ -70,7 +78,7 @@ export function startWorker(
         handler(job),
       );
     },
-    { connection },
+    { concurrency: options.side ?? 1, connection },
   );
   worker.on("failed", (job, error) => {
     const details = {
@@ -83,8 +91,13 @@ export function startWorker(
       !job ||
       error instanceof UnrecoverableError ||
       job.attemptsMade >= (job.opts.attempts ?? 1);
-    if (last) reportError(error, details, "job dead-lettered");
-    else logger.warn({ ...details, err: error }, "job failed, will retry");
+    if (last) {
+      reportError(error, details, "job dead-lettered");
+      if (job)
+        options.onLost?.(job).catch((lost: unknown) => {
+          reportError(lost, details, "lost job not said");
+        });
+    } else logger.warn({ ...details, err: error }, "job failed, will retry");
   });
   worker.on("error", (error) => {
     reportError(error, { queue: name }, "worker error");

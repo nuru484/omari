@@ -15,8 +15,12 @@ import { sendCampaigns, sendQueuedSms } from "./modules/messaging";
 import {
   checkRollups,
   dirtyFromEvent,
+  giveUpStatementFile,
+  makeStatementFile,
   recomputeRollups,
   ROLLUP_EVENTS,
+  sweepStatementFiles,
+  zStatementFileJob,
 } from "./modules/reports";
 import {
   NOTIFY_EVENTS,
@@ -124,7 +128,22 @@ const workers = [
       ...(await activateDue()),
       retired: await retireFinished(),
     }),
+    "statement-file-sweep": async () => ({
+      dropped: await sweepStatementFiles(),
+    }),
   }),
+  startWorker(
+    "files",
+    {
+      // A statement's PDF or Excel file, of up to a year.
+      "statement-file": (job) =>
+        makeStatementFile(zStatementFileJob.parse(job.data)),
+    },
+    {
+      onLost: (job) => giveUpStatementFile(zStatementFileJob.parse(job.data)),
+      side: 2,
+    },
+  ),
 ];
 
 const HOURLY = "0 * * * *";
@@ -157,6 +176,7 @@ await writeSchedules([
   every("watch", 300_000),
   at("idempotency-sweep", HOURLY),
   at("identity-sweep", HOURLY),
+  at("statement-file-sweep", HOURLY),
   // A new month, or a newly approved business, within the hour.
   at("notification-sweep", HOURLY),
   at("sms-allowance", HOURLY),

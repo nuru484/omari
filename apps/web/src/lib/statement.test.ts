@@ -1,14 +1,11 @@
-import type { PublicStatement, StatementDocument } from "@omari/core";
+import type { PublicStatement } from "@omari/core";
 
-import { PDFDocument } from "pdf-lib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { GET as typed } from "@/app/(pay)/s/route";
 import { GET as check } from "@/app/(pay)/s/[number]/route";
-import { GET as paper } from "@/app/(pay)/statement/[token]/route";
 
 import { statementPage } from "./pay-html";
-import { statementPdf } from "./statement-pdf";
 
 const NUMBER = "7K4P92QXM3T0";
 const checked: PublicStatement = {
@@ -41,35 +38,6 @@ const checked: PublicStatement = {
   },
   to: "2026-12-28",
   verified: true,
-};
-const line = {
-  amount: "4500",
-  at: "2026-12-27T14:05:00.000Z",
-  day: "2026-12-27",
-  how: "Mobile money",
-  reference: "K7-000001",
-  verified: true,
-  what: "Milo 400g",
-  who: "Ama Mensah",
-};
-const full: StatementDocument = {
-  ...checked,
-  brand: { contactPhone: "+233302123456", logoUrl: null, tagline: "Fresh" },
-  checkUrl: `https://omari.test/s/${NUMBER}`,
-  days: null,
-  id: "1",
-  issuedBy: "Akosua",
-  lines: {
-    credit: [line],
-    expenses: [],
-    failed: [line],
-    purchases: [{ ...line, amount: null }],
-    received: [line, { ...line, verified: false }],
-    returns: [],
-    sales: [line],
-  },
-  location: "Madina, Accra",
-  tin: null,
 };
 const answer = (status: number, body: unknown = {}) => {
   const fetched = vi.fn(() =>
@@ -122,77 +90,5 @@ describe("the page a lender checks a statement on", () => {
     expect((await check(ask("/s/x"), at("number", NUMBER))).status).toBe(404);
     answer(500);
     expect((await check(ask("/s/x"), at("number", NUMBER))).status).toBe(502);
-  });
-});
-
-describe("a statement as a PDF", () => {
-  it("is drawn with every line, and runs on over numbered pages", async () => {
-    const one = await PDFDocument.load(await statementPdf(full));
-    expect(one.getTitle()).toBe(
-      "Statement 7K4P-92QX-M3T0, Akosua's <Supermarket>",
-    );
-    const long = await PDFDocument.load(
-      await statementPdf({
-        ...full,
-        lines: full.lines && {
-          ...full.lines,
-          sales: Array.from({ length: 120 }, () => ({
-            ...line,
-            what: "Something with a very long name; ".repeat(20),
-            who: "W".repeat(120),
-          })),
-        },
-      }),
-    );
-    expect(long.getPageCount()).toBeGreaterThan(one.getPageCount() + 4);
-  });
-
-  it("is drawn by the day, whatever is missing or strangely named", async () => {
-    const file = await statementPdf(
-      {
-        ...full,
-        brand: { contactPhone: null, logoUrl: null, tagline: null },
-        business: "Ɔdɔ 市場",
-        covers: "Osu, Madina",
-        days: [
-          {
-            confirmed: "1",
-            day: "2026-12-01",
-            expenses: "99999999999",
-            failed: "0",
-            purchases: "0",
-            recorded: "0",
-            returns: "0",
-            sales: "0",
-          },
-        ],
-        lines: null,
-        location: null,
-        summary: { ...checked.summary, credit: null },
-        verified: false,
-      },
-      new Uint8Array([1, 2, 3]),
-    );
-    expect((await PDFDocument.load(file)).getPageCount()).toBeGreaterThan(0);
-  });
-
-  it("says why when there is none to give", async () => {
-    answer(200, full);
-    const got = await paper(ask("/statement/a"), at("token", "a.b-c_d"));
-    expect(got.headers.get("Content-Type")).toBe("application/pdf");
-    expect(got.headers.get("Content-Disposition")).toContain(
-      "statement-7K4P-92QX-M3T0.pdf",
-    );
-    answer(409);
-    const changed = await paper(ask("/statement/a"), at("token", "a"));
-    expect(changed.status).toBe(409);
-    expect(text(await changed.text())).toContain("Make a new one");
-    answer(404);
-    expect((await paper(ask("/s"), at("token", "a"))).status).toBe(404);
-    answer(500);
-    expect((await paper(ask("/s"), at("token", "a"))).status).toBe(502);
-    const fetched = answer(200);
-    expect((await paper(ask("/s"), at("token", "../me"))).status).toBe(404);
-    expect(fetched).not.toHaveBeenCalled();
   });
 });

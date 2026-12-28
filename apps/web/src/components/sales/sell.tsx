@@ -71,7 +71,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useDebounced } from "@/hooks/use-debounced";
 import { shownError } from "@/lib/api-error";
-import { qrPath } from "@/lib/qr";
+import { qrPath } from "@omari/paper/qr";
 import { cn } from "@/lib/utils";
 import {
   useAddCustomerMutation,

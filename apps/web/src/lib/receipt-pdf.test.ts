@@ -1,9 +1,10 @@
 import type { SaleReceiptView } from "@omari/core";
 
+import { plainLetters, wrap } from "@omari/paper";
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 
-import { plainLetters, receiptPdf, wrap } from "./receipt-pdf";
+import { receiptPdf } from "./receipt-pdf";
 
 const receipt: SaleReceiptView = {
   brand: {

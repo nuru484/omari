@@ -17,7 +17,7 @@ import {
   PALE,
   RIGHT,
   SOFT,
-} from "./pdf-paper";
+} from "@omari/paper";
 
 /*
  * A quote or an invoice as an A4 PDF: the shop's own letterhead, who it is

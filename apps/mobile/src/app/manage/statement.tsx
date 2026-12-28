@@ -3,6 +3,7 @@ import {
   Money,
   proofWord,
   statementNumber,
+  statementPeriods,
   type StatementView,
 } from "@omari/core";
 import { File, Paths } from "expo-file-system";
@@ -11,8 +12,8 @@ import * as Sharing from "expo-sharing";
 import { useState } from "react";
 
 import { failureText } from "../../lib/auth-form";
-import { dayWord, historyPeriods } from "../../lib/reports";
-import { API_URL, manage, PAY_URL } from "../../lib/runtime";
+import { dayWord } from "../../lib/reports";
+import { API_URL, manage } from "../../lib/runtime";
 import { Download, FileSpreadsheet } from "../../ui/icons";
 import {
   Body,
@@ -33,15 +34,12 @@ const FILES = {
   PDF: {
     ending: "pdf",
     mimeType: "application/pdf",
-    // The paper is drawn by the web app.
-    root: PAY_URL.replace(/\/pay$/, ""),
     UTI: "com.adobe.pdf",
   },
   XLSX: {
     ending: "xlsx",
     mimeType:
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    root: API_URL,
     UTI: "org.openxmlformats.spreadsheetml.sheet",
   },
 } as const;
@@ -53,7 +51,7 @@ const FILES = {
 export default function Statement() {
   const business = useBusiness();
   const id = business?.businessId ?? "";
-  const choices = historyPeriods(new Date().toISOString().slice(0, 10));
+  const choices = statementPeriods(new Date().toISOString().slice(0, 10));
   const [chosen, setChosen] = useState("Last 3 months");
   const [branchId, setBranchId] = useState("");
   const [made, setMade] = useState<StatementView>();
@@ -95,10 +93,10 @@ export default function Statement() {
     });
   const take = (statement: StatementView, format: "PDF" | "XLSX") =>
     run(format, async () => {
-      const { ending, mimeType, root, UTI } = FILES[format];
-      const { path } = await manage.statementFile(id, statement.id, format);
+      const { ending, mimeType, UTI } = FILES[format];
+      const path = await manage.statementFile(id, statement.id, format);
       const file = await File.downloadFileAsync(
-        `${root}${format === "XLSX" ? path.replace(/^\/api/, "") : path}`,
+        `${API_URL}/v1${path}`,
         new File(
           Paths.cache,
           `Statement ${statementNumber(statement.number)}.${ending}`,

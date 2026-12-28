@@ -8,15 +8,19 @@ import {
   STATEMENT_WORDS,
   type StatementRow,
   type StatementSum,
+  statementDaysProblem,
+  type StatementFileFormat,
   statementNumber,
+  statementPeriods,
 } from "@omari/core";
 import { Download, ExternalLink, FileCheck2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import {
+  type CallError,
   ChangeError,
   Confirm,
   ListState,
@@ -42,8 +46,9 @@ import {
 } from "@/components/ui/table";
 import { dayWord } from "@/lib/day";
 import {
+  useAskStatementFileMutation,
+  useLazyStatementFileQuery,
   useMakeStatementMutation,
-  useStatementFileMutation,
   useStatementQuery,
   useStatementsQuery,
 } from "@/redux/reports-api";
@@ -51,27 +56,6 @@ import {
 const cedis = (wire: string) => Money.format(Money.fromWire(wire));
 const daysWord = ({ from, to }: Period) =>
   from === to ? dayWord(from) : `${dayWord(from)} to ${dayWord(to)}`;
-
-/** The stretches a lender asks for: months, not days. */
-export function statementPeriods(today: string) {
-  const first = `${today.slice(0, 8)}01`;
-  /** The first of the month so many before this one. */
-  const back = (months: number) => {
-    const at = new Date(`${first}T00:00:00.000Z`);
-    at.setUTCMonth(at.getUTCMonth() - months);
-    return at.toISOString().slice(0, 10);
-  };
-  const lastOfPrevious = new Date(Date.parse(first) - 86_400_000)
-    .toISOString()
-    .slice(0, 10);
-  return [
-    { from: first, label: "This month", to: today },
-    { from: back(1), label: "Last month", to: lastOfPrevious },
-    { from: back(2), label: "Last 3 months", to: today },
-    { from: back(5), label: "Last 6 months", to: today },
-    { from: back(11), label: "Last 12 months", to: today },
-  ];
-}
 
 const NotYours = () => (
   <Alert variant="destructive">
@@ -173,6 +157,7 @@ export function Statements({ me }: { me: MembershipView }) {
   const [make, making] = useMakeStatementMutation();
   const base = `/app/b/${businessId}/reports/statement`;
   const rows = found.data?.statements ?? [];
+  const problem = statementDaysProblem(period);
   return (
     <section className="grid gap-5">
       <BackTo href={`/app/b/${businessId}/reports`} />
@@ -203,7 +188,7 @@ export function Statements({ me }: { me: MembershipView }) {
                 />
               ) : null}
               <Button
-                disabled={making.isLoading}
+                disabled={making.isLoading || problem !== null}
                 onClick={() => {
                   void make({
                     businessId,
@@ -217,6 +202,13 @@ export function Statements({ me }: { me: MembershipView }) {
                 {making.isLoading ? "Adding it up" : "Make the statement"}
               </Button>
             </div>
+            {problem ? (
+              <Alert variant="destructive">
+                <AlertDescription>{problem}</AlertDescription>
+              </Alert>
+            ) : (
+              <p className="type-help">Any days, up to 12 months at a time.</p>
+            )}
             <ChangeError error={making.error} />
           </div>
           <h2 className="type-section-title">Made before</h2>
@@ -275,6 +267,62 @@ function Sums({
   );
 }
 
+/** How long to leave between asking how a file is getting on. */
+const ASK_AGAIN_MS = 1_500;
+
+/**
+ * Taking a statement's file. The worker makes it, which for a year of a busy
+ * shop takes minutes: the page waits without holding anything up, downloads
+ * it when it comes, and finds it ready if it is left and opened again.
+ */
+function useTakeFile(businessId: string, id: string) {
+  const [ask] = useAskStatementFileMutation();
+  const [read] = useLazyStatementFileQuery();
+  const [making, setMaking] = useState<StatementFileFormat>();
+  const [error, setError] = useState<CallError>();
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+  const wait = async (format: StatementFileFormat, fileId: string) => {
+    setMaking(format);
+    // Asked now and then until it comes, or the page is left.
+    for (;;) {
+      await new Promise((done) => setTimeout(done, ASK_AGAIN_MS));
+      if (!here.current) return;
+      const { data } = await read({ businessId, fileId, id });
+      if (data?.status === "READY" && data.path)
+        window.location.assign(`/api/v1${data.path}`);
+      else if (data?.status === "FAILED")
+        setError({
+          data: { code: data.error ?? "INTERNAL" },
+          status: data.error ? 409 : 500,
+        });
+      // An answer that did not come is only asked for again.
+      else continue;
+      setMaking(undefined);
+      return;
+    }
+  };
+  return {
+    error,
+    making,
+    /** Resolves to why it could not be asked for, if it could not. */
+    take: async (format: StatementFileFormat): Promise<CallError> => {
+      setError(undefined);
+      const asked = await ask({ businessId, format, id });
+      if (asked.error) return asked.error;
+      const { id: fileId, path } = asked.data;
+      if (path) window.location.assign(`/api/v1${path}`);
+      else void wait(format, fileId);
+      return undefined;
+    },
+  };
+}
+
 /** One statement: its figures, its number, and taking it as a paper or a sheet. */
 export function StatementRecord({
   id,
@@ -286,8 +334,8 @@ export function StatementRecord({
   const { businessId } = me;
   const allowed = mayMakeStatement(me);
   const found = useStatementQuery({ businessId, id }, { skip: !allowed });
-  const [file] = useStatementFileMutation();
-  const [taking, setTaking] = useState<"PDF" | "XLSX">();
+  const file = useTakeFile(businessId, id);
+  const [taking, setTaking] = useState<StatementFileFormat>();
   const one = found.data;
   const { credit, expenses, failed, purchases, received, returns, sales } =
     one?.summary ?? {};
@@ -320,22 +368,32 @@ export function StatementRecord({
           actions={
             <>
               <Button
+                disabled={file.making !== undefined}
                 onClick={() => {
                   setTaking("PDF");
                 }}
               >
                 <Download aria-hidden />
-                Download the PDF
+                {file.making === "PDF" ? "Making the PDF" : "Download the PDF"}
               </Button>
               <Button
                 variant="outline"
+                disabled={file.making !== undefined}
                 onClick={() => {
                   setTaking("XLSX");
                 }}
               >
                 <Download aria-hidden />
-                Download for Excel
+                {file.making === "XLSX"
+                  ? "Making the Excel file"
+                  : "Download for Excel"}
               </Button>
+              <div role="status" className="type-help empty:hidden">
+                {file.making
+                  ? "It downloads by itself when it is ready. A long one takes a few minutes, and you can come back for it."
+                  : null}
+              </div>
+              <ChangeError error={file.error} />
               <ButtonLink variant="outline" href={one.checkUrl} target="_blank">
                 <ExternalLink aria-hidden />
                 See what a lender sees
@@ -418,11 +476,7 @@ export function StatementRecord({
           onClose={() => {
             setTaking(undefined);
           }}
-          onConfirm={async () => {
-            const made = await file({ businessId, format: taking, id });
-            if (made.data) window.location.assign(made.data.path);
-            return made.error;
-          }}
+          onConfirm={() => file.take(taking)}
         >
           {`It holds your business's records for ${daysWord(one)}, with customers' names. Once it leaves Omari, who sees it is yours to look after. That you took it is kept in the audit trail.`}
         </Confirm>

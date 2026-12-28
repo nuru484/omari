@@ -3325,10 +3325,35 @@ model BusinessStatement {
   issuedAt   DateTime @map("issued_at") @db.Timestamptz(6)
   issuedBy   String   @map("issued_by") @db.Uuid
 
-  author Membership @relation(fields: [businessId, issuedBy], references: [businessId, id], onDelete: Restrict)
+  author Membership      @relation(fields: [businessId, issuedBy], references: [businessId, id], onDelete: Restrict)
+  files  StatementFile[]
 
   @@id([businessId, id])
   @@index([businessId, issuedAt])
   @@index([businessId, issuedBy])
   @@map("business_statement")
+}
+
+/// A statement's PDF or Excel file, made by the worker and kept for a day.
+/// The migration keeps one that is not FAILED for each format.
+model StatementFile {
+  businessId  String    @map("business_id") @db.Uuid
+  id          String    @db.Uuid
+  statementId String    @map("statement_id") @db.Uuid
+  /// PDF or XLSX.
+  format      String    @db.VarChar(4)
+  /// QUEUED, READY or FAILED.
+  status      String    @default("QUEUED") @db.VarChar(8)
+  /// Why there is none: a code from the one catalogue.
+  error       String?   @db.VarChar(40)
+  size        BigInt?
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  finishedAt  DateTime? @map("finished_at") @db.Timestamptz(6)
+
+  statement BusinessStatement @relation(fields: [businessId, statementId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, statementId])
+  @@index([createdAt])
+  @@map("statement_file")
 }

@@ -11,7 +11,6 @@ import {
 } from "@omari/core";
 import { rgb } from "pdf-lib";
 
-import { dayWord } from "./day";
 import {
   day,
   figure,
@@ -34,6 +33,12 @@ import { qrPath } from "./qr";
  * itself stand apart, and are never added together.
  */
 
+const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+/** "25 Dec 2026". */
+const dayWord = (iso: string): string => {
+  const [year = "", month, date] = iso.split("-");
+  return `${String(Number(date))} ${MONTHS[Number(month) - 1] ?? ""} ${year}`;
+};
 const WIDTH = RIGHT - MARGIN;
 const SMALL = 8;
 const WHITE = rgb(1, 1, 1);

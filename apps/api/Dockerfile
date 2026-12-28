@@ -12,11 +12,13 @@ ENV NODE_ENV=production
 
 COPY package.json package-lock.json ./
 COPY packages/core/package.json packages/core/
+COPY packages/paper/package.json packages/paper/
 COPY apps/api/package.json apps/api/prisma.config.ts apps/api/
 COPY apps/api/prisma apps/api/prisma
 RUN npm ci --workspace @omari/api --omit=dev && npm cache clean --force
 
 COPY packages/core/src packages/core/src
+COPY packages/paper/src packages/paper/src
 COPY apps/api/src apps/api/src
 # The one-off commands: the first operator, the placeholder terms.
 COPY apps/api/scripts apps/api/scripts

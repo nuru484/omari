@@ -1,6 +1,5 @@
 import {
   AppError,
-  type HistoryPeriod,
   localPhone,
   mayMakeStatement,
   newId,
@@ -13,27 +12,21 @@ import {
   type StatementDay,
   type StatementDocument,
   type StatementLine,
+  type StatementPeriod,
   statementNumber,
   type StatementRow,
   type StatementSection,
   type StatementSummary,
   type StatementView,
-  zId,
 } from "@omari/core";
 import { randomInt } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import { z } from "zod";
 
 import type {
   BusinessStatement,
   Prisma,
 } from "../../../generated/prisma/client";
 import { writeAudit } from "../../platform/audit";
-import {
-  AUDIENCES,
-  signAccessToken,
-  verifyAccessToken,
-} from "../../platform/auth";
 import { type Actor, withActor } from "../../platform/authz";
 import { BRAND, toBrand } from "../../platform/brand";
 import { env } from "../../platform/config";
@@ -46,9 +39,9 @@ import { type Cover, daysOf, linesOf, summaryOf } from "./statement-lines";
 
 /*
  * The business statement. Making one works out its figures and keeps them
- * under a number; the paper and the Excel file are drawn from the records
- * again when they are taken, and only while the records still come to the
- * same figures. So nobody can hold a paper that differs from what its
+ * under a number; the worker draws the PDF and the Excel file from the
+ * records again (statement-file.usecase.ts), and only while the records
+ * still come to the same figures. So nobody can hold a paper that differs from what its
  * number confirms.
  */
 
@@ -57,9 +50,7 @@ interface Session {
   via: "APP" | "WEB";
 }
 
-const VIEW = "report.view_financial";
-/** Long enough to press Download, and no longer. */
-const LINK_SECONDS = 10 * 60;
+export const VIEW = "report.view_financial";
 const TIMEOUT_MS = 120_000;
 
 const asDay = (day: string) => new Date(`${day}T00:00:00.000Z`);
@@ -129,7 +120,7 @@ const coverOf = (row: BusinessStatement): Cover => ({
 export async function makeStatement(
   session: Session,
   businessId: string,
-  period: HistoryPeriod,
+  period: StatementPeriod,
 ): Promise<StatementView> {
   return withActor(
     session,
@@ -234,7 +225,7 @@ export const listStatements = (
     return { statements: rows.map(toRow) };
   });
 
-async function find(tx: Tx, actor: Actor, id: string) {
+export async function findStatement(tx: Tx, actor: Actor, id: string) {
   allow(actor);
   const row = await tx.businessStatement.findUnique({
     include: AUTHOR,
@@ -251,87 +242,14 @@ export const readStatement = (
   id: string,
 ): Promise<StatementView> =>
   withActor(session, businessId, VIEW, async (tx, actor) =>
-    toView(await find(tx, actor, id)),
+    toView(await findStatement(tx, actor, id)),
   );
 
 /** Refuses a statement whose records have since come to something else. */
-async function unchanged(tx: Tx, row: BusinessStatement): Promise<void> {
+export async function unchanged(tx: Tx, row: BusinessStatement): Promise<void> {
   const now = await summaryOf(tx, coverOf(row));
   if (!isDeepStrictEqual(now, row.summary))
     throw new AppError("STATEMENT_CHANGED", `statement ${row.id}`);
-}
-
-/** Where a statement is downloaded: a link good for ten minutes, on record. */
-export async function statementLink(
-  session: Session,
-  businessId: string,
-  id: string,
-  format: "PDF" | "XLSX",
-): Promise<{ path: string }> {
-  await withActor(
-    session,
-    businessId,
-    VIEW,
-    async (tx, actor) => {
-      const row = await find(tx, actor, id);
-      await unchanged(tx, row);
-      await writeAudit(tx, {
-        action: "report.exported",
-        actor: { id: actor.personId, type: "PERSON" },
-        after: { format, number: row.number, report: "statement" },
-        realm: actor.via,
-        resource: { id: businessId, type: "business" },
-      });
-    },
-    TIMEOUT_MS,
-  );
-  const token = await signAccessToken(
-    AUDIENCES.STATEMENT,
-    {
-      sessionId: JSON.stringify({ businessId, format, id }),
-      subject: session.personId,
-    },
-    LINK_SECONDS,
-  );
-  return {
-    // The paper is drawn by the web app, the Excel file here.
-    path:
-      format === "PDF"
-        ? `/statement/${token}`
-        : `/api/v1/statement-files/${token}/excel`,
-  };
-}
-
-const zLink = z.strictObject({
-  businessId: zId,
-  format: z.enum(["PDF", "XLSX"]),
-  id: zId,
-});
-
-/** Opens a link while the person who asked for it may still see the statement. */
-async function open<T>(
-  token: string,
-  format: "PDF" | "XLSX",
-  work: (tx: Tx, row: Authored & BusinessStatement) => Promise<T>,
-): Promise<T> {
-  const claims = await verifyAccessToken(AUDIENCES.STATEMENT, token);
-  if (!claims) throw new AppError("NOT_FOUND", "the link has ended");
-  const link = zLink.parse(JSON.parse(claims.sessionId));
-  if (link.format !== format)
-    throw new AppError("NOT_FOUND", "a link to the other file");
-  if (!(await claim(`statement-file:${link.businessId}`, 20, 600)))
-    throw new AppError("RATE_LIMITED", "statement files of one business");
-  return withActor(
-    { personId: claims.subject, via: "APP" },
-    link.businessId,
-    VIEW,
-    async (tx, actor) => {
-      const row = await find(tx, actor, link.id);
-      await unchanged(tx, row);
-      return work(tx, row);
-    },
-    TIMEOUT_MS,
-  );
 }
 
 /** How many lines a statement has in all. */
@@ -386,68 +304,75 @@ async function dayTable(tx: Tx, cover: Cover): Promise<StatementDay[]> {
 }
 
 /** What the printed statement is drawn from. */
-export const statementDocument = (token: string): Promise<StatementDocument> =>
-  open(token, "PDF", async (tx, row) => {
-    const cover = coverOf(row);
-    const view = toView(row);
-    const { businessId } = row;
-    const business = await tx.business.findUniqueOrThrow({
-      select: { ...BRAND, tin: true },
-      where: { id: businessId },
-    });
-    // Where it is: the one branch covered, or the only one there is.
-    const branches = await tx.branch.findMany({
-      select: { digitalAddress: true, location: true },
-      take: 2,
-      where: {
-        businessId,
-        ...(row.branchIds.length > 0
-          ? { id: { in: row.branchIds } }
-          : { status: "OPEN" }),
-      },
-    });
-    const [only] = branches;
-    const creditLines =
-      row.branchIds.length > 0
-        ? 0
-        : await tx.creditEntry.count({
-            where: {
-              businessId,
-              createdAt: { lte: row.issuedAt },
-              occurredAt: {
-                gte: row.fromDay,
-                lt: new Date(row.toDay.getTime() + 86_400_000),
-              },
-            },
-          });
-    let lines: StatementDocument["lines"] = null;
-    if (linesIn(view.summary, creditLines) <= STATEMENT_LINES) {
-      lines = {
-        credit: [],
-        expenses: [],
-        failed: [],
-        purchases: [],
-        received: [],
-        returns: [],
-        sales: [],
-      };
-      for (const section of STATEMENT_SECTIONS)
-        for await (const page of linesOf(tx, section, cover))
-          lines[section].push(...page);
-    }
-    return {
-      ...view,
-      brand: toBrand(business),
-      days: lines ? null : await dayTable(tx, cover),
-      lines,
-      location:
-        branches.length === 1 && only
-          ? [only.location, only.digitalAddress].filter(Boolean).join(", ") ||
-            null
-          : null,
-      tin: business.tin,
-    };
+export async function drawnFrom(
+  tx: Tx,
+  { id }: { id: string },
+): Promise<StatementDocument & { logoKey: null | string }> {
+  const row = await tx.businessStatement.findFirstOrThrow({
+    include: AUTHOR,
+    where: { id },
   });
+  const cover = coverOf(row);
+  const view = toView(row);
+  const { businessId } = row;
+  const business = await tx.business.findUniqueOrThrow({
+    select: { ...BRAND, tin: true },
+    where: { id: businessId },
+  });
+  // Where it is: the one branch covered, or the only one there is.
+  const branches = await tx.branch.findMany({
+    select: { digitalAddress: true, location: true },
+    take: 2,
+    where: {
+      businessId,
+      ...(row.branchIds.length > 0
+        ? { id: { in: row.branchIds } }
+        : { status: "OPEN" }),
+    },
+  });
+  const [only] = branches;
+  const creditLines =
+    row.branchIds.length > 0
+      ? 0
+      : await tx.creditEntry.count({
+          where: {
+            businessId,
+            createdAt: { lte: row.issuedAt },
+            occurredAt: {
+              gte: row.fromDay,
+              lt: new Date(row.toDay.getTime() + 86_400_000),
+            },
+          },
+        });
+  let lines: StatementDocument["lines"] = null;
+  if (linesIn(view.summary, creditLines) <= STATEMENT_LINES) {
+    lines = {
+      credit: [],
+      expenses: [],
+      failed: [],
+      purchases: [],
+      received: [],
+      returns: [],
+      sales: [],
+    };
+    for (const section of STATEMENT_SECTIONS)
+      for await (const page of linesOf(tx, section, cover))
+        lines[section].push(...page);
+  }
+  return {
+    ...view,
+    brand: toBrand(business),
+    days: lines ? null : await dayTable(tx, cover),
+    lines,
+    logoKey: business.logoKey,
+    location:
+      branches.length === 1 && only
+        ? [only.location, only.digitalAddress].filter(Boolean).join(", ") ||
+          null
+        : null,
+    tin: business.tin,
+  };
+}
 
 const PARTS = ["what", "who", "how", "reference", "verified"] as const;
 const WIDTH = { how: 24, reference: 26, verified: 27, what: 46, who: 24 };
@@ -536,27 +461,27 @@ function summaryRows(one: StatementView): Cell[][] {
 }
 
 /** The statement as an Excel file, with every line however many there are. */
-export const statementExcel = (
-  token: string,
-): Promise<{ file: ZipFile; number: string }> =>
-  open(token, "XLSX", async (tx, row) => {
-    const sections = STATEMENT_SECTIONS.filter(
-      (section) => section !== "credit" || row.branchIds.length === 0,
-    );
-    const file = await workbook(
-      [SUMMARY, ...sections.map(sheetOf)],
-      async (add) => {
-        await add(SUMMARY.name, summaryRows(toView(row)));
-        for (const section of sections)
-          for await (const page of linesOf(tx, section, coverOf(row)))
-            await add(
-              STATEMENT_WORDS[section].title,
-              page.map((line) => cellsOf(section, line)),
-            );
-      },
-    );
-    return { file, number: statementNumber(row.number) };
+export async function statementExcel(
+  tx: Tx,
+  { id }: { id: string },
+): Promise<ZipFile> {
+  const row = await tx.businessStatement.findFirstOrThrow({
+    include: AUTHOR,
+    where: { id },
   });
+  const sections = STATEMENT_SECTIONS.filter(
+    (section) => section !== "credit" || row.branchIds.length === 0,
+  );
+  return workbook([SUMMARY, ...sections.map(sheetOf)], async (add) => {
+    await add(SUMMARY.name, summaryRows(toView(row)));
+    for (const section of sections)
+      for await (const page of linesOf(tx, section, coverOf(row)))
+        await add(
+          STATEMENT_WORDS[section].title,
+          page.map((line) => cellsOf(section, line)),
+        );
+  });
+}
 
 /** What a statement's number confirms, to whoever holds it: no customer is in it. */
 export async function checkStatement(

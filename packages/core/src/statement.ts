@@ -1,4 +1,8 @@
+import { z } from "zod";
+
 import type { BrandingView } from "./branding";
+import type { ErrorCode } from "./errors";
+import { zId } from "./schemas";
 import { type Access, can } from "./staff";
 
 /*
@@ -11,6 +15,52 @@ import { type Access, can } from "./staff";
 
 /** Up to so many lines are each printed; past it the page gives days. */
 export const STATEMENT_LINES = 5000;
+
+/** A statement covers a day at the least and a year at the most: what lenders ask for. */
+export const STATEMENT_MAX_DAYS = 366;
+const daysIn = (period: { from: string; to: string }) =>
+  (Date.parse(period.to) - Date.parse(period.from)) / 86_400_000 + 1;
+/** What is wrong with the days chosen, in words; null when nothing is. */
+export const statementDaysProblem = (period: {
+  from: string;
+  to: string;
+}): null | string =>
+  daysIn(period) < 1
+    ? "The first day is after the last. Choose days in order."
+    : daysIn(period) > STATEMENT_MAX_DAYS
+      ? "A statement covers up to 12 months. Choose fewer days, or make one for each year."
+      : null;
+export const zStatementPeriod = z
+  .strictObject({
+    branchId: zId.optional(),
+    from: z.iso.date(),
+    to: z.iso.date(),
+  })
+  .refine((period) => statementDaysProblem(period) === null, {
+    message: "A statement covers a day to a year",
+    path: ["to"],
+  });
+export type StatementPeriod = z.output<typeof zStatementPeriod>;
+
+/** The stretches a lender asks for: months, not days. */
+export function statementPeriods(today: string) {
+  /** The first of the month so many before this one. */
+  const back = (months: number) => {
+    const at = new Date(`${today.slice(0, 8)}01T00:00:00.000Z`);
+    at.setUTCMonth(at.getUTCMonth() - months);
+    return at.toISOString().slice(0, 10);
+  };
+  const lastOfPrevious = new Date(Date.parse(back(0)) - 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  return [
+    { from: back(0), label: "This month", to: today },
+    { from: back(1), label: "Last month", to: lastOfPrevious },
+    { from: back(2), label: "Last 3 months", to: today },
+    { from: back(5), label: "Last 6 months", to: today },
+    { from: back(11), label: "Last 12 months", to: today },
+  ];
+}
 
 /** It holds what goods cost as well as what was sold. */
 export const mayMakeStatement = (who: Access): boolean =>
@@ -185,6 +235,19 @@ export type StatementRow = Pick<
   StatementView,
   "covers" | "from" | "id" | "issuedAt" | "issuedBy" | "number" | "to"
 >;
+
+export const STATEMENT_FORMATS = ["PDF", "XLSX"] as const;
+export type StatementFileFormat = (typeof STATEMENT_FORMATS)[number];
+/** A statement's file as it is made: asked for, then ready or not coming. */
+export interface StatementFile {
+  /** Why it is not coming; null for a fault of Omari's own. */
+  error: ErrorCode | null;
+  format: StatementFileFormat;
+  id: string;
+  /** Under the API's address, for ten minutes; null until it is ready. */
+  path: null | string;
+  status: "FAILED" | "QUEUED" | "READY";
+}
 
 /** One day of a statement too long to give line by line. */
 export interface StatementDay {

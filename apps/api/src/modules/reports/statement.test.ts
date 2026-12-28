@@ -1,12 +1,12 @@
 import {
   newId,
   type PublicStatement,
-  type StatementDocument,
+  type StatementFile,
   type StatementRow,
   type StatementView,
 } from "@omari/core";
 import request from "supertest";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ownerDb } from "../../../test/db";
 import { newPhone } from "../../../test/person";
@@ -15,6 +15,12 @@ import { readWorkbook } from "../../../test/workbook";
 import { createApp } from "../../app";
 import { appDb, opsDb, withTenant } from "../../platform/db";
 import { mountRoutes } from "../../routes";
+import {
+  giveUpStatementFile,
+  makeStatementFile,
+  sweepStatementFiles,
+} from "./statement-file.usecase";
+import { drawnFrom } from "./statement.usecase";
 
 /*
  * The business statement: its figures against a day worked out by hand, who
@@ -31,6 +37,16 @@ vi.mock("@omari/core", async (original) => ({
   STATEMENT_LINES: 20,
 }));
 
+const queued = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+// What the worker would be given: each test runs the job itself.
+vi.mock("../../platform/jobs", async (original) => ({
+  ...(await original<typeof import("../../platform/jobs")>()),
+  queue: () => ({ add: queued }),
+}));
+beforeEach(() => {
+  queued.mockClear();
+});
+
 const app = createApp({
   mount: mountRoutes,
   ready: () => Promise.resolve(true),
@@ -46,8 +62,6 @@ afterAll(() =>
 const today = () => new Date().toISOString().slice(0, 10);
 const day = () => ({ from: today(), to: today() });
 const asDay = () => new Date(`${today()}T00:00:00.000Z`);
-const codeOf = (response: { body: unknown }) =>
-  (response.body as { code: string }).code;
 
 let counter = 0;
 /** A finished sale of one thing, paid as said, written straight in. */
@@ -253,22 +267,34 @@ async function traded() {
 const make = async (shop: TestShop, body: object = day()) =>
   (await shop.owner.as.post(`${shop.path}/statements`).send(body).expect(201))
     .body as StatementView;
-const linkOf = async (
-  shop: TestShop,
-  id: string,
-  format: "PDF" | "XLSX" = "PDF",
-) =>
-  (
-    (
-      await shop.owner.as
-        .post(`${shop.path}/statements/${id}/file`)
-        .send({ format })
-        .expect(200)
-    ).body as { path: string }
-  ).path;
-/** What the web app reads to draw the paper at a link. */
-const paper = (path: string) =>
-  request(app).get(`/v1/statement-files/${path.replace("/statement/", "")}`);
+type Format = "PDF" | "XLSX";
+const ask = (shop: TestShop, id: string, format: Format = "PDF") =>
+  shop.owner.as.post(`${shop.path}/statements/${id}/files`).send({ format });
+/** Asks for a file, and has the worker make it. */
+async function fileOf(shop: TestShop, id: string, format: Format = "PDF") {
+  const asked = (await ask(shop, id, format).expect(202)).body as StatementFile;
+  if (asked.status === "QUEUED")
+    await makeStatementFile({ businessId: shop.businessId, id: asked.id });
+  return (
+    await shop.owner.as
+      .get(`${shop.path}/statements/${id}/files/${asked.id}`)
+      .expect(200)
+  ).body as StatementFile;
+}
+const download = (path: string | null) =>
+  request(app)
+    .get(`/v1${path ?? ""}`)
+    .buffer(true)
+    .parse((res, done) => {
+      const parts: Buffer[] = [];
+      res.on("data", (part: Buffer) => parts.push(part));
+      res.on("end", () => {
+        done(null, Buffer.concat(parts));
+      });
+    });
+/** What the paper is drawn from. */
+const drawn = (shop: TestShop, id: string) =>
+  withTenant(shop.businessId, (tx) => drawnFrom(tx, { id }));
 
 describe("the figures of a statement", () => {
   it("equal a day worked out by hand, and never add the shop's word to the provider's", async () => {
@@ -305,10 +331,9 @@ describe("the figures of a statement", () => {
     expect(made).toMatchObject({ covers: null, verified: true });
     expect(made.checkUrl).toMatch(/\/s\/[0-9A-HJKMNP-TV-Z]{12}$/);
 
-    const drawn = (await paper(await linkOf(shop, made.id)).expect(200))
-      .body as StatementDocument;
-    expect(drawn.days).toBeNull();
-    const { lines } = drawn;
+    const paper = await drawn(shop, made.id);
+    expect(paper.days).toBeNull();
+    const { lines } = paper;
     expect(lines?.purchases.map((one) => [one.how, one.amount])).toEqual(
       expect.arrayContaining([
         ["Cash 150.00", "40000"],
@@ -337,9 +362,9 @@ describe("the figures of a statement", () => {
     expect(add("purchases")).toBe("40000");
     expect(add("credit")).toBe("6000");
     // Names, but nobody's number.
-    expect(JSON.stringify(drawn)).toContain("Ama Mensah");
-    expect(JSON.stringify(drawn)).not.toContain(shop.phone);
-    expect(JSON.stringify(drawn)).not.toContain("241234567");
+    expect(JSON.stringify(paper)).toContain("Ama Mensah");
+    expect(JSON.stringify(paper)).not.toContain(shop.phone);
+    expect(JSON.stringify(paper)).not.toContain("241234567");
   });
 
   it("come by the day when there are too many lines, and in full in Excel", async () => {
@@ -347,10 +372,9 @@ describe("the figures of a statement", () => {
     for (let n = 0; n < 12; n++)
       await sale(shop, [{ amount: 100n, method: "CASH" }]);
     const made = await make(shop);
-    const drawn = (await paper(await linkOf(shop, made.id)).expect(200))
-      .body as StatementDocument;
-    expect(drawn.lines).toBeNull();
-    expect(drawn.days).toEqual([
+    const paper = await drawn(shop, made.id);
+    expect(paper.lines).toBeNull();
+    expect(paper.days).toEqual([
       {
         confirmed: "5000",
         day: today(),
@@ -363,18 +387,10 @@ describe("the figures of a statement", () => {
       },
     ]);
 
-    const path = await linkOf(shop, made.id, "XLSX");
-    const file = await request(app)
-      .get(path.replace("/api", ""))
-      .buffer(true)
-      .parse((res, done) => {
-        const parts: Buffer[] = [];
-        res.on("data", (part: Buffer) => parts.push(part));
-        res.on("end", () => {
-          done(null, Buffer.concat(parts));
-        });
-      })
-      .expect(200);
+    const { path, status } = await fileOf(shop, made.id, "XLSX");
+    expect(status).toBe("READY");
+    const file = await download(path).expect(200);
+    expect(file.headers["content-disposition"]).toMatch(/statement-.*\.xlsx/);
     const sheets = readWorkbook(file.body as Buffer);
     expect(Object.keys(sheets)).toEqual([
       "Summary",
@@ -420,13 +436,15 @@ describe("a statement's number", () => {
     await request(app).get("/v1/statements/nothing").expect(404);
   });
 
-  it("goes on confirming what was handed over, and the paper is refused once the records differ", async () => {
+  it("goes on confirming what was handed over, and no file is made once the records differ", async () => {
     const shop = await traded();
     const made = await make(shop);
-    const link = await linkOf(shop, made.id);
     // Rung up after it was made: not in it, and no reason to refuse it.
     await sale(shop, [{ amount: 700n, method: "CASH" }]);
-    await paper(link).expect(200);
+    const file = await fileOf(shop, made.id);
+    const pdf = await download(file.path).expect(200);
+    expect(pdf.headers["content-type"]).toBe("application/pdf");
+    expect((pdf.body as Buffer).subarray(0, 5).toString()).toBe("%PDF-");
     // A record that was in it is taken away.
     await withTenant(shop.businessId, (tx) =>
       tx.expense.updateMany({
@@ -438,12 +456,13 @@ describe("a statement's number", () => {
         where: { businessId: shop.businessId },
       }),
     );
-    const late = await paper(link);
-    expect([late.status, codeOf(late)]).toEqual([409, "STATEMENT_CHANGED"]);
-    const again = await shop.owner.as
-      .post(`${shop.path}/statements/${made.id}/file`)
-      .send({ format: "PDF" });
-    expect(codeOf(again)).toBe("STATEMENT_CHANGED");
+    expect(await fileOf(shop, made.id, "XLSX")).toMatchObject({
+      error: "STATEMENT_CHANGED",
+      path: null,
+      status: "FAILED",
+    });
+    // The one already made still says what its number confirms.
+    await download((await fileOf(shop, made.id)).path).expect(200);
     const checked = await request(app)
       .get(`/v1/statements/${made.number}`)
       .expect(200);
@@ -464,6 +483,64 @@ describe("a statement's number", () => {
         tx.businessStatement.delete({ where }),
       ),
     ).rejects.toThrow();
+  });
+});
+
+describe("a statement's file", () => {
+  it("is made once, however often it is asked for", async () => {
+    const shop = await traded();
+    const { id } = await make(shop);
+    const all = await Promise.all([
+      ask(shop, id),
+      ask(shop, id),
+      ask(shop, id),
+    ]);
+    const files = all.map(({ body }) => body as StatementFile);
+    expect(new Set(files.map((one) => one.id)).size).toBe(1);
+    expect(files[0]).toMatchObject({ path: null, status: "QUEUED" });
+    expect(queued).toHaveBeenCalledTimes(1);
+    const ready = await fileOf(shop, id);
+    expect(ready.id).toBe(files[0]?.id);
+    // A job that comes twice makes nothing the second time.
+    const job = { businessId: shop.businessId, id: ready.id };
+    expect(await makeStatementFile(job)).toBeNull();
+    // The other format is a file of its own.
+    expect((await fileOf(shop, id, "XLSX")).id).not.toBe(ready.id);
+  });
+
+  it("can be asked for again after its last try failed", async () => {
+    const shop = await traded();
+    const { id } = await make(shop);
+    const first = (await ask(shop, id)).body as StatementFile;
+    await giveUpStatementFile({ businessId: shop.businessId, id: first.id });
+    const read = await shop.owner.as.get(
+      `${shop.path}/statements/${id}/files/${first.id}`,
+    );
+    expect(read.body).toMatchObject({ error: "INTERNAL", status: "FAILED" });
+    const again = await fileOf(shop, id);
+    expect(again).toMatchObject({ status: "READY" });
+    expect(again.id).not.toBe(first.id);
+  });
+
+  it("says so when it could not be given to the worker", async () => {
+    const shop = await traded();
+    const { id } = await make(shop);
+    queued.mockRejectedValueOnce(new Error("redis is away"));
+    await ask(shop, id).expect(500);
+    expect(await fileOf(shop, id)).toMatchObject({ status: "READY" });
+  });
+
+  it("is gone after a day, and made again when asked for", async () => {
+    const shop = await traded();
+    const { id } = await make(shop);
+    const file = await fileOf(shop, id);
+    await ownerDb.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.business_id', ${shop.businessId}, true)`;
+      await tx.$executeRaw`UPDATE statement_file SET created_at = now() - interval '25 hours' WHERE id = ${file.id}::uuid`;
+    });
+    expect(await sweepStatementFiles()).toBeGreaterThan(0);
+    await download(file.path).expect(404);
+    expect((await fileOf(shop, id)).id).not.toBe(file.id);
   });
 });
 
@@ -511,19 +588,19 @@ describe("who may make and take a statement", () => {
     expect(listed.statements.map(({ id }) => id)).toEqual([mine.id, other.id]);
     await manager.as.get(`${shop.path}/statements/${whole.id}`).expect(404);
     await manager.as
-      .post(`${shop.path}/statements/${whole.id}/file`)
+      .post(`${shop.path}/statements/${whole.id}/files`)
       .send({ format: "PDF" })
       .expect(404);
   });
 
-  it("is never another business, and a link opens only its own file", async () => {
+  it("is never another business, and a link stops with what its holder may see", async () => {
     const shop = await traded();
     const made = await make(shop);
     const stranger = await shopWithOwner(app);
     const { as } = stranger.owner;
     await as.get(`${stranger.path}/statements/${made.id}`).expect(404);
     await as
-      .post(`${stranger.path}/statements/${made.id}/file`)
+      .post(`${stranger.path}/statements/${made.id}/files`)
       .send({ format: "XLSX" })
       .expect(404);
     await as.get(`${shop.path}/statements/${made.id}`).expect(404);
@@ -532,12 +609,33 @@ describe("who may make and take a statement", () => {
       .send({ ...day(), branchId: shop.branchId })
       .expect(404);
 
-    const token = (await linkOf(shop, made.id)).replace("/statement/", "");
-    await request(app).get(`/v1/statement-files/${token}/excel`).expect(404);
-    await request(app).get(`/v1/statement-files/${token}x`).expect(404);
+    const file = await fileOf(shop, made.id);
+    await as
+      .get(`${stranger.path}/statements/${made.id}/files/${file.id}`)
+      .expect(404);
+    await download(`${file.path ?? ""}x`).expect(404);
+    // Someone who may no longer see the money cannot open an old link.
+    const manager = await shop.join("MANAGER");
+    const theirs = (
+      await manager.as
+        .post(`${shop.path}/statements/${made.id}/files`)
+        .send({ format: "PDF" })
+        .expect(202)
+    ).body as StatementFile;
+    await download(theirs.path).expect(200);
+    await opsDb.membership.update({
+      data: { role: "CASHIER" },
+      where: {
+        businessId_id: {
+          businessId: shop.businessId,
+          id: manager.membershipId,
+        },
+      },
+    });
+    await download(theirs.path).expect(403);
   });
 
-  it("is refused for days still to come, or in the wrong order", async () => {
+  it("is refused for days still to come, in the wrong order, or past a year", async () => {
     const shop = await shopWithOwner(app);
     const tomorrow = new Date(Date.now() + 86_400_000)
       .toISOString()
@@ -545,6 +643,7 @@ describe("who may make and take a statement", () => {
     for (const body of [
       { from: today(), to: tomorrow },
       { from: today(), to: "2020-01-01" },
+      { from: "2024-01-01", to: "2025-06-01" },
     ])
       await shop.owner.as
         .post(`${shop.path}/statements`)
@@ -553,6 +652,6 @@ describe("who may make and take a statement", () => {
     // A business with nothing yet still gets one, of nothing.
     const empty = await make(shop);
     expect(empty.summary.sales.count).toBe(0);
-    await paper(await linkOf(shop, empty.id)).expect(200);
+    expect((await fileOf(shop, empty.id)).status).toBe("READY");
   });
 });

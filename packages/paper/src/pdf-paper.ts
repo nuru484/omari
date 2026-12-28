@@ -7,7 +7,7 @@ import {
   StandardFonts,
 } from "pdf-lib";
 
-import { plainLetters, wrap } from "./receipt-pdf";
+import { plainLetters, wrap } from "./letters";
 
 /*
  * The A4 paper invoices and statements are drawn on: the shop's letterhead,

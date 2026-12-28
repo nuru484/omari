@@ -76,6 +76,8 @@ services:
     depends_on:
       omari-migrate: { condition: service_completed_successfully }
       omari-redis: { condition: service_healthy }
+    # The files it makes are the ones the API hands out.
+    volumes: ["omari-files:/app/apps/api/.storage"]
 
   omari-redis:
     image: redis:8

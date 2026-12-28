@@ -12,7 +12,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BranchSelect, useBranch } from "@/components/stock/shared";
 import { BrandLogo } from "@/components/brand-mark";
-import { qrPath } from "@/lib/qr";
+import { qrPath } from "@omari/paper/qr";
 import {
   usePayCodeQuery,
   useRotatePayCodeMutation,

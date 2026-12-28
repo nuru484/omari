@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { PasswordInput as Password } from "@/components/ui/password-input";
-import { qrPath } from "@/lib/qr";
+import { qrPath } from "@omari/paper/qr";
 import {
   useConfirmAuthenticatorMutation,
   useConsoleMeQuery,

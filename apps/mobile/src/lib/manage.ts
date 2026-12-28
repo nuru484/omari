@@ -38,6 +38,9 @@ import type {
   ReportPeriod,
   Reports,
   RepaymentView,
+  StatementFile,
+  StatementFileFormat,
+  StatementPeriod,
   StatementView,
   SmsCreditsView,
   StaffView,
@@ -48,7 +51,9 @@ import type {
   SaleRow,
   SaleView,
 } from "@omari/core";
+import { ERRORS } from "@omari/core";
 
+import { ApiError } from "./api";
 import { formatDate } from "./format";
 import type { Session } from "./session";
 
@@ -355,17 +360,29 @@ export function createManage(session: Pick<Session, "request">) {
         path: string;
       },
     /** A business statement of these days, under a number a lender can check. */
-    makeStatement: async (businessId: string, period: HistoryPeriod) =>
+    makeStatement: async (businessId: string, period: StatementPeriod) =>
       (await post(at(businessId, "/statements"), period)) as StatementView,
-    /** Where a statement is downloaded: the PDF from the web app, the Excel file from the API. */
+    /**
+     * A statement's file, once the worker has made it: asked for, then asked
+     * about until it comes. Throws what the API says when it will not come.
+     */
     statementFile: async (
       businessId: string,
       id: string,
-      format: "PDF" | "XLSX",
-    ) =>
-      (await post(at(businessId, `/statements/${id}/file`), { format })) as {
-        path: string;
-      },
+      format: StatementFileFormat,
+      pause: () => Promise<unknown> = () =>
+        new Promise((done) => setTimeout(done, 1_500)),
+    ): Promise<string> => {
+      const files = at(businessId, `/statements/${id}/files`);
+      let file = (await post(files, { format })) as StatementFile;
+      while (file.status === "QUEUED") {
+        await pause();
+        file = (await get(`${files}/${file.id}`)) as StatementFile;
+      }
+      if (file.path) return file.path;
+      const code = file.error ?? "INTERNAL";
+      throw new ApiError(ERRORS[code].status, code, ERRORS[code].message);
+    },
     /** Says a report is about to leave Omari as a printed page, so it is on record. */
     reportTaken: (businessId: string, name: ReportName, period: ReportPeriod) =>
       post(at(businessId, `/reports/${name}/exports`), {

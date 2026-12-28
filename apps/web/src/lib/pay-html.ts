@@ -781,16 +781,6 @@ export function statementFormPage(wrong?: string): string {
   });
 }
 
-/** The paper itself could not be drawn, with why and what to do. */
-export const statementGonePage = (why: "changed" | "ended"): string =>
-  page({
-    body:
-      why === "changed"
-        ? `<h1>Make this statement again</h1><p style="margin-top:12px">${e(ERRORS.STATEMENT_CHANGED.message)}</p>`
-        : '<h1>This link has ended</h1><p style="margin-top:12px">A link to a statement works for ten minutes. Go back to Reports in Omari and download it again.</p>',
-    title: "Business statement",
-  });
-
 /** The page could not be read: the customer is told to try again, never left with a blank. */
 export function troublePage(retry: string): string {
   return page({

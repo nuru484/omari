@@ -2,10 +2,12 @@ import {
   AppError,
   readStatementNumber,
   REPORTS,
+  STATEMENT_FORMATS,
   zHistoryPeriod,
   zId,
   zReportExport,
   zReportPeriod,
+  zStatementPeriod,
 } from "@omari/core";
 import { Router } from "express";
 import { z } from "zod";
@@ -16,13 +18,15 @@ import { personOf, requirePerson } from "../identity";
 import { historyFile, historyLink } from "./history.usecase";
 import { readReport, recordExport } from "./reports.usecase";
 import {
+  askStatementFile,
+  openStatementFile,
+  readStatementFile,
+} from "./statement-file.usecase";
+import {
   checkStatement,
   listStatements,
   makeStatement,
   readStatement,
-  statementDocument,
-  statementExcel,
-  statementLink,
 } from "./statement.usecase";
 
 const EXCEL =
@@ -86,7 +90,7 @@ export function reportRoutes(): Router {
   });
   router.post(statements, MONEY, requirePerson, async (req, res) => {
     const { businessId } = zBusiness.parse(req.params);
-    const { branchId, ...days } = zHistoryPeriod.parse(req.body);
+    const { branchId, ...days } = zStatementPeriod.parse(req.body);
     res.status(201).json(
       await makeStatement(personOf(res), businessId, {
         ...days,
@@ -98,35 +102,43 @@ export function reportRoutes(): Router {
     const { businessId, id } = zStatement.parse(req.params);
     res.json(await readStatement(personOf(res), businessId, id));
   });
+  // The worker makes the file: asking answers at once, and is asked again
+  // until it is ready.
   router.post(
-    `${statements}/:id/file`,
+    `${statements}/:id/files`,
     MONEY,
     requirePerson,
     async (req, res) => {
       const { businessId, id } = zStatement.parse(req.params);
       const { format } = z
-        .strictObject({ format: z.enum(["PDF", "XLSX"]) })
+        .strictObject({ format: z.enum(STATEMENT_FORMATS) })
         .parse(req.body);
-      res.json(await statementLink(personOf(res), businessId, id, format));
+      res
+        .status(202)
+        .json(await askStatementFile(personOf(res), businessId, id, format));
     },
   );
-  // Both read with no session, as a sales history is: the link is the proof.
+  router.get(
+    `${statements}/:id/files/:fileId`,
+    MONEY,
+    requirePerson,
+    async (req, res) => {
+      const { businessId, fileId, id } = zStatement
+        .extend({ fileId: zId })
+        .parse(req.params);
+      res.json(await readStatementFile(personOf(res), businessId, id, fileId));
+    },
+  );
+  // Read with no session, as a sales history is: the link is the proof.
   router.get("/statement-files/:token", access("public"), async (req, res) => {
     const { token } = zToken.parse(req.params);
-    res.set("Cache-Control", "no-store").json(await statementDocument(token));
+    const { body, format, name, size } = await openStatementFile(token);
+    await sendZip(
+      res,
+      { body, length: size },
+      { name, type: format === "PDF" ? "application/pdf" : EXCEL },
+    );
   });
-  router.get(
-    "/statement-files/:token/excel",
-    access("public"),
-    async (req, res) => {
-      const { token } = zToken.parse(req.params);
-      const { file, number } = await statementExcel(token);
-      await sendZip(res, file, {
-        name: `statement-${number}.xlsx`,
-        type: EXCEL,
-      });
-    },
-  );
   // A lender with the paper in hand: its number is all they need.
   router.get("/statements/:number", access("public"), async (req, res) => {
     const { number } = z

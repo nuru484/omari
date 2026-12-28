@@ -1,5 +1,8 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { createWriteStream } from "node:fs";
+import { mkdir, open, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve, sep } from "node:path";
+import type { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 
 import { env } from "./config";
 
@@ -32,6 +35,24 @@ export async function putPrivate(key: string, bytes: Buffer): Promise<void> {
 
 export const getPrivate = (key: string): Promise<Buffer> =>
   readFile(pathOf(key));
+
+/** Keeps a private file as it comes, so its size is no matter. */
+export async function putPrivateStream(
+  key: string,
+  body: Readable,
+): Promise<void> {
+  const path = pathOf(key);
+  await mkdir(dirname(path), { recursive: true });
+  await pipeline(body, createWriteStream(path, { flags: "wx", mode: 0o600 }));
+}
+
+/** A private file to be read as it is sent. One that is gone fails here, before anything is. */
+export const openPrivate = async (key: string): Promise<Readable> =>
+  (await open(pathOf(key))).createReadStream();
+
+/** Removes a private file that was only ever a copy. */
+export const dropPrivate = (key: string): Promise<void> =>
+  rm(pathOf(key), { force: true });
 
 // What anyone may fetch sits under its own folder, apart from what is private.
 const PUBLIC = "public";
