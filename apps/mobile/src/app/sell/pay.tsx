@@ -4,6 +4,7 @@ import {
   methodWord,
   Money,
   newId,
+  paidNow,
 } from "@omari/core";
 import { useNetInfo } from "@react-native-community/netinfo";
 import { router } from "expo-router";
@@ -13,7 +14,6 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { ApiError } from "../../lib/api";
 import { failureCode } from "../../lib/auth-form";
 import {
-  cashGiven,
   completeSale,
   type Counter,
   type DraftTender,
@@ -59,8 +59,8 @@ const WAYS: { icon: LucideIcon; label: string; way: Way }[] = [
 
 /**
  * UI-SPEC 4.3 items 94 to 99: how the sale is paid. Choose one way, press
- * one button. Cash that does not cover it all is kept as part, and the rest
- * is asked for again, which is the whole of splitting a payment.
+ * one button. What is paid short of it all goes on the customer's credit,
+ * unless they pay the rest another way now.
  */
 export default function Pay() {
   const counter = useLocal(readCounter);
@@ -141,7 +141,7 @@ function Paying({ counter }: { counter: Counter }) {
       });
   };
 
-  const finish = (paid: DraftTender[], change: Money) => {
+  const finish = (paid: DraftTender[]) => {
     if (!shop) return;
     setBusy("sale");
     local((db) => completeSale(db, shop.deviceCode, paid))
@@ -150,9 +150,7 @@ function Paying({ counter }: { counter: Counter }) {
           localChanged();
           void sync();
           router.dismissTo("/sell");
-          router.push(
-            `/sell/done?id=${sale.id}&change=${Money.toWire(change)}`,
-          );
+          router.push(`/sell/done?id=${sale.id}`);
         },
         (error: unknown) => {
           toast(
@@ -169,19 +167,25 @@ function Paying({ counter }: { counter: Counter }) {
       });
   };
 
-  const take = (method: CounterTender) => {
+  /** Takes what was typed. What is short goes on credit, unless it is paid another way. */
+  const take = (method: CounterTender, another = false) => {
     const typed =
-      method !== "CASH" || amount.trim() === "" ? due : typedMoney(amount);
+      method === "CREDIT" || amount.trim() === "" ? due : typedMoney(amount);
     if (typed === null || typed <= 0n) {
       setProblem("Enter an amount, like 20 or 12.50.");
       return;
     }
-    if (tenders.length >= MOST_TENDERS) {
+    const { onCredit, taken } = paidNow(typed, due);
+    if (tenders.length + (onCredit > 0n ? 2 : 1) > MOST_TENDERS) {
       setProblem("A sale takes up to five payments. Remove one to change it.");
       return;
     }
-    const { change, taken } = cashGiven(typed, due);
-    const next = [
+    const later = onCredit > 0n && counter.mayCredit && !another;
+    if (later && !customer) {
+      router.push("/sell/customer");
+      return;
+    }
+    const next: DraftTender[] = [
       ...tenders,
       {
         amount: Money.toWire(taken),
@@ -189,14 +193,24 @@ function Paying({ counter }: { counter: Counter }) {
         method,
         reference: method === "EXTERNAL" ? reference.trim() || null : null,
       },
+      ...(later
+        ? [
+            {
+              amount: Money.toWire(onCredit),
+              id: newId(),
+              method: "CREDIT" as const,
+              reference: null,
+            },
+          ]
+        : []),
     ];
     setProblem(undefined);
     setAmount("");
-    if (taken < due) {
+    if (onCredit > 0n && !later) {
       setTenders(next);
       return;
     }
-    finish(next, change);
+    finish(next);
   };
 
   /**
@@ -245,13 +259,15 @@ function Paying({ counter }: { counter: Counter }) {
       });
   };
 
-  const typed = way === "CASH" ? typedMoney(amount) : null;
-  const change = typed !== null && typed > due ? typed - due : 0n;
-  const part = typed !== null && typed > 0n && typed < due;
+  const typed =
+    way === "CASH" || way === "EXTERNAL" ? typedMoney(amount) : null;
+  const short =
+    typed !== null && typed > 0n ? paidNow(typed, due).onCredit : Money.of(0n);
+  const part = short > 0n;
   const money = Money.format(due);
   const go = () => {
     guarded(() => {
-      if (totals.total === 0n) finish([], Money.of(0n));
+      if (totals.total === 0n) finish([]);
       else if (way === "QR") takeQr();
       else take(way);
     });
@@ -270,13 +286,13 @@ function Paying({ counter }: { counter: Counter }) {
               ? "Record the sale"
               : way === "QR"
                 ? "Show QR code"
-                : part
-                  ? `Take ${Money.format(typed)}, more to pay`
-                  : way === "CREDIT"
-                    ? `Put ${money} on credit`
-                    : change > 0n
-                      ? `Paid, give ${Money.format(Money.of(change))} change`
-                      : `Paid ${money}`
+                : part && !counter.mayCredit
+                  ? `Take ${Money.format(Money.of(due - short))}, more to pay`
+                  : part && !customer
+                    ? "Choose who is buying"
+                    : way === "CREDIT"
+                      ? `Put ${money} on credit`
+                      : `Paid ${Money.format(Money.of(due - short))}`
           }
           busy={busy !== null}
           disabledReason={blocked}
@@ -333,10 +349,10 @@ function Paying({ counter }: { counter: Counter }) {
               );
             })}
           </View>
-          {way === "CASH" ? (
+          {way === "CASH" || way === "EXTERNAL" ? (
             <>
               <Field
-                label="Cash given (optional)"
+                label="Amount paid (leave empty for all)"
                 value={amount}
                 onChangeText={(text) => {
                   setAmount(text);
@@ -346,10 +362,26 @@ function Paying({ counter }: { counter: Counter }) {
                 error={problem}
                 keyboardType="decimal-pad"
                 maxLength={12}
+                {...(part && counter.mayCredit
+                  ? {
+                      help: `${Money.format(short)} goes on ${customer ? `${customer.name}'s` : "the customer's"} credit.`,
+                    }
+                  : {})}
               />
+              {part && counter.mayCredit ? (
+                <Button
+                  label="They pay the rest another way now"
+                  tone="secondary"
+                  onPress={() => {
+                    guarded(() => {
+                      take(way, true);
+                    });
+                  }}
+                />
+              ) : null}
             </>
           ) : null}
-          {way === "CREDIT" ? (
+          {way === "CREDIT" || part ? (
             <Row
               icon={Users}
               title={customer ? customer.name : "Choose the customer"}

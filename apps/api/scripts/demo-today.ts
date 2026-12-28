@@ -4,6 +4,7 @@ import {
   newToken,
   type SaleRecord2Wire,
   zDigitalSaleRecord,
+  zPhone,
 } from "@omari/core";
 import { randomInt } from "node:crypto";
 
@@ -20,7 +21,9 @@ import { appDb, opsDb } from "../src/platform/db";
  *   npm run demo:today -w @omari/api
  *
  * Run it on any day after `npm run demo`, with the API running, which
- * confirms the mobile money sales. Each run adds another day's sales.
+ * confirms the mobile money sales. Each run adds another day's sales. Given
+ * an owner's number and their shop's id, as demo-shop.ts does, it is that
+ * shop that sells, and over the two weeks before as well.
  */
 const host = new URL(env.DATABASE_URL).hostname;
 if (
@@ -38,9 +41,12 @@ const pick = <T>(list: readonly T[]): T => {
 
 const owner = await opsDb.person.findFirstOrThrow({
   include: { memberships: true },
-  where: { deletedAt: null, phone: "+233245001001" },
+  where: {
+    deletedAt: null,
+    phone: process.argv[2] ? zPhone.parse(process.argv[2]) : "+233245001001",
+  },
 });
-const businessId = owner.memberships[0]?.businessId ?? "";
+const businessId = process.argv[3] ?? owner.memberships[0]?.businessId ?? "";
 const [devices, sellers, units, customers] = await Promise.all([
   opsDb.device.findMany({ where: { businessId, status: "ACTIVE" } }),
   opsDb.membership.findMany({
@@ -56,7 +62,14 @@ const [devices, sellers, units, customers] = await Promise.all([
     where: {
       businessId,
       status: "ACTIVE",
-      variant: { product: { kind: "STOCKED", status: "ACTIVE" } },
+      variant: {
+        product: {
+          kind: "STOCKED",
+          // What the load test left behind has numbers for names.
+          name: { not: { startsWith: "Product " } },
+          status: "ACTIVE",
+        },
+      },
     },
   }),
   opsDb.customer.findMany({
@@ -77,10 +90,21 @@ const plenty = new Set(
 const opening = new Date();
 opening.setUTCHours(7, 30, 0, 0);
 const start = Math.min(opening.getTime(), Date.now() - 3 * 3_600_000);
-const times = Array.from(
-  { length: 46 },
-  () => start + randomInt(Math.max(1, Date.now() - 60_000 - start)),
-).sort((a, b) => a - b);
+const DAY = 86_400_000;
+const times = [
+  ...Array.from(
+    { length: 46 },
+    () => start + randomInt(Math.max(1, Date.now() - 60_000 - start)),
+  ),
+  // Two weeks before it, between eight and six.
+  ...(process.argv[2]
+    ? Array.from({ length: 14 * 18 }, (_, at) => {
+        const opened = new Date(Date.now() - (1 + (at % 14)) * DAY);
+        opened.setUTCHours(8, 0, 0, 0);
+        return opened.getTime() + randomInt(10 * 3_600_000);
+      })
+    : []),
+].sort((a, b) => a - b);
 const counters = new Map<string, number>();
 let done = 0;
 
@@ -102,12 +126,12 @@ for (const [index, time] of times.entries()) {
     membershipId: seller.id,
     personId: seller.personId,
   };
+  // Mobile money is confirmed as it is paid, so only today's sales have it.
   const method = pick([
     "CASH",
     "CASH",
     "CASH",
-    "QR",
-    "QR",
+    ...(time >= start ? (["QR", "QR"] as const) : []),
     "EXTERNAL",
     "CREDIT",
   ] as const);
@@ -205,5 +229,5 @@ for (const [index, time] of times.entries()) {
 await new Promise((resolve) => setTimeout(resolve, 8000));
 await markEveryDay();
 for (let days = 1; days > 0;) ({ days } = await recomputeRollups(200));
-process.stdout.write(`${String(done)} sales made today.\n`);
+process.stdout.write(`${String(done)} sales made.\n`);
 await Promise.all([opsDb.$disconnect(), appDb.$disconnect()]);

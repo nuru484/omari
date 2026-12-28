@@ -6,6 +6,7 @@ import { writeAudit } from "../../platform/audit";
 import { appendEvent } from "../../platform/outbox";
 import { sellLines } from "../stock";
 import { batchFlags, keepAllocations } from "./batches";
+import { soldByInvoice } from "./complete-digital-sale.usecase";
 import { issueReceipt } from "./receipt";
 
 /**
@@ -122,6 +123,7 @@ export async function completeLateSale(
       status: "CONFIRMED",
     },
   });
+  await soldByInvoice(tx, businessId, saleId);
   await issueReceipt(tx, { businessId, saleId });
   await writeAudit(tx, {
     action: "sale.completed_late",

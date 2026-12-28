@@ -1,6 +1,6 @@
 "use client";
 
-import type { InvoiceKind, InvoiceRow, MembershipView } from "@omari/core";
+import type { InvoiceRow, MembershipView } from "@omari/core";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -22,22 +22,21 @@ import { usePageSize } from "@/hooks/use-page-size";
 import { dayWord } from "@/lib/day";
 import { useInvoicesQuery } from "@/redux/invoices-api";
 
-import { kindWord, StateBadge } from "./shared";
+import { StateBadge } from "./shared";
 
 const SHOWN = [
   ["", "All"],
   ["DRAFT", "Drafts"],
   ["OPEN", "To be paid"],
-  ["OVERDUE", "Overdue"],
+  ["OVERDUE", "Past their date"],
   ["PAID", "Paid"],
 ] as const;
 type Show = (typeof SHOWN)[number][0];
 
-/** What the business has asked its customers to pay, and the quotes before it. */
+/** What the business has asked its customers to pay. */
 export function Invoices({ me }: { me: MembershipView }) {
   const { businessId } = me;
   const base = `/app/b/${businessId}/invoices`;
-  const [kind, setKind] = useState<InvoiceKind>("INVOICE");
   const [show, setShow] = useState<Show>("");
   const [typed, setTyped] = useState("");
   const search = useDebounced(typed.trim(), 250);
@@ -45,48 +44,32 @@ export function Invoices({ me }: { me: MembershipView }) {
   const limit = usePageSize();
   const found = useInvoicesQuery({
     businessId,
-    kind,
-    ...(show && kind === "INVOICE" ? { show } : {}),
+    kind: "INVOICE",
+    ...(show ? { show } : {}),
     ...(search ? { search } : {}),
     ...(after ? { after } : {}),
     limit,
   });
   const rows = found.data?.invoices ?? [];
   const owed = found.data?.owed;
-  const name = (row: InvoiceRow) =>
-    row.number ?? `Draft ${kindWord(row.kind).toLowerCase()}`;
+  const name = (row: InvoiceRow) => row.number ?? "Draft invoice";
   return (
     <section className="grid gap-4">
       <h1 className="sr-only">Invoices</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-2" role="group" aria-label="Which papers">
-          {(["INVOICE", "QUOTE"] as const).map((one) => (
-            <Button
-              key={one}
-              size="sm"
-              variant={kind === one ? "default" : "outline"}
-              aria-pressed={kind === one}
-              onClick={() => {
-                setKind(one);
-                setAfter(undefined);
-              }}
-            >
-              {kindWord(one)}s
-            </Button>
-          ))}
-        </div>
+        <p className="type-help max-w-prose min-w-0 flex-1 basis-64">
+          An invoice asks a customer to pay. Nothing leaves your stock and
+          nobody owes you until it is paid.
+        </p>
         <div className="flex flex-wrap gap-2">
-          <ButtonLink variant="outline" href={`${base}/new?kind=quote`}>
-            New quote
-          </ButtonLink>
           <ButtonLink href={`${base}/new`}>New invoice</ButtonLink>
         </div>
       </div>
-      {owed && kind === "INVOICE" ? (
+      {owed ? (
         <dl className="figure-row grid-cols-2 @3xl:grid-cols-2">
           <div className="flex flex-col gap-1">
             <dt className="type-help">
-              To be paid, {owed.count}{" "}
+              Waiting to be paid, {owed.count}{" "}
               {owed.count === 1 ? "invoice" : "invoices"}
             </dt>
             <dd className="mt-auto text-xl font-medium tabular-nums [overflow-wrap:anywhere] sm:text-2xl">
@@ -95,7 +78,7 @@ export function Invoices({ me }: { me: MembershipView }) {
           </div>
           <div className="flex flex-col gap-1">
             <dt className="type-help">
-              Overdue, {owed.lateCount}{" "}
+              Past their date, {owed.lateCount}{" "}
               {owed.lateCount === 1 ? "invoice" : "invoices"}
             </dt>
             <dd
@@ -119,24 +102,22 @@ export function Invoices({ me }: { me: MembershipView }) {
             setAfter(undefined);
           }}
         />
-        {kind === "INVOICE" ? (
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
-            {SHOWN.map(([value, label]) => (
-              <Button
-                key={value}
-                size="sm"
-                variant={show === value ? "secondary" : "ghost"}
-                aria-pressed={show === value}
-                onClick={() => {
-                  setShow(value);
-                  setAfter(undefined);
-                }}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
-        ) : null}
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
+          {SHOWN.map(([value, label]) => (
+            <Button
+              key={value}
+              size="sm"
+              variant={show === value ? "secondary" : "ghost"}
+              aria-pressed={show === value}
+              onClick={() => {
+                setShow(value);
+                setAfter(undefined);
+              }}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
       </div>
       <ListState
         error={found.error}
@@ -146,9 +127,7 @@ export function Invoices({ me }: { me: MembershipView }) {
           found.data && rows.length === 0
             ? search || show
               ? "Nothing matches."
-              : kind === "QUOTE"
-                ? "No quote yet. A quote gives a customer your price before they agree."
-                : "No invoice yet. Send one to a customer who will pay you later."
+              : "No invoice yet. Send one to a customer with what they want to buy and what it costs."
             : undefined
         }
         skeleton={<PageBody of="invoices" />}
@@ -169,8 +148,7 @@ export function Invoices({ me }: { me: MembershipView }) {
                 </div>
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="type-help">
-                    {name(row)}, {row.kind === "QUOTE" ? "good until" : "due"}{" "}
-                    {dayWord(row.dueOn)}
+                    {name(row)}, due {dayWord(row.dueOn)}
                   </span>
                   <span className="type-body flex-none font-semibold tabular-nums">
                     {money(row.total)}
@@ -188,11 +166,9 @@ export function Invoices({ me }: { me: MembershipView }) {
                 <TableHead>Number</TableHead>
                 <TableHead>Customer</TableHead>
                 <TableHead>Sent</TableHead>
-                <TableHead>{kind === "QUOTE" ? "Good until" : "Due"}</TableHead>
+                <TableHead>Due</TableHead>
                 <TableHead className="text-right">Total</TableHead>
-                {kind === "INVOICE" ? (
-                  <TableHead className="text-right">Left to pay</TableHead>
-                ) : null}
+                <TableHead className="text-right">Left to pay</TableHead>
                 <TableHead>Status</TableHead>
               </TableRow>
             </TableHeader>
@@ -224,11 +200,9 @@ export function Invoices({ me }: { me: MembershipView }) {
                   <TableCell className="text-right whitespace-nowrap tabular-nums">
                     {money(row.total)}
                   </TableCell>
-                  {kind === "INVOICE" ? (
-                    <TableCell className="text-right whitespace-nowrap tabular-nums">
-                      {row.left === "0" ? "" : money(row.left)}
-                    </TableCell>
-                  ) : null}
+                  <TableCell className="text-right whitespace-nowrap tabular-nums">
+                    {row.left === "0" ? "" : money(row.left)}
+                  </TableCell>
                   <TableCell>
                     <StateBadge state={row.state} />
                   </TableCell>

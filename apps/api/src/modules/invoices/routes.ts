@@ -5,9 +5,7 @@ import { z } from "zod";
 import { access } from "../../platform/access";
 import { personOf, requirePerson } from "../identity";
 import {
-  declineQuote,
   deleteInvoice,
-  invoiceFromQuote,
   issueInvoice,
   listInvoices,
   payInvoice,
@@ -53,11 +51,7 @@ export function invoiceRoutes(): Router {
     await deleteInvoice(personOf(res), businessId, id);
     res.status(204).end();
   });
-  for (const [path, run] of [
-    ["issue", issueInvoice],
-    ["decline", declineQuote],
-    ["invoice", invoiceFromQuote],
-  ] as const)
+  for (const [path, run] of [["issue", issueInvoice]] as const)
     router.post(
       `${base}/:id/${path}`,
       MANAGE,

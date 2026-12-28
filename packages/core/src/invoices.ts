@@ -5,10 +5,10 @@ import type { SaleTaxView } from "./sales-view";
 import { zId, zMoney, zQuantity } from "./schemas";
 
 /*
- * Quotes and invoices to customers. A quote is a document and nothing more.
- * An invoice, once issued, is also a credit sale: its goods leave stock and
- * the customer owes it, so what it is paid by and what is left come from the
- * credit book.
+ * Invoices to customers. An invoice asks to be paid and does nothing more:
+ * no stock leaves and nobody owes, until it is paid. Then it is a sale, and
+ * whatever was not paid is the customer's credit. Quotes are no longer
+ * written; the ones there are can still be opened by their links.
  */
 
 export const INVOICE_KINDS = ["INVOICE", "QUOTE"] as const;
@@ -32,7 +32,7 @@ export const INVOICE_STATE_WORDS: Record<InvoiceState, string> = {
   DECLINED: "Declined",
   DRAFT: "Draft",
   LAPSED: "Out of date",
-  OVERDUE: "Overdue",
+  OVERDUE: "Past its date",
   PAID: "Paid",
   PART_PAID: "Part paid",
   SENT: "Waiting",
@@ -74,7 +74,7 @@ export const zInvoiceInput = z.strictObject({
   /** The day an invoice is due, or a quote stands until. */
   dueOn: z.iso.date(),
   id: zId,
-  kind: z.enum(INVOICE_KINDS),
+  kind: z.literal("INVOICE"),
   lines: z
     .array(
       z.strictObject({

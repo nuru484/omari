@@ -2,7 +2,6 @@
 
 import {
   type CustomerInvoiceView,
-  type InvoiceKind,
   type InvoiceInputWire,
   type MembershipView,
   lineAmounts,
@@ -11,7 +10,7 @@ import {
   Quantity,
 } from "@omari/core";
 import { Plus, Trash2, UserRound } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
 import { BackTo } from "@/components/business/detail";
@@ -46,8 +45,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { useDebounced } from "@/hooks/use-debounced";
 import { useInvoiceQuery, useSaveInvoiceMutation } from "@/redux/invoices-api";
 import { useSellableQuery } from "@/redux/sales-api";
-
-import { kindWord } from "./shared";
 
 interface Line {
   count: string;
@@ -190,14 +187,13 @@ function PickItem({
   );
 }
 
-/** Writing a quote or an invoice, or changing one not sent yet. */
+/** Writing an invoice, or changing one not sent yet. */
 export function EditInvoice({ id, me }: { id?: string; me: MembershipView }) {
   const { businessId } = me;
-  const asked = useSearchParams().get("kind") === "quote" ? "QUOTE" : "INVOICE";
   const found = useInvoiceQuery({ businessId, id: id ?? "" }, { skip: !id });
-  if (!id) return <Editor me={me} kind={asked} />;
+  if (!id) return <Editor me={me} />;
   return found.data ? (
-    <Editor me={me} kind={found.data.kind} before={found.data} />
+    <Editor me={me} before={found.data} />
   ) : (
     <ListState
       error={found.error}
@@ -210,11 +206,9 @@ export function EditInvoice({ id, me }: { id?: string; me: MembershipView }) {
 
 function Editor({
   before,
-  kind,
   me,
 }: {
   before?: CustomerInvoiceView;
-  kind: InvoiceKind;
   me: MembershipView;
 }) {
   const fieldId = useId();
@@ -253,7 +247,6 @@ function Editor({
   const [open_, setOpen] = useState<"customer" | "item">();
   const [checked, setChecked] = useState(false);
   const [save, state] = useSaveInvoiceMutation();
-  const word = kindWord(kind).toLowerCase();
   const subtotal = Money.sum(
     lines.map((line) => amounts(line)?.net ?? Money.of(0n)),
   );
@@ -285,7 +278,7 @@ function Editor({
       customerTin: details.tin,
       dueOn,
       id: invoiceId,
-      kind,
+      kind: "INVOICE",
       lines: lines.map((line) => ({
         count: Quantity.toWire(Quantity.parse(line.count.replaceAll(",", ""))),
         discount: line.discount.trim()
@@ -312,7 +305,7 @@ function Editor({
     <div className="grid min-w-0 gap-4">
       <BackTo href={before ? `${base}/${before.id}` : base} />
       <h1 className="type-page-title">
-        {before ? `Edit the draft ${word}` : `New ${word}`}
+        {before ? "Edit the draft invoice" : "New invoice"}
       </h1>
       <section className="panel grid gap-4 @[40rem]/main:grid-cols-2">
         <Field
@@ -339,9 +332,7 @@ function Editor({
           ) : null}
         </Field>
         <Field className="min-w-0">
-          <FieldLabel htmlFor={`${fieldId}-due`}>
-            {kind === "QUOTE" ? "Good until" : "Due on"}
-          </FieldLabel>
+          <FieldLabel htmlFor={`${fieldId}-due`}>Due on</FieldLabel>
           <DateField
             id={`${fieldId}-due`}
             min={todayInGhana()}
@@ -535,7 +526,7 @@ function Editor({
           {state.isLoading ? "Saving" : "Save the draft"}
         </Button>
         <FieldDescription>
-          You see the whole {word} before anything is sent.
+          You see the whole invoice before anything is sent.
         </FieldDescription>
       </div>
       {open_ === "customer" ? (

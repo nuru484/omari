@@ -194,24 +194,17 @@ function EditLine({
   );
 }
 
-function Editor({
-  before,
-  kind,
-}: {
-  before?: CustomerInvoiceView;
-  kind: "INVOICE" | "QUOTE";
-}) {
+function Editor({ before }: { before?: CustomerInvoiceView }) {
   const businessId = useBusiness()?.businessId ?? "";
   const branchId = useDevice()?.branchId ?? "";
   const [draft, setDraft] = useState<InvoiceDraft>(() =>
-    before ? draftOfInvoice(before) : emptyInvoice(kind, new Date()),
+    before ? draftOfInvoice(before) : emptyInvoice(new Date()),
   );
   const [open, setOpen] = useState<"customer" | "items">();
   const [editing, setEditing] = useState<string>();
   const [checked, setChecked] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const word = kind === "QUOTE" ? "quote" : "invoice";
   const set = (with_: Partial<InvoiceDraft>) => {
     setDraft((now) => ({ ...now, ...with_ }));
   };
@@ -273,7 +266,7 @@ function Editor({
   );
   return (
     <Screen
-      title={before ? `Edit the ${word}` : `New ${word}`}
+      title={before ? "Edit the invoice" : "New invoice"}
       onBack={() => {
         router.back();
       }}
@@ -291,7 +284,7 @@ function Editor({
         />
       </Group>
       <Field
-        label={kind === "QUOTE" ? "Good until" : "Due on"}
+        label="Due on"
         placeholder="2027-01-31"
         value={draft.dueOn}
         onChangeText={(dueOn) => {
@@ -357,9 +350,7 @@ function Editor({
             label="Before any tax"
             amount={Money.format(total)}
           />
-          <Body
-            muted
-          >{`You see the whole ${word} before anything is sent.`}</Body>
+          <Body muted>You see the whole invoice before anything is sent.</Body>
         </>
       ) : null}
       <Field
@@ -412,16 +403,16 @@ function Editor({
   );
 }
 
-/** Writing a quote or an invoice on the phone, or changing one not sent yet. */
+/** Writing an invoice on the phone, or changing one not sent yet. */
 export default function EditInvoice() {
-  const { id, kind } = useLocalSearchParams<{ id?: string; kind?: string }>();
+  const { id } = useLocalSearchParams<{ id?: string }>();
   const businessId = useBusiness()?.businessId ?? "";
   const { data, problem, reload } = useRemote(
     async () => (id ? invoices.read(businessId, id) : null),
     `${businessId}|${id ?? ""}`,
   );
-  if (!id) return <Editor kind={kind === "QUOTE" ? "QUOTE" : "INVOICE"} />;
-  if (data) return <Editor kind={data.kind} before={data} />;
+  if (!id) return <Editor />;
+  if (data) return <Editor before={data} />;
   return (
     <Screen
       title="Edit"

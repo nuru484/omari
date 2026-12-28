@@ -1,6 +1,5 @@
 import {
   INVOICE_STATE_WORDS,
-  type InvoiceKind,
   type InvoiceRow,
   type InvoiceState,
   Money,
@@ -32,17 +31,13 @@ const tone = (state: InvoiceState) =>
       ? ("wait" as const)
       : ("plain" as const);
 
-type Show = "INVOICE" | "OPEN" | "OVERDUE" | "QUOTE";
+type Show = "INVOICE" | "OPEN" | "OVERDUE";
 
-/** What customers were asked to pay, what is late, and the quotes before them. */
+/** What customers were asked to pay, and what is past its date. */
 export default function Invoices() {
   const id = useBusiness()?.businessId ?? "";
   const [show, setShow] = useState<Show>("INVOICE");
-  const kind: InvoiceKind = show === "QUOTE" ? "QUOTE" : "INVOICE";
-  const filter = {
-    kind,
-    ...(show === "OPEN" || show === "OVERDUE" ? { show } : {}),
-  };
+  const filter = show === "INVOICE" ? {} : { show };
   const [older, setOlder] = useState<InvoiceRow[]>([]);
   const [next, setNext] = useState<null | string>();
   const [busy, setBusy] = useState(false);
@@ -84,9 +79,9 @@ export default function Invoices() {
       onRefresh={reload}
       footer={
         <Button
-          label={kind === "QUOTE" ? "New quote" : "New invoice"}
+          label="New invoice"
           onPress={() => {
-            router.push(`/manage/invoice-edit?kind=${kind}`);
+            router.push("/manage/invoice-edit");
           }}
         />
       }
@@ -97,8 +92,7 @@ export default function Invoices() {
         options={[
           { label: "Invoices", value: "INVOICE" },
           { label: "To be paid", value: "OPEN" },
-          { label: "Overdue", value: "OVERDUE" },
-          { label: "Quotes", value: "QUOTE" },
+          { label: "Past their date", value: "OVERDUE" },
         ]}
       />
       {problem ? (
@@ -107,26 +101,27 @@ export default function Invoices() {
         <Loading label="Opening your invoices" />
       ) : (
         <>
-          {kind === "INVOICE" && data.owed.count > 0 ? (
+          {data.owed.count > 0 ? (
             <>
               <MoneyLine
                 total
-                label="To be paid"
+                label="Waiting to be paid"
                 amount={money(data.owed.total)}
               />
               {data.owed.lateCount > 0 ? (
-                <MoneyLine label="Overdue" amount={money(data.owed.late)} />
+                <MoneyLine
+                  label="Past their date"
+                  amount={money(data.owed.late)}
+                />
               ) : null}
             </>
           ) : null}
           {rows.length === 0 ? (
             <Empty
               text={
-                show === "QUOTE"
-                  ? "No quote yet. A quote gives a customer your price before they agree."
-                  : show === "INVOICE"
-                    ? "No invoice yet. Send one to a customer who will pay you later."
-                    : "Nothing here."
+                show === "INVOICE"
+                  ? "No invoice yet. Send one to a customer with what they want to buy."
+                  : "Nothing here."
               }
             />
           ) : (
@@ -136,7 +131,7 @@ export default function Invoices() {
                   key={row.id}
                   dot
                   title={row.customer}
-                  detail={`${row.number ?? "Draft"}, ${kind === "QUOTE" ? "good until" : "due"} ${formatDate(new Date(row.dueOn))}`}
+                  detail={`${row.number ?? "Draft"}, due ${formatDate(new Date(row.dueOn))}`}
                   end={money(row.left === "0" ? row.total : row.left)}
                   endNote={INVOICE_STATE_WORDS[row.state]}
                   endTone={tone(row.state)}

@@ -380,7 +380,7 @@ export function NeedsAttention({ me }: { me: MembershipView }) {
           itself. None of them is in your figures yet.
         </p>
         <ButtonLink variant="outline" href={`${base}?flagged=1`}>
-          Sales to look at
+          Sales to check
         </ButtonLink>
       </div>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Show">

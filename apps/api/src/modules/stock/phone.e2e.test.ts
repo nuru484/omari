@@ -193,7 +193,7 @@ describe("a phone keeping stock", () => {
     const paper = createInvoices(session);
     const offered = await paper.items(id, branchId, "milo");
     const written = {
-      ...emptyInvoice("INVOICE", new Date()),
+      ...emptyInvoice(new Date()),
       customer: { id: customerId, name: "Ama Mensah" },
       lines: offered.items
         .filter((one) => one.unitId === carton.id)
@@ -201,15 +201,13 @@ describe("a phone keeping stock", () => {
     };
     const saved = await paper.save(id, invoiceBody(written, branchId));
     expect(saved).toMatchObject({ state: "DRAFT", total: "120000" });
-    await paper.move(id, saved.id, "issue");
+    await paper.issue(id, saved.id);
     const left = await paper.pay(id, saved.id, {
       amount: "20000",
       id: newId(),
       method: "CASH",
     });
     expect(left).toMatchObject({ left: "100000", state: "PART_PAID" });
-    expect((await paper.list(id, { kind: "INVOICE" })).owed.total).toBe(
-      "100000",
-    );
+    expect((await paper.list(id, {})).owed.total).toBe("100000");
   });
 });

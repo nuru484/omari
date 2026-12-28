@@ -14,6 +14,7 @@ import {
   firstTenderStatus,
   leftToPay,
   lineAmounts,
+  paidNow,
   type LineInput,
   percentOf,
   SALE_STATUSES,
@@ -293,5 +294,16 @@ describe("the moves a sale and a tender may make", () => {
 
   it("covers every role in the discount rule", () => {
     expect(MEMBER_ROLES).toHaveLength(4);
+  });
+});
+
+describe("what was handed over", () => {
+  it("is taken up to what is due, and what is short is left for credit", () => {
+    const paid = (received: bigint) =>
+      paidNow(Money.of(received), Money.of(5000n));
+    expect(paid(5000n)).toEqual({ onCredit: 0n, taken: 5000n });
+    expect(paid(4000n)).toEqual({ onCredit: 1000n, taken: 4000n });
+    // Change is handed back at the counter: the sale takes its own total.
+    expect(paid(6000n)).toEqual({ onCredit: 0n, taken: 5000n });
   });
 });

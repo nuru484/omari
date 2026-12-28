@@ -198,7 +198,7 @@ export function Home({ me }: { me: MembershipView }) {
           <div className="grid gap-2">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
               <h2 className="type-section-title">
-                {own ? "Your day" : "Today"}
+                {own ? "Your day" : "Today's overview"}
               </h2>
               <Link
                 href={`${base}/reports/daily`}
@@ -208,7 +208,7 @@ export function Home({ me }: { me: MembershipView }) {
               </Link>
             </div>
             <FigureRow
-              label={own ? "Your day" : "Today"}
+              label={own ? "Your day" : "Today's overview"}
               rows={[
                 [
                   `Sold, ${count(day.data.sales, "sale")}`,

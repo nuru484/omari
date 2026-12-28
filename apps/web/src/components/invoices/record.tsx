@@ -51,7 +51,7 @@ import {
   useVoidInvoiceMutation,
 } from "@/redux/invoices-api";
 
-import { kindWord, StateBadge } from "./shared";
+import { StateBadge } from "./shared";
 
 /** Money taken for an invoice, all of what is left or part of it. */
 function TakePayment({
@@ -114,13 +114,15 @@ function TakePayment({
           <DialogHeader>
             <DialogTitle>Record a payment</DialogTitle>
             <DialogDescription>
-              {money(invoice.left)} is left on {invoice.number}. A payment by
-              the invoice&apos;s own link records itself.
+              {invoice.saleId
+                ? `${money(invoice.left)} is left on ${invoice.number ?? "it"}.`
+                : `This makes ${invoice.number ?? "it"} a sale: its goods leave your stock. If they pay less than ${money(invoice.left)}, the rest goes on ${invoice.customer.name}'s credit.`}{" "}
+              A payment by the invoice&apos;s own link records itself.
             </DialogDescription>
           </DialogHeader>
           <ChangeError error={state.error} />
           <Field {...(problem ? { "data-invalid": true } : {})}>
-            <FieldLabel htmlFor={`${id}-amount`}>Amount (GHS)</FieldLabel>
+            <FieldLabel htmlFor={`${id}-amount`}>Amount paid (GHS)</FieldLabel>
             <Input
               id={`${id}-amount`}
               inputMode="decimal"
@@ -226,9 +228,11 @@ function CancelInvoice({
           <DialogHeader>
             <DialogTitle>Cancel {invoice.number}?</DialogTitle>
             <DialogDescription>
-              Its goods go back into stock and {invoice.customer.name} no longer
-              owes it. The number stays used, and the customer&apos;s link says
-              it was cancelled.
+              {invoice.saleId
+                ? `Its goods go back into stock and ${invoice.customer.name} no longer owes it. `
+                : ""}
+              The number stays used, and the customer&apos;s link says it was
+              cancelled.
             </DialogDescription>
           </DialogHeader>
           <ChangeError error={state.error} />
@@ -280,7 +284,7 @@ const each = (label: string, value: string, strong = false) => (
   </div>
 );
 
-/** A quote or an invoice as it was written, what was paid, and what to do next. */
+/** An invoice as it was written, what was paid, and what to do next. */
 export function InvoiceRecord({ id, me }: { id: string; me: MembershipView }) {
   const router = useRouter();
   const { businessId } = me;
@@ -290,7 +294,7 @@ export function InvoiceRecord({ id, me }: { id: string; me: MembershipView }) {
   const [move, moving] = useMoveInvoiceMutation();
   const [remove] = useRemoveInvoiceMutation();
   const [open, setOpen] = useState<
-    "cancel" | "decline" | "download" | "issue" | "pay" | "remove"
+    "cancel" | "download" | "issue" | "pay" | "remove"
   >();
   const close = () => {
     setOpen(undefined);
@@ -308,13 +312,10 @@ export function InvoiceRecord({ id, me }: { id: string; me: MembershipView }) {
         />
       </section>
     );
-  const { kind, state } = invoice;
-  const word = kindWord(kind).toLowerCase();
+  const { state } = invoice;
   const draft = state === "DRAFT";
-  const waits = kind === "INVOICE" && invoice.left !== "0";
-  const quoteOpen =
-    kind === "QUOTE" && (state === "SENT" || state === "LAPSED");
-  const title = invoice.number ?? `Draft ${word}`;
+  const waits = invoice.left !== "0";
+  const title = invoice.number ?? "Draft invoice";
   return (
     <section className="grid gap-4">
       <BackTo href={base} />
@@ -336,7 +337,7 @@ export function InvoiceRecord({ id, me }: { id: string; me: MembershipView }) {
                   setOpen("issue");
                 }}
               >
-                Issue the {word}
+                Issue the invoice
               </Button>
               <ButtonLink variant="outline" href={`${base}/${id}/edit`}>
                 Edit
@@ -352,21 +353,6 @@ export function InvoiceRecord({ id, me }: { id: string; me: MembershipView }) {
             </>
           ) : (
             <>
-              {quoteOpen ? (
-                <Button
-                  disabled={moving.isLoading}
-                  onClick={() => {
-                    void move({ businessId, id, to: "invoice" }).then(
-                      (result) => {
-                        if (result.data)
-                          router.push(`${base}/${result.data.id}`);
-                      },
-                    );
-                  }}
-                >
-                  Make the invoice
-                </Button>
-              ) : null}
               {waits && can(me, "credit.collect") ? (
                 <Button
                   onClick={() => {
@@ -379,8 +365,8 @@ export function InvoiceRecord({ id, me }: { id: string; me: MembershipView }) {
               <div className="grid grid-cols-2 gap-2">
                 <ShareLink
                   link={`${window.location.origin}${invoice.path}`}
-                  name={`${kindWord(kind)} ${title}`}
-                  words={`Your ${word} from ${me.name}`}
+                  name={`Invoice ${title}`}
+                  words={`Your invoice from ${me.name}`}
                 />
                 <Button
                   variant="outline"
@@ -400,16 +386,6 @@ export function InvoiceRecord({ id, me }: { id: string; me: MembershipView }) {
               >
                 See it as the customer does
               </ButtonLink>
-              {quoteOpen ? (
-                <Button
-                  variant="destructive-outline"
-                  onClick={() => {
-                    setOpen("decline");
-                  }}
-                >
-                  They said no
-                </Button>
-              ) : null}
               {waits && invoice.payments.length === 0 ? (
                 <Button
                   variant="destructive-outline"
@@ -439,20 +415,8 @@ export function InvoiceRecord({ id, me }: { id: string; me: MembershipView }) {
           ],
           ["Their number", invoice.customerPhone],
           ["Sent", invoice.issuedOn ? dayWord(invoice.issuedOn) : null],
-          [kind === "QUOTE" ? "Good until" : "Due on", dayWord(invoice.dueOn)],
+          ["Due on", dayWord(invoice.dueOn)],
           ["Their order number", invoice.reference],
-          [
-            kind === "QUOTE" ? "Its invoice" : "From quote",
-            invoice.linked ? (
-              <Link
-                key="linked"
-                href={`${base}/${invoice.linked.id}`}
-                className="underline underline-offset-4"
-              >
-                {invoice.linked.number ?? "Draft invoice"}
-              </Link>
-            ) : null,
-          ],
           [
             "Its sale",
             invoice.saleId ? (
@@ -562,8 +526,8 @@ export function InvoiceRecord({ id, me }: { id: string; me: MembershipView }) {
       ) : null}
       {open === "issue" ? (
         <Confirm
-          title={`Issue this ${word} for ${money(invoice.total)}?`}
-          confirmLabel={`Issue the ${word}`}
+          title={`Issue this invoice for ${money(invoice.total)}?`}
+          confirmLabel="Issue the invoice"
           onClose={close}
           onConfirm={async () => {
             const { error } = await move({ businessId, id, to: "issue" });
@@ -571,9 +535,7 @@ export function InvoiceRecord({ id, me }: { id: string; me: MembershipView }) {
             return error;
           }}
         >
-          {kind === "QUOTE"
-            ? "It gets its number and can be shared. Nothing leaves your stock and nothing is owed."
-            : `It gets its number and can be shared. Its goods leave your stock now, and ${invoice.customer.name} owes ${money(invoice.total)}. After this it cannot be changed, only paid or cancelled.`}
+          {`It gets its number and can be shared with ${invoice.customer.name}. Nothing leaves your stock and nobody owes you until it is paid. After this it cannot be changed, only paid or cancelled.`}
         </Confirm>
       ) : null}
       {open === "remove" ? (
@@ -589,18 +551,6 @@ export function InvoiceRecord({ id, me }: { id: string; me: MembershipView }) {
           }}
         >
           Nobody was sent it. It is gone for good.
-        </Confirm>
-      ) : null}
-      {open === "decline" ? (
-        <Confirm
-          title="Did they turn this quote down?"
-          confirmLabel="They said no"
-          onClose={close}
-          onConfirm={async () =>
-            (await move({ businessId, id, to: "decline" })).error
-          }
-        >
-          It is kept, marked as declined.
         </Confirm>
       ) : null}
       {open === "download" ? (

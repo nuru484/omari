@@ -282,6 +282,11 @@ export const ERRORS = {
     status: 409,
   },
   UNAUTHENTICATED: { message: "Please sign in again.", status: 401 },
+  INVOICE_TAX_CHANGED: {
+    message:
+      "Your tax settings have changed since this invoice was sent, so its total no longer holds. Cancel it and send a new one.",
+    status: 409,
+  },
   INVOICE_PAID: {
     message:
       "Something was already paid on this invoice, so it cannot be cancelled. Take a return on its sale instead.",

@@ -68,22 +68,36 @@ function Summary({
   });
   const day = found.data;
   if (!day) return null;
+  // Each says what it is under it: a shopkeeper should never have to guess.
   const figures = [
-    ["Sales", String(day.sales)],
-    ["Taken", money(day.total)],
-    ["Discount given", money(day.discount)],
-    ["Returned", money(day.returned.amount)],
-    ["To look at", String(day.flagged)],
+    ["Sales count", String(day.sales), "How many sales were made"],
+    ["Total sold", money(day.total), "What they come to, credit included"],
+    [
+      "Price reductions",
+      money(day.discount),
+      "Taken off prices for customers, already out of the total",
+    ],
+    [
+      "Goods returned",
+      money(day.returned.amount),
+      "Worth of what customers brought back",
+    ],
+    [
+      "Sales to check",
+      String(day.flagged),
+      "Something unusual, such as more sold than was in stock",
+    ],
   ] as const;
   return (
     <section aria-label="The day in figures" className="grid gap-3">
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-y py-3 sm:grid-cols-5">
-        {figures.map(([label, value]) => (
-          <div key={label} className="min-w-0">
-            <dt className="type-help">{label}</dt>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-4 border-y py-3 @3xl/main:grid-cols-5">
+        {figures.map(([label, value, means]) => (
+          <div key={label} className="flex min-w-0 flex-col">
+            <dt className="type-body">{label}</dt>
             <dd className="type-section-title [overflow-wrap:anywhere]">
               {value}
             </dd>
+            <dd className="type-help">{means}</dd>
           </div>
         ))}
       </dl>
@@ -123,7 +137,7 @@ export function SalesRegister({ me }: { me: MembershipView }) {
   const { name, open } = useBranch(me, picked);
   const [date, setDate] = useState(today);
   const [method, setMethod] = useState<"" | TenderMethod>("");
-  // "Sales to look at" on Needs attention opens the register already narrowed.
+  // "Sales to check" on Needs attention opens the register already narrowed.
   const asked = useSearchParams().get("flagged") === "1";
   const [flagged, setFlagged] = useState(asked);
   const [needsDetails, setNeedsDetails] = useState(false);
@@ -216,7 +230,7 @@ export function SalesRegister({ me }: { me: MembershipView }) {
                 first(setFlagged)(checked);
               }}
             />
-            Only sales to look at
+            Only sales to check
           </label>
           <label className="type-body flex min-h-11 items-center gap-2">
             <Checkbox

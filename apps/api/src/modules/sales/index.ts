@@ -19,5 +19,5 @@ export {
   priceShopBasket,
   shopItems,
 } from "./shop-items.usecase";
-export { nextWebNumber, webPayment } from "./web-sale.usecase";
+export { nextWebNumber, type Priced, webPayment } from "./web-sale.usecase";
 export { SellerNotActive } from "./seller";

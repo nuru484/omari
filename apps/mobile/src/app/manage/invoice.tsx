@@ -101,7 +101,7 @@ function TakePayment({
       footer={<Button label="Record the payment" busy={busy} onPress={save} />}
     >
       <Field
-        label="Amount (GHS)"
+        label="Amount paid (GHS)"
         placeholder={money(invoice.left).replace("GHS ", "")}
         value={typed}
         onChangeText={(text) => {
@@ -109,7 +109,7 @@ function TakePayment({
           setProblem(undefined);
         }}
         error={problem}
-        help={`Leave it empty for all ${money(invoice.left)}.`}
+        help={`Leave it empty for all ${money(invoice.left)}.${invoice.saleId ? "" : ` Its goods leave your stock, and if they pay less, the rest goes on ${invoice.customer.name}'s credit.`}`}
         keyboardType="decimal-pad"
         maxLength={14}
       />
@@ -125,7 +125,7 @@ function TakePayment({
   );
 }
 
-/** One quote or invoice: what it is for, what is left, and what to do next. */
+/** One invoice: what it is for, what is left, and what to do next. */
 export default function Invoice() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const business = useBusiness();
@@ -151,11 +151,8 @@ export default function Invoice() {
         )}
       </Screen>
     );
-  const quote = data.kind === "QUOTE";
-  const word = quote ? "quote" : "invoice";
   const draft = data.state === "DRAFT";
-  const waits = !quote && data.left !== "0";
-  const quoteOpen = quote && (data.state === "SENT" || data.state === "LAPSED");
+  const waits = data.left !== "0";
   const act = (work: () => Promise<unknown>, done?: string) => {
     setBusy(true);
     setFailure(undefined);
@@ -174,15 +171,13 @@ export default function Invoice() {
   };
   const issue = async () => {
     const sure = await confirm({
-      title: `Issue this ${word} for ${money(data.total)}?`,
-      body: quote
-        ? "It gets its number and can be shared. Nothing leaves your stock."
-        : `Its goods leave your stock now, and ${data.customer.name} owes ${money(data.total)}. It cannot be changed after.`,
-      confirm: `Issue the ${word}`,
+      title: `Issue this invoice for ${money(data.total)}?`,
+      body: "It gets its number and can be shared. Nothing leaves your stock and nobody owes you until it is paid. It cannot be changed after.",
+      confirm: "Issue the invoice",
     });
     if (sure)
       act(async () => {
-        await invoices.move(businessId, id, "issue");
+        await invoices.issue(businessId, id);
         await reload();
       }, "Issued. Share it with them.");
   };
@@ -202,14 +197,14 @@ export default function Invoice() {
   const send = () => {
     share({
       link: `${PAY_URL.replace(/\/pay$/, "")}${data.path}`,
-      title: `Share ${data.number ?? `the ${word}`}`,
-      words: `Your ${word} from ${business?.name ?? "the shop"}`,
+      title: `Share ${data.number ?? "the invoice"}`,
+      words: `Your invoice from ${business?.name ?? "the shop"}`,
     });
   };
   return (
     <Screen
       ground="grey"
-      title={data.number ?? `Draft ${word}`}
+      title={data.number ?? "Draft invoice"}
       subtitle={data.customer.name}
       onBack={back}
       onRefresh={reload}
@@ -217,7 +212,7 @@ export default function Invoice() {
         draft ? (
           <>
             <Button
-              label={`Issue the ${word}`}
+              label="Issue the invoice"
               busy={busy}
               onPress={() => void issue()}
             />
@@ -240,25 +235,7 @@ export default function Invoice() {
             <Button label="Share it" tone="secondary" onPress={send} />
           </>
         ) : (
-          <>
-            {quoteOpen ? (
-              <Button
-                label="Make the invoice"
-                busy={busy}
-                onPress={() => {
-                  act(async () => {
-                    const made = await invoices.move(businessId, id, "invoice");
-                    router.replace(`/manage/invoice?id=${made.id}`);
-                  });
-                }}
-              />
-            ) : null}
-            <Button
-              label="Share it"
-              tone={quoteOpen ? "secondary" : "primary"}
-              onPress={send}
-            />
-          </>
+          <Button label="Share it" onPress={send} />
         )
       }
     >
@@ -266,7 +243,7 @@ export default function Invoice() {
       <Group>
         <Row
           title={INVOICE_STATE_WORDS[data.state]}
-          detail={`${quote ? "Good until" : "Due"} ${formatDate(new Date(data.dueOn))}`}
+          detail={`Due ${formatDate(new Date(data.dueOn))}`}
           end={money(waits ? data.left : data.total)}
           {...(waits && data.left !== data.total
             ? { endNote: `left of ${money(data.total)}` }
@@ -319,18 +296,6 @@ export default function Invoice() {
           label="Delete the draft"
           tone="text"
           onPress={() => void remove()}
-        />
-      ) : null}
-      {quoteOpen ? (
-        <Button
-          label="They said no"
-          tone="text"
-          onPress={() => {
-            act(async () => {
-              await invoices.move(businessId, id, "decline");
-              await reload();
-            }, "Marked as declined.");
-          }}
         />
       ) : null}
       {waits && data.payments.length === 0 ? (

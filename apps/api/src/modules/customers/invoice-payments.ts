@@ -4,17 +4,21 @@ import { Prisma } from "../../../generated/prisma/client";
 import type { Tx } from "../../platform/db";
 
 /**
- * What is left to pay on invoices in force: the total, less what payments
- * went to them, less what returns of their goods took off the debt.
+ * What is left to pay on invoices in force: all of one that is not a sale
+ * yet. Of one that is, what the customer was let to pay later, less what
+ * payments went to it, less what returns of its goods took off the debt.
  */
-export const leftOn = (invoice: Prisma.Sql): Prisma.Sql => Prisma.sql`(
-  ${invoice}.total
+export const leftOn = (invoice: Prisma.Sql): Prisma.Sql => Prisma.sql`(CASE
+  WHEN ${invoice}.sale_id IS NULL THEN ${invoice}.total
+  ELSE COALESCE((SELECT sum(c.amount) FROM credit_entry c
+      WHERE c.business_id = ${invoice}.business_id AND c.sale_id = ${invoice}.sale_id
+        AND c.type = 'CHARGE'), 0)
   - COALESCE((SELECT sum(p.amount) FROM invoice_payment p
       WHERE p.business_id = ${invoice}.business_id AND p.invoice_id = ${invoice}.id), 0)
   + COALESCE((SELECT sum(c.amount) FROM credit_entry c
       WHERE c.business_id = ${invoice}.business_id AND c.sale_id = ${invoice}.sale_id
         AND c.type = 'RETURN'), 0)
-)::bigint`;
+END)::bigint`;
 
 /**
  * Shares money that came off a customer's debt over their invoices, in the
@@ -39,6 +43,8 @@ export async function shareOverInvoices(
     FROM invoice i
     WHERE i.business_id = ${businessId}::uuid AND i.customer_id = ${customerId}::uuid
       AND i.kind = 'INVOICE' AND i.status = 'SENT'
+      -- Nothing is owed on one that is not a sale yet.
+      AND i.sale_id IS NOT NULL
     ORDER BY (i.id = ${invoiceId ?? null}::uuid) DESC NULLS LAST, i.due_on, i.id`;
   let over = entry.amount;
   const data: Prisma.InvoicePaymentCreateManyInput[] = [];

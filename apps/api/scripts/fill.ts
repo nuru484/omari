@@ -10,8 +10,6 @@ import {
 import { publishAnnouncement } from "../src/modules/console/announcements.usecase";
 import { permissionsOf } from "../src/modules/console/operator";
 import {
-  declineQuote,
-  invoiceFromQuote,
   issueInvoice,
   payInvoice,
   saveInvoice,
@@ -77,12 +75,7 @@ async function fill(businessId: string, name: string, big: boolean) {
   if (customers.length < 5 || !unit) return say(`${name}: too little to fill`);
 
   if ((await opsDb.invoice.count({ where: { businessId } })) === 0) {
-    const write = async (
-      kind: "INVOICE" | "QUOTE",
-      who: number,
-      days: number,
-      count: number,
-    ) => {
+    const write = async (who: number, days: number, count: number) => {
       const input: InvoiceInput = {
         branchId: branch.id,
         customerAddress:
@@ -91,7 +84,7 @@ async function fill(businessId: string, name: string, big: boolean) {
         customerTin: null,
         dueOn: inDays(days),
         id: newId(),
-        kind,
+        kind: "INVOICE",
         lines: [
           ...units.slice(0, 1 + (who % 3)).map((one) => ({
             count: Quantity.of(BigInt(count) * 1000n),
@@ -129,25 +122,14 @@ async function fill(businessId: string, name: string, big: boolean) {
         method,
         reference: null,
       });
-    await issue("INVOICE", 0, 14, 2);
-    // Due today: from tomorrow it is overdue, by itself.
-    await issue("INVOICE", 1, 0, 1);
-    const part = await issue("INVOICE", 2, 10, 2);
+    await issue(0, 14, 2);
+    // Due today: from tomorrow it is past its date, by itself.
+    await issue(1, 0, 1);
+    const part = await issue(2, 10, 2);
     await pay(part.id, BigInt(part.left) / 2n, "BANK");
-    const paid = await issue("INVOICE", 3, 7, 1);
+    const paid = await issue(3, 7, 1);
     await pay(paid.id, BigInt(paid.left), "CASH");
-    await write("INVOICE", 4, 21, 3);
-    await issue("QUOTE", 0, 30, 5);
-    await declineQuote(
-      session,
-      businessId,
-      (await issue("QUOTE", 1, 14, 4)).id,
-    );
-    await invoiceFromQuote(
-      session,
-      businessId,
-      (await issue("QUOTE", 2, 14, 1)).id,
-    );
+    await write(4, 21, 3);
   }
 
   if (

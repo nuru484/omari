@@ -108,12 +108,17 @@ function shop() {
   function words(item: { name: string; unit: string }, pesewas: number) {
     const made = make("span");
     const name = make("span", "name", item.name + kind(item));
+    // Two long names may differ only at their end: a tap shows it whole.
     name.title = item.name;
+    name.onclick = () => name.classList.toggle("whole");
     made.append(name, make("small", "", money(pesewas)));
     return made;
   }
+  /** A line of the list. A long name has it to itself, with the buttons under. */
+  const lineFor = (item: { name: string }) =>
+    make("li", item.name.length > 32 ? "item long" : "item");
   function row(item: Item) {
-    const line = make("li", "item");
+    const line = lineFor(item);
     if (item.imageUrl) {
       const picture = make("img") as HTMLImageElement;
       picture.loading = "lazy";
@@ -149,7 +154,7 @@ function shop() {
     );
     picked.replaceChildren(
       ...basket.map((one) => {
-        const line = make("li", "item");
+        const line = lineFor(one);
         line.append(
           words(one, Number(one.price) * one.count),
           steps(one, one.count),

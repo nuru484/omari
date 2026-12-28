@@ -297,6 +297,7 @@ export {
   TENDER_TRANSITIONS,
   type TenderMethod,
   type TenderStatus,
+  paidNow,
 } from "./sale-rules";
 export {
   type DaySummary,

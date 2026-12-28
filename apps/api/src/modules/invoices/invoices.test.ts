@@ -128,6 +128,27 @@ const issued = async (at: Shop, change: Partial<InvoiceInputWire> = {}) => {
   const { id } = await save(at.owner, draft(at, change));
   return act(at.owner, id, "issue");
 };
+/** One the customer took and paid a pesewa of: the rest is their credit. */
+const onCredit = async (at: Shop, change: Partial<InvoiceInputWire> = {}) => {
+  const { id } = await issued(at, change);
+  await pay(at.owner, id, "1").expect(201);
+  return read(at.owner, id);
+};
+/** Gives the shop a wallet, so its customers can pay online. */
+const withWallet = (at: Shop) =>
+  opsDb.settlementAccount.create({
+    data: {
+      accountName: "ADWOA",
+      activatesAt: new Date(),
+      businessId: at.businessId,
+      id: newId(),
+      msisdn: "+233241239867",
+      network: "MTN",
+      provider: "memory",
+      providerPayeeCode: `mem_payee_${newId().replaceAll("-", "")}`,
+      status: "ACTIVE",
+    },
+  });
 const pay = (
   who: TestMember,
   id: string,
@@ -155,7 +176,7 @@ const books = async (at: Shop) => ({
 });
 
 describe("an invoice", () => {
-  it("is only words until it is issued, and then a debt with its goods gone", async () => {
+  it("asks to be paid and does nothing else: no stock leaves and nobody owes", async () => {
     const at = await shop();
     const body = draft(at);
     expect(await save(at.owner, body)).toMatchObject({
@@ -171,27 +192,57 @@ describe("an invoice", () => {
       number: "INV-0001",
       state: "SENT",
     });
-    expect(await books(at)).toEqual({ onHand: 90_000n, owes: 50_000n });
+    expect(sent.saleId).toBeNull();
+    expect(await books(at)).toEqual({ onHand: 100_000n, owes: 0n });
     // Pressed twice, it is issued once; and what was sent is not rewritten.
     expect(await act(at.owner, body.id, "issue")).toMatchObject({
       number: "INV-0001",
     });
-    expect(await books(at)).toEqual({ onHand: 90_000n, owes: 50_000n });
     await at.owner.as.put(`${at.path}/invoices`, body).expect(409);
     await at.owner.as.post(`${at.path}/invoices/${body.id}/remove`).expect(409);
-    const kept = await opsDb.sale.findFirstOrThrow({
-      where: { businessId: at.businessId },
-    });
-    expect(kept).toMatchObject({ flags: [], total: 50_000n });
+    expect(
+      await opsDb.sale.count({ where: { businessId: at.businessId } }),
+    ).toBe(0);
     expect((await issued(at)).number).toBe("INV-0002");
   });
 
-  it("is paid in parts, never past what is left, and once however often it is sent", async () => {
+  it("becomes a sale when it is paid, at its own prices, and once", async () => {
+    const at = await shop();
+    const { id } = await issued(at);
+    // The price goes up after it was sent: what was asked is what is paid.
+    await opsDb.sellingUnit.updateMany({
+      data: { price: 9900n },
+      where: { businessId: at.businessId, id: at.unitId },
+    });
+    const once = newId();
+    await pay(at.owner, id, "50000", once).expect(201);
+    await pay(at.owner, id, "50000", once).expect(201);
+    expect(await read(at.owner, id)).toMatchObject({
+      left: "0",
+      paid: "50000",
+      payments: [
+        { amount: "50000", note: "Bank transfer, GCB 123", verified: false },
+      ],
+      saleId: once,
+      state: "PAID",
+    });
+    expect(await books(at)).toEqual({ onHand: 90_000n, owes: 0n });
+    const sales = await opsDb.sale.findMany({
+      include: { tenders: true },
+      where: { businessId: at.businessId },
+    });
+    expect(sales).toMatchObject([
+      { flags: [], tenders: [{ method: "EXTERNAL" }], total: 50_000n },
+    ]);
+  });
+
+  it("puts what was not paid on the customer's credit, never takes more than is left, and counts a payment once", async () => {
     const at = await shop();
     const { id } = await issued(at);
     const first = newId();
     await pay(at.owner, id, "20000", first).expect(201);
     await pay(at.owner, id, "20000", first).expect(201);
+    expect(await books(at)).toEqual({ onHand: 90_000n, owes: 30_000n });
     expect(await read(at.owner, id)).toMatchObject({
       left: "30000",
       paid: "20000",
@@ -214,10 +265,11 @@ describe("an invoice", () => {
     expect((await books(at)).owes).toBe(0n);
   });
 
-  it("is paid by what the customer pays into their credit, the one due first first", async () => {
+  it("is paid off by what the customer pays into their credit, the one due first first, and never one that is not a sale", async () => {
     const at = await shop();
-    const later = await issued(at, { dueOn: inDays(30) });
-    const sooner = await issued(at, { dueOn: inDays(3) });
+    const asked = await issued(at, { dueOn: inDays(1) });
+    const later = await onCredit(at, { dueOn: inDays(30) });
+    const sooner = await onCredit(at, { dueOn: inDays(3) });
     await at.owner.as
       .post(`${at.path}/customers/${at.customerId}/payments`, {
         amount: "60000",
@@ -228,12 +280,16 @@ describe("an invoice", () => {
       });
     expect((await read(at.owner, sooner.id)).state).toBe("PAID");
     expect(await read(at.owner, later.id)).toMatchObject({
-      left: "40000",
+      left: "39998",
       state: "PART_PAID",
+    });
+    expect(await read(at.owner, asked.id)).toMatchObject({
+      left: "50000",
+      state: "SENT",
     });
   });
 
-  it("is overdue once its day has passed, and counted as late", async () => {
+  it("is past its date once its day has gone, and counted as late", async () => {
     const at = await shop();
     const { id } = await issued(at);
     await ownerDb.$transaction(async (tx) => {
@@ -255,7 +311,7 @@ describe("an invoice", () => {
     });
   });
 
-  it("is cancelled with its goods back and nothing owed, but not once paid on", async () => {
+  it("is cancelled with nothing to undo, but not once paid on", async () => {
     const at = await shop();
     const { id } = await issued(at);
     const body = { reason: "Wrong customer", returnId: newId() };
@@ -296,26 +352,11 @@ describe("an invoice", () => {
 });
 
 describe("a quote", () => {
-  it("moves nothing, and becomes one invoice when the customer says yes", async () => {
+  it("is no longer written", async () => {
     const at = await shop();
-    const quote = await issued(at, { kind: "QUOTE" });
-    expect(quote).toMatchObject({ number: "QUO-0001", saleId: null });
-    expect(await books(at)).toEqual({ onHand: 100_000n, owes: 0n });
-    const invoice = await act(at.owner, quote.id, "invoice");
-    expect(invoice).toMatchObject({
-      kind: "INVOICE",
-      linked: { id: quote.id, number: "QUO-0001" },
-      state: "DRAFT",
-      total: "50000",
-    });
-    expect((await act(at.owner, quote.id, "invoice")).id).toBe(invoice.id);
-    expect(await read(at.owner, quote.id)).toMatchObject({
-      linked: { id: invoice.id },
-      state: "ACCEPTED",
-    });
-    const no = await issued(at, { kind: "QUOTE" });
-    expect((await act(at.owner, no.id, "decline")).state).toBe("DECLINED");
-    await at.owner.as.post(`${at.path}/invoices/${no.id}/invoice`).expect(409);
+    await at.owner.as
+      .put(`${at.path}/invoices`, { ...draft(at), kind: "QUOTE" })
+      .expect(400);
   });
 });
 
@@ -339,21 +380,9 @@ describe("the customer's link", () => {
     expect(JSON.stringify(seen)).not.toMatch(/customerPhone|saleId|241234567/);
     await guest.post(`/invoices/${token}/pay`).expect(409);
 
-    await opsDb.settlementAccount.create({
-      data: {
-        accountName: "ADWOA",
-        activatesAt: new Date(),
-        businessId: at.businessId,
-        id: newId(),
-        msisdn: "+233241239867",
-        network: "MTN",
-        provider: "memory",
-        providerPayeeCode: `mem_payee_${newId().replaceAll("-", "")}`,
-        status: "ACTIVE",
-      },
-    });
+    await withWallet(at);
     // An older invoice is due first, but this link pays its own.
-    const sooner = await issued(at, { dueOn: inDays(1) });
+    const sooner = await onCredit(at, { dueOn: inDays(1) });
     await pay(at.owner, id, "20000").expect(201);
     const link = async () =>
       (
@@ -369,7 +398,76 @@ describe("the customer's link", () => {
       payments: [{ verified: false }, { amount: "30000", verified: true }],
       state: "PAID",
     });
-    expect((await read(at.owner, sooner.id)).left).toBe("50000");
+    expect((await read(at.owner, sooner.id)).left).toBe("49999");
     await guest.post(`/invoices/${token}/pay`).expect(409);
+  });
+
+  it("pays one that is not a sale yet by mobile money, and makes it one only then", async () => {
+    const at = await shop();
+    await withWallet(at);
+    const guest = caller(app);
+    const { id, path } = await issued(at);
+    const token = path.slice(3);
+    const open = async () =>
+      (
+        (await guest.post(`/invoices/${token}/pay`).expect(201)).body as {
+          payPath: string;
+        }
+      ).payPath;
+    const [payPath, again] = await Promise.all([open(), open()]);
+    expect(again).toBe(payPath);
+    // Opened, and nothing has happened yet.
+    expect(await books(at)).toEqual({ onHand: 100_000n, owes: 0n });
+    expect(await read(at.owner, id)).toMatchObject({
+      saleId: null,
+      state: "SENT",
+    });
+    await payOnPage(app, at.businessId, payPath.slice(5));
+    const done = await read(at.owner, id);
+    expect(done).toMatchObject({
+      left: "0",
+      payments: [{ amount: "50000", verified: true }],
+      state: "PAID",
+    });
+    expect(done.saleId).not.toBeNull();
+    expect(await books(at)).toEqual({ onHand: 90_000n, owes: 0n });
+    expect(code(await pay(at.owner, id, "100").expect(422))).toBe(
+      "AMOUNT_MISMATCH",
+    );
+    await guest.post(`/invoices/${token}/pay`).expect(409);
+  });
+
+  it("closes the payment page when the shop is paid another way, or cancels", async () => {
+    const at = await shop();
+    await withWallet(at);
+    const guest = caller(app);
+    const opened = async () => {
+      const { id, path } = await issued(at);
+      const { payPath } = (
+        await guest.post(`/invoices/${path.slice(3)}/pay`).expect(201)
+      ).body as { payPath: string };
+      return { id, page: () => guest.get(payPath) };
+    };
+    const paid = await opened();
+    await pay(at.owner, paid.id, "50000").expect(201);
+    expect((await paid.page().expect(200)).body).toMatchObject({
+      state: "EXPIRED",
+    });
+    const cancelled = await opened();
+    await at.owner.as
+      .post(`${at.path}/invoices/${cancelled.id}/void`, {
+        reason: "Wrong customer",
+        returnId: newId(),
+      })
+      .expect(200);
+    expect((await cancelled.page().expect(200)).body).toMatchObject({
+      state: "EXPIRED",
+    });
+    // One sale, for the one that was paid.
+    expect(
+      await opsDb.sale.count({
+        where: { businessId: at.businessId, status: "COMPLETED" },
+      }),
+    ).toBe(1);
   });
 });

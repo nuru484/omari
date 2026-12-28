@@ -85,8 +85,8 @@ export function ShopQrCard({ me }: { me: MembershipView }) {
         <div className="grid gap-1">
           <h2 className="type-section-title">Your shop QR</h2>
           <p className="type-help">
-            Customers scan it, or open the link, type the amount and pay by
-            mobile money.
+            Customers scan it, or open the link, pick what they bought and pay
+            by mobile money.
           </p>
         </div>
         {link ? (
@@ -121,7 +121,7 @@ export function ShopQrCard({ me }: { me: MembershipView }) {
 
 /**
  * A branch's own QR for the counter (design 7.13, UI-SPEC 4.1): printed
- * once and stuck where customers pay. They scan it, type the amount and
+ * once and stuck where customers pay. They scan it, pick what they bought and
  * pay; the shop sees the payment and says what it was for. Only the sticker
  * prints: the rest of the page is left out by the print styles.
  */

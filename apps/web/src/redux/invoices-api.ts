@@ -52,11 +52,8 @@ export const invoicesApi = tagged.injectEndpoints({
         url: at(businessId),
       }),
     }),
-    /** Issues it, turns down a quote, or makes an invoice of one. */
-    moveInvoice: build.mutation<
-      CustomerInvoiceView,
-      One & { to: "decline" | "invoice" | "issue" }
-    >({
+    /** Issues it. */
+    moveInvoice: build.mutation<CustomerInvoiceView, One & { to: "issue" }>({
       invalidatesTags: ["Invoices", "Customers", "Credit", "Sales", "Stock"],
       query: ({ businessId, id, to }) => ({
         method: "POST",

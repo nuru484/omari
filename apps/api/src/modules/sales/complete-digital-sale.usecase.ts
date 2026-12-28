@@ -9,6 +9,13 @@ import { endHolds, sellLines } from "../stock";
 import { batchFlags, keepAllocations } from "./batches";
 import { issueReceipt } from "./receipt";
 
+/** An invoice paid from its own page is that sale from now on, unless it was paid another way first. */
+export const soldByInvoice = (tx: Tx, businessId: string, saleId: string) =>
+  tx.invoice.updateMany({
+    data: { saleId, updatedAt: new Date() },
+    where: { businessId, paySaleId: saleId, saleId: null, status: "SENT" },
+  });
+
 /**
  * Completes a sale whose digital payment a provider confirmed, inside the
  * caller's transaction, once (INV-5): its holds become movements, every
@@ -127,6 +134,7 @@ export async function completeDigitalSale(
       where: { businessId_id: { businessId, id: sale.customerId } },
     });
   }
+  await soldByInvoice(tx, businessId, saleId);
   // The page a customer can open for the sale, texted to them where due.
   await issueReceipt(tx, { businessId, saleId });
 

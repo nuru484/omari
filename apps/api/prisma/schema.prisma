@@ -1368,6 +1368,7 @@ model Sale {
   details      SaleDetailAttachment?
   reservations StockReservation[]
   invoice      Invoice?
+  invoicePays  Invoice[]             @relation("InvoicePaySale")
 
   @@id([businessId, id])
   @@unique([businessId, number])
@@ -2250,7 +2251,11 @@ model Invoice {
   total           BigInt
   /// What the customer's link ends in.
   token           String    @unique @db.VarChar(22)
+  /// The sale it became once it was paid; one issued before 28 Dec 2026 was
+  /// a credit sale from the start.
   saleId          String?   @map("sale_id") @db.Uuid
+  /// The sale its customer is paying for online just now.
+  paySaleId       String?   @map("pay_sale_id") @db.Uuid
   /// The quote it came from.
   quoteId         String?   @map("quote_id") @db.Uuid
   voidedAt        DateTime? @map("voided_at") @db.Timestamptz(6)
@@ -2261,6 +2266,7 @@ model Invoice {
 
   branch     Branch            @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
   customer   Customer          @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Restrict)
+  paySale    Sale?             @relation("InvoicePaySale", fields: [businessId, paySaleId], references: [businessId, id], onDelete: Restrict)
   sale       Sale?             @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)
   quote      Invoice?          @relation("QuoteInvoice", fields: [businessId, quoteId], references: [businessId, id], onDelete: Restrict)
   invoices   Invoice[]         @relation("QuoteInvoice")
@@ -2275,6 +2281,7 @@ model Invoice {
   @@index([businessId, customerId])
   @@index([businessId, branchId])
   @@index([businessId, quoteId])
+  @@index([businessId, paySaleId])
   @@map("invoice")
 }
 

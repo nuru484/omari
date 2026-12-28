@@ -81,9 +81,15 @@ h1{margin:2px 0 0;font-size:20px;line-height:1.3;font-weight:600;overflow-wrap:a
 h2{margin:0;font-size:15px;line-height:1.4;font-weight:600}
 p{margin:0}
 .help{font-size:13px;color:#5d6472}
-.head{display:flex;flex-direction:column;align-items:center;text-align:center}
-.logo{display:block;width:64px;height:64px;margin-bottom:12px;border-radius:16px;object-fit:contain}
-.mark{display:grid;place-items:center;width:64px;height:64px;margin-bottom:12px;border-radius:50%;background:#fef2d3;color:#8a5600;font-size:22px;font-weight:600}
+.head{display:flex;align-items:center;gap:14px}
+.head>div{flex:1;min-width:0}
+.head h1{margin:0;font-size:18px}
+.head .help{line-height:1.35}
+.under{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:4px}
+.under .name{-webkit-line-clamp:1}
+.under .verified{margin:0}
+.logo{display:block;flex:none;width:56px;height:56px;border-radius:14px;object-fit:contain}
+.mark{display:grid;place-items:center;flex:none;width:56px;height:56px;border-radius:50%;background:#fef2d3;color:#8a5600;font-size:22px;font-weight:600}
 .amount{margin-top:20px;font-size:34px;font-weight:600;line-height:1.15;letter-spacing:-.02em}
 .id{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
 .verified{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:3px 10px;border-radius:99px;background:#dcfae6;font-size:12px;font-weight:600;color:#067647}
@@ -139,7 +145,13 @@ input[type=search]:focus-visible{outline:2px solid #101114;outline-offset:-1px}
 .item>span:not(.steps){flex:1;min-width:0;overflow-wrap:anywhere;font-weight:400}
 .item .add{width:auto;min-height:44px;padding:0 18px;flex:none;border-radius:99px;background:#fef2d3;color:#101114;font-size:14px}
 .item .add:hover,.steps button:hover{background:#f8dfa0}
-.name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
+.item.long{flex-wrap:wrap}
+.item.long>span:not(.steps){flex-basis:calc(100% - 60px)}
+.item.long .add,.item.long .steps{margin-left:auto}
+#picked .item.long>span:not(.steps){flex-basis:100%}
+.item .name{cursor:pointer}
+.name.whole{display:block}
 .steps{display:flex;align-items:center;flex:none}
 .steps b{min-width:28px;text-align:center;font-weight:600}
 .steps button{width:44px;min-height:44px;padding:0;border-radius:50%;background:#fef2d3;color:#101114;font-size:20px}
@@ -200,7 +212,7 @@ function page(options: {
   }<title>${e(options.title)}</title><style>${CSS}</style></head><body><main${options.look ? ` class="${options.look}"` : ""}><div class="grow">${options.bare ? options.body : `<div class="card">${options.body}</div>`}${options.under ?? ""}</div><p class="help foot">Secured by ${MARK}</p></main></body></html>`;
 }
 
-/** Who is being paid: their logo, or their initial until they have one, and their name. */
+/** Who is being paid, on one line: their logo, or their initial until they have one, and beside it their name and branch. */
 const payee = (
   said: string,
   view: { branch?: string; business: string; logoUrl?: null | string },
@@ -210,11 +222,11 @@ const payee = (
     view.logoUrl
       ? `<img class="logo" src="/api/v1${e(view.logoUrl)}" alt="">`
       : `<span class="mark" aria-hidden="true">${e(Array.from(view.business.trim())[0]?.toUpperCase() ?? "")}</span>`
-  }<p class="help">${said}</p><h1>${e(view.business)}</h1>${
-    view.branch
-      ? `<p class="help" style="margin-top:2px;overflow-wrap:anywhere">${e(view.branch)}</p>`
+  }<div><p class="help">${said}</p><h1 class="name">${e(view.business)}</h1>${
+    view.branch || verified
+      ? `<p class="under">${view.branch ? `<span class="help name">${e(view.branch)}</span>` : ""}${verified ? '<span class="verified">Verified business</span>' : ""}</p>`
       : ""
-  }${verified ? '<p class="verified">Verified business</p>' : ""}</header>`;
+  }</div></header>`;
 
 /** What is being bought: each line, and how the amount here relates to the whole sale. */
 function items(view: PayView): string {

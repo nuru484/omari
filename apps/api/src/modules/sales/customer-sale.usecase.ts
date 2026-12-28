@@ -32,6 +32,8 @@ export async function createCustomerSale(
     branchId: string;
     businessId: string;
     capMinutes: number;
+    /** Who is paying, where the shop asked them by name. */
+    customerId?: string;
     waitMinutes: number;
   },
   now: Date = new Date(),
@@ -60,6 +62,7 @@ export async function createCustomerSale(
       branchId,
       businessDate: businessDate(now),
       businessId,
+      customerId: input.customerId ?? null,
       expiresAt: new Date(now.getTime() + input.waitMinutes * 60_000),
       hardExpiresAt: new Date(
         now.getTime() + Math.max(input.waitMinutes, input.capMinutes) * 60_000,

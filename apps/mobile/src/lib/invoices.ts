@@ -1,7 +1,6 @@
 import {
   type CustomerInvoiceView,
   type InvoiceInputWire,
-  type InvoiceKind,
   type InvoicePage,
   type InvoicePaymentMethod,
   lineAmounts,
@@ -14,7 +13,7 @@ import {
 import type { Session } from "./session";
 import { plainCount, plainMoney } from "./stock";
 
-/** A line of a quote or an invoice as it is typed. */
+/** A line of an invoice as it is typed. */
 export interface InvoiceLineDraft {
   count: string;
   discount: string;
@@ -32,7 +31,6 @@ export interface InvoiceDraft {
   /** Typed as YYYY-MM-DD. */
   dueOn: string;
   id: string;
-  kind: InvoiceKind;
   lines: InvoiceLineDraft[];
   note: string;
 }
@@ -96,12 +94,11 @@ export function draftProblem(
 export const dayFrom = (now: Date, days: number): string =>
   new Date(now.getTime() + days * 86_400_000).toISOString().slice(0, 10);
 
-export const emptyInvoice = (kind: InvoiceKind, now: Date): InvoiceDraft => ({
+export const emptyInvoice = (now: Date): InvoiceDraft => ({
   address: "",
   customer: null,
   dueOn: dayFrom(now, 14),
   id: newId(),
-  kind,
   lines: [],
   note: "",
 });
@@ -112,7 +109,6 @@ export const draftOfInvoice = (invoice: CustomerInvoiceView): InvoiceDraft => ({
   customer: { id: invoice.customerId, name: invoice.customer.name },
   dueOn: invoice.dueOn,
   id: invoice.id,
-  kind: invoice.kind,
   lines: invoice.lines.map((line) => ({
     count: plainCount(Quantity.fromWire(line.count)),
     discount: line.discount === "0" ? "" : plainMoney(line.discount),
@@ -167,7 +163,7 @@ export const invoiceBody = (
   customerTin: before?.customer.tin ?? null,
   dueOn: draft.dueOn,
   id: draft.id,
-  kind: draft.kind,
+  kind: "INVOICE",
   lines: draft.lines.map((line) => ({
     count: Quantity.toWire(Quantity.parse(line.count)),
     discount: line.discount.trim()
@@ -190,7 +186,7 @@ const query = (values: Record<string, string>) =>
     .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
     .join("&");
 
-/** The server's side of quotes and invoices. All of it needs the network. */
+/** The server's side of invoices. All of it needs the network. */
 export function createInvoices(session: Pick<Session, "request">) {
   const at = (businessId: string, rest = "") =>
     `/businesses/${businessId}/invoices${rest}`;
@@ -202,17 +198,14 @@ export function createInvoices(session: Pick<Session, "request">) {
   return {
     list: async (
       businessId: string,
-      filter: { after?: string; kind: InvoiceKind; show?: "OPEN" | "OVERDUE" },
+      filter: { after?: string; show?: "OPEN" | "OVERDUE" },
     ) =>
       (await session.request(
         "GET",
         at(businessId, `?${query(filter)}`),
       )) as InvoicePage,
-    move: (
-      businessId: string,
-      id: string,
-      to: "decline" | "invoice" | "issue",
-    ) => one("POST", at(businessId, `/${id}/${to}`)),
+    issue: (businessId: string, id: string) =>
+      one("POST", at(businessId, `/${id}/issue`)),
     pay: (
       businessId: string,
       id: string,

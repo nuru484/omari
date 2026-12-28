@@ -32,7 +32,13 @@ import {
 import type { Tx } from "../../platform/db";
 import { pageSize } from "../../platform/page-size";
 import { leftOn, payCredit, resolveCustomer } from "../customers";
-import { completeSale, nextWebNumber, returnByMember } from "../sales";
+import {
+  completeSale,
+  endUnpaidSale,
+  nextWebNumber,
+  type Priced,
+  returnByMember,
+} from "../sales";
 import { taxInForce } from "../tax";
 
 interface Session {
@@ -112,6 +118,8 @@ async function worked(
     unitPrice: bigint;
   }[],
   now: Date,
+  /** One already sent stands, though a thing on it has left the list since. */
+  sent = false,
 ) {
   const units = await tx.sellingUnit.findMany({
     select: {
@@ -143,6 +151,7 @@ async function worked(
       : undefined;
     if (
       line.unitId &&
+      (!sent || !unit) &&
       (unit?.status !== "ACTIVE" ||
         unit.variant.status !== "ACTIVE" ||
         unit.variant.product.status !== "ACTIVE")
@@ -183,6 +192,21 @@ const READ = {
   invoices: { select: { id: true, number: true }, take: 1 },
   lines: { orderBy: { position: "asc" } },
   quote: { select: { id: true, number: true } },
+  sale: {
+    select: {
+      occurredAt: true,
+      tenders: {
+        select: {
+          amount: true,
+          evidenceClass: true,
+          id: true,
+          method: true,
+          reference: true,
+        },
+        where: { method: { not: "CREDIT" }, status: "CONFIRMED" },
+      },
+    },
+  },
 } as const;
 
 /** One of the business's, at a branch this person works in. */
@@ -210,7 +234,7 @@ export async function leftOf(tx: Tx, row: { businessId: string; id: string }) {
 
 /** The parts of a view that the customer sees too. */
 export function documentOf(
-  row: Omit<Row, "invoices" | "quote">,
+  row: Omit<Row, "invoices" | "quote" | "sale">,
   left: bigint,
   today: string,
 ) {
@@ -287,13 +311,25 @@ async function viewOf(
     id: row.id,
     linked: row.quote ?? row.invoices[0] ?? null,
     path: `/i/${row.token}`,
-    payments: payments.map((payment) => ({
-      amount: payment.amount.toString(),
-      at: payment.entry.occurredAt.toISOString(),
-      id: payment.id,
-      note: payment.entry.note,
-      verified: payment.entry.evidenceClass === "PROVIDER_VERIFIED",
-    })),
+    payments: [
+      // What was paid as it became a sale, then what came after.
+      ...(row.sale?.tenders ?? []).map((tender) => ({
+        amount: tender.amount.toString(),
+        at: (row.sale?.occurredAt ?? row.createdAt).toISOString(),
+        id: tender.id,
+        note:
+          tender.reference ??
+          (tender.method === "CASH" ? INVOICE_PAYMENT_WORDS.CASH : null),
+        verified: tender.evidenceClass === "PROVIDER_VERIFIED",
+      })),
+      ...payments.map((payment) => ({
+        amount: payment.amount.toString(),
+        at: payment.entry.occurredAt.toISOString(),
+        id: payment.id,
+        note: payment.entry.note,
+        verified: payment.entry.evidenceClass === "PROVIDER_VERIFIED",
+      })),
+    ],
     saleId: row.saleId,
     voidReason: row.voidReason,
   };
@@ -403,6 +439,73 @@ export const listInvoices = (
     };
   });
 
+/** What an invoice that was sent is a sale of: its own lines, at its own prices. */
+export async function saleOf(
+  tx: Tx,
+  row: Pick<
+    Row,
+    "businessId" | "issuedOn" | "lines" | "tax" | "taxInclusive" | "total"
+  >,
+): Promise<Priced> {
+  const { businessId } = row;
+  const sums = await worked(
+    tx,
+    businessId,
+    row.lines.map((line) => ({ ...line, unitId: line.sellingUnitId })),
+    // By the tax of the day it was sent: what they were asked is what they pay.
+    row.issuedOn ?? new Date(),
+    true,
+  );
+  if (sums.total !== row.total)
+    throw new AppError("INVOICE_TAX_CHANGED", "the tax settings have changed");
+  const other = sums.lines.some((line) => !line.variantId)
+    ? await otherUnit(tx, businessId)
+    : null;
+  return {
+    kind: "BASKET",
+    lines: sums.lines.map((line) => ({
+      count: line.count,
+      discount: line.discount,
+      factor: line.factor,
+      id: newId(),
+      lineTotal: line.lineTotal,
+      name: line.unitId
+        ? `${line.name}, ${line.unit}`.slice(0, 250)
+        : line.name,
+      taxParts: line.parts.map(taxPartToWire),
+      unitId: line.unitId ?? other?.id ?? null,
+      unitPrice: line.unitPrice,
+      variantId: line.variantId ?? other?.variantId ?? "",
+    })),
+    taxInclusive: sums.inclusive,
+    taxParts: [],
+    total: sums.total,
+  };
+}
+
+/**
+ * Stops the payment its customer may have begun on its page, before it is
+ * paid or cancelled here. One they are approving this second is waited for:
+ * money for an invoice that is over would have nowhere to go.
+ */
+async function stopPaying(
+  tx: Tx,
+  row: Pick<Row, "businessId" | "paySaleId">,
+  personId: string,
+): Promise<void> {
+  if (!row.paySaleId) return;
+  const live = await tx.paymentAttempt.count({
+    where: {
+      businessId: row.businessId,
+      status: { in: ["CREATED", "PENDING", "UNKNOWN"] },
+      tender: { saleId: row.paySaleId },
+    },
+  });
+  if (live > 0)
+    throw new AppError("ATTEMPT_IN_PROGRESS", "its customer is paying it now");
+  await endUnpaidSale(tx, row.paySaleId, "CANCELLED", { personId });
+}
+
 /** Writes a draft, or rewrites one. Nothing is owed and no stock moves. */
 export const saveInvoice = (
   session: Session,
@@ -483,10 +586,9 @@ export const saveInvoice = (
   });
 
 /**
- * Issues one: it gets its number and the customer may be sent it. An
- * invoice is recorded as a credit sale in the same transaction, so its goods
- * leave stock and the customer owes it, or none of it happens. Pressed
- * twice, it is issued once.
+ * Issues one: it gets its number and the customer may be sent it. It asks
+ * to be paid and does nothing else: no stock leaves and nothing is owed
+ * until it is. Pressed twice, it is issued once.
  */
 export const issueInvoice = (
   session: Session,
@@ -516,78 +618,20 @@ export const issueInvoice = (
     // agreed is what is sent, so it is looked at again first.
     if (sums.total !== row.total || sums.tax !== row.tax)
       throw new AppError("AMOUNT_MISMATCH", "the tax in force has changed");
-    let saleId: null | string = null;
-    if (row.kind === "INVOICE") {
-      if (row.total <= 0n)
-        throw new AppError("AMOUNT_MISMATCH", "an invoice for nothing");
-      if (!can(actor, "credit.give"))
-        throw new AppError("FORBIDDEN", "may not sell on credit");
-      const other = sums.lines.some((line) => !line.variantId)
-        ? await otherUnit(tx, businessId)
-        : null;
-      saleId = newId();
-      await completeSale(
-        tx,
-        {
-          branchId: row.branchId,
-          businessId,
-          deviceId: null,
-          membershipId: actor.membershipId,
-          personId: actor.personId,
-        },
-        {
-          customerId: row.customerId,
-          kind: "BASKET",
-          lines: sums.lines.map((line) => ({
-            count: line.count,
-            discount: line.discount,
-            factor: line.factor,
-            id: newId(),
-            lineTotal: line.lineTotal,
-            name: line.unitId
-              ? `${line.name}, ${line.unit}`.slice(0, 250)
-              : line.name,
-            taxParts: line.parts.map(taxPartToWire),
-            unitId: line.unitId ?? other?.id ?? null,
-            unitPrice: line.unitPrice,
-            variantId: line.variantId ?? other?.variantId ?? "",
-          })),
-          note: null,
-          number: await nextWebNumber(tx, businessId),
-          overrideId: null,
-          receiptToken: newToken(),
-          saleId,
-          staffId: actor.membershipId,
-          taxInclusive: sums.inclusive,
-          taxParts: [],
-          tenders: [
-            {
-              amount: sums.total,
-              id: newId(),
-              method: "CREDIT",
-              reference: null,
-            },
-          ],
-          total: sums.total,
-        },
-        now,
-        false,
-        "WEB",
-      );
-    }
+    if (row.total <= 0n)
+      throw new AppError("AMOUNT_MISMATCH", "an invoice for nothing");
     const number = await nextNumber(tx, businessId, row.kind as "INVOICE");
     await tx.invoice.update({
       data: {
         issuedOn: asDay(today),
         number,
-        saleId,
         status: "SENT",
         updatedAt: now,
       },
       where: { businessId_id: { businessId, id } },
     });
     await writeAudit(tx, {
-      action: row.kind === "QUOTE" ? "quote.issued" : "invoice.issued",
+      action: "invoice.issued",
       actor: { id: actor.personId, type: "PERSON" },
       after: { number, total: row.total.toString() },
       realm: actor.via,
@@ -610,96 +654,19 @@ export const deleteInvoice = (
     await tx.invoice.delete({ where: { businessId_id: { businessId, id } } });
   });
 
-/** The customer said no to a quote. */
-export const declineQuote = (
-  session: Session,
-  businessId: string,
-  id: string,
-): Promise<CustomerInvoiceView> =>
-  withActor(session, businessId, MANAGE, async (tx, actor) => {
-    requireTrading(actor);
-    await one(tx, actor, id);
-    const { count } = await tx.invoice.updateMany({
-      data: { status: "DECLINED", updatedAt: new Date() },
-      where: { businessId, id, kind: "QUOTE", status: "SENT" },
-    });
-    if (count === 0)
-      throw new AppError("CONFLICT", "that quote is not waiting");
-    return viewOf(tx, actor, id);
-  });
+/** How a payment on an invoice stands on the sale it makes. */
+const TENDERS = {
+  BANK: "EXTERNAL",
+  CASH: "CASH",
+  CHEQUE: "EXTERNAL",
+  MOMO: "EXTERNAL",
+} as const satisfies Record<InvoicePaymentMethod, "CASH" | "EXTERNAL">;
 
-/** The customer said yes: the quote's lines become a draft invoice, once. */
-export const invoiceFromQuote = (
-  session: Session,
-  businessId: string,
-  id: string,
-): Promise<CustomerInvoiceView> =>
-  withActor(session, businessId, MANAGE, async (tx, actor) => {
-    requireTrading(actor);
-    const quote = await one(tx, actor, id);
-    const [made] = quote.invoices;
-    if (made) return viewOf(tx, actor, made.id);
-    const { count } = await tx.invoice.updateMany({
-      data: { status: "ACCEPTED", updatedAt: new Date() },
-      where: { businessId, id, kind: "QUOTE", status: "SENT" },
-    });
-    if (count === 0)
-      throw new AppError("CONFLICT", "that quote is not waiting");
-    const now = new Date();
-    const invoiceId = newId();
-    const sums = await worked(
-      tx,
-      businessId,
-      quote.lines.map((line) => ({ ...line, unitId: line.sellingUnitId })),
-      now,
-    );
-    await tx.invoice.create({
-      data: {
-        branchId: quote.branchId,
-        businessId,
-        createdBy: actor.membershipId,
-        customerAddress: quote.customerAddress,
-        customerId: quote.customerId,
-        customerTin: quote.customerTin,
-        discount: sums.discount,
-        dueOn: new Date(asDay(dayOf(now)).getTime() + 14 * 86_400_000),
-        id: invoiceId,
-        kind: "INVOICE",
-        note: quote.note,
-        quoteId: id,
-        reference: quote.reference,
-        tax: sums.tax,
-        taxInclusive: sums.inclusive,
-        taxParts:
-          sums.tax === 0n
-            ? Prisma.DbNull
-            : (sums.parts.map(
-                taxPartToWire,
-              ) as unknown as Prisma.InputJsonValue),
-        terms: quote.terms,
-        token: newToken(),
-        total: sums.total,
-      },
-    });
-    await tx.invoiceLine.createMany({
-      data: sums.lines.map((line, position) => ({
-        businessId,
-        count: line.count,
-        discount: line.discount,
-        id: newId(),
-        invoiceId,
-        lineTotal: line.lineTotal,
-        name: line.name,
-        position,
-        sellingUnitId: line.unitId,
-        unit: line.unit,
-        unitPrice: line.unitPrice,
-      })),
-    });
-    return viewOf(tx, actor, invoiceId);
-  });
-
-/** Records money taken for an invoice: a payment in the credit book that names it. */
+/**
+ * Records money taken for an invoice. The first of it makes the sale: the
+ * goods leave stock, and what is not paid is the customer's credit from
+ * then on. What comes after is a payment in the credit book that names it.
+ */
 export const payInvoice = (
   session: Session,
   businessId: string,
@@ -714,8 +681,13 @@ export const payInvoice = (
   withActor(session, businessId, "credit.collect", async (tx, actor) => {
     requireTrading(actor);
     authorize(actor, MANAGE, { businessId });
-    const row = await one(tx, actor, id);
     // Two people taking it at once wait for each other.
+    await tx.$queryRaw`
+      SELECT 1 FROM invoice
+      WHERE business_id = ${businessId}::uuid AND id = ${id}::uuid FOR UPDATE`;
+    const row = await one(tx, actor, id);
+    // The payment's own id is the sale's, so one sent twice is known again.
+    if (row.saleId === payment.id) return viewOf(tx, actor, id);
     await tx.$queryRaw`
       SELECT 1 FROM customer
       WHERE business_id = ${businessId}::uuid AND id = ${row.customerId}::uuid
@@ -728,6 +700,65 @@ export const payInvoice = (
       throw new AppError("CONFLICT", "that invoice is not waiting to be paid");
     if (payment.amount > (await leftOf(tx, row)))
       throw new AppError("AMOUNT_MISMATCH", "more than is left to pay");
+    if (!row.saleId) {
+      const rest = row.total - payment.amount;
+      if (rest > 0n && !can(actor, "credit.give"))
+        throw new AppError("FORBIDDEN", "may not sell on credit");
+      await stopPaying(tx, row, actor.personId);
+      const { membershipId, personId } = actor;
+      await completeSale(
+        tx,
+        {
+          branchId: row.branchId,
+          businessId,
+          deviceId: null,
+          membershipId,
+          personId,
+        },
+        {
+          ...(await saleOf(tx, row)),
+          customerId: row.customerId,
+          note: null,
+          number: await nextWebNumber(tx, businessId),
+          overrideId: null,
+          receiptToken: newToken(),
+          saleId: payment.id,
+          staffId: membershipId,
+          tenders: [
+            {
+              amount: Money.of(payment.amount),
+              id: newId(),
+              method: TENDERS[payment.method],
+              reference:
+                payment.method === "CASH"
+                  ? null
+                  : [INVOICE_PAYMENT_WORDS[payment.method], payment.reference]
+                      .filter(Boolean)
+                      .join(", ")
+                      .slice(0, 80),
+            },
+            ...(rest > 0n
+              ? [
+                  {
+                    amount: Money.of(rest),
+                    id: newId(),
+                    method: "CREDIT" as const,
+                    reference: null,
+                  },
+                ]
+              : []),
+          ],
+        },
+        new Date(),
+        false,
+        "WEB",
+      );
+      await tx.invoice.update({
+        data: { saleId: payment.id, updatedAt: new Date() },
+        where: { businessId_id: { businessId, id } },
+      });
+      return viewOf(tx, actor, id);
+    }
     await payCredit(
       tx,
       actor,
@@ -746,8 +777,9 @@ export const payInvoice = (
   });
 
 /**
- * Cancels an invoice nobody has paid anything on: its goods go back into
- * stock and the customer no longer owes it. Its number stays used.
+ * Cancels an invoice nobody has paid anything on. Its number stays used. One
+ * from when invoices were credit sales gives its goods back to stock, and
+ * its customer no longer owes it.
  */
 export async function voidInvoice(
   session: Session,
@@ -763,8 +795,14 @@ export async function voidInvoice(
       requireTrading(actor);
       const row = await one(tx, actor, id);
       if (row.status === "VOID") return null;
-      if (row.kind !== "INVOICE" || row.status !== "SENT" || !row.saleId)
+      if (row.kind !== "INVOICE" || row.status !== "SENT")
         throw new AppError("CONFLICT", "only an invoice in force is cancelled");
+      if (!row.saleId) {
+        await stopPaying(tx, row, actor.personId);
+        return null;
+      }
+      if (row.sale && row.sale.tenders.length > 0)
+        throw new AppError("INVOICE_PAID", "something was paid on it already");
       const paid = await tx.invoicePayment.count({
         where: { businessId, invoiceId: id },
       });

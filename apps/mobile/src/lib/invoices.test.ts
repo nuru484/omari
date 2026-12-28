@@ -24,7 +24,7 @@ const milo: SellableRow = {
   unitId: "u1",
 };
 const draft = (change: Partial<InvoiceDraft> = {}): InvoiceDraft => ({
-  ...emptyInvoice("INVOICE", NOW),
+  ...emptyInvoice(NOW),
   customer: { id: "c1", name: "Ama" },
   lines: addItem([], milo),
   ...change,
@@ -99,11 +99,11 @@ describe("an invoice as it is typed", () => {
         return Promise.resolve({});
       },
     });
-    await api.list("s", { kind: "QUOTE" });
-    await api.move("s", "i", "issue");
+    await api.list("s", { show: "OPEN" });
+    await api.issue("s", "i");
     await api.items("s", "b", " milo ");
     expect(asked).toEqual([
-      "GET /businesses/s/invoices?kind=QUOTE",
+      "GET /businesses/s/invoices?show=OPEN",
       "POST /businesses/s/invoices/i/issue",
       "GET /businesses/s/sales/sellable?branchId=b&search=milo",
     ]);

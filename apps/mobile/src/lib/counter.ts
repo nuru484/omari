@@ -308,18 +308,6 @@ export const approvalNeeded = (
     discountNeedsApproval(seller, line.gross, line.discount, limitBasisPoints),
   );
 
-/**
- * Cash handed over against what is due: the sale takes no more than is due,
- * and the rest is change.
- */
-export function cashGiven(
-  received: Money,
-  due: Money,
-): { change: Money; taken: Money } {
-  const taken = received > due ? due : received;
-  return { change: Money.of(received - taken), taken };
-}
-
 /** What is still to pay after the tenders so far. */
 export const stillDue = (total: Money, tenders: readonly DraftTender[]) =>
   leftToPay(

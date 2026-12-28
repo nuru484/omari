@@ -19,7 +19,6 @@ import {
 import {
   addItem,
   approvalNeeded,
-  cashGiven,
   changeLine,
   completeSale,
   type DraftTender,
@@ -231,15 +230,7 @@ describe("stock past its date", () => {
 });
 
 describe("paying", () => {
-  it("gives change from cash and says what is still due", () => {
-    expect(cashGiven(Money.of(2000n), Money.of(1505n))).toEqual({
-      change: 495n,
-      taken: 1505n,
-    });
-    expect(cashGiven(Money.of(1000n), Money.of(1505n))).toEqual({
-      change: 0n,
-      taken: 1000n,
-    });
+  it("says what is still due", () => {
     expect(stillDue(Money.of(1505n), [tender("CASH", "1000")])).toBe(505n);
   });
 });

@@ -7,6 +7,7 @@ import {
   methodWord,
   Money,
   newId,
+  paidNow,
   Quantity,
   type SellableRow,
   type WebSaleDone,
@@ -737,7 +738,6 @@ function Waiting({
   if (state === "PAID")
     return (
       <Finished
-        change={null}
         done={done}
         businessId={businessId}
         onNew={onNew}
@@ -819,14 +819,11 @@ function Waiting({
 
 function Finished({
   businessId,
-  change,
   done,
   onNew,
   total,
 }: {
   businessId: string;
-  /** Cash to hand back, when there is any. */
-  change: Money | null;
   done: WebSaleDone;
   onNew: () => void;
   total: string;
@@ -842,11 +839,6 @@ function Finished({
         <p className="text-3xl font-semibold tabular-nums">{money(total)}</p>
         <p className="type-help">Sale {done.number}</p>
       </div>
-      {change !== null && change > 0n ? (
-        <p className="rounded-control bg-primary-tint px-4 py-3 text-lg font-semibold">
-          Give {Money.format(change)} change
-        </p>
-      ) : null}
       <div className="flex flex-wrap justify-center gap-2">
         <Button autoFocus onClick={onNew}>
           New sale
@@ -933,7 +925,6 @@ function Counter({
   /** Parts already taken, before the last. */
   const [paid, setPaid] = useState<Tender[]>([]);
   const [problem, setProblem] = useState<string>();
-  const [change, setChange] = useState<Money | null>(null);
   const [sell, state] = useSellMutation();
 
   const amountOnly = read(Money.parse, typedAmount);
@@ -1016,47 +1007,72 @@ function Counter({
         void quote.refetch();
     });
   };
+  const typedNow = given.trim() === "" ? null : read(Money.parse, given);
+  /** What is left once what was typed is taken: it goes on their credit. */
+  const short =
+    due !== null && typedNow !== null && typedNow > 0n
+      ? paidNow(typedNow, due).onCredit
+      : Money.of(0n);
+  const mayCredit = can(me, "credit.give");
   const pay = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
+    take(false);
+  };
+  /** Takes what was typed. What is short goes on credit, unless it is to be paid another way. */
+  const take = (another: boolean) => {
     if (total === null || due === null) return;
     setProblem(undefined);
     if (total === 0n) {
       send([]);
       return;
     }
-    const typed = given.trim() === "" ? due : read(Money.parse, given);
-    if (typed === null || typed === 0n) {
+    const received = given.trim() === "" ? due : typedNow;
+    if (received === null || received === 0n) {
       setProblem("Enter an amount in cedis, such as 50 or 49.50.");
       return;
     }
-    if (way !== "CASH" && typed > due) {
-      setProblem(`Only ${Money.format(due)} is left to pay.`);
+    const { onCredit, taken: part } = paidNow(received, due);
+    const later = onCredit > 0n && way !== "CREDIT" && mayCredit && !another;
+    if ((way === "CREDIT" || later) && !customer) {
+      setProblem(
+        later
+          ? `Choose who is buying: the ${Money.format(onCredit)} left goes on their credit.`
+          : "Choose who is buying: credit is written to their name.",
+      );
+      setChoosing(true);
       return;
     }
-    if (way === "CREDIT" && !customer) {
-      setProblem("Choose who is buying: credit is written to their name.");
-      return;
-    }
-    const part = typed < due ? typed : due;
     const tender: Tender = {
-      amount: Money.toWire(Money.of(part)),
+      amount: Money.toWire(part),
       id: newId(),
       method: way,
       reference: way === "EXTERNAL" ? reference.trim() || null : null,
     };
-    if (part < due) {
-      if (paid.length >= 4) {
-        setProblem("A sale can be paid in at most five parts.");
-        return;
-      }
+    if (paid.length + (onCredit > 0n ? 2 : 1) > 5) {
+      setProblem("A sale can be paid in at most five parts.");
+      return;
+    }
+    if (onCredit > 0n && !later) {
       setPaidFor(asked);
       setPaid([...paid, tender]);
       setGiven("");
       setReference("");
       return;
     }
-    setChange(way === "CASH" ? Money.of(typed - due) : null);
-    send([...paid, tender]);
+    send([
+      ...paid,
+      tender,
+      ...(later
+        ? [
+            {
+              amount: Money.toWire(onCredit),
+              id: newId(),
+              method: "CREDIT" as const,
+              reference: null,
+            },
+          ]
+        : []),
+    ]);
   };
 
   if (state.data)
@@ -1070,7 +1086,6 @@ function Counter({
     ) : (
       <Finished
         businessId={businessId}
-        change={change}
         done={state.data}
         total={quote.data?.total ?? "0"}
         onNew={onNew}
@@ -1085,7 +1100,6 @@ function Counter({
         (can(me, "sale.collect_digital") &&
           !paid.some((part) => part.method === "QR"))),
   );
-  const typedNow = given.trim() === "" ? null : read(Money.parse, given);
   return (
     <div className="grid min-w-0 gap-4">
       <h1 className="sr-only">Sell</h1>
@@ -1372,7 +1386,7 @@ function Counter({
               </div>
               <Field {...(problem ? { "data-invalid": true } : {})}>
                 <FieldLabel htmlFor={`${id}-given`}>
-                  {way === "CASH" ? "Cash given (GHS)" : "Amount (GHS)"}
+                  Amount paid (GHS)
                 </FieldLabel>
                 <Input
                   id={`${id}-given`}
@@ -1395,12 +1409,9 @@ function Counter({
                   <FieldError>{problem}</FieldError>
                 ) : (
                   <FieldDescription>
-                    {due !== null &&
-                    typedNow !== null &&
-                    typedNow > due &&
-                    way === "CASH"
-                      ? `Change to give: ${Money.format(Money.of(typedNow - due))}.`
-                      : "Leave it empty if they pay it all. Less than that, and you choose how the rest is paid."}
+                    {way !== "CREDIT" && short > 0n && mayCredit
+                      ? `${Money.format(short)} goes on ${customer ? `${customer.name}'s` : "the customer's"} credit.`
+                      : "Leave it empty if they pay it all. If they pay less, the rest goes on their credit."}
                   </FieldDescription>
                 )}
               </Field>
@@ -1427,12 +1438,24 @@ function Counter({
                   ? "Recording the sale"
                   : due === null
                     ? "Record the sale"
-                    : typedNow !== null && typedNow > 0n && typedNow < due
-                      ? `Take ${Money.format(Money.of(typedNow))}, then the rest`
+                    : short > 0n && (way === "CREDIT" || !mayCredit)
+                      ? `Take ${Money.format(Money.of(due - short))}, then the rest`
                       : way === "QR"
-                        ? `Ask for ${Money.format(due)}`
+                        ? `Ask for ${Money.format(Money.of(due - short))}`
                         : `Record ${Money.format(due)}`}
               </Button>
+              {short > 0n && way !== "CREDIT" && mayCredit ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={state.isLoading}
+                  onClick={() => {
+                    take(true);
+                  }}
+                >
+                  They pay the rest another way now
+                </Button>
+              ) : null}
             </form>
           ) : (
             <Button

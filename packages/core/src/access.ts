@@ -67,7 +67,7 @@ export const ACCESS_GROUPS: readonly {
       },
       { label: "Sell on credit", permissions: ["credit.give"] },
       { label: "Take credit repayments", permissions: ["credit.collect"] },
-      { label: "Send quotes and invoices", permissions: ["invoice.manage"] },
+      { label: "Send invoices", permissions: ["invoice.manage"] },
       {
         label: "Set credit limits and due dates",
         permissions: ["credit.terms"],

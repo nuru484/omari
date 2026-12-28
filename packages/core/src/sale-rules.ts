@@ -229,3 +229,16 @@ export const leftToPay = (
 /** "3 carton", "0.5 kg": a count beside its unit, for a receipt line. */
 export const countWords = (count: Quantity, unit: string): string =>
   `${Quantity.format(count)} ${unit}`;
+
+/**
+ * What a customer handed over against what is due. A sale takes no more than
+ * is due, and whatever is short is theirs to pay later: change is given at
+ * the counter and is nothing the sale has to hold.
+ */
+export function paidNow(
+  received: Money,
+  due: Money,
+): { onCredit: Money; taken: Money } {
+  const taken = received > due ? due : received;
+  return { onCredit: Money.of(due - taken), taken };
+}
