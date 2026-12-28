@@ -23,10 +23,13 @@ import {
   Banner,
   Button,
   Field,
+  Pills,
   Loading,
   Screen,
   SectionTitle,
 } from "../../ui/kit";
+import { Text } from "../../ui/text";
+import { color, font } from "../../ui/theme";
 import { LoadProblem, useBusiness, useRemote } from "../../ui/manage";
 import { toast } from "../../ui/toast";
 
@@ -365,6 +368,52 @@ function Editor({
   );
 }
 
+const UNITS = ["piece", "pack", "bottle", "sachet", "kg", "litre", "yard"];
+/** No unit is called this: it is longer than one may be. */
+const OTHER = "another unit, typed by hand";
+
+/** What one of a thing is on the shelf, which its stock is kept in. */
+function CountedIn({
+  onChange,
+  problem,
+  value,
+}: {
+  onChange: (value: string) => void;
+  problem: string | undefined;
+  value: string;
+}) {
+  const [typing, setTyping] = useState(value !== "" && !UNITS.includes(value));
+  return (
+    <>
+      <Text style={{ color: color.label, fontSize: font.small }}>
+        Stock is counted in
+      </Text>
+      <Pills
+        value={typing ? OTHER : value}
+        onChange={(next) => {
+          setTyping(next === OTHER);
+          onChange(next === OTHER ? "" : next);
+        }}
+        options={[
+          ...UNITS.map((unit) => ({ label: unit, value: unit })),
+          { label: "Something else", value: OTHER },
+        ]}
+      />
+      {typing || problem ? (
+        <Field
+          placeholder="tin"
+          label="What do you count it in?"
+          value={value}
+          onChangeText={onChange}
+          error={problem}
+          autoCapitalize="none"
+          maxLength={20}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function VariantFields({
   at,
   onChange,
@@ -397,16 +446,12 @@ function VariantFields({
           maxLength={80}
         />
       ) : null}
-      <Field
-        placeholder="piece"
-        label="Counted in"
+      <CountedIn
         value={variant.baseUnit}
-        onChangeText={(baseUnit) => {
+        problem={problems[`${at}.baseUnit`]}
+        onChange={(baseUnit) => {
           onChange({ baseUnit });
         }}
-        error={problems[`${at}.baseUnit`]}
-        autoCapitalize="none"
-        maxLength={20}
       />
       {variant.units.map((unit, u) => (
         <Unit

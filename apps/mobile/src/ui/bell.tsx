@@ -89,7 +89,7 @@ const s = StyleSheet.create({
     borderColor: color.surface,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: color.danger,
+    backgroundColor: color.dangerFill,
   },
   count: {
     fontSize: 10.5,

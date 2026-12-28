@@ -265,6 +265,7 @@ These come from the owner's standing rules on Docavra and apply here.
 - A record's actions sit on the part they change: one "Manage" menu a card, each line with what it does. The one that stops a business stands alone, last. An approval is shut until its checks pass, and says what is left.
 - A shop's QR page (28 December 2026) takes two steps. First what is being paid for: a search box that finds products as they are typed, near spellings too, what was bought at that branch lately, and what is picked adding itself up at the shop's own prices; or an amount, under "Enter an amount instead". Then the MoMo number the prompt goes to. Stock is not shown, and a thing the book says is finished can still be paid for: the customer is holding it.
 - The invoice a customer opens is the same sheet as its PDF, with Pay and Download above it.
+- The phone app is light or dark, chosen under Theme on the Profile page (28 December 2026). It opens again to change. Both sets of colours are in `apps/mobile/src/ui/palette.ts`, and a test holds every pair of words and ground to 4.5:1.
 - The shop's QR and link stand on Home, for the branch picked, and under Shop QR in the menu.
 - No optimistic updates on money. Stock and customer edits in the app are local-first, and marked until synced.
 - Figure tiles carry no decorative icons.

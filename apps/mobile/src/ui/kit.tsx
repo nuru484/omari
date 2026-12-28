@@ -45,6 +45,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { StatusBar } from "expo-status-bar";
 
+import { look } from "../lib/look";
 import { BrandLogo, BrandMark } from "./brand";
 import { Pic } from "./pic";
 import { Text, TextInput } from "./text";
@@ -217,7 +218,7 @@ export function Screen({
 
   return (
     <View style={[s.fill, page, { paddingTop: insets.top }]}>
-      <StatusBar style="dark" />
+      <StatusBar style={look === "dark" ? "light" : "dark"} />
       {back || right ? (
         <View style={s.bar}>
           {back ? (
@@ -1098,7 +1099,13 @@ export function ProductTile({
             <View
               style={[s.sellMark, { backgroundColor: `${dotColour(hue)}1F` }]}
             >
-              <Text style={[s.sellLetters, { color: dotColour(hue) }]}>
+              <Text
+                style={[
+                  s.sellLetters,
+                  // Its colour is made to be read on white.
+                  { color: look === "dark" ? color.label : dotColour(hue) },
+                ]}
+              >
                 {initials(name) || name.slice(0, 2)}
               </Text>
             </View>
@@ -1492,9 +1499,9 @@ const s = StyleSheet.create({
     backgroundColor: color.quiet,
   },
   pillGrey: { backgroundColor: color.surface },
-  pillOn: { backgroundColor: color.text },
+  pillOn: { backgroundColor: color.strong },
   pillText: { fontSize: 14, color: color.text },
-  pillTextOn: { color: color.onDark },
+  pillTextOn: { color: color.onStrong },
   footer: {
     gap: 10,
     paddingHorizontal: space.lg,
@@ -1533,7 +1540,7 @@ const s = StyleSheet.create({
     textAlign: "center",
   },
   field: { gap: 7 },
-  fieldLabel: { fontSize: font.small, lineHeight: 19, color: "#3D424D" },
+  fieldLabel: { fontSize: font.small, lineHeight: 19, color: color.label },
   input: {
     minHeight: 50,
     borderWidth: 1,
@@ -1731,7 +1738,7 @@ const s = StyleSheet.create({
   tone_good: { color: color.paid },
   tone_plain: { color: color.muted },
   tone_wait: { color: color.waiting },
-  skeleton: { backgroundColor: "#ECEDF1" },
+  skeleton: { backgroundColor: color.skeleton },
   hero: {
     gap: space.sm,
     padding: space.xl,
@@ -1804,7 +1811,10 @@ const s = StyleSheet.create({
     borderColor: color.line,
     backgroundColor: color.surface,
   },
-  sellTileIn: { borderColor: color.primary, backgroundColor: "#FFFCF4" },
+  sellTileIn: {
+    borderColor: color.primary,
+    backgroundColor: color.primaryFaint,
+  },
   sellMark: {
     width: "100%",
     aspectRatio: 4 / 3,
@@ -1855,9 +1865,9 @@ const s = StyleSheet.create({
     borderRadius: 13,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: color.text,
+    backgroundColor: color.strong,
   },
-  sellCountText: { fontSize: 13, fontWeight: "700", color: color.onDark },
+  sellCountText: { fontSize: 13, fontWeight: "700", color: color.onStrong },
   sellLess: {
     position: "absolute",
     top: 8,

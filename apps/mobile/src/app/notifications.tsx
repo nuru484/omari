@@ -158,7 +158,7 @@ const s = StyleSheet.create({
     borderBottomWidth: 1,
     borderColor: color.line,
   },
-  unread: { backgroundColor: "#FFFBF1" },
+  unread: { backgroundColor: color.primaryFaint },
   words: { flex: 1, minWidth: 0, gap: 2 },
   title: {
     fontSize: font.body,

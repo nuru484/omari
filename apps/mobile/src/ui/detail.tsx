@@ -232,7 +232,7 @@ const s = StyleSheet.create({
     borderRadius: 32,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#E6E8EE",
+    backgroundColor: color.disc,
   },
   markText: { fontSize: 23, fontWeight: "600", color: color.text },
   headWords: { alignItems: "center", gap: 3, maxWidth: "100%" },
@@ -336,7 +336,7 @@ const s = StyleSheet.create({
     marginVertical: space.sm,
     borderTopWidth: 1,
     borderStyle: "dashed",
-    borderColor: "#C6CBD5",
+    borderColor: color.edgeStrong,
   },
   said: {
     gap: space.xs,

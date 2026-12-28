@@ -1,6 +1,6 @@
 import { requireOptionalNativeModule } from "expo";
 import { useEffect } from "react";
-import { AppState } from "react-native";
+import { AppState, DevSettings } from "react-native";
 
 import { Banner } from "./kit";
 
@@ -10,6 +10,12 @@ const Updates = requireOptionalNativeModule("ExpoUpdates")
   ? // eslint-disable-next-line @typescript-eslint/no-require-imports
     (require("expo-updates") as typeof import("expo-updates"))
   : null;
+
+/** Starts the app again on what is on the phone, for a change that is read as it opens. */
+export async function restart(): Promise<void> {
+  if (__DEV__ || !Updates?.isEnabled) DevSettings.reload();
+  else await Updates.reloadAsync();
+}
 
 /** Looked for at most this often, so opening the app all day costs little data. */
 const EVERY_MS = 15 * 60_000;

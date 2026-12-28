@@ -265,7 +265,7 @@ const s = StyleSheet.create({
     borderRadius: radius.card,
     borderWidth: 1,
     borderColor: color.line,
-    backgroundColor: "#FCFCFD",
+    backgroundColor: color.raised,
   },
   cardMark: {
     width: 34,

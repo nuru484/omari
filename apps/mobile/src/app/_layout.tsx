@@ -3,6 +3,7 @@ import "../lib/polyfill";
 import { useFonts } from "expo-font";
 import { type Href, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import * as SystemUI from "expo-system-ui";
 import { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -28,6 +29,10 @@ import { FONTS } from "../ui/text";
 import { color } from "../ui/theme";
 import { ShareHost } from "../ui/share";
 import { ToastHost } from "../ui/toast";
+
+// What shows behind a screen as it slides. Appearance.setColorScheme is left
+// alone: on Android 14 it draws the whole window a status bar too low.
+void SystemUI.setBackgroundColorAsync(color.bg).catch(() => undefined);
 
 type Gate = "booting" | "ready" | { error: string };
 

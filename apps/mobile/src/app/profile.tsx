@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Switch, View } from "react-native";
 
 import { failureText } from "../lib/auth-form";
+import { keepLook, look, type Look } from "../lib/look";
 import { roleWord } from "../lib/manage";
 import {
   canUseBiometrics,
@@ -16,6 +17,7 @@ import {
   useShop,
 } from "../lib/runtime";
 import { Avatar } from "../ui/avatar";
+import { confirm } from "../ui/confirm";
 import { Camera, Fingerprint, Lock, Store } from "../ui/icons";
 import {
   Banner,
@@ -23,10 +25,12 @@ import {
   Field,
   Group,
   ListTitle,
+  Pills,
   Row,
   Screen,
 } from "../ui/kit";
 import { useBusiness } from "../ui/manage";
+import { restart } from "../ui/ota";
 import { PhotoSheet, PictureSheet } from "../ui/photo";
 import { Text } from "../ui/text";
 import { color, font, radius, space } from "../ui/theme";
@@ -90,6 +94,35 @@ function Biometrics() {
         thumbColor={color.surface}
       />
     </View>
+  );
+}
+
+/** Light or dark. The app opens again to change, so it says so first. */
+function Theme() {
+  const choose = async (next: Look) => {
+    if (next === look) return;
+    const sure = await confirm({
+      title: next === "dark" ? "Use the dark theme?" : "Use the light theme?",
+      body: "Omari closes and opens again to change. Nothing you have recorded is lost.",
+      confirm: "Change it",
+    });
+    if (!sure) return;
+    try {
+      await keepLook(next);
+      await restart();
+    } catch {
+      toast("Could not change that. Try again.", "error");
+    }
+  };
+  return (
+    <Pills
+      value={look}
+      onChange={(next) => void choose(next)}
+      options={[
+        { label: "Light", value: "light" },
+        { label: "Dark", value: "dark" },
+      ]}
+    />
   );
 }
 
@@ -315,6 +348,8 @@ export default function Profile() {
           </Group>
         </>
       ) : null}
+      <ListTitle>Theme</ListTitle>
+      <Theme />
       <Pressable
         accessibilityRole="button"
         onPress={() => {

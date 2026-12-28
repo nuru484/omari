@@ -95,7 +95,7 @@ export function Scanner({ onCode }: { onCode: (barcode: string) => void }) {
 const s = StyleSheet.create({
   viewport: {
     aspectRatio: 4 / 3,
-    backgroundColor: color.text,
+    backgroundColor: color.primaryDeep,
     borderRadius: radius.control,
     marginBottom: space.sm,
     overflow: "hidden",

@@ -49,6 +49,6 @@ const s = StyleSheet.create({
   mark: {
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#E6E8EE",
+    backgroundColor: color.disc,
   },
 });

@@ -237,7 +237,7 @@ const s = StyleSheet.create({
   center: { alignItems: "center", gap: space.md },
   amount: { fontSize: font.hero, fontWeight: "700", color: color.text },
   number: { fontFamily: "monospace", fontSize: font.body, color: color.text },
-  paid: { flex: 1, backgroundColor: color.paid },
+  paid: { flex: 1, backgroundColor: color.paidFill },
   paidBody: {
     flex: 1,
     alignItems: "center",

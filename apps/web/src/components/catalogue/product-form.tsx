@@ -184,6 +184,68 @@ function Unit({
 }
 
 const UNITS = ["piece", "pack", "bottle", "sachet", "kg", "litre", "yard"];
+/** No unit is called this: it is longer than one may be. */
+const OTHER = "another unit, typed by hand";
+
+/**
+ * What one of a thing is on the shelf, which stock is kept in. A list to
+ * choose from, and a box for a shop that counts in something else.
+ */
+function CountedIn({
+  onChange,
+  problem,
+  value,
+}: {
+  onChange: (value: string) => void;
+  problem: string | undefined;
+  value: string;
+}) {
+  const id = useId();
+  const [typing, setTyping] = useState(value !== "" && !UNITS.includes(value));
+  return (
+    <div className="grid min-w-0 content-start gap-3">
+      <Field className="min-w-0">
+        <FieldLabel htmlFor={id}>Stock is counted in</FieldLabel>
+        <SelectField
+          id={id}
+          value={typing ? OTHER : value}
+          onChange={(next) => {
+            setTyping(next === OTHER);
+            onChange(next === OTHER ? "" : next);
+          }}
+        >
+          {value === "" && !typing ? (
+            <option value="">Choose one</option>
+          ) : null}
+          {UNITS.map((unit) => (
+            <option key={unit} value={unit}>
+              {unit}
+            </option>
+          ))}
+          <option value={OTHER}>Something else</option>
+        </SelectField>
+        {typing ? null : problem ? (
+          <FieldError>{problem}</FieldError>
+        ) : (
+          <FieldDescription>
+            The smallest one you count or sell. A carton of 24 is added below.
+          </FieldDescription>
+        )}
+      </Field>
+      {typing ? (
+        <Typed
+          label="What do you count it in?"
+          placeholder="tin"
+          hint="One of it, such as tin, bag or tray."
+          value={value}
+          maxLength={20}
+          problem={problem}
+          onChange={onChange}
+        />
+      ) : null}
+    </div>
+  );
+}
 
 function Variant({
   at,
@@ -201,7 +263,6 @@ function Variant({
   problems: Problems;
   variant: VariantDraft;
 }) {
-  const list = useId();
   const set = (change: Partial<VariantDraft>) => {
     onChange({ ...variant, ...change });
   };
@@ -221,23 +282,13 @@ function Variant({
             }}
           />
         ) : null}
-        <Typed
-          label="Counted in"
-          placeholder="piece"
-          hint="What one of it is: piece, kg, litre."
+        <CountedIn
           value={variant.baseUnit}
-          maxLength={20}
-          list={list}
           problem={problems[`${at}.baseUnit`]}
           onChange={(baseUnit) => {
             set({ baseUnit });
           }}
         />
-        <datalist id={list}>
-          {UNITS.map((unit) => (
-            <option key={unit} value={unit} />
-          ))}
-        </datalist>
       </div>
       <ul className="grid gap-3">
         {variant.units.map((unit, u) => (

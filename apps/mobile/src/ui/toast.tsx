@@ -92,8 +92,8 @@ const st = StyleSheet.create({
     minHeight: 48,
     paddingVertical: space.md,
     paddingHorizontal: space.lg,
-    backgroundColor: color.text,
+    backgroundColor: color.primaryDeep,
     borderRadius: radius.control,
   },
-  text: { flex: 1, color: color.bg, fontSize: font.body, lineHeight: 22 },
+  text: { flex: 1, color: color.onDark, fontSize: font.body, lineHeight: 22 },
 });
