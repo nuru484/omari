@@ -58,8 +58,11 @@ afterAll(() =>
 
 const errorCode = (response: { body: unknown }) =>
   (response.body as { code: string }).code;
+// Counted up from a random start: a number drawn twice in one run has already
+// used some of the three prompts it is allowed.
+let drawn = randomInt(100_000);
 const payer = (ending = "67") =>
-  `024${String(randomInt(100_000)).padStart(5, "0")}${ending}`;
+  `024${String(drawn++ % 100_000).padStart(5, "0")}${ending}`;
 const address = () =>
   `10.${String(randomInt(256))}.${String(randomInt(256))}.${String(randomInt(1, 255))}`;
 
