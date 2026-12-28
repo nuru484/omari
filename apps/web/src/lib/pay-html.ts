@@ -25,6 +25,7 @@ import {
   statementNumber,
 } from "@omari/core";
 
+import { proofLine, taxWord } from "./receipt-pdf";
 import { SHOP_SCRIPT } from "./shop-script";
 
 /*
@@ -132,6 +133,7 @@ summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:p
 .center{text-align:center}
 .trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 main.wide{max-width:860px}
+main.slim{max-width:560px}
 main.top .grow{justify-content:flex-start}
 [hidden]{display:none!important}
 .find{position:relative;margin-top:20px}
@@ -183,9 +185,20 @@ button:disabled{background:#e8e9ee;color:#5d6472;cursor:not-allowed}
 .paper .strong{font-weight:700}
 .paper .stamp{margin-top:18px;color:#f0a30a;font-size:26px;font-weight:700}
 .paper .end{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:40px;padding-top:12px;border-top:1px solid #e7e1d2;font-size:11px}
+.slip{padding:40px}
+.paper.slip .kind{margin:0 0 6px;font-size:18px}
+.slip .top>:last-child{flex:none;text-align:right}
+.slip .rows{margin-top:10px}
+.slip .rows p{display:flex;justify-content:space-between;gap:16px;padding:4px 0}
+.slip .rows span:first-child{min-width:0;overflow-wrap:anywhere}
+.slip .rows span:last-child{flex:none;font-variant-numeric:tabular-nums}
+.slip small{display:block;font-size:12px;color:#5c5850}
+.slip .rows .line{padding:11px 0;border-bottom:1px solid #e7e1d2;font-size:14px}
+.slip .rows .big{padding:18px 0 12px;font-size:22px;font-weight:700}
+.slip .end{justify-content:center;border:0}
 @media(max-width:560px){.paper{margin:0 -8px;padding:24px 16px}.paper .top{gap:14px}.paper .kind{font-size:22px}.paper h1{font-size:16px}.paper dl{grid-template-columns:auto;gap:1px}.paper dd{margin-bottom:5px}.paper .wide-only{display:none}.paper th,.paper td{padding-left:8px;padding-right:8px}.paper th:first-child,.paper td:first-child{width:auto}}
 @media(min-width:561px){.paper .phone-only{display:none}}
-@media print{body{background:#fff}main.wide{max-width:none;padding:0}.do,.foot,.box{display:none}.paper{box-shadow:none;padding:0}}
+@media print{body{background:#fff}main.wide,main.slim{max-width:none;padding:0}.do,.foot,.box{display:none}.paper{box-shadow:none;padding:0}}
 .foot{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:28px}
 `.replaceAll("\n", "");
 
@@ -198,7 +211,7 @@ function page(options: {
   bare?: boolean;
   body: string;
   /** Where the page begins and how wide it is; a small card in the middle without it. */
-  look?: "top" | "top wide";
+  look?: "top" | "top slim" | "top wide";
   /** Reloads this path after a few seconds, with or without scripts. */
   refresh?: string;
   title: string;
@@ -521,68 +534,71 @@ const when = (iso: string) => {
  * what was bought and how it was paid. Nothing of who bought.
  */
 export function receiptPage(receipt: SaleReceiptView, token: string): string {
+  const { contactPhone, logoUrl, tagline } = receipt.brand;
+  const row = (
+    label: string,
+    amount: string,
+    small?: string,
+    className = "soft",
+  ) =>
+    `<p class="${className}"><span>${e(label)}${small ? `<small>${e(small)}</small>` : ""}</span><span>${e(money(amount))}</span></p>`;
   const lines =
-    receipt.lines.length > 0
-      ? `<section style="margin-top:24px"><h2>What you bought</h2><ul>${receipt.lines
-          .map(
-            (line) =>
-              `<li><span>${e(count(line.count))} x ${e(line.name)}</span><span>${e(money(line.lineTotal))}</span></li>`,
+    receipt.lines.length === 0
+      ? row("Goods", receipt.total, undefined, "line")
+      : receipt.lines
+          .map((line) =>
+            row(
+              line.name.replace(/, piece$/, ""),
+              line.lineTotal,
+              `${count(line.count)} bought`,
+              "line",
+            ),
           )
-          .join("")}</ul></section>`
-      : "";
+          .join("");
   const paid =
     receipt.tenders.length === 0
-      ? '<p style="margin-top:8px">There was nothing to pay.</p>'
-      : `<ul>${receipt.tenders
-          .map(
-            (tender) =>
-              `<li><span>${e(methodWord(tender.method))}<small>${
-                tender.verified
-                  ? "Confirmed by the mobile money provider"
-                  : "Recorded by the shop"
-              }</small></span><span>${e(money(tender.amount))}</span></li>`,
+      ? '<p class="soft">There was nothing to pay.</p>'
+      : receipt.tenders
+          .map((tender) =>
+            row(
+              methodWord(tender.method),
+              tender.amount,
+              proofLine(tender.verified),
+            ),
           )
-          .join("")}</ul>`;
+          .join("");
+  const { tax } = receipt;
   return page({
-    body: `<header>${
-      receipt.brand.logoUrl
-        ? `<img src="/api/v1${e(receipt.brand.logoUrl)}" alt="" style="display:block;max-width:160px;max-height:72px;margin-bottom:14px">`
-        : ""
-    }<p class="help">Receipt from</p><h1>${e(receipt.business)}</h1><p class="help" style="margin-top:4px;overflow-wrap:anywhere">${[
-      receipt.brand.tagline,
+    bare: true,
+    body: `<div class="do"><a class="button quiet" href="/r/${e(token)}/pdf">Download it as a PDF</a></div><article class="paper slip"><header class="top"><div>${
+      logoUrl ? `<img class="logo" src="/api/v1${e(logoUrl)}" alt="">` : ""
+    }<h1>${e(receipt.business)}</h1><p class="soft">${[
+      tagline,
       receipt.branch,
-      receipt.brand.contactPhone && localPhone(receipt.brand.contactPhone),
+      contactPhone && localPhone(contactPhone),
+      receipt.tin && `TIN ${receipt.tin}`,
     ]
-      .filter((line) => line !== null)
-      .map(e)
+      .flatMap((one) => (one ? [e(one)] : []))
       .join(
         "<br>",
-      )}</p></header><p class="amount">${e(money(receipt.total))}</p><p class="help" style="margin-top:4px">Sale <span class="id">${e(receipt.number)}</span>, ${e(when(receipt.occurredAt))}</p>${
+      )}</p></div><div><p class="kind">Receipt</p><p class="soft">${e(receipt.number)}<br>${e(when(receipt.occurredAt))}</p></div></header>${
       receipt.phone
-        ? `<p class="help" style="margin-top:4px">For the customer on <span class="id">${e(receipt.phone)}</span></p>`
+        ? `<p class="soft" style="margin-top:18px">For the customer on ${e(receipt.phone)}</p>`
         : ""
-    }${lines}<section style="margin-top:24px"><h2>How it was paid</h2>${paid}</section>${
-      receipt.tax
-        ? `<section style="margin-top:24px"><h2>Tax</h2><ul>${receipt.tax.parts
-            .map(
-              (part) =>
-                `<li><span>${e(part.name)}, ${e(rateWord(part.rateBp))}</span><span>${e(money(part.amount))}</span></li>`,
+    }<div class="rows">${lines}${row("Total", receipt.total, undefined, "big")}${paid}${
+      tax
+        ? tax.parts
+            .map((part) =>
+              row(`${part.name}, ${rateWord(part.rateBp)}`, part.amount),
             )
-            .join("")}<li><span><strong>Tax in all</strong><small>${
-            receipt.tax.inclusive
-              ? "Inside the prices: the total already holds it"
-              : "Added on top of the prices, and part of the total"
-          }</small></span><span><strong>${e(money(receipt.tax.total))}</strong></span></li></ul>${
-            receipt.tin
-              ? `<p class="help" style="margin-top:8px">TIN <span class="id">${e(receipt.tin)}</span></p>`
-              : ""
-          }</section>`
+            .join("") + row(taxWord(tax.inclusive), tax.total)
         : ""
-    }${
+    }</div>${
       receipt.footer
-        ? `<p style="margin-top:24px;overflow-wrap:anywhere">${e(receipt.footer)}</p>`
+        ? `<p style="margin-top:20px;overflow-wrap:anywhere">${e(receipt.footer)}</p>`
         : ""
-    }<a class="button" style="margin-top:24px" href="/r/${e(token)}/pdf">Download PDF</a>`,
+    }<footer class="end">${MARK}</footer></article>`,
+    look: "top slim",
     title: "Your receipt",
   });
 }

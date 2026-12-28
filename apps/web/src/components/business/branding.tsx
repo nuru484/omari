@@ -186,11 +186,15 @@ export function Branding({ me }: { me: MembershipView }) {
       <section className="grid gap-3" aria-label="How a receipt looks">
         <p className="type-help">How a receipt looks</p>
         <div className="grid gap-4 rounded-control border bg-white p-5 text-[#1a1a1a] shadow-(--shadow-raised)">
-          <div className="flex items-start gap-3 border-b-2 border-[#f0a30a] pb-4">
-            {brand.logoUrl ? (
-              <BusinessLogo brand={brand} name={name} className="size-12" />
-            ) : null}
+          <div className="flex items-start justify-between gap-3 border-b-2 border-[#f0a30a] pb-4">
             <div className="grid min-w-0 gap-0.5">
+              {brand.logoUrl ? (
+                <BusinessLogo
+                  brand={brand}
+                  name={name}
+                  className="mb-2 size-12"
+                />
+              ) : null}
               <p className="text-lg leading-tight font-bold [overflow-wrap:anywhere]">
                 {name}
               </p>
@@ -205,9 +209,13 @@ export function Branding({ me }: { me: MembershipView }) {
                 </p>
               ) : null}
             </div>
+            <p className="font-bold">Receipt</p>
           </div>
           <div className="flex justify-between text-sm">
-            <span>2 x Milo 400g</span>
+            <span>
+              Milo 400g
+              <span className="block text-xs text-[#5c5850]">2 bought</span>
+            </span>
             <span>GHS 92.00</span>
           </div>
           <div className="flex justify-between border-t pt-3 text-lg font-bold">

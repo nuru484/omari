@@ -603,7 +603,7 @@ Omari never asks for your PIN here.
 
 **Payment page additions (2)**
 
-204. **Receipt** (Pay). Business, items, methods, tax, number, Confirmed label, masked phone.
+204. **Receipt** (Pay). The same sheet as its PDF: business, items, methods, tax, number, Confirmed label, masked phone.
 205. **Stop messages** (Pay). One-tap, confirmation with the business's name, undo.
 
 **Web (13)**

@@ -6,6 +6,7 @@ import {
   methodWord,
   Money,
   Quantity,
+  rateWord,
   type SaleReceiptView,
 } from "@omari/core";
 import { plainLetters, wrap } from "@omari/paper";
@@ -31,6 +32,14 @@ const SOFT = rgb(0.36, 0.345, 0.314);
 const RULE = rgb(0.906, 0.882, 0.824);
 
 const money = (wire: string) => Money.format(Money.fromWire(wire));
+
+/** Who says a payment came: the same words on the page and on the PDF. */
+export const proofLine = (verified: boolean): string =>
+  verified ? "Confirmed by the mobile money provider" : "Recorded by the shop";
+export const taxWord = (inclusive: boolean): string =>
+  inclusive
+    ? "Tax in all, inside the prices"
+    : "Tax in all, added to the prices";
 
 export async function receiptPdf(
   receipt: SaleReceiptView,
@@ -175,14 +184,24 @@ export async function receiptPdf(
   down(22);
   for (const tender of receipt.tenders) {
     pair(methodWord(tender.method), money(tender.amount), { soft: true });
+    down(11);
+    write(proofLine(tender.verified), { colour: SOFT, size: 8.5 });
+    down(16);
+  }
+  if (receipt.tenders.length === 0) {
+    write("There was nothing to pay.", { colour: SOFT });
     down(15);
   }
   if (receipt.tax) {
-    pair(
-      receipt.tax.inclusive ? "Tax, inside the prices" : "Tax",
-      money(receipt.tax.total),
-      { soft: true },
-    );
+    for (const part of receipt.tax.parts) {
+      pair(`${part.name}, ${rateWord(part.rateBp)}`, money(part.amount), {
+        soft: true,
+      });
+      down(15);
+    }
+    pair(taxWord(receipt.tax.inclusive), money(receipt.tax.total), {
+      soft: true,
+    });
     down(15);
   }
   if (receipt.footer) {

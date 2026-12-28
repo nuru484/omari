@@ -298,8 +298,11 @@ describe("the receipt", () => {
       "Ama's <b>Provisions</b>",
     );
     expect(text(html)).toContain("GHS 250.00");
-    expect(text(html)).toContain("K7-000123, 9 Nov 2026, 14:05");
-    expect(text(html)).toContain("0.5 x Milo 400g, dozen");
+    expect(page.querySelector(".paper .kind")?.textContent).toBe("Receipt");
+    expect(text(html)).toContain("K7-000123");
+    expect(text(html)).toContain("9 Nov 2026, 14:05");
+    expect(text(html)).toContain("Milo 400g, dozen");
+    expect(text(html)).toContain("0.5 bought");
     expect(text(html)).toContain("Confirmed by the mobile money provider");
     expect(text(html)).toContain("Recorded by the shop");
   });
@@ -341,7 +344,7 @@ describe("the receipt", () => {
     expect(text(html)).toContain("GHS 31.25");
     expect(text(html)).toContain("NHIL, 2.5%");
     expect(text(html)).toContain("Tax in all");
-    expect(text(html)).toContain("Added on top of the prices");
+    expect(text(html)).toContain("added to the prices");
     expect(text(html)).toContain("TIN C0012345679");
   });
 
@@ -356,7 +359,8 @@ describe("the receipt", () => {
       "tok",
     );
     expect(text(html)).toContain("There was nothing to pay.");
-    expect(text(html)).not.toContain("What you bought");
+    expect(text(html)).toContain("Goods");
+    expect(text(html)).not.toContain("bought");
   });
 });
 
