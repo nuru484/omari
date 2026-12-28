@@ -1410,7 +1410,10 @@ body:has(.site) .app-topbar {
 .panel [data-slot="button"][aria-pressed] {
   background: var(--muted);
 }
-[data-slot="button"][aria-pressed="true"] {
+/* A card's rule above is stronger than the plain one: both are named, or a
+   chosen button in a card keeps its pale ground under white words. */
+[data-slot="button"][aria-pressed="true"],
+.panel [data-slot="button"][aria-pressed="true"] {
   background: var(--foreground);
   color: var(--background);
 }

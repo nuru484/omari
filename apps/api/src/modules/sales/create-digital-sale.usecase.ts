@@ -15,7 +15,7 @@ import { randomInt } from "node:crypto";
 
 import { takesMobileMoney } from "../../platform/collection";
 import { writeAudit } from "../../platform/audit";
-import { isUniqueViolation, withTenant } from "../../platform/db";
+import { isUniqueViolation, type Tx, withTenant } from "../../platform/db";
 import { setting } from "../../platform/settings";
 import { resolveCustomer } from "../customers";
 import { refuseWhileSuspended } from "../plans";
@@ -23,7 +23,7 @@ import { holdStock, recipeInForce, wouldSellExpired } from "../stock";
 import { businessDate } from "./domain/business-date";
 import { approved, variantsOf } from "./record-sale.usecase";
 import { type SellingPlace, sellerOf } from "./seller";
-import { saleTax } from "./tax";
+import { type KeptTax, saleTax } from "./tax";
 
 export interface CreatedDigitalSale {
   expiresAt: string;
@@ -32,6 +32,81 @@ export interface CreatedDigitalSale {
   /** Six digits the customer can pay the sale by. */
   saleCode: null | string;
   saleId: string;
+}
+
+/**
+ * Writes the lines of a sale that waits to be paid, holding the stock of
+ * those that are counted, in one order like everything that touches stock.
+ */
+export async function writeLines(
+  tx: Tx,
+  place: { branchId: string; businessId: string; saleId: string },
+  sold: {
+    known: Awaited<ReturnType<typeof variantsOf>>;
+    lines: readonly (DigitalSaleRecord["lines"][number] & {
+      amounts: ReturnType<typeof lineAmounts>;
+    })[];
+    tax: ReadonlyMap<string, KeptTax>;
+  },
+  allowShort: boolean,
+): Promise<void> {
+  const { branchId, businessId, saleId } = place;
+  const { known, lines, tax } = sold;
+  const costs = new Map<string, bigint | null>();
+  const counted = lines
+    .filter((line) => known.get(line.variantId)?.product.kind === "STOCKED")
+    .sort((a, b) => a.variantId.localeCompare(b.variantId));
+  for (const line of counted) {
+    const held = await holdStock(
+      tx,
+      {
+        branchId,
+        businessId,
+        quantity: line.amounts.baseQuantity,
+        saleId,
+        saleLineId: line.id,
+        variantId: line.variantId,
+      },
+      allowShort,
+    );
+    costs.set(line.id, held.averageCost);
+  }
+  // A made-to-order item holds no stock and takes no hold (design 7.7).
+  // Its line is written under the recipe in force now, and its
+  // ingredients leave when the payment is confirmed.
+  const recipes = new Map<string, string>();
+  for (const line of lines) {
+    if (known.get(line.variantId)?.product.kind !== "RECIPE") continue;
+    const recipe = await recipeInForce(tx, {
+      branchId,
+      businessId,
+      variantId: line.variantId,
+    });
+    if (!recipe) continue;
+    costs.set(line.id, recipe.cost);
+    recipes.set(line.id, recipe.versionId);
+  }
+  await tx.saleLine.createMany({
+    data: lines.map((line) => ({
+      businessId,
+      costSnapshot: costs.get(line.id) ?? null,
+      count: line.count,
+      discount: line.discount,
+      factor: line.factor,
+      id: line.id,
+      lineTotal: line.lineTotal,
+      nameSnapshot: line.name,
+      quantity: line.amounts.baseQuantity,
+      recipeVersionId: recipes.get(line.id) ?? null,
+      saleId,
+      sellingUnitId: line.unitId,
+      tax: tax.get(line.id)?.tax ?? 0n,
+      taxAdded: tax.get(line.id)?.added ?? 0n,
+      taxParts: tax.get(line.id)?.parts ?? Prisma.DbNull,
+      unitPrice: line.unitPrice,
+      variantId: line.variantId,
+    })),
+  });
 }
 
 /**
@@ -209,61 +284,12 @@ export async function createDigitalSale(
       });
       const allowShort =
         (settings?.oversellDigital ?? false) && record.sellAnyway;
-      const costs = new Map<string, bigint | null>();
-      const counted = lines
-        .filter((line) => known.get(line.variantId)?.product.kind === "STOCKED")
-        .sort((a, b) => a.variantId.localeCompare(b.variantId));
-      for (const line of counted) {
-        const held = await holdStock(
-          tx,
-          {
-            branchId,
-            businessId,
-            quantity: line.amounts.baseQuantity,
-            saleId: record.saleId,
-            saleLineId: line.id,
-            variantId: line.variantId,
-          },
-          allowShort,
-        );
-        costs.set(line.id, held.averageCost);
-      }
-      // A made-to-order item holds no stock and takes no hold (design 7.7).
-      // Its line is written under the recipe in force now, and its
-      // ingredients leave when the payment is confirmed.
-      const recipes = new Map<string, string>();
-      for (const line of lines) {
-        if (known.get(line.variantId)?.product.kind !== "RECIPE") continue;
-        const recipe = await recipeInForce(tx, {
-          branchId,
-          businessId,
-          variantId: line.variantId,
-        });
-        if (!recipe) continue;
-        costs.set(line.id, recipe.cost);
-        recipes.set(line.id, recipe.versionId);
-      }
-      await tx.saleLine.createMany({
-        data: lines.map((line) => ({
-          businessId,
-          costSnapshot: costs.get(line.id) ?? null,
-          count: line.count,
-          discount: line.discount,
-          factor: line.factor,
-          id: line.id,
-          lineTotal: line.lineTotal,
-          nameSnapshot: line.name,
-          quantity: line.amounts.baseQuantity,
-          recipeVersionId: recipes.get(line.id) ?? null,
-          saleId: record.saleId,
-          sellingUnitId: line.unitId,
-          tax: tax.lines.get(line.id)?.tax ?? 0n,
-          taxAdded: tax.lines.get(line.id)?.added ?? 0n,
-          taxParts: tax.lines.get(line.id)?.parts ?? Prisma.DbNull,
-          unitPrice: line.unitPrice,
-          variantId: line.variantId,
-        })),
-      });
+      await writeLines(
+        tx,
+        { branchId, businessId, saleId: record.saleId },
+        { known, lines, tax: tax.lines },
+        allowShort,
+      );
       // What stands behind each tender is set here and never changes
       // (INV-9): only a provider can confirm the digital one. All of them
       // wait: the others stand once the payment is confirmed.

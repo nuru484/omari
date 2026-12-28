@@ -14,6 +14,8 @@ import {
   type PayView,
   Quantity,
   type SaleReceiptView,
+  SHOP_BASKET_MAX,
+  type ShopBasketView,
   type ShopPayView,
   type StopView,
   type InvoiceState,
@@ -22,6 +24,8 @@ import {
   type PublicStatement,
   statementNumber,
 } from "@omari/core";
+
+import { SHOP_SCRIPT } from "./shop-script";
 
 /*
  * The pages a customer sees (UI-SPEC 2.4, design 7.13): paying a sale, and
@@ -121,6 +125,55 @@ details{margin-top:12px}
 summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
 .center{text-align:center}
 .trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+main.wide{max-width:860px}
+main.top .grow{justify-content:flex-start}
+[hidden]{display:none!important}
+.find{position:relative;margin-top:20px}
+.find input{margin:0;padding-left:44px;height:52px;border-radius:12px}
+.find svg{position:absolute;left:15px;top:16px;width:20px;height:20px;color:#5d6472;pointer-events:none}
+input[type=search]{display:block;width:100%;border:1px solid #d0d3dc;background:#fff;color:inherit;font:inherit;font-size:16px;appearance:none}
+input[type=search]:focus-visible{outline:2px solid #101114;outline-offset:-1px}
+.item{align-items:center}
+.item img,.item i{flex:none;width:44px;height:44px;border-radius:10px;object-fit:cover;background:#f1f2f6}
+.item i{display:grid;place-items:center;font-style:normal;font-weight:600;color:#5d6472}
+.item>span:not(.steps){flex:1;min-width:0;overflow-wrap:anywhere;font-weight:400}
+.item .add{width:auto;min-height:44px;padding:0 18px;flex:none;border-radius:99px;background:#fef2d3;color:#101114;font-size:14px}
+.item .add:hover,.steps button:hover{background:#f8dfa0}
+.name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.steps{display:flex;align-items:center;flex:none}
+.steps b{min-width:28px;text-align:center;font-weight:600}
+.steps button{width:44px;min-height:44px;padding:0;border-radius:50%;background:#fef2d3;color:#101114;font-size:20px}
+button:disabled{background:#e8e9ee;color:#5d6472;cursor:not-allowed}
+.bar{position:sticky;bottom:0;margin:16px -20px -24px;padding:12px 20px 20px;border-top:1px solid #e8e9ee;border-radius:0 0 16px 16px;background:#fff}
+.bar details{margin:0 0 8px}
+.bar ul{max-height:36vh;margin:0;overflow-y:auto}
+.quiet{background:#fff;color:#101114;border:1px solid #d0d3dc}
+.quiet:hover{background:#f6f6f8}
+.do{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.do form,.do .button{flex:1 1 220px;margin:0}
+.paper{padding:48px;background:#fff;box-shadow:0 1px 3px rgba(16,17,20,.12);color:#1a1a1a;font:13px/1.45 Helvetica,Arial,sans-serif}
+.paper .soft{color:#5c5850}
+.paper .top{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;padding-bottom:18px;border-bottom:3px solid #f0a30a}
+.paper .top>*{min-width:0;overflow-wrap:anywhere}
+.paper .logo{width:auto;max-width:200px;height:auto;max-height:75px;margin-bottom:14px;border-radius:0}
+.paper h1{margin:0;font-size:20px;font-weight:700}
+.paper .kind{margin:0 0 12px;font-size:32px;font-weight:700;line-height:1;text-align:right}
+.paper dl{display:grid;grid-template-columns:auto auto;justify-content:end;gap:5px 20px;margin:0;text-align:right}
+.paper dt{color:#5c5850}
+.paper dd{margin:0;font-weight:700}
+.paper table{width:100%;margin-top:26px;border-collapse:collapse}
+.paper th{padding:8px 13px;background:#1a1a1a;color:#fff;font-size:12px;text-align:right;white-space:nowrap}
+.paper td{padding:9px 13px;border-bottom:1px solid #e7e1d2;text-align:right;vertical-align:top;font-variant-numeric:tabular-nums}
+.paper th:first-child,.paper td:first-child{width:46%;text-align:left;overflow-wrap:anywhere}
+.paper .sums{margin:22px 0 0 auto;width:min(100%,360px)}
+.paper .sums p{display:flex;justify-content:space-between;gap:16px;padding:4px 13px}
+.paper .sums .big{margin-top:8px;padding:10px 13px;background:#fbf7ed;font-size:17px;font-weight:700}
+.paper .strong{font-weight:700}
+.paper .stamp{margin-top:18px;color:#f0a30a;font-size:26px;font-weight:700}
+.paper .end{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:40px;padding-top:12px;border-top:1px solid #e7e1d2;font-size:11px}
+@media(max-width:560px){.paper{margin:0 -8px;padding:24px 16px}.paper .top{gap:14px}.paper .kind{font-size:22px}.paper h1{font-size:16px}.paper dl{grid-template-columns:auto;gap:1px}.paper dd{margin-bottom:5px}.paper .wide-only{display:none}.paper th,.paper td{padding-left:8px;padding-right:8px}.paper th:first-child,.paper td:first-child{width:auto}}
+@media(min-width:561px){.paper .phone-only{display:none}}
+@media print{body{background:#fff}main.wide{max-width:none;padding:0}.do,.foot,.box{display:none}.paper{box-shadow:none;padding:0}}
 .foot{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:28px}
 `.replaceAll("\n", "");
 
@@ -129,7 +182,11 @@ const MARK = `<svg aria-hidden="true" viewBox="${LOGO.nameBox}" fill-rule="eveno
 
 /** A whole page: the document around a body, with what makes it refresh by itself. */
 function page(options: {
+  /** Stands on the page itself, with no card around it. */
+  bare?: boolean;
   body: string;
+  /** Where the page begins and how wide it is; a small card in the middle without it. */
+  look?: "top" | "top wide";
   /** Reloads this path after a few seconds, with or without scripts. */
   refresh?: string;
   title: string;
@@ -140,7 +197,7 @@ function page(options: {
     options.refresh
       ? `<meta http-equiv="refresh" content="${String(REFRESH_SECONDS)};url=${e(options.refresh)}">`
       : ""
-  }<title>${e(options.title)}</title><style>${CSS}</style></head><body><main><div class="grow"><div class="card">${options.body}</div>${options.under ?? ""}</div><p class="help foot">Secured by ${MARK}</p></main></body></html>`;
+  }<title>${e(options.title)}</title><style>${CSS}</style></head><body><main${options.look ? ` class="${options.look}"` : ""}><div class="grow">${options.bare ? options.body : `<div class="card">${options.body}</div>`}${options.under ?? ""}</div><p class="help foot">Secured by ${MARK}</p></main></body></html>`;
 }
 
 /** Who is being paid: their logo, or their initial until they have one, and their name. */
@@ -226,10 +283,14 @@ const payerFields = (
 /** Why a shop's QR page gave the form back: which field, or the API's refusal. */
 export type ShopPayProblem = "amount" | "number" | ErrorCode;
 
+const FIND =
+  '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>';
+
 /**
- * A shop's own QR (design 7.13): the customer types what they are paying
- * and the wallet it comes from. The amount they typed comes back with a
- * refusal, so it is not typed twice.
+ * A shop's own QR (design 7.13), the first of two steps: what is being paid
+ * for. The customer looks for what they bought and picks it, and it adds
+ * itself up; or types an amount, for a shop with no products here and for a
+ * browser that runs no script. The number comes on the next page.
  */
 export function shopPage(
   token: string,
@@ -239,31 +300,94 @@ export function shopPage(
   nonce: null | string = null,
 ): string {
   const [least, most] = [money(view.minAmount), money(view.maxAmount)];
-  const refusal =
-    problem && problem !== "amount" && problem !== "number"
-      ? (REFUSAL[problem] ??
-        (problem === "NO_ACTIVE_SETTLEMENT_ACCOUNT"
-          ? "This shop cannot take mobile money here right now. Pay the shop another way."
-          : ERRORS[problem].message))
-      : null;
-  const badAmount = problem === "amount";
   if (view.paused)
     return page({
       body: `${payee("Payment to", view, true)}${PAUSED}`,
       title: "Pay with Omari",
     });
+  const badAmount = problem === "amount";
+  const refusal = problem && !badAmount ? shopRefusal(problem) : null;
+  const pick = view.hasItems && nonce !== null;
+  const amount = `<form method="get" action="/shop/${e(token)}/pay"${pick ? ' style="margin-top:8px"' : ""}><div><label for="amount">Amount to pay (GHS)</label><input id="amount" name="amount" type="text" inputmode="decimal" autocomplete="off" required maxlength="12" placeholder="0.00" aria-describedby="amount-help${
+    badAmount ? " amount-error" : ""
+  }"${typedAmount ? ` value="${e(typedAmount)}"` : ""}${
+    badAmount ? ' aria-invalid="true"' : ""
+  }>${
+    badAmount
+      ? `<p class="error" id="amount-error">Enter an amount from ${e(least)} to ${e(most)}, like 25 or 12.50.</p>`
+      : ""
+  }<p class="help" id="amount-help" style="margin-top:6px">Ask the shop how much to pay. From ${e(least)} to ${e(most)}.</p></div><button type="submit"${pick ? ' class="quiet"' : ""}>Pay</button></form>`;
   return page({
-    body: `${payee("You are paying", view, true)}<form method="post" action="/shop/${e(token)}/submit">${
-      refusal ? `<p class="alert" role="alert">${e(refusal)}</p>` : ""
-    }<div><label for="amount">Amount to pay (GHS)</label><input id="amount" name="amount" type="text" inputmode="decimal" autocomplete="off" required maxlength="12" placeholder="0.00" aria-describedby="amount-help${
-      badAmount ? " amount-error" : ""
-    }"${typedAmount ? ` value="${e(typedAmount)}"` : ""}${
-      badAmount ? ' aria-invalid="true"' : ""
-    }>${
-      badAmount
-        ? `<p class="error" id="amount-error">Enter an amount from ${e(least)} to ${e(most)}, like 25 or 12.50.</p>`
+    body: `${payee("You are paying", view, true)}${
+      refusal
+        ? `<p class="alert" role="alert" style="margin-top:20px">${e(refusal)}</p>`
         : ""
-    }<p class="help" id="amount-help" style="margin-top:6px">Ask the shop how much to pay. From ${e(least)} to ${e(most)}.</p></div>${payerFields(view.business, problem === "number")}${humanCheck(problem, nonce)}<button type="submit">Pay</button></form>`,
+    }${
+      pick
+        ? `<section id="shop" data-token="${e(token)}" data-most="${e(view.maxAmount)}" data-lines="${String(SHOP_BASKET_MAX)}"${problem === "NOT_FOUND" ? ' data-afresh="1"' : ""} hidden><form class="find" role="search">${FIND}<input id="find" type="search" autocomplete="off" maxlength="80" placeholder="Find what you bought" aria-label="Find what you bought" aria-controls="list"></form><h2 id="title" style="margin-top:20px">Bought here lately</h2><p class="help" id="said" role="status"></p><ul id="list"></ul></section><details${badAmount ? " open" : ""}><summary>Enter an amount instead</summary>${amount}</details><noscript><p class="help">To pick what you bought, turn on JavaScript in your browser.</p></noscript><form class="bar" id="bar" method="get" action="/shop/${e(token)}/pay" hidden><details><summary id="things">What you picked</summary><ul id="picked"></ul></details><button type="submit" id="pay">Pay</button></form><script nonce="${e(nonce)}">${SHOP_SCRIPT}</script>`
+        : amount
+    }`,
+    ...(pick ? { look: "top" as const } : {}),
+    title: "Pay with Omari",
+    under: PRIVACY,
+  });
+}
+
+const shopRefusal = (problem: ErrorCode | "number"): null | string =>
+  problem === "number"
+    ? null
+    : (REFUSAL[problem] ??
+      (problem === "NO_ACTIVE_SETTLEMENT_ACCOUNT"
+        ? "This shop cannot take mobile money here right now. Pay the shop another way."
+        : problem === "AMOUNT_MISMATCH"
+          ? "A price has just changed. Check the new total before you pay."
+          : problem === "EXPIRED_STOCK"
+            ? "One of these is past its date. Show it to the shop before you pay."
+            : problem === "NOT_FOUND"
+              ? "The shop no longer sells one of these. Pick again."
+              : ERRORS[problem].message));
+
+/** What the second step is for: things picked, or an amount typed. */
+export type ShopPaying =
+  { amount: string; basket: null } | { amount: string; basket: ShopBasketView };
+
+/**
+ * The second step at a shop's QR: what it comes to, and the mobile money
+ * number the prompt goes to. Everything it is for travels in the form, so
+ * going back and forward changes nothing.
+ */
+export function shopPayPage(
+  token: string,
+  view: ShopPayView,
+  paying: ShopPaying,
+  problem: null | ShopPayProblem = null,
+  nonce: null | string = null,
+): string {
+  const { amount, basket } = paying;
+  const refusal = problem && problem !== "amount" ? shopRefusal(problem) : null;
+  const hidden = (name: string, value: string) =>
+    `<input type="hidden" name="${name}" value="${e(value)}">`;
+  return page({
+    body: `${payee("You are paying", view, true)}<p class="amount center">${e(money(amount))}</p>${
+      basket
+        ? `<ul style="margin-top:16px">${basket.lines
+            .map(
+              (line) =>
+                `<li><span>${String(line.count)} x ${e(line.name)}</span><span>${e(money(line.total))}</span></li>`,
+            )
+            .join(
+              "",
+            )}${basket.taxAdded === "0" ? "" : `<li><span>Tax in the total</span><span>${e(money(basket.taxAdded))}</span></li>`}</ul>`
+        : ""
+    }<form method="post" action="/shop/${e(token)}/submit">${
+      refusal ? `<p class="alert" role="alert">${e(refusal)}</p>` : ""
+    }<p>Enter your MoMo number. You will get a prompt on that phone to approve the payment.</p>${
+      basket
+        ? basket.lines
+            .map((line) => hidden("i", `${line.unitId}:${String(line.count)}`))
+            .join("")
+        : ""
+    }${hidden("amount", amount)}${payerFields(view.business, problem === "number")}${humanCheck(problem, nonce)}<button type="submit">Send me the prompt</button></form><p class="center"><a class="link" href="/shop/${e(token)}">Change what you are paying for</a></p>`,
     title: "Pay with Omari",
     under: `<p class="help center" style="margin-top:16px">You approve the amount on your own phone before anything is paid. Omari will never ask for your MoMo PIN.</p>${PRIVACY}`,
   });
@@ -451,6 +575,12 @@ export function receiptPage(receipt: SaleReceiptView, token: string): string {
   });
 }
 
+/** "10 January 2027", as on the PDF. */
+const longDay = (day: string) =>
+  new Intl.DateTimeFormat("en-GB", {
+    dateStyle: "long",
+    timeZone: "UTC",
+  }).format(new Date(`${day}T00:00:00Z`));
 const STANDS: Record<InvoiceState, string> = {
   ACCEPTED: "You accepted this quote.",
   DECLINED: "This quote was turned down.",
@@ -463,7 +593,11 @@ const STANDS: Record<InvoiceState, string> = {
   VOID: "This invoice was cancelled. There is nothing to pay.",
 };
 
-/** A quote or an invoice, for the customer it was sent to: what it is for, what is left, and a way to pay. */
+/**
+ * A quote or an invoice as its customer opens it: the same sheet of paper as
+ * the PDF, with what they can do about it above. A phone keeps the sheet and
+ * puts how many, and at what price, under each name.
+ */
 export function invoicePage(
   invoice: PublicInvoice,
   token: string,
@@ -471,56 +605,67 @@ export function invoicePage(
 ): string {
   const quote = invoice.kind === "QUOTE";
   const word = quote ? "Quote" : "Invoice";
-  const part = invoice.left !== "0" && invoice.left !== invoice.total;
-  const row = (label: string, value: string) =>
-    `<li><span>${e(label)}</span><span>${e(value)}</span></li>`;
+  const part = invoice.paid !== "0";
+  const figure = (wire: string) => e(money(wire).replace("GHS ", ""));
+  const fact = (label: string, value: null | string) =>
+    value ? `<dt>${label}</dt><dd>${e(value)}</dd>` : "";
+  const lines = (all: (null | string | undefined)[]) =>
+    all.flatMap((one) => (one ? [e(one)] : [])).join("<br>");
+  const sum = (label: string, value: string, className = "soft") =>
+    `<p class="${className}"><span>${e(label)}</span><span>${e(money(value))}</span></p>`;
   const words = (title: string, text: null | string) =>
     text
-      ? `<section style="margin-top:24px"><h2>${title}</h2><p style="margin-top:6px;white-space:pre-line;overflow-wrap:anywhere">${e(text)}</p></section>`
+      ? `<h2 style="margin-top:20px;font-size:13px;font-weight:700">${title}</h2><p class="soft" style="margin-top:4px;white-space:pre-line;overflow-wrap:anywhere">${e(text)}</p>`
       : "";
+  const { address, name, tin } = invoice.customer;
+  const { contactPhone, logoUrl, tagline } = invoice.brand;
   return page({
-    body: `<header>${
-      invoice.brand.logoUrl
-        ? `<img src="/api/v1${e(invoice.brand.logoUrl)}" alt="" style="display:block;max-width:160px;max-height:72px;margin-bottom:14px">`
-        : ""
-    }<p class="help">${word} from</p><h1>${e(invoice.business)}</h1><p class="help" style="margin-top:4px;overflow-wrap:anywhere">${[
-      invoice.brand.tagline,
-      invoice.branch,
-      invoice.brand.contactPhone && localPhone(invoice.brand.contactPhone),
-      invoice.tin && `TIN ${invoice.tin}`,
-    ]
-      .flatMap((line) => (line ? [e(line)] : []))
-      .join("<br>")}</p></header><p class="amount">${e(
-      money(part ? invoice.left : invoice.total),
-    )}</p><p class="help" style="margin-top:4px">${part ? `Left of ${e(money(invoice.total))}. ` : ""}${word} <span class="id">${e(invoice.number ?? "")}</span>${
-      invoice.issuedOn ? `, ${e(dayText(invoice.issuedOn))}` : ""
-    }</p><p class="help" style="margin-top:4px">${quote ? "Good until" : "Due"} ${e(dayText(invoice.dueOn))}</p>${
+    bare: true,
+    body: `${
       STANDS[invoice.state]
-        ? `<div class="box${invoice.state === "OVERDUE" ? " wait" : ""}"><p style="margin:0">${STANDS[invoice.state]}</p></div>`
+        ? `<div class="box${invoice.state === "OVERDUE" ? " wait" : ""}" style="margin:0 0 16px"><p style="margin:0">${STANDS[invoice.state]}</p></div>`
         : ""
     }${
       problem
-        ? '<div class="alert" role="alert" style="margin-top:20px">This cannot be paid here just now. Try again in a minute, or ask the shop.</div>'
+        ? '<div class="alert" role="alert" style="margin-bottom:16px">This cannot be paid here just now. Try again in a minute, or ask the shop.</div>'
         : ""
-    }${
+    }<div class="do">${
       invoice.payable
         ? `<form method="post" action="/i/${e(token)}/pay"><button type="submit">Pay ${e(money(invoice.left))} with mobile money</button></form>`
         : ""
-    }<section style="margin-top:24px"><h2>For ${e(invoice.customer.name)}</h2><ul>${invoice.lines
+    }<a class="button quiet" href="/i/${e(token)}/pdf">Download it as a PDF</a></div><article class="paper"><header class="top"><div>${
+      logoUrl ? `<img class="logo" src="/api/v1${e(logoUrl)}" alt="">` : ""
+    }<h1>${e(invoice.business)}</h1><p class="soft">${lines([
+      tagline,
+      invoice.branch,
+      contactPhone && localPhone(contactPhone),
+      invoice.tin && `TIN ${invoice.tin}`,
+    ])}</p></div><div><p class="kind">${word.toUpperCase()}</p><dl>${fact("Number", invoice.number)}${fact("Date", invoice.issuedOn && longDay(invoice.issuedOn))}${fact(quote ? "Good until" : "Due", longDay(invoice.dueOn))}${fact("Your order", invoice.reference)}</dl></div></header><p class="soft" style="margin-top:22px;font-size:12px">${quote ? "Quote for" : "Bill to"}</p><p style="font-size:16px;font-weight:700;overflow-wrap:anywhere">${e(name)}</p><p class="soft" style="white-space:pre-line;overflow-wrap:anywhere">${lines([address, tin && `TIN ${tin}`])}</p><table><thead><tr><th scope="col">Description</th><th scope="col" class="wide-only">Quantity</th><th scope="col" class="wide-only">Price (GHS)</th><th scope="col">Amount (GHS)</th></tr></thead><tbody>${invoice.lines
       .map(
         (line) =>
-          `<li><span>${e(line.name)}<small>${e(count(line.count))} ${e(line.unit)} at ${e(money(line.unitPrice))}${line.discount === "0" ? "" : `, less ${e(money(line.discount))}`}</small></span><span>${e(money(line.lineTotal))}</span></li>`,
+          `<tr><td>${e(line.name)}<span class="soft phone-only"><br>${e(count(line.count))} ${e(line.unit)} at ${figure(line.unitPrice)}</span>${line.discount === "0" ? "" : `<br><span class="soft">Less ${e(money(line.discount))}</span>`}</td><td class="wide-only">${e(count(line.count))} ${e(line.unit)}</td><td class="wide-only">${figure(line.unitPrice)}</td><td>${figure(line.lineTotal)}</td></tr>`,
       )
-      .join("")}${(invoice.tax?.parts ?? [])
+      .join(
+        "",
+      )}</tbody></table><div class="sums">${invoice.discount === "0" ? "" : sum("Discount given", invoice.discount)}${(
+      invoice.tax?.parts ?? []
+    )
       .map((one) =>
-        row(
-          `${one.name}, ${rateWord(one.rateBp)}${invoice.tax?.inclusive ? ", inside the prices" : ""}`,
-          money(one.amount),
+        sum(
+          `${one.name}, ${rateWord(one.rateBp)}${invoice.tax?.inclusive ? " (in the prices)" : ""}`,
+          one.amount,
         ),
       )
-      .join("")}${row("Total", money(invoice.total))}${
-      invoice.paid === "0" ? "" : row("Paid", money(invoice.paid))
-    }${part ? row("Left to pay", money(invoice.left)) : ""}</ul></section>${words("Note", invoice.note)}${words("Terms", invoice.terms)}<a class="link" href="/i/${e(token)}/pdf">Download it as a PDF</a>`,
+      .join("")}${
+      part
+        ? `${sum("Total", invoice.total, "strong")}${sum("Paid", invoice.paid)}${sum("Left to pay", invoice.left, "big")}`
+        : sum("Total", invoice.total, "big")
+    }</div>${
+      invoice.state === "VOID" || invoice.state === "PAID"
+        ? `<p class="stamp">${invoice.state === "VOID" ? "CANCELLED" : "PAID"}</p>`
+        : ""
+    }${words("Note", invoice.note)}${words("Terms", invoice.terms)}<footer class="end soft">${MARK}<span>${word} ${e(invoice.number ?? "")}</span></footer></article>`,
+    look: "top wide",
     title: `${word} ${invoice.number ?? ""} from ${invoice.business}`,
   });
 }

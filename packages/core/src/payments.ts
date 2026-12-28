@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { zMoney, zPhone } from "./schemas";
+import { zId, zMoney, zPhone } from "./schemas";
 
 /** The mobile money networks a customer can pay from. */
 export const PAYER_NETWORKS = ["MTN", "TELECEL", "AT"] as const;
@@ -43,13 +43,51 @@ export const zPayStart = z
   })
   .transform(withNetwork);
 
+/** The most different things one payment at a shop's QR may be for. */
+export const SHOP_BASKET_MAX = 30;
+/** What a customer picked on a shop's QR page: whole things, each once. */
+export const zShopBasket = z
+  .array(z.strictObject({ count: z.int().min(1).max(999), unitId: zId }))
+  .min(1)
+  .max(SHOP_BASKET_MAX)
+  .refine(
+    (lines) => new Set(lines.map((line) => line.unitId)).size === lines.length,
+    "Each thing is named once",
+  );
+export type ShopBasketLine = z.output<typeof zShopBasket>[number];
+
+/** One thing a customer can pick. */
+export interface ShopItem {
+  imageUrl: null | string;
+  name: string;
+  /** Pesewas for one. */
+  price: string;
+  /** "piece", "carton": what one is. */
+  unit: string;
+  unitId: string;
+}
+export interface ShopItems {
+  items: ShopItem[];
+  /** These are what was bought here lately, and not the answer to a search. */
+  recent: boolean;
+}
+/** What a picked basket comes to. */
+export interface ShopBasketView {
+  lines: { count: number; name: string; total: string; unitId: string }[];
+  /** Tax put on top of the prices; "0" where they hold it. */
+  taxAdded: string;
+  total: string;
+}
+
 /**
  * What a customer gives a shop's own QR page: the amount they are paying,
- * and the wallet it comes from (design 7.13).
+ * and the wallet it comes from (design 7.13). With `items`, the amount is
+ * what they were shown those come to.
  */
 export const zShopPay = z
   .strictObject({
     amount: zMoney,
+    items: zShopBasket.optional(),
     msisdn: zPhone,
     network: z.enum(PAYER_NETWORKS).optional(),
     optIn: z.boolean().optional(),
@@ -60,6 +98,8 @@ export const zShopPay = z
 export interface ShopPayView {
   branch: string;
   business: string;
+  /** Whether there are products here to pick from; else only an amount is typed. */
+  hasItems: boolean;
   /** The shop's own logo, under the API's address; null while it has none. */
   logoUrl: null | string;
   maxAmount: string;

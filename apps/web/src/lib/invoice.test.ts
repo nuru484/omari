@@ -62,21 +62,28 @@ describe("the page a customer opens", () => {
     const page = invoicePage(invoice, TOKEN);
     const said = text(page);
     for (const words of [
+      "INVOICE",
       "Akosua's Supermarket",
+      "Fresh every day",
       "TIN C0012345678",
-      "Left of GHS 445.00",
-      "Due 10 Jan 2027",
+      "NumberINV-0001",
+      "Due10 January 2027",
+      "Your orderPO-118",
+      "Bill to",
       "Part of this invoice is paid.",
       "Pay GHS 300.00 with mobile money",
-      "10 piece at GHS 45.00, less GHS 5.00",
-      "VAT, 15%, inside the prices",
+      "Less GHS 5.00",
+      "VAT, 15% (in the prices)GHS 58.04",
+      "TotalGHS 445.00",
+      "PaidGHS 145.00",
+      "Left to payGHS 300.00",
       "Within 14 days",
     ])
       expect(said).toContain(words);
     const form = dom(page).querySelector("form");
     expect(form?.getAttribute("action")).toBe(`/i/${TOKEN}/pay`);
     // A name is words, never markup.
-    expect(said).toContain("For Ama <Mensah>");
+    expect(said).toContain("Ama <Mensah>");
     expect(dom(page).querySelector("mensah")).toBeNull();
   });
 
@@ -89,8 +96,8 @@ describe("the page a customer opens", () => {
     expect(text(stands("PAID"))).toContain("This invoice is paid");
     expect(text(stands("VOID"))).toContain("nothing to pay");
     const quote = stands("SENT", { kind: "QUOTE", number: "QUO-0001" });
-    expect(text(quote)).toContain("Quote from");
-    expect(text(quote)).toContain("Good until 10 Jan 2027");
+    expect(text(quote)).toContain("Quote for");
+    expect(text(quote)).toContain("Good until10 January 2027");
     for (const page of [stands("PAID"), stands("VOID"), quote])
       expect(dom(page).querySelector("form")).toBeNull();
   });

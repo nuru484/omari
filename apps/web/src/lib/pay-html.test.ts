@@ -7,6 +7,7 @@ import {
   payPage,
   receiptPage,
   shopPage,
+  shopPayPage,
   stopPage,
   troublePage,
 } from "./pay-html";
@@ -36,6 +37,7 @@ describe("what keeps scripts off the payment pages", () => {
   const shop: ShopPayView = {
     branch: "Main shop",
     business: "Ama's Provisions",
+    hasItems: false,
     logoUrl: null,
     maxAmount: "200000",
     minAmount: "100",
@@ -45,7 +47,7 @@ describe("what keeps scripts off the payment pages", () => {
   it("carries a field nobody can see or reach on every form", () => {
     for (const html of [
       payPage(TOKEN, view("PAYABLE")),
-      shopPage(TOKEN, shop),
+      shopPayPage(TOKEN, shop, { amount: "500", basket: null }),
       stopPage(TOKEN, { business: "Ama", canUndo: false, state: "GRANTED" }),
     ]) {
       const trap = dom(html).querySelector<HTMLInputElement>(
@@ -63,7 +65,13 @@ describe("what keeps scripts off the payment pages", () => {
       "<script",
     );
     for (const html of [
-      shopPage(TOKEN, shop, "HUMAN_CHECK_REQUIRED", "5", "n1"),
+      shopPayPage(
+        TOKEN,
+        shop,
+        { amount: "500", basket: null },
+        "HUMAN_CHECK_REQUIRED",
+        "n1",
+      ),
       payPage(TOKEN, view("PAYABLE"), "HUMAN_CHECK_REQUIRED", "n1"),
     ]) {
       const page = dom(html);
@@ -372,33 +380,62 @@ describe("a shop's own QR page", () => {
   const shop: ShopPayView = {
     branch: "Main shop",
     business: "Ama's Provisions",
+    hasItems: false,
     logoUrl: null,
     maxAmount: "200000",
     minAmount: "100",
     paused: false,
   };
 
-  it("names the shop and asks for the amount and the wallet in one plain form", () => {
-    const html = shopPage(TOKEN, shop);
+  it("asks a shop with no products only how much, and for the number on the next page", () => {
+    const html = shopPage(TOKEN, shop, null, "", "n1");
     const page = dom(html);
     expect(page.querySelector("h1")?.textContent).toBe("Ama's Provisions");
     expect(text(html)).toContain("Main shop");
     const form = page.querySelector("form");
-    expect(form?.getAttribute("method")).toBe("post");
-    expect(form?.getAttribute("action")).toBe(`/shop/${TOKEN}/submit`);
-    expect(page.querySelector("label[for=amount]")?.textContent).toBe(
-      "Amount to pay (GHS)",
-    );
+    expect(form?.getAttribute("method")).toBe("get");
+    expect(form?.getAttribute("action")).toBe(`/shop/${TOKEN}/pay`);
     const amount = page.querySelector("#amount");
     expect(amount?.getAttribute("inputmode")).toBe("decimal");
     expect(amount?.hasAttribute("required")).toBe(true);
     expect(text(html)).toContain("From GHS 1.00 to GHS 2,000.00");
-    expect(page.querySelector("#msisdn")?.getAttribute("name")).toBe("msisdn");
-    expect(page.querySelectorAll("input[type=radio]")).toHaveLength(0);
-    expect(page.querySelector("button")?.textContent).toBe("Pay");
-    expect(text(html)).toMatch(/never ask for your MoMo PIN/);
+    expect(page.querySelector("#msisdn")).toBeNull();
     expect(page.querySelectorAll("script")).toHaveLength(0);
     expect(page.querySelector("[role=alert]")).toBeNull();
+  });
+
+  it("then asks for the MoMo number, saying what it is for and what will happen", () => {
+    const basket = {
+      lines: [
+        { count: 2, name: "Milo <400g>", total: "9000", unitId: "u1" },
+        { count: 1, name: "Soap", total: "600", unitId: "u2" },
+      ],
+      taxAdded: "144",
+      total: "9744",
+    };
+    const html = shopPayPage(TOKEN, shop, { amount: "9744", basket });
+    const page = dom(html);
+    for (const words of [
+      "GHS 97.44",
+      "2 x Milo <400g>",
+      "Tax in the total",
+      "Enter your MoMo number. You will get a prompt on that phone",
+    ])
+      expect(text(html)).toContain(words);
+    const form = page.querySelector("form");
+    expect(form?.getAttribute("method")).toBe("post");
+    expect(form?.getAttribute("action")).toBe(`/shop/${TOKEN}/submit`);
+    expect(
+      [...page.querySelectorAll<HTMLInputElement>("input[name=i]")].map(
+        (one) => one.value,
+      ),
+    ).toEqual(["u1:2", "u2:1"]);
+    expect(
+      page.querySelector<HTMLInputElement>("input[name=amount]")?.value,
+    ).toBe("9744");
+    expect(page.querySelector("#msisdn")?.getAttribute("name")).toBe("msisdn");
+    expect(text(html)).toMatch(/never ask for your MoMo PIN/);
+    expect(page.querySelectorAll("script")).toHaveLength(0);
   });
 
   it("gives the amount back with what was wrong with it", () => {
@@ -412,21 +449,23 @@ describe("a shop's own QR page", () => {
     expect(page.querySelector("#amount-error")?.textContent).toMatch(
       /from GHS 1.00 to GHS 2,000.00/,
     );
-    expect(page.querySelector("#msisdn")?.hasAttribute("aria-invalid")).toBe(
-      false,
-    );
   });
 
   it("marks a number that is not a Ghana mobile number, and says a refusal plainly", () => {
-    const wrong = dom(shopPage(TOKEN, shop, "number", "25"));
+    const paying = { amount: "2500", basket: null };
+    const wrong = dom(shopPayPage(TOKEN, shop, paying, "number"));
     expect(wrong.querySelector("#msisdn")?.getAttribute("aria-invalid")).toBe(
       "true",
     );
-    expect(wrong.querySelector("#amount")?.getAttribute("value")).toBe("25");
     expect(
-      dom(shopPage(TOKEN, shop, "PAYMENT_RATE_LIMITED")).querySelector(
+      dom(shopPayPage(TOKEN, shop, paying, "AMOUNT_MISMATCH")).querySelector(
         "[role=alert]",
       )?.textContent,
+    ).toMatch(/price has just changed/);
+    expect(
+      dom(
+        shopPayPage(TOKEN, shop, paying, "PAYMENT_RATE_LIMITED"),
+      ).querySelector("[role=alert]")?.textContent,
     ).toMatch(/Wait ten minutes/);
     expect(
       dom(shopPage(TOKEN, shop, "NO_ACTIVE_SETTLEMENT_ACCOUNT")).querySelector(
@@ -517,6 +556,7 @@ describe("while mobile money is paused across Omari", () => {
     const html = shopPage(TOKEN, {
       branch: "Main shop",
       business: "Ama's Provisions",
+      hasItems: false,
       logoUrl: null,
       maxAmount: "200000",
       minAmount: "100",

@@ -168,7 +168,7 @@ export async function invoicePdf(
     paper.y -= 16;
     write("Paid", { colour: SOFT, end: COLUMNS.each });
     write(money(invoice.paid), { end: COLUMNS.total });
-    paper.y -= 20;
+    paper.y -= 28;
     big("Left to pay", money(invoice.left));
   } else big("Total", money(invoice.total));
 

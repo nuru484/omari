@@ -9,6 +9,7 @@ import {
   zLateChoice,
   zPayStart,
   zRepaymentAsk,
+  zShopBasket,
   zShopPay,
   zWalletEntry,
   zWalletVerify,
@@ -51,9 +52,11 @@ import {
   walletView,
 } from "./settlement.usecase";
 import {
+  findShopItems,
   payCode,
   payCodeAtCounter,
   payShop,
+  quoteShopBasket,
   rotatePayCode,
   shopView,
 } from "./shop-code.usecase";
@@ -103,6 +106,17 @@ export function paymentRoutes(): Router {
   // A shop's own QR: the customer types what they are paying.
   router.get("/shop/:token", access("public"), async (req, res) => {
     res.json(await shopView(token(req.params.token)));
+  });
+  // What they can pick there, and what the things they picked come to.
+  router.get("/shop/:token/items", access("public"), async (req, res) => {
+    const { search } = z
+      .strictObject({ search: z.string().max(80).optional() })
+      .parse(req.query);
+    res.json(await findShopItems(token(req.params.token), search));
+  });
+  router.post("/shop/:token/basket", access("public"), async (req, res) => {
+    const { items } = z.strictObject({ items: zShopBasket }).parse(req.body);
+    res.json(await quoteShopBasket(token(req.params.token), items));
   });
   router.post(
     "/shop/:token/payments",

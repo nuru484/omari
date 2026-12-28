@@ -13,5 +13,11 @@ export {
 } from "./record-sale.usecase";
 export { salesRoutes } from "./routes";
 export { returnByMember } from "./return-sale.usecase";
+export {
+  basketView,
+  hasShopItems,
+  priceShopBasket,
+  shopItems,
+} from "./shop-items.usecase";
 export { nextWebNumber, webPayment } from "./web-sale.usecase";
 export { SellerNotActive } from "./seller";

@@ -59,13 +59,13 @@ async function placeOf(
   return { branchId, businessId, deviceId: null, membershipId, personId };
 }
 
-type Priced = Pick<
+export type Priced = Pick<
   SaleRecord2,
   "kind" | "lines" | "taxInclusive" | "taxParts" | "total"
 >;
 
 /** What a basket comes to now: the branch's prices, and the tax in force today. */
-async function priced(
+export async function priced(
   tx: Tx,
   businessId: string,
   basket: WebQuote,

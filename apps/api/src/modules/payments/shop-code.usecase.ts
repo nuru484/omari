@@ -5,6 +5,9 @@ import {
   newToken,
   type PayCodeView,
   type PayerNetwork,
+  type ShopBasketLine,
+  type ShopBasketView,
+  type ShopItems,
   type ShopPayView,
   type UssdDial,
 } from "@omari/core";
@@ -20,7 +23,14 @@ import { opsDb, type Tx, withTenant } from "../../platform/db";
 import { currentContext } from "../../platform/logging";
 import { setting } from "../../platform/settings";
 import { refuseWhileSuspended } from "../plans";
-import { createCustomerSale } from "../sales";
+import {
+  basketView,
+  createCustomerSale,
+  hasShopItems,
+  priceShopBasket,
+  shopItems,
+} from "../sales";
+import { claim } from "../../platform/rate-limit";
 import { dialOf } from "./pay-view.usecase";
 import {
   guardPrompts,
@@ -191,11 +201,41 @@ export async function shopView(token: string): Promise<ShopPayView> {
   return {
     branch: code.branch.name,
     business: code.branch.business.name,
+    hasItems: await withTenant(code.businessId, (tx) => hasShopItems(tx, code)),
     logoUrl: pictureUrl(code.branch.business.logoKey),
     maxAmount: String((await setting("pay.shop_code_max_cedis")) * 100),
     minAmount: MIN_PESEWAS.toString(),
     paused: await providerPaused(),
   };
+}
+
+/** Reading a shop's list is free, but not for a script to copy every shop's. */
+async function guardReads(): Promise<void> {
+  const address = currentContext()?.ip ?? "";
+  if (!(await claim(`shop-items:${address}`, 240, 60)))
+    throw new AppError("RATE_LIMITED", "shop items from one address");
+}
+
+/** What a customer can pick at a shop: what they typed for, or what was bought lately. */
+export async function findShopItems(
+  token: string,
+  search?: string,
+): Promise<ShopItems> {
+  await guardReads();
+  const code = await shopOf(token);
+  return withTenant(code.businessId, (tx) => shopItems(tx, code, search));
+}
+
+/** What the things a customer picked come to. */
+export async function quoteShopBasket(
+  token: string,
+  items: readonly ShopBasketLine[],
+): Promise<ShopBasketView> {
+  await guardReads();
+  const code = await shopOf(token);
+  return withTenant(code.businessId, async (tx) =>
+    basketView(await priceShopBasket(tx, code, items)),
+  );
 }
 
 /** The least and the most, in pesewas, a customer may pay a shop in one go by typing an amount. */
@@ -219,6 +259,7 @@ export async function openCustomerSale(
   businessId: string,
   branchId: string,
   amount: bigint,
+  items?: readonly ShopBasketLine[],
 ): Promise<{ payToken: string; saleId: string }> {
   const { least, most } = await shopAmountLimits();
   if (amount < least || amount > most)
@@ -258,8 +299,14 @@ export async function openCustomerSale(
       throw new AppError("NO_ACTIVE_SETTLEMENT_ACCOUNT", `shop ${businessId}`);
     // Before a sale is made that nothing could then pay.
     await refuseWhileSuspended(tx, businessId);
+    const basket =
+      items && (await priceShopBasket(tx, { branchId, businessId }, items));
+    // They agreed to what they were shown, and to nothing else.
+    if (basket && basket.total !== amount)
+      throw new AppError("AMOUNT_MISMATCH", "a price or a tax has changed");
     return createCustomerSale(tx, {
       amount,
+      basket,
       branchId,
       businessId,
       capMinutes,
@@ -281,6 +328,7 @@ export async function payShop(
   token: string,
   input: {
     amount: bigint;
+    items?: readonly ShopBasketLine[] | undefined;
     msisdn: string;
     network: PayerNetwork;
     optIn?: boolean | undefined;
@@ -294,6 +342,7 @@ export async function payShop(
     code.businessId,
     code.branchId,
     input.amount,
+    input.items,
   );
   await startAttempt(
     payToken,

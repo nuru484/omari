@@ -3,6 +3,8 @@ import {
   type PayCodeView,
   type PayView,
   type SaleRow,
+  type ShopBasketView,
+  type ShopItems,
   type ShopPayView,
 } from "@omari/core";
 import { randomInt } from "node:crypto";
@@ -108,6 +110,7 @@ describe("a branch's own code", () => {
     expect(view.body).toEqual({
       branch: first.branchName,
       business: "Ama's Provisions",
+      hasItems: true,
       logoUrl: null,
       maxAmount: "200000",
       minAmount: "100",
@@ -252,6 +255,168 @@ describe("a customer pays from it (S7)", () => {
       }),
     );
     expect(moved.map((movement) => movement.quantity)).toEqual([-2000n]);
+  });
+});
+
+/** A shop with shoes, and things that are not. */
+async function shoeShop() {
+  const shop = await createDemoShop(opsDb);
+  const owner = ownerOf(shop);
+  const units = new Map<string, string>();
+  for (const [name, price] of [
+    ["Green shoes", "12000"],
+    ["Shoeler polish", "1500"],
+    ["Horseshoe charm", "3000"],
+    ["Coca-Cola 500ml", "800"],
+    ["Ɔdɔ soap", "600"],
+  ] as const) {
+    const made = (
+      await owner
+        .post(`/businesses/${shop.businessId}/products`)
+        .send({
+          categoryId: null,
+          kind: "STOCKED",
+          name,
+          tracksBatches: false,
+          variants: [
+            {
+              baseUnit: "piece",
+              name: null,
+              units: [{ barcode: null, factor: "1000", name: "piece", price }],
+            },
+          ],
+        })
+        .expect(201)
+    ).body as { variants: { units: { id: string }[] }[] };
+    units.set(name, made.variants[0]?.units[0]?.id ?? "");
+  }
+  const token = tokenOf(await codeOf(shop));
+  const find = async (search?: string) =>
+    (
+      await request(app)
+        .get(`/v1/shop/${token}/items`)
+        .query(search === undefined ? {} : { search })
+        .set("X-Forwarded-For", address())
+        .expect(200)
+    ).body as ShopItems;
+  const names = async (search: string) =>
+    (await find(search)).items.map((item) => item.name);
+  const basket = (items: object[]) =>
+    request(app)
+      .post(`/v1/shop/${token}/basket`)
+      .set("X-Forwarded-For", address())
+      .send({ items });
+  return { basket, find, names, owner, shop, token, unit: units };
+}
+
+describe("picking what was bought, instead of typing a price", () => {
+  it("finds things by any part of their name, in any order, however it is spelt", async () => {
+    const { find, names } = await shoeShop();
+    // The word itself, then what begins with it, then what has it inside.
+    expect(await names("shoe")).toEqual([
+      "Green shoes",
+      "Shoeler polish",
+      "Horseshoe charm",
+    ]);
+    expect(await names("  SHOES green ")).toEqual(["Green shoes"]);
+    expect(await names("cocacola")).toEqual(["Coca-Cola 500ml"]);
+    expect(await names("coca cola 500")).toEqual(["Coca-Cola 500ml"]);
+    expect(await names("odo")).toEqual(["Ɔdɔ soap"]);
+    expect(await names("polsh")).toEqual(["Shoeler polish"]);
+    expect(await names("zzzzzz")).toEqual([]);
+    expect(await names("%' OR 1=1 --")).toEqual([]);
+    expect((await find("shoe")).items[0]).toEqual({
+      imageUrl: null,
+      name: "Green shoes",
+      price: "12000",
+      unit: "piece",
+      unitId: expect.any(String) as string,
+    });
+    // Nothing sold yet: the first by name, and not said to be recent.
+    expect((await find()).recent).toBe(false);
+  });
+
+  it("adds them up at the shop's prices, takes that and nothing else, and moves the stock once paid", async () => {
+    const { basket, find, owner, shop, token, unit } = await shoeShop();
+    const items = [
+      { count: 2, unitId: unit.get("Shoeler polish") },
+      { count: 1, unitId: unit.get("Coca-Cola 500ml") },
+    ];
+    const quote = (await basket(items).expect(200)).body as ShopBasketView;
+    expect(quote).toMatchObject({ taxAdded: "0", total: "3800" });
+    expect(
+      quote.lines.map((line) => [line.name, line.count, line.total]),
+    ).toEqual([
+      ["Shoeler polish", 2, "3000"],
+      ["Coca-Cola 500ml", 1, "800"],
+    ]);
+    const buy = (amount: string) =>
+      request(app)
+        .post(`/v1/shop/${token}/payments`)
+        .set("X-Forwarded-For", address())
+        .send({ amount, items, msisdn: payer() });
+    const cheap = await buy("100");
+    expect([cheap.status, errorCode(cheap)]).toEqual([422, "AMOUNT_MISMATCH"]);
+    expect(await customerSales(shop.businessId)).toEqual([]);
+
+    const { payToken } = (await buy("3800").expect(201)).body as {
+      payToken: string;
+    };
+    const view = (await request(app).get(`/v1/pay/${payToken}`).expect(200))
+      .body as PayView;
+    expect(view.items).toHaveLength(2);
+    const [sale] = await customerSales(shop.businessId);
+    expect(sale).toMatchObject({ kind: "BASKET", total: 3800n });
+    const attempt = await withTenant(shop.businessId, (tx) =>
+      tx.paymentAttempt.findFirstOrThrow({
+        where: { tender: { saleId: sale?.id ?? "" } },
+      }),
+    );
+    const event = settleCharge(SECRET, attempt.requestReference, "succeeded");
+    await request(app)
+      .post("/v1/webhooks/memory")
+      .set("Content-Type", "application/json")
+      .set("X-Omari-Signature", event.signature)
+      .send(event.body)
+      .expect(200);
+    // Staff have nothing left to say about it, and the goods are off the
+    // shelf though the book held none.
+    expect(
+      (await owner.get("/sales/unexplained").expect(200)).body,
+    ).toMatchObject({ sales: [] });
+    const moved = await withTenant(shop.businessId, (tx) =>
+      tx.stockMovement.findMany({ where: { sourceId: sale?.id ?? "" } }),
+    );
+    expect(moved.map((one) => one.quantity).sort()).toEqual([-1000n, -2000n]);
+    // And they are what was bought here lately.
+    const lately = await find();
+    expect(lately.recent).toBe(true);
+    expect(lately.items.map((item) => item.name).sort()).toEqual([
+      "Coca-Cola 500ml",
+      "Shoeler polish",
+    ]);
+  });
+
+  it("knows only the shop's own things, still on sale, each named once", async () => {
+    const { basket, shop, unit } = await shoeShop();
+    const other = await shoeShop();
+    const unitId = unit.get("Green shoes") ?? "";
+    await basket([{ count: 1, unitId: other.unit.get("Green shoes") }]).expect(
+      404,
+    );
+    await basket([
+      { count: 1, unitId },
+      { count: 1, unitId },
+    ]).expect(400);
+    for (const count of [0, -1, 1.5, 1000])
+      await basket([{ count, unitId }]).expect(400);
+    await basket([]).expect(400);
+    await opsDb.$executeRaw`UPDATE selling_unit SET status = 'ARCHIVED' WHERE id = ${unitId}::uuid AND business_id = ${shop.businessId}::uuid`;
+    await basket([{ count: 1, unitId }]).expect(404);
+    await request(app)
+      .get("/v1/shop/0123456789abcdefghijkl/items")
+      .set("X-Forwarded-For", address())
+      .expect(404);
   });
 });
 

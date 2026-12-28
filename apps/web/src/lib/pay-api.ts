@@ -5,9 +5,12 @@ import {
   type PublicInvoice,
   type PublicStatement,
   type SaleReceiptView,
+  type ShopBasketLine,
+  type ShopBasketView,
   type ShopPayView,
   type StatementDocument,
   type StopView,
+  zShopBasket,
 } from "@omari/core";
 
 import { humanHeaders } from "./human";
@@ -169,6 +172,36 @@ export async function readShop(token: string): Promise<null | ShopPayView> {
   return (await response.json()) as ShopPayView;
 }
 
+/** What was picked, as the form carries it: "unit id:how many", once for each. */
+export function readPicked(values: readonly string[]): null | ShopBasketLine[] {
+  const read = zShopBasket.safeParse(
+    values.map((value) => {
+      const [unitId, count] = value.split(":");
+      return { count: Number(count), unitId };
+    }),
+  );
+  return read.success ? read.data : null;
+}
+
+/** What the things picked come to now, or the API's refusal code. */
+export async function priceBasket(
+  request: Request,
+  token: string,
+  items: readonly ShopBasketLine[],
+): Promise<{ refused: ErrorCode } | ShopBasketView> {
+  const response = await fetch(`${API}/v1/shop/${token}/basket`, {
+    body: JSON.stringify({ items }),
+    cache: "no-store",
+    headers: { "Content-Type": "application/json", ...vouch(request.headers) },
+    method: "POST",
+  });
+  if (response.ok) return (await response.json()) as ShopBasketView;
+  const { code } = (await response.json().catch(() => ({}))) as {
+    code?: unknown;
+  };
+  return { refused: isErrorCode(code) ? code : "INTERNAL" };
+}
+
 /**
  * Starts a payment of a typed amount, in pesewas, to a shop. Returns the
  * pay token of the sale it made, or the API's refusal code.
@@ -177,7 +210,12 @@ export async function payShop(
   request: Request,
   token: string,
   human: string,
-  body: { amount: string; msisdn: string; optIn: boolean },
+  body: {
+    amount: string;
+    items?: readonly ShopBasketLine[];
+    msisdn: string;
+    optIn: boolean;
+  },
 ): Promise<{ payToken: string } | { refused: ErrorCode }> {
   const response = await fetch(`${API}/v1/shop/${token}/payments`, {
     body: JSON.stringify(body),
