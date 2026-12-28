@@ -803,3 +803,22 @@ export {
   zInvoicePayment,
   zInvoiceVoid,
 } from "./invoices";
+export {
+  mayMakeStatement,
+  proofWord,
+  type PublicStatement,
+  readStatementNumber,
+  STATEMENT_LETTERS,
+  STATEMENT_LINES,
+  STATEMENT_SECTIONS,
+  STATEMENT_WORDS,
+  type StatementDay,
+  type StatementDocument,
+  type StatementLine,
+  statementNumber,
+  type StatementRow,
+  type StatementSection,
+  type StatementSum,
+  type StatementSummary,
+  type StatementView,
+} from "./statement";

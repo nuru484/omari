@@ -1,10 +1,11 @@
-import { can, mayOpenReport, reportInfo } from "@omari/core";
+import { can, mayMakeStatement, mayOpenReport, reportInfo } from "@omari/core";
 import { router } from "expo-router";
 
 import { PHONE_REPORTS } from "../../lib/reports";
 import {
   Boxes,
   CalendarDays,
+  FileCheck,
   FileSpreadsheet,
   HandCoins,
   ReceiptText,
@@ -36,6 +37,16 @@ export default function Reports() {
       ) : (
         <Enter>
           <Group>
+            {mayMakeStatement(business) ? (
+              <Row
+                icon={FileCheck}
+                title="Business statement"
+                detail="For a bank or a lender"
+                onPress={() => {
+                  router.push("/manage/statement");
+                }}
+              />
+            ) : null}
             {can(business, "report.view_financial") ? (
               <Row
                 icon={FileSpreadsheet}

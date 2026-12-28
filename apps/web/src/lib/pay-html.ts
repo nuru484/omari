@@ -17,7 +17,10 @@ import {
   type ShopPayView,
   type StopView,
   type InvoiceState,
+  proofWord,
   type PublicInvoice,
+  type PublicStatement,
+  statementNumber,
 } from "@omari/core";
 
 /*
@@ -574,6 +577,74 @@ export function notFoundPage(
             : "Pay with Omari",
   });
 }
+
+/**
+ * What Omari holds under a statement's number, for a lender to lay beside the
+ * paper they were given: the business, the days and the totals, and nothing
+ * of any customer.
+ */
+export function statementPage(one: PublicStatement): string {
+  const { credit, expenses, failed, purchases, received, returns, sales } =
+    one.summary;
+  const row = (label: string, count: null | number, amount: string) =>
+    `<li><span>${label}${count === null ? "" : `<small>${count.toLocaleString("en-GH")} ${count === 1 ? "record" : "records"}</small>`}</span><span>${e(money(amount))}</span></li>`;
+  const part = (title: string, rows: string) =>
+    `<section style="margin-top:24px"><h2>${title}</h2><ul>${rows}</ul></section>`;
+  return page({
+    body: `<header><p class="help">Statement <span class="id">${e(statementNumber(one.number))}</span></p><h1>${e(one.business)}</h1><p class="help" style="margin-top:4px;overflow-wrap:anywhere">${e(dayText(one.from))} to ${e(dayText(one.to))}<br>${one.covers ? `Branches: ${e(one.covers)}` : "All branches"}</p>${
+      one.verified
+        ? '<span class="verified">Business checked by Omari</span>'
+        : '<p class="help" style="margin-top:10px">Omari had not yet checked who owns this business when this was made.</p>'
+    }</header><div class="box"><p style="margin:0">Omari made this statement on ${e(dayText(one.issuedAt.slice(0, 10)))}. Lay these totals beside the paper you were given. If any is different, do not rely on the paper.</p></div>${part(
+      "Payments received",
+      row(
+        proofWord(true),
+        received.confirmed.count,
+        received.confirmed.amount,
+      ) +
+        row(
+          proofWord(false),
+          received.recorded.count,
+          received.recorded.amount,
+        ),
+    )}<p class="help" style="margin-top:8px">Recorded is the shop's own word, for cash and for money sent outside Omari. The two are never added together.</p>${part(
+      "Everything else",
+      row("Purchases", purchases.count, purchases.amount) +
+        row("Sales", sales.count, sales.amount) +
+        row("Of that, sold on credit", null, sales.onCredit) +
+        row("Payments that failed", failed.count, failed.amount) +
+        row("Returns", returns.count, returns.amount) +
+        row("Expenses", expenses.count, expenses.amount) +
+        (credit
+          ? row("Credit paid back", null, credit.paidBack) +
+            row("Owed by customers at the end", null, credit.owed)
+          : ""),
+    )}<a class="link" href="/s">Check another statement</a>`,
+    title: `Statement of ${one.business}`,
+  });
+}
+
+/** Where a lender types the number on a statement. */
+export function statementFormPage(wrong?: string): string {
+  return page({
+    body: `<h1>Check a business statement</h1><p style="margin-top:12px">Type the number printed on the statement. Omari shows the totals it holds for it, to lay beside the paper.</p><form method="get" action="/s"><div><label for="number">Statement number</label><input id="number" name="number" type="text" required maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="7K4P-92QX-M3T0" value="${e(wrong ?? "")}"${wrong === undefined ? "" : ' aria-invalid="true" aria-describedby="wrong"'}>${
+      wrong === undefined
+        ? ""
+        : '<p class="error" id="wrong" role="alert">Omari made no statement with this number. Check it against the paper: it has 12 letters and figures.</p>'
+    }</div><button type="submit">Check it</button></form>`,
+    title: "Check a business statement",
+  });
+}
+
+/** The paper itself could not be drawn, with why and what to do. */
+export const statementGonePage = (why: "changed" | "ended"): string =>
+  page({
+    body:
+      why === "changed"
+        ? `<h1>Make this statement again</h1><p style="margin-top:12px">${e(ERRORS.STATEMENT_CHANGED.message)}</p>`
+        : '<h1>This link has ended</h1><p style="margin-top:12px">A link to a statement works for ten minutes. Go back to Reports in Omari and download it again.</p>',
+    title: "Business statement",
+  });
 
 /** The page could not be read: the customer is told to try again, never left with a blank. */
 export function troublePage(retry: string): string {

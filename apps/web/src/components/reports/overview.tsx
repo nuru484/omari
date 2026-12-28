@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  mayMakeStatement,
   mayOpenReport,
   type MembershipView,
   reportInfo,
@@ -12,6 +13,7 @@ import {
   Boxes,
   CalendarDays,
   ChevronRight,
+  FileCheck2,
   HandCoins,
   type LucideIcon,
   Package,
@@ -307,56 +309,98 @@ function Overview({ me }: { me: MembershipView }) {
   );
 }
 
-/** UI-SPEC item 231: how the business is doing, and the reports a member may open. */
+/** The ones a shop opens most, in the order it needs them. */
+const MAIN: readonly ReportName[] = [
+  "daily",
+  "sales",
+  "profit",
+  "stock",
+  "tax",
+];
+
+/** Reports as cards, each leading to its page. */
+function Cards({ base, names }: { base: string; names: ReportName[] }) {
+  return (
+    <ul className="grid gap-3 @2xl/main:grid-cols-2 @5xl/main:grid-cols-3">
+      {names.map((name) => {
+        const Icon = ICONS[name];
+        return (
+          <li key={name} className="grid">
+            <Link
+              href={`${base}/${name}`}
+              className="panel flex items-start gap-3 outline-none transition-motion focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99]"
+            >
+              <span
+                aria-hidden
+                className="grid size-9 flex-none place-items-center rounded-control bg-primary-tint text-primary-strong"
+              >
+                <Icon className="size-4.5" />
+              </span>
+              <span className="grid min-w-0 flex-1 gap-0.5">
+                <span className="type-body font-semibold">
+                  {reportInfo(name).title}
+                </span>
+                <span className="type-help">{reportInfo(name).about}</span>
+              </span>
+              <ChevronRight
+                aria-hidden
+                className="mt-0.5 size-4 flex-none text-muted-foreground"
+              />
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * UI-SPEC item 231: the statement for a lender first, then the reports a
+ * shop opens most, how it is doing, and the rest.
+ */
 export function ReportsHub({ me }: { me: MembershipView }) {
+  const base = `/app/b/${me.businessId}/reports`;
   const open = REPORTS.filter((name) => mayOpenReport(me, name));
+  const main = MAIN.filter((name) => open.includes(name));
+  const more = open.filter((name) => !main.includes(name));
   // The overview reads the reports of money: only who may open them sees it.
   const financial = mayOpenReport(me, "sales");
   return (
     <section className="grid gap-6">
-      <div className="grid gap-1">
-        <h1 className="sr-only">Reports</h1>
-        <p className="type-help max-w-prose">
-          How the business is doing, for the days you choose. Every figure comes
-          from your own sales, payments, stock and expenses.
-        </p>
-      </div>
+      <h1 className="sr-only">Reports</h1>
+      {mayMakeStatement(me) ? (
+        <Link
+          href={`${base}/statement`}
+          className="panel flex flex-wrap items-center gap-x-5 gap-y-4 outline-none transition-motion focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99] sm:!p-6"
+        >
+          <span
+            aria-hidden
+            className="grid size-14 flex-none place-items-center rounded-control bg-primary-tint text-primary-strong"
+          >
+            <FileCheck2 className="size-7" />
+          </span>
+          <span className="grid min-w-0 flex-1 basis-56 gap-1">
+            <span className="type-page-title">Business statement</span>
+            <span className="type-body max-w-prose text-muted-foreground">
+              What you bought, what you sold, the payments you received and the
+              ones that failed, in one paper for a bank or a lender. They can
+              check it with Omari.
+            </span>
+          </span>
+          <ChevronRight
+            aria-hidden
+            className="size-5 flex-none text-muted-foreground max-sm:hidden"
+          />
+        </Link>
+      ) : null}
+      <Cards base={base} names={main} />
       {financial ? <Overview me={me} /> : null}
-      <div className="grid gap-3">
-        {financial ? (
-          <h2 className="type-section-title">Every report</h2>
-        ) : null}
-        <ul className="grid gap-3 @2xl/main:grid-cols-2 @5xl/main:grid-cols-3">
-          {open.map((name) => {
-            const Icon = ICONS[name];
-            return (
-              <li key={name} className="grid">
-                <Link
-                  href={`/app/b/${me.businessId}/reports/${name}`}
-                  className="panel flex items-start gap-3 outline-none transition-motion focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99]"
-                >
-                  <span
-                    aria-hidden
-                    className="grid size-9 flex-none place-items-center rounded-control bg-primary-tint text-primary-strong"
-                  >
-                    <Icon className="size-4.5" />
-                  </span>
-                  <span className="grid min-w-0 flex-1 gap-0.5">
-                    <span className="type-body font-semibold">
-                      {reportInfo(name).title}
-                    </span>
-                    <span className="type-help">{reportInfo(name).about}</span>
-                  </span>
-                  <ChevronRight
-                    aria-hidden
-                    className="mt-0.5 size-4 flex-none text-muted-foreground"
-                  />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+      {more.length > 0 ? (
+        <div className="grid gap-3">
+          <h2 className="type-section-title">More reports</h2>
+          <Cards base={base} names={more} />
+        </div>
+      ) : null}
     </section>
   );
 }

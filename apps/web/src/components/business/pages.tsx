@@ -42,6 +42,7 @@ import { Messages } from "@/components/messages/messages";
 import { TextSettings } from "@/components/messages/sender";
 import { ReportsHub } from "@/components/reports/overview";
 import { ReportPage as Report } from "@/components/reports/reports";
+import { StatementRecord, Statements } from "@/components/reports/statement";
 import { TaxSettings } from "@/components/tax/tax";
 import { PlanAndBilling } from "./plan";
 import { StocktakeRecord, Stocktakes } from "@/components/stock/stocktakes";
@@ -334,6 +335,23 @@ export function ReportPage() {
   return (
     <BusinessShell businessId={useBusinessId()}>
       {(me) => <Report me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function StatementsPage() {
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <Statements me={me} />}
+    </BusinessShell>
+  );
+}
+
+export function StatementPage() {
+  const { statementId } = useParams<{ statementId: string }>();
+  return (
+    <BusinessShell businessId={useBusinessId()}>
+      {(me) => <StatementRecord me={me} id={statementId} />}
     </BusinessShell>
   );
 }

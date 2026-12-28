@@ -89,6 +89,7 @@ const MANAGING = [
   "manage/reports",
   "manage/report",
   "manage/history",
+  "manage/statement",
   "manage/messages",
   "manage/message",
   "manage/message-new",

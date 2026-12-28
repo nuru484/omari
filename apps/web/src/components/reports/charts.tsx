@@ -122,7 +122,7 @@ export function Trend({
           {empty}
         </p>
       ) : (
-        <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1.5">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1.5 print:hidden">
           <div
             aria-hidden
             className="type-help flex h-44 flex-col justify-between text-right text-xs tabular-nums"

@@ -1,8 +1,16 @@
-import type { HistoryPeriod, ReportName, Reports } from "@omari/core";
+import type {
+  HistoryPeriod,
+  ReportName,
+  Reports,
+  StatementRow,
+  StatementView,
+} from "@omari/core";
 
 import { apiSlice } from "./api-slice";
 
-const tagged = apiSlice.enhanceEndpoints({ addTagTypes: ["Reports"] });
+const tagged = apiSlice.enhanceEndpoints({
+  addTagTypes: ["Reports", "Statements"],
+});
 
 export interface ReportQuery {
   branchId?: string;
@@ -44,6 +52,36 @@ export const reportsApi = tagged.injectEndpoints({
         url: `/businesses/${businessId}/sales-history`,
       }),
     }),
+    statements: build.query<{ statements: StatementRow[] }, string>({
+      providesTags: ["Statements"],
+      query: (businessId) => `/businesses/${businessId}/statements`,
+    }),
+    statement: build.query<StatementView, { businessId: string; id: string }>({
+      query: ({ businessId, id }) =>
+        `/businesses/${businessId}/statements/${id}`,
+    }),
+    makeStatement: build.mutation<
+      StatementView,
+      HistoryPeriod & { businessId: string }
+    >({
+      invalidatesTags: ["Statements"],
+      query: ({ businessId, ...body }) => ({
+        body,
+        method: "POST",
+        url: `/businesses/${businessId}/statements`,
+      }),
+    }),
+    /** Where a statement is downloaded: refused once its records have changed. */
+    statementFile: build.mutation<
+      { path: string },
+      { businessId: string; format: "PDF" | "XLSX"; id: string }
+    >({
+      query: ({ businessId, format, id }) => ({
+        body: { format },
+        method: "POST",
+        url: `/businesses/${businessId}/statements/${id}/file`,
+      }),
+    }),
     report: build.query<Reports[ReportName], ReportQuery>({
       // Figures move as sales arrive: a report is read again each time it is opened.
       keepUnusedDataFor: 0,
@@ -58,7 +96,11 @@ export const reportsApi = tagged.injectEndpoints({
 
 export const {
   useLosePhoneMutation,
+  useMakeStatementMutation,
   useRecordReportExportMutation,
   useReportQuery,
   useSalesHistoryMutation,
+  useStatementFileMutation,
+  useStatementQuery,
+  useStatementsQuery,
 } = reportsApi;

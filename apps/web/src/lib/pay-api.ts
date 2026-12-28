@@ -3,8 +3,10 @@ import {
   isErrorCode,
   type PayView,
   type PublicInvoice,
+  type PublicStatement,
   type SaleReceiptView,
   type ShopPayView,
+  type StatementDocument,
   type StopView,
 } from "@omari/core";
 
@@ -65,6 +67,39 @@ export async function payInvoicePath(
   });
   if (!response.ok) return null;
   return ((await response.json()) as { payPath: string }).payPath;
+}
+
+/** What a statement's number confirms, or null when it is nobody's. */
+export async function checkStatement(
+  request: Request,
+  number: string,
+): Promise<null | PublicStatement> {
+  const response = await fetch(`${API}/v1/statements/${number}`, {
+    cache: "no-store",
+    headers: vouch(request.headers),
+  });
+  if (response.status === 404) return null;
+  if (!response.ok)
+    throw new Error(`statement check failed: ${String(response.status)}`);
+  return (await response.json()) as PublicStatement;
+}
+
+/**
+ * What a statement is drawn from, for whoever holds the link to it: "ended"
+ * once the link has, "changed" when its records have been altered since.
+ */
+export async function readStatement(
+  token: string,
+): Promise<"changed" | "ended" | StatementDocument> {
+  if (!/^[\w.-]{1,600}$/.test(token)) return "ended";
+  const response = await fetch(`${API}/v1/statement-files/${token}`, {
+    cache: "no-store",
+  });
+  if (response.status === 409) return "changed";
+  if (response.status === 404) return "ended";
+  if (!response.ok)
+    throw new Error(`statement failed: ${String(response.status)}`);
+  return (await response.json()) as StatementDocument;
 }
 
 /** A picture the API keeps, or nothing when there is none or it does not come. */

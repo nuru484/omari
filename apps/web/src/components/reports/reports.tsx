@@ -1,12 +1,14 @@
 "use client";
 
 import {
+  type BranchView,
   can,
   coverageNotes,
   daySplit,
   type ExceptionKind,
   flagWord,
   issueWords,
+  localPhone,
   mayOpenReport,
   type MembershipView,
   methodWord,
@@ -109,7 +111,7 @@ function Lines({
   const [name, ...figures] = heads;
   return (
     <>
-      <ul className="grid gap-3 @2xl:hidden">
+      <ul className="grid gap-3 @2xl:hidden print:hidden">
         {rows.map((row, at) => (
           <li key={at} className="list-line grid gap-1">
             <p className="type-body font-semibold [overflow-wrap:anywhere]">
@@ -126,7 +128,7 @@ function Lines({
           </li>
         ))}
       </ul>
-      <table className="hidden w-full border-collapse @2xl:table">
+      <table className="hidden w-full border-collapse @2xl:table print:table">
         <thead>
           <tr className="border-b text-left">
             <th className="type-help w-2/5 py-2 pr-3 font-normal">{name}</th>
@@ -1101,6 +1103,64 @@ const BODIES: { [K in ReportName]: Body<K> } = {
   tax,
 };
 
+/** So many pages, and which this is, at the foot of each: the browser counts them. */
+const PAGE_NUMBERS = `@page{margin:14mm 12mm 18mm;@bottom-left{content:"Omari";font:9pt sans-serif}@bottom-right{content:"Page " counter(page) " of " counter(pages);font:9pt sans-serif}}`;
+
+/** The head of a printed report: whose it is, where, for which days, and who printed it. */
+function Letterhead({
+  branch,
+  days,
+  me,
+  open,
+}: {
+  /** The branch chosen; empty for all of them. */
+  branch: string;
+  days: string;
+  me: MembershipView;
+  open: readonly BranchView[];
+}) {
+  const one =
+    open.length === 1 ? open[0] : open.find(({ id }) => id === branch);
+  const { contactPhone, logoUrl } = me.brand ?? {};
+  return (
+    <div className="hidden print:grid print:gap-3">
+      <style>{PAGE_NUMBERS}</style>
+      <div className="flex items-start justify-between gap-6 border-b-2 pb-3">
+        <div className="grid min-w-0 flex-1 gap-1">
+          {logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- printed as it is kept
+            <img
+              src={`/api/v1${logoUrl}`}
+              alt=""
+              className="mb-1 max-h-14 max-w-40 object-contain object-left"
+            />
+          ) : null}
+          <p className="type-section-title [overflow-wrap:anywhere]">
+            {me.name}
+          </p>
+          <p className="type-help [overflow-wrap:anywhere]">
+            {[
+              one
+                ? [one.name, one.location].filter(Boolean).join(", ")
+                : "All branches",
+              contactPhone ? localPhone(contactPhone) : null,
+            ]
+              .filter(Boolean)
+              .join(". ")}
+          </p>
+        </div>
+        <div className="type-help grid max-w-[45%] min-w-0 gap-1 text-right [overflow-wrap:anywhere]">
+          <p className="font-semibold">{days}</p>
+          <p>
+            Printed {when(new Date().toISOString())}
+            {me.myName ? ` by ${me.myName}` : ""}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** A value as a sheet holds it: quoted where it must be, and never read as a formula. */
 const cell = (value: string) => {
   // A loss is a number, and stays one: only text is kept from being a formula.
@@ -1200,6 +1260,16 @@ export function ReportPage({ me }: { me: MembershipView }) {
 
   return (
     <section data-print-area="page" className="@container grid gap-6">
+      <Letterhead
+        branch={picked}
+        days={
+          single
+            ? dayWord(period.from)
+            : `${dayWord(period.from)} to ${dayWord(period.to)}`
+        }
+        me={me}
+        open={open}
+      />
       <div className="grid gap-2">
         <p className="type-eyebrow print:hidden">
           <Link href={base} className="underline underline-offset-4">
@@ -1207,16 +1277,7 @@ export function ReportPage({ me }: { me: MembershipView }) {
           </Link>
         </p>
         <h1 className="type-page-title">{info.title}</h1>
-        <p className="type-help max-w-prose">
-          {info.about}{" "}
-          <span className="hidden print:inline">
-            {me.name}.{" "}
-            {single
-              ? dayWord(period.from)
-              : `${dayWord(period.from)} to ${dayWord(period.to)}`}
-            .
-          </span>
-        </p>
+        <p className="type-help max-w-prose">{info.about}</p>
       </div>
 
       <div className="grid gap-3 print:hidden">

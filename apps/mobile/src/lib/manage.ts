@@ -38,6 +38,7 @@ import type {
   ReportPeriod,
   Reports,
   RepaymentView,
+  StatementView,
   SmsCreditsView,
   StaffView,
   WalletView,
@@ -351,6 +352,18 @@ export function createManage(session: Pick<Session, "request">) {
     /** Where the sales history of these days is downloaded, as an Excel file. */
     salesHistory: async (businessId: string, period: HistoryPeriod) =>
       (await post(at(businessId, "/sales-history"), period)) as {
+        path: string;
+      },
+    /** A business statement of these days, under a number a lender can check. */
+    makeStatement: async (businessId: string, period: HistoryPeriod) =>
+      (await post(at(businessId, "/statements"), period)) as StatementView,
+    /** Where a statement is downloaded: the PDF from the web app, the Excel file from the API. */
+    statementFile: async (
+      businessId: string,
+      id: string,
+      format: "PDF" | "XLSX",
+    ) =>
+      (await post(at(businessId, `/statements/${id}/file`), { format })) as {
         path: string;
       },
     /** Says a report is about to leave Omari as a printed page, so it is on record. */

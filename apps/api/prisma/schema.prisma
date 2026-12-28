@@ -590,6 +590,8 @@ model Membership {
   support  SupportRequest[]
   invoices Invoice[]
 
+  statements BusinessStatement[]
+
   @@id([businessId, id])
   @@unique([businessId, personId])
   @@index([personId])
@@ -3299,4 +3301,34 @@ model NotificationRead {
 
   @@id([businessId, notificationId, readerId])
   @@map("notification_read")
+}
+
+/// A statement a business made of its records, for a lender. Written once and
+/// never changed: the number on the paper confirms these figures.
+model BusinessStatement {
+  businessId String   @map("business_id") @db.Uuid
+  id         String   @db.Uuid
+  /// Twelve letters and figures, drawn at random: whoever holds it may read
+  /// the figures, so it is never one that can be guessed or counted up to.
+  number     String   @unique @db.VarChar(12)
+  fromDay    DateTime @map("from_day") @db.Date
+  toDay      DateTime @map("to_day") @db.Date
+  /// The branches it covers. None is the whole business.
+  branchIds  String[] @map("branch_ids") @db.Uuid
+  /// Their names, and the business's, as they were.
+  covers     String?  @db.VarChar(500)
+  name       String   @db.VarChar(120)
+  /// Whether Omari had verified the business.
+  verified   Boolean
+  summary    Json
+  /// Records written after this moment are not in it.
+  issuedAt   DateTime @map("issued_at") @db.Timestamptz(6)
+  issuedBy   String   @map("issued_by") @db.Uuid
+
+  author Membership @relation(fields: [businessId, issuedBy], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, id])
+  @@index([businessId, issuedAt])
+  @@index([businessId, issuedBy])
+  @@map("business_statement")
 }

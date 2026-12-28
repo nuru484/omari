@@ -15,6 +15,8 @@ export const AUDIENCES = {
   /** One download of a business's sales history, for a few minutes. */
   HISTORY: "omari:history",
   MERCHANT: "omari:merchant",
+  /** One download of a business statement, for a few minutes. */
+  STATEMENT: "omari:statement",
 } as const;
 export type Audience = (typeof AUDIENCES)[keyof typeof AUDIENCES];
 

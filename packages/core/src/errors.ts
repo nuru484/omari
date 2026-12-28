@@ -287,6 +287,11 @@ export const ERRORS = {
       "Something was already paid on this invoice, so it cannot be cancelled. Take a return on its sale instead.",
     status: 409,
   },
+  STATEMENT_CHANGED: {
+    message:
+      "Records for these days have changed since this statement was made. Make a new one, so what you hand over matches what Omari confirms.",
+    status: 409,
+  },
   SUPPLIER_EXISTS: {
     message: "You already have a supplier with that name.",
     status: 409,

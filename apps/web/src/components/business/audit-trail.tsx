@@ -37,6 +37,7 @@ const WORDS: Record<string, string> = {
   "device.approved": "Phone approved",
   "invoice.issued": "Invoice issued",
   "invoice.voided": "Invoice cancelled",
+  "statement.issued": "Business statement made",
   "quote.issued": "Quote issued",
   "supplier.added": "Supplier added",
   "supplier.archived": "Supplier archived",

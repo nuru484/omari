@@ -1,4 +1,6 @@
 import {
+  AppError,
+  readStatementNumber,
   REPORTS,
   zHistoryPeriod,
   zId,
@@ -13,7 +15,21 @@ import { sendZip } from "../../platform/zip";
 import { personOf, requirePerson } from "../identity";
 import { historyFile, historyLink } from "./history.usecase";
 import { readReport, recordExport } from "./reports.usecase";
+import {
+  checkStatement,
+  listStatements,
+  makeStatement,
+  readStatement,
+  statementDocument,
+  statementExcel,
+  statementLink,
+} from "./statement.usecase";
 
+const EXCEL =
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const zBusiness = z.strictObject({ businessId: zId });
+const zStatement = z.strictObject({ businessId: zId, id: zId });
+const zToken = z.strictObject({ token: z.string().max(600) });
 const zReport = z.strictObject({ businessId: zId, name: z.enum(REPORTS) });
 
 export function reportRoutes(): Router {
@@ -41,9 +57,7 @@ export function reportRoutes(): Router {
     access("report.view_financial"),
     requirePerson,
     async (req, res) => {
-      const { businessId } = z
-        .strictObject({ businessId: zId })
-        .parse(req.params);
+      const { businessId } = zBusiness.parse(req.params);
       const { branchId, ...days } = zHistoryPeriod.parse(req.body);
       res.json(
         await historyLink(personOf(res), businessId, {
@@ -56,15 +70,73 @@ export function reportRoutes(): Router {
   // Fetched by the phone or a browser with no session: the link is the
   // proof, and it ends in ten minutes.
   router.get("/sales-history/:token", access("public"), async (req, res) => {
-    const { token } = z
-      .strictObject({ token: z.string().max(600) })
-      .parse(req.params);
+    const { token } = zToken.parse(req.params);
     const { file, period } = await historyFile(token);
     await sendZip(res, file, {
       name: `sales-history-${period.from}-to-${period.to}.xlsx`,
-      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      type: EXCEL,
     });
   });
+
+  const statements = "/businesses/:businessId/statements";
+  const MONEY = access("report.view_financial");
+  router.get(statements, MONEY, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    res.json(await listStatements(personOf(res), businessId));
+  });
+  router.post(statements, MONEY, requirePerson, async (req, res) => {
+    const { businessId } = zBusiness.parse(req.params);
+    const { branchId, ...days } = zHistoryPeriod.parse(req.body);
+    res.status(201).json(
+      await makeStatement(personOf(res), businessId, {
+        ...days,
+        ...(branchId ? { branchId } : {}),
+      }),
+    );
+  });
+  router.get(`${statements}/:id`, MONEY, requirePerson, async (req, res) => {
+    const { businessId, id } = zStatement.parse(req.params);
+    res.json(await readStatement(personOf(res), businessId, id));
+  });
+  router.post(
+    `${statements}/:id/file`,
+    MONEY,
+    requirePerson,
+    async (req, res) => {
+      const { businessId, id } = zStatement.parse(req.params);
+      const { format } = z
+        .strictObject({ format: z.enum(["PDF", "XLSX"]) })
+        .parse(req.body);
+      res.json(await statementLink(personOf(res), businessId, id, format));
+    },
+  );
+  // Both read with no session, as a sales history is: the link is the proof.
+  router.get("/statement-files/:token", access("public"), async (req, res) => {
+    const { token } = zToken.parse(req.params);
+    res.set("Cache-Control", "no-store").json(await statementDocument(token));
+  });
+  router.get(
+    "/statement-files/:token/excel",
+    access("public"),
+    async (req, res) => {
+      const { token } = zToken.parse(req.params);
+      const { file, number } = await statementExcel(token);
+      await sendZip(res, file, {
+        name: `statement-${number}.xlsx`,
+        type: EXCEL,
+      });
+    },
+  );
+  // A lender with the paper in hand: its number is all they need.
+  router.get("/statements/:number", access("public"), async (req, res) => {
+    const { number } = z
+      .strictObject({ number: z.string().max(40) })
+      .parse(req.params);
+    const read = readStatementNumber(number);
+    if (!read) throw new AppError("NOT_FOUND", "not a statement number");
+    res.json(await checkStatement(read, req.ip ?? ""));
+  });
+
   // Taking a report out is said first, so it is on record (design 7.24).
   router.post(
     "/businesses/:businessId/reports/:name/exports",

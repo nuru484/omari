@@ -992,6 +992,27 @@ const BUSINESS: Record<string, Shape> = {
       <Rows columns={4} />
     </>,
   ),
+  "reports/statement": {
+    bar: (
+      <>
+        <Back />
+        <Words lines={2} />
+        <div className="flex flex-wrap items-end gap-3">
+          <Period />
+          <Press width="w-40" />
+        </div>
+      </>
+    ),
+    body: (
+      <TableSkeleton columns={["Days", "Branches", "Number", "Made", "By"]} />
+    ),
+  },
+  "reports/statement/:id": recordOf(
+    <RecordSkeleton buttons={3} facts={5}>
+      <Counted count={2} />
+      <Lines rows={6} />
+    </RecordSkeleton>,
+  ),
   "reports/stock": reportOf(
     <>
       <Counted count={6} />
