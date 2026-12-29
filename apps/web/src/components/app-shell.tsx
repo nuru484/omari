@@ -47,6 +47,8 @@ import { MenuFolded } from "@/lib/menu-folded";
 import { cn } from "@/lib/utils";
 
 export interface ShellItem {
+  /** Another address that is this same page, on another of its tabs. */
+  also?: string;
   /** How many wait there; nothing is shown for none. */
   count?: number;
   href: string;
@@ -82,7 +84,8 @@ export function currentPage(
   for (const group of groups)
     for (const item of group.items)
       if (
-        isAt(pathname, item.href) &&
+        (isAt(pathname, item.href) ||
+          (item.also !== undefined && isAt(pathname, item.also))) &&
         item.href.length > (best?.item.href.length ?? 0)
       )
         best = { group, item };

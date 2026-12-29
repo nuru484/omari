@@ -34,14 +34,14 @@ export default function PaymentIssues() {
   };
   if (problem)
     return (
-      <Screen title="Payment issues" onBack={back}>
+      <Screen title="Mobile money problems" onBack={back}>
         <LoadProblem text={problem} onRetry={() => void reload()} />
       </Screen>
     );
-  if (data === null) return <Loading label="Opening payment issues" />;
+  if (data === null) return <Loading label="Opening mobile money problems" />;
 
   return (
-    <Screen title="Payment issues" onBack={back} onRefresh={reload}>
+    <Screen title="Mobile money problems" onBack={back} onRefresh={reload}>
       <Pills
         value={status}
         onChange={setStatus}
@@ -55,7 +55,7 @@ export default function PaymentIssues() {
           text={
             status === "OPEN"
               ? "Nothing needs looking at."
-              : "No closed issues yet."
+              : "No closed problems yet."
           }
         />
       ) : (

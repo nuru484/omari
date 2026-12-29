@@ -42,7 +42,7 @@ export const MANAGE: {
     permission: "invoice.manage",
     icon: FileText,
     tint: "#7A6FF0",
-    title: "Invoices",
+    title: "Customer invoices",
   },
   {
     href: "/manage/reports",

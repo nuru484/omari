@@ -669,9 +669,12 @@ const BUSINESS: Record<string, Shape> = {
   home,
   issues: {
     bar: (
-      <Row end={<Filter />}>
-        <Words />
-      </Row>
+      <>
+        <Skeleton className="h-13 w-84 max-w-full rounded-full" />
+        <Row end={<Filter />}>
+          <Words />
+        </Row>
+      </>
     ),
     body: (
       <Loading className="panel gap-0 py-1">
@@ -1099,6 +1102,7 @@ const BUSINESS: Record<string, Shape> = {
   "sales/attention": {
     bar: (
       <>
+        <Skeleton className="h-13 w-84 max-w-full rounded-full" />
         <Row end={<Press width="w-36" />}>
           <Words />
         </Row>

@@ -18,7 +18,7 @@ const PARTS = [
   { name: "Business", pages: ["Products", "Customers", "Staff", "Branches"] },
   {
     name: "Money",
-    pages: ["Reports", "Expenses", "Invoices", "Payouts", "Offers"],
+    pages: ["Reports", "Expenses", "Customer invoices", "Payouts", "Offers"],
   },
 ];
 

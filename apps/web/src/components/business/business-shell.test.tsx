@@ -49,19 +49,12 @@ describe("the menu of a business", () => {
       [
         "Customers",
         "Customers",
-        "Invoices",
+        "Customer invoices",
         "Credit book",
         "Messages",
         "SMS balance",
       ],
-      [
-        "Money",
-        "Expenses",
-        "Payouts",
-        "Payment issues",
-        "Payout wallet",
-        "Payment account",
-      ],
+      ["Money", "Expenses", "Payouts", "Payout wallet", "Payment account"],
       ["Team and branches", "Staff", "Roles", "Branches"],
       ["Support", "Support"],
     ]);
@@ -70,6 +63,21 @@ describe("the menu of a business", () => {
   it("shows recipes to a shop that makes things to order", () => {
     const pages = tabsFor({ ...member("OWNER"), madeToOrder: true });
     expect(pages.map((page) => page.label)).toContain("Recipes");
+  });
+
+  it("gives payment problems their own line only to a role that may not confirm sales", () => {
+    const manager = member("MANAGER");
+    const pages = (permissions: MembershipView["permissions"]) =>
+      menuFor({ ...manager, permissions })
+        .flatMap((group) => group.pages)
+        .filter((page) => page.label === "Needs attention")
+        .map((page) => page.href);
+    expect(pages(manager.permissions)).toEqual(["sales/attention"]);
+    expect(
+      pages(
+        manager.permissions.filter((one) => one !== "sale.approve_override"),
+      ),
+    ).toEqual(["issues"]);
   });
 
   it("opens the settings from the person's own menu, by what they may change", () => {

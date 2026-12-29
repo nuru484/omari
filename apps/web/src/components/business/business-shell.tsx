@@ -128,6 +128,8 @@ export function ChooseBusiness() {
 }
 
 interface MenuPage {
+  /** Another page that this one's tabs lead to: it has no line of its own beside this one. */
+  also?: string;
   href: string;
   label: string;
   permission: Permission;
@@ -164,6 +166,7 @@ const MENU: {
       { href: "sales/new", label: "Sell", permission: "sale.create" },
       { href: "sales", label: "Sales", permission: "sale.view_own" },
       {
+        also: "issues",
         href: "sales/attention",
         label: "Needs attention",
         permission: "sale.approve_override",
@@ -214,7 +217,11 @@ const MENU: {
     label: "Customers",
     pages: [
       { href: "customers", label: "Customers", permission: "customer.view" },
-      { href: "invoices", label: "Invoices", permission: "invoice.manage" },
+      {
+        href: "invoices",
+        label: "Customer invoices",
+        permission: "invoice.manage",
+      },
       {
         href: "customers/credit-book",
         label: "Credit book",
@@ -236,7 +243,8 @@ const MENU: {
       },
       {
         href: "issues",
-        label: "Payment issues",
+        // Its own line only for a role that may not open the page it is a tab of.
+        label: "Needs attention",
         permission: "report.view_financial",
       },
       {
@@ -287,16 +295,21 @@ export const settingsFor = (membership: Access) =>
 /** The headings a member may open, each holding only the pages their role may. */
 export const menuFor = (
   membership: Access & Pick<MembershipView, "madeToOrder">,
-) =>
-  MENU.map((group) => ({
+) => {
+  const tabs = MENU.flatMap(({ pages }) => pages).flatMap((page) =>
+    page.also && can(membership, page.permission) ? page.also : [],
+  );
+  return MENU.map((group) => ({
     ...group,
     pages: group.pages.filter(
       (page) =>
         can(membership, page.permission) &&
+        !tabs.includes(page.href) &&
         // Only a shop that makes things to order has recipes.
         (page.href !== "recipes" || membership.madeToOrder),
     ),
   })).filter((group) => group.pages.length > 0);
+};
 
 /** What the page at an address is called, before it is known who may open it. */
 const titleAt = (page: string): string | undefined => {
@@ -358,6 +371,7 @@ export function BusinessFrame({
         items: pages.map((page) => ({
           href: `${base}/${page.href}`,
           label: page.label,
+          ...(page.also ? { also: `${base}/${page.also}` } : {}),
         })),
       }))}
       account={me ? [{ href: `${base}/profile`, label: "Profile" }] : []}

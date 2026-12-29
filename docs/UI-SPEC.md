@@ -485,7 +485,7 @@ Tags: **(App)** merchant app, **(Web)** owner web, **(Console)**, **(Pay)** paym
 146. **Payments** (Web). Register with status, method, payout filters.
 147. **Payment record** (Web). Same as the app, with fuller detail.
 148. **Payouts** (Web). Register and detail.
-149. **Payment issues** (Web). List and resolution.
+149. **Mobile money problems** (Web). List and resolution. A tab of Needs attention, beside Sales to confirm.
 150. **Shop QR printing** (Web). Print sheet per branch with serial, rotate.
 151. **Wallet settings** (Web). View and change.
 

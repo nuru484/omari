@@ -55,7 +55,7 @@ export function Invoices({ me }: { me: MembershipView }) {
   const name = (row: InvoiceRow) => row.number ?? "Draft invoice";
   return (
     <section className="grid gap-4">
-      <h1 className="sr-only">Invoices</h1>
+      <h1 className="sr-only">Customer invoices</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="type-help max-w-prose min-w-0 flex-1 basis-64">
           An invoice asks a customer to pay. Nothing leaves your stock and

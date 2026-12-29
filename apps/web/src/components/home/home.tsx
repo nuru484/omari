@@ -134,6 +134,23 @@ function FigureRow({
   );
 }
 
+/** Sales a manager must decide on, leading to them for whoever may. */
+function HeldSales({
+  children,
+  href,
+}: {
+  children: string;
+  href: string | undefined;
+}) {
+  return href ? (
+    <Link href={href} className="type-body underline underline-offset-4">
+      {children}
+    </Link>
+  ) : (
+    <span className="type-body">{children}</span>
+  );
+}
+
 /** Names with a figure each: the name wraps, the figure is never cut. */
 function Named({ rows }: { rows: [string, string][] }) {
   return (
@@ -323,8 +340,8 @@ export function Home({ me }: { me: MembershipView }) {
                       className="type-body underline underline-offset-4"
                     >
                       {issues.data?.next
-                        ? `More than ${count(open, "payment issue")} open`
-                        : `${count(open, "payment issue")} open`}
+                        ? `More than ${count(open, "mobile money problem")} open`
+                        : `${count(open, "mobile money problem")} open`}
                     </Link>
                   </li>
                 ) : null}
@@ -334,10 +351,18 @@ export function Home({ me }: { me: MembershipView }) {
                   </li>
                 ))}
                 {held > 0 ? (
-                  <li className="type-body">
-                    {held === 1
-                      ? "1 sale is held for a manager"
-                      : `${String(held)} sales are held for a manager`}
+                  <li>
+                    <HeldSales
+                      href={
+                        can(me, "sale.approve_override")
+                          ? `${base}/sales/attention`
+                          : undefined
+                      }
+                    >
+                      {held === 1
+                        ? "1 sale is held for a manager"
+                        : `${String(held)} sales are held for a manager`}
+                    </HeldSales>
                   </li>
                 ) : null}
               </ul>

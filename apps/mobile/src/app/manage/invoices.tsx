@@ -72,7 +72,7 @@ export default function Invoices() {
   };
   return (
     <Screen
-      title="Invoices"
+      title="Customer invoices"
       onBack={() => {
         router.back();
       }}
@@ -90,7 +90,7 @@ export default function Invoices() {
         value={show}
         onChange={setShow}
         options={[
-          { label: "Invoices", value: "INVOICE" },
+          { label: "All", value: "INVOICE" },
           { label: "To be paid", value: "OPEN" },
           { label: "Past their date", value: "OVERDUE" },
         ]}

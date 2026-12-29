@@ -1054,7 +1054,7 @@ const staff: Body<"staff"> = (r) => ({
 
 const exceptions: Body<"exceptions"> = (r) => ({
   csv: [
-    ["Payment issue", "Open", "Settled"],
+    ["Mobile money problem", "Open", "Settled"],
     ...r.payments.map((row) => [
       issueWords(row.kind as ExceptionKind).title,
       String(row.open),
@@ -1067,7 +1067,7 @@ const exceptions: Body<"exceptions"> = (r) => ({
   view: (
     <>
       <Lead rows={[["Held for a manager now", count(r.held)]]} />
-      <Part title="Payment issues raised in these days">
+      <Part title="Mobile money problems raised in these days">
         <Lines
           empty="No payment needed a look."
           heads={["Issue", "Open", "Settled"]}

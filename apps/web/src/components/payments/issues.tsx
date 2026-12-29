@@ -15,6 +15,7 @@ import { useParams } from "next/navigation";
 import { useId, useState } from "react";
 
 import { CircleCheck, TriangleAlert } from "lucide-react";
+import { AttentionTabs } from "@/components/business/attention-tabs";
 import { BackTo, Part, RecordPage } from "@/components/business/detail";
 import { ButtonLink } from "@/components/ui/button";
 import {
@@ -89,76 +90,79 @@ export function PaymentIssues({ me }: { me: MembershipView }) {
   const rows = issues.data?.issues ?? [];
   const selectId = useId();
   return (
-    <section className="grid gap-4">
-      <div className="grid gap-1">
-        <h1 className="sr-only">Payment issues</h1>
-        <p className="type-help max-w-prose">
-          Mobile money payments that need a person to look at them. Omari sees
-          to most of them and tells you here. A payment that came after its sale
-          ran out of time is yours to decide.
-        </p>
-      </div>
-      <Field className="list-filters">
-        <FieldLabel htmlFor={selectId}>Show</FieldLabel>
-        <SelectField
-          id={selectId}
-          value={status}
-          onChange={(next) => {
-            setStatus(next === "RESOLVED" ? "RESOLVED" : "OPEN");
-            setAfter(undefined);
-          }}
-        >
-          <option value="OPEN">Open</option>
-          <option value="RESOLVED">Closed</option>
-        </SelectField>
-      </Field>
-      <ListState
-        error={issues.error}
-        loading={issues.isLoading}
-        onRetry={() => void issues.refetch()}
-        empty={
-          issues.data && rows.length === 0
-            ? status === "OPEN"
-              ? "Nothing needs looking at. Every mobile money payment ended as it should."
-              : "No closed issues yet."
-            : undefined
-        }
-        skeleton={<PageBody of="issues" />}
-      />
-      {rows.length > 0 ? (
-        <ul className="grid gap-3 sm:max-w-2xl">
-          {rows.map((issue) => (
-            <li key={issue.id} className="list-line grid gap-1">
-              <Link
-                href={`/app/b/${businessId}/issues/${issue.id}`}
-                className="type-body w-fit font-semibold underline underline-offset-4"
-              >
-                {issueWords(issue.kind).title}
-              </Link>
-              {hasAbout(issue) ? (
-                <p className="type-body [overflow-wrap:anywhere]">
-                  <About issue={issue} />
+    <>
+      <AttentionTabs me={me} at="issues" />
+      <section className="grid gap-4">
+        <div className="grid gap-1">
+          <h1 className="sr-only">Needs attention</h1>
+          <p className="type-help max-w-prose">
+            Mobile money payments that need a person to look at them. Omari sees
+            to most of them and tells you here. A payment that came after its
+            sale ran out of time is yours to decide.
+          </p>
+        </div>
+        <Field className="list-filters">
+          <FieldLabel htmlFor={selectId}>Show</FieldLabel>
+          <SelectField
+            id={selectId}
+            value={status}
+            onChange={(next) => {
+              setStatus(next === "RESOLVED" ? "RESOLVED" : "OPEN");
+              setAfter(undefined);
+            }}
+          >
+            <option value="OPEN">Open</option>
+            <option value="RESOLVED">Closed</option>
+          </SelectField>
+        </Field>
+        <ListState
+          error={issues.error}
+          loading={issues.isLoading}
+          onRetry={() => void issues.refetch()}
+          empty={
+            issues.data && rows.length === 0
+              ? status === "OPEN"
+                ? "Nothing needs looking at. Every mobile money payment ended as it should."
+                : "No closed problems yet."
+              : undefined
+          }
+          skeleton={<PageBody of="issues" />}
+        />
+        {rows.length > 0 ? (
+          <ul className="grid gap-3 sm:max-w-2xl">
+            {rows.map((issue) => (
+              <li key={issue.id} className="list-line grid gap-1">
+                <Link
+                  href={`/app/b/${businessId}/issues/${issue.id}`}
+                  className="type-body w-fit font-semibold underline underline-offset-4"
+                >
+                  {issueWords(issue.kind).title}
+                </Link>
+                {hasAbout(issue) ? (
+                  <p className="type-body [overflow-wrap:anywhere]">
+                    <About issue={issue} />
+                  </p>
+                ) : null}
+                <p className="type-help">
+                  {issue.status === "RESOLVED" && issue.resolution
+                    ? `${resolutionWord(issue.resolution)}, ${when(issue.resolvedAt)}`
+                    : `Since ${when(issue.createdAt)}`}
                 </p>
-              ) : null}
-              <p className="type-help">
-                {issue.status === "RESOLVED" && issue.resolution
-                  ? `${resolutionWord(issue.resolution)}, ${when(issue.resolvedAt)}`
-                  : `Since ${when(issue.createdAt)}`}
-              </p>
-              <div>{standing(issue)}</div>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      <Pager
-        shown={issues.data?.issues.length ?? 0}
-        after={after}
-        busy={issues.isFetching}
-        next={issues.data?.next}
-        onPage={setAfter}
-        words={{ first: "First issues", more: "More issues" }}
-      />
-    </section>
+                <div>{standing(issue)}</div>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <Pager
+          shown={issues.data?.issues.length ?? 0}
+          after={after}
+          busy={issues.isFetching}
+          next={issues.data?.next}
+          onPage={setAfter}
+          words={{ first: "First problems", more: "More problems" }}
+        />
+      </section>
+    </>
   );
 }
 
