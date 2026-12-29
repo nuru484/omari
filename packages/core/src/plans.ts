@@ -1,4 +1,5 @@
 import type { PaymentProviderName } from "./payment-accounts";
+import type { PayerNetwork } from "./payments";
 import { z } from "zod";
 
 import { zId, zMoney, zPhone } from "./schemas";
@@ -114,6 +115,8 @@ export type SubscriptionStatus =
 export interface InvoiceView {
   /** Pesewas. */
   amount: string;
+  /** The month it is for; null on one from before months were kept. */
+  covers: null | { from: string; to: string };
   createdAt: string;
   id: string;
   number: string;
@@ -123,6 +126,33 @@ export interface InvoiceView {
   plan: string;
   state: "CANCELLED" | "EXPIRED" | "OPEN" | "PAID";
 }
+
+/**
+ * What a business pays Omari for, as the invoice and the receipt print it.
+ * Whoever holds the payment page's link may open it, so it names the
+ * business and masks the number that paid.
+ */
+export interface ChargePaper extends Omit<
+  InvoiceView,
+  "id" | "payPath" | "plan"
+> {
+  business: { name: string; tin: null | string };
+  /** How to reach Omari; null until it is set in the console. */
+  contact: null | SiteContact;
+  /** What was bought: "Business Plus plan, one month". */
+  item: string;
+  /** How it was paid; null until it is, or where Omari recorded it by hand. */
+  paidBy: null | {
+    from: string;
+    network: PayerNetwork;
+    reference: null | string;
+  };
+}
+
+/** The path of an invoice as a PDF, and of its receipt once it is paid. */
+export const invoicePaper = (payPath: string): string => `${payPath}/pdf`;
+export const receiptPaper = (payPath: string): string =>
+  `${payPath}/pdf?of=receipt`;
 
 /** What a business is on, where its paying stands, and its invoices. */
 export interface SubscriptionView {

@@ -1,7 +1,10 @@
 import {
   AppError,
+  type ChargePaper,
+  maskWallet,
   newToken,
   type PayView,
+  receiptPaper,
   type SmsPurchaseView,
 } from "@omari/core";
 import { randomInt } from "node:crypto";
@@ -10,10 +13,11 @@ import type { PlatformChargeKind } from "../../../generated/prisma/client";
 
 import { writeAudit } from "../../platform/audit";
 import { requireTrading, withActor } from "../../platform/authz";
-import { opsDb, type Tx } from "../../platform/db";
+import { opsDb, type Tx, withTenant } from "../../platform/db";
 import { setting } from "../../platform/settings";
 import { addCredits, senderNamePaid } from "../messaging";
-import { paySubscription } from "../plans";
+import { siteContact } from "../../platform/site-contact";
+import { coversOf, paySubscription } from "../plans";
 import { type AttemptStatus, payState } from "./domain/pay-state";
 import { appendEvent } from "../../platform/outbox";
 
@@ -125,11 +129,65 @@ export async function readCharge(
       number: charge.number,
       paused: (await setting("pay.provider_paused")) === 1,
       purpose: "PLATFORM",
-      receiptPath: null,
+      receiptPath:
+        charge.status === "PAID"
+          ? receiptPaper(`/pay/${charge.payToken}`)
+          : null,
       saleTotal: charge.amount.toString(),
       state: stateOf(charge, last?.status ?? null, now),
     },
   };
+}
+
+/**
+ * What a charge's invoice and receipt print, for whoever holds its link.
+ * A token that opens anything else, such as a shop's sale, has none.
+ */
+export async function chargePaper(payToken: string): Promise<ChargePaper> {
+  const found = await chargeByToken(payToken);
+  if (!found) throw new AppError("NOT_FOUND", "no such invoice");
+  const contact = await siteContact(opsDb);
+  return withTenant(found.businessId, async (tx) => {
+    const charge = await tx.platformCharge.findFirstOrThrow({
+      include: { plan: { select: { name: true } } },
+      where: { id: found.platformChargeId },
+    });
+    const business = await tx.business.findUniqueOrThrow({
+      select: { name: true, tin: true },
+      where: { id: found.businessId },
+    });
+    const paid = await tx.paymentAttempt.findFirst({
+      orderBy: { confirmedAt: "desc" },
+      select: {
+        payerMsisdn: true,
+        payerNetwork: true,
+        providerReference: true,
+      },
+      where: { platformChargeId: charge.id, status: "SUCCEEDED" },
+    });
+    return {
+      amount: charge.amount.toString(),
+      business,
+      contact,
+      covers: coversOf(charge),
+      createdAt: charge.createdAt.toISOString(),
+      item: wordOf(charge),
+      number: charge.number,
+      paidAt: charge.paidAt?.toISOString() ?? null,
+      paidBy:
+        charge.status === "PAID" && paid
+          ? {
+              from: maskWallet(paid.payerMsisdn),
+              network: paid.payerNetwork,
+              reference: paid.providerReference,
+            }
+          : null,
+      state:
+        charge.status === "OPEN" && charge.expiresAt <= new Date()
+          ? "EXPIRED"
+          : charge.status,
+    };
+  });
 }
 
 /**
@@ -160,7 +218,7 @@ export async function completeCharge(
     type: "charge.paid",
   });
   if (charge.kind === "SUBSCRIPTION") {
-    await paySubscription(tx, charge.businessId, now);
+    await paySubscription(tx, charge, now);
     return true;
   }
   if (charge.kind === "SENDER_NAME") {

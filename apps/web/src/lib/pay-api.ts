@@ -1,4 +1,5 @@
 import {
+  type ChargePaper,
   type ErrorCode,
   isErrorCode,
   type PayView,
@@ -26,6 +27,20 @@ export async function readPay(token: string): Promise<PayView | null> {
   if (!response.ok)
     throw new Error(`pay view failed: ${String(response.status)}`);
   return (await response.json()) as PayView;
+}
+
+/** What a business pays Omari for, or null when the token opens no such thing. */
+export async function readChargePaper(
+  token: string,
+): Promise<ChargePaper | null> {
+  if (!isPayToken(token)) return null;
+  const response = await fetch(`${API}/v1/pay/${token}/paper`, {
+    cache: "no-store",
+  });
+  if (response.status === 404) return null;
+  if (!response.ok)
+    throw new Error(`charge paper failed: ${String(response.status)}`);
+  return (await response.json()) as ChargePaper;
 }
 
 /** The receipt a token opens, or null when it opens nothing. */

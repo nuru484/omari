@@ -142,12 +142,16 @@ const raiseInvoice = (
   tx: Tx,
   businessId: string,
   plan: { id: string; price: bigint },
+  /** When the month it is for starts, which is the day it is due. */
+  from: Date,
   now: Date,
 ) =>
   tx.platformCharge.create({
     data: {
       amount: plan.price,
       businessId,
+      coversFrom: from,
+      coversTo: monthAfter(from),
       createdBy: null,
       expiresAt: new Date(now.getTime() + INVOICE_OPEN_DAYS * DAY_MS),
       id: newId(),
@@ -240,7 +244,13 @@ async function step(
     !invoice &&
     paidThrough.getTime() - terms.invoiceDays * DAY_MS <= now.getTime()
   ) {
-    invoice = await raiseInvoice(tx, businessId, plan, now);
+    invoice = await raiseInvoice(
+      tx,
+      businessId,
+      plan,
+      paidThrough > now ? paidThrough : now,
+      now,
+    );
     await tell(tx, businessId, invoice.id, "invoiced");
     if (owner)
       sms.push({
@@ -331,7 +341,8 @@ export async function cycleSubscriptions(
  */
 export async function paySubscription(
   tx: Tx,
-  businessId: string,
+  /** The invoice paid. */
+  { businessId, id }: { businessId: string; id: string },
   now: Date,
   by?: ByOperator,
 ): Promise<void> {
@@ -342,7 +353,16 @@ export async function paySubscription(
   const from =
     sub.status === "SUSPENDED" || !sub.paid_through ? now : sub.paid_through;
   let paidThrough = monthAfter(from);
-  if (paidThrough <= now) paidThrough = monthAfter(now);
+  let coversFrom = from;
+  if (paidThrough <= now) {
+    paidThrough = monthAfter(now);
+    coversFrom = now;
+  }
+  // The month it bought, which a late payment moved from the one invoiced.
+  await tx.platformCharge.updateMany({
+    data: { coversFrom, coversTo: paidThrough },
+    where: { businessId, id },
+  });
   await move(
     tx,
     businessId,
@@ -375,12 +395,12 @@ export async function recordPayment(
     throw new AppError("CONFLICT", "the business's plan is free");
   const invoice =
     (await openInvoice(tx, businessId, now)) ??
-    (await raiseInvoice(tx, businessId, plan, now));
+    (await raiseInvoice(tx, businessId, plan, now, now));
   await tx.platformCharge.updateMany({
     data: { paidAt: now, status: "PAID" },
     where: { businessId, id: invoice.id, status: "OPEN" },
   });
-  await paySubscription(tx, businessId, now, by);
+  await paySubscription(tx, { businessId, id: invoice.id }, now, by);
 }
 
 /**
@@ -412,9 +432,23 @@ export async function giveTime(
   );
 }
 
+/** The month an invoice is for, where it is for one. */
+export const coversOf = (charge: {
+  coversFrom: Date | null;
+  coversTo: Date | null;
+}): InvoiceView["covers"] =>
+  charge.coversFrom && charge.coversTo
+    ? {
+        from: charge.coversFrom.toISOString(),
+        to: charge.coversTo.toISOString(),
+      }
+    : null;
+
 const invoiceView = (
   charge: {
     amount: bigint;
+    coversFrom: Date | null;
+    coversTo: Date | null;
     createdAt: Date;
     expiresAt: Date;
     id: string;
@@ -427,6 +461,7 @@ const invoiceView = (
   now: Date,
 ): InvoiceView => ({
   amount: charge.amount.toString(),
+  covers: coversOf(charge),
   createdAt: charge.createdAt.toISOString(),
   id: charge.id,
   number: charge.number,

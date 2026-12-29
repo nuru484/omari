@@ -57,7 +57,8 @@ export interface Paper {
   /** The shop at the top left, under its logo. */
   letterhead: (shop: {
     lines: (null | string)[];
-    logo: Uint8Array | undefined;
+    /** A PNG, or Omari's own mark on its own papers. */
+    logo: "OMARI" | Uint8Array | undefined;
     name: string;
   }) => Promise<void>;
   linesOf: (
@@ -103,8 +104,17 @@ export async function openPaper(title: string): Promise<Paper> {
       return pdf.save();
     },
     letterhead: async ({ lines, logo, name }) => {
-      const image = logo && (await pdf.embedPng(logo).catch(() => null));
-      if (image) {
+      const image =
+        logo && logo !== "OMARI"
+          ? await pdf.embedPng(logo).catch(() => null)
+          : null;
+      if (logo === "OMARI") {
+        const [, , , high = 1] = LOGO.nameBox.split(" ").map(Number);
+        const mark = { scale: 30 / high, x: MARGIN, y: paper.y };
+        paper.page.drawSvgPath(LOGO.gold, { ...mark, color: GOLD });
+        paper.page.drawSvgPath(LOGO.arc + LOGO.word, { ...mark, color: INK });
+        paper.y -= 52;
+      } else if (image) {
         const { height, width } = image.scaleToFit(150, 56);
         paper.page.drawImage(image, {
           height,

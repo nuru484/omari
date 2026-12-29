@@ -5,9 +5,9 @@ import { usePageSize } from "@/hooks/use-page-size";
 import {
   can,
   DELIVERY_PAYMENT_WORDS,
+  deliveryTotal,
   type MembershipView,
   Money,
-  Quantity,
   type ReceiptView,
 } from "@omari/core";
 import Link from "next/link";
@@ -18,7 +18,7 @@ import { useState } from "react";
 
 import { ListState, Pager, when } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -203,13 +203,7 @@ export function ReceiptRecord({
   const { name } = useBranch(me, "");
   const found = useReceiptQuery({ businessId, receiptId });
   const receipt = found.data;
-  const total = Money.sum(
-    (receipt?.lines ?? []).map((line) =>
-      line.cost
-        ? Money.times(Money.fromWire(line.cost), Quantity.fromWire(line.count))
-        : Money.of(0n),
-    ),
-  );
+  const total = deliveryTotal(receipt?.lines ?? []);
   return (
     <section className="grid gap-4">
       <BackTo href={`${base}/receipts`} />
@@ -220,15 +214,15 @@ export function ReceiptRecord({
             title={receipt.supplier ?? "Stock received"}
             subtitle={dayWord(receipt.receivedOn)}
             actions={
-              <Button
+              <ButtonLink
                 variant="outline"
-                onClick={() => {
-                  window.print();
-                }}
+                href={`${base}/receipts/${receiptId}/pdf`}
+                prefetch={false}
+                target="_blank"
               >
                 <Printer aria-hidden />
                 Print or save as PDF
-              </Button>
+              </ButtonLink>
             }
             facts={[
               [

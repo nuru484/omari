@@ -32,7 +32,7 @@ import {
   saveOwnAccount,
 } from "./own-accounts.usecase";
 import { listPayouts, readPayout } from "./payouts.usecase";
-import { buySmsCredits, smsPurchase } from "./platform-charge";
+import { buySmsCredits, chargePaper, smsPurchase } from "./platform-charge";
 import {
   askRepayment,
   cancelRepayment,
@@ -90,6 +90,10 @@ export function paymentRoutes(): Router {
   // The payment page: no account, the token is the only key.
   router.get("/pay/:token", access("public"), async (req, res) => {
     res.json(await viewByToken(token(req.params.token)));
+  });
+  // What a business pays Omari for, as its invoice and receipt print it.
+  router.get("/pay/:token/paper", access("public"), async (req, res) => {
+    res.json(await chargePaper(token(req.params.token)));
   });
   router.post(
     "/pay/:token/attempts",

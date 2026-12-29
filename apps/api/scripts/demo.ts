@@ -845,7 +845,8 @@ async function shop(plan: ShopPlan, operatorId: string) {
         averageAfter: one.cost,
         baseQuantity: base,
         batchId,
-        cost: (one.cost * base) / 1_000_000n,
+        // Of one unit received, as whoever took it in would type it.
+        cost: (one.cost * unit.factor) / 1_000_000n,
         count: BigInt(count) * 1000n,
         id: line,
         onHandAfter: held(branchId, one),

@@ -15,4 +15,5 @@ export {
   RIGHT,
   SOFT,
 } from "./pdf-paper";
+export { type Sheet, sheetPdf } from "./sheet-pdf";
 export { statementPdf } from "./statement-pdf";

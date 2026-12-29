@@ -259,6 +259,18 @@ export interface ReceiptView {
   supplierId: null | string;
 }
 
+/** What a delivery cost altogether, of the lines whose cost was given. */
+export const deliveryTotal = (
+  lines: readonly Pick<ReceiptLineView, "cost" | "count">[],
+): Money =>
+  Money.sum(
+    lines.map((line) =>
+      line.cost
+        ? Money.times(Money.fromWire(line.cost), Quantity.fromWire(line.count))
+        : Money.of(0n),
+    ),
+  );
+
 export interface ReceiptRow {
   branchId: string;
   by: null | string;

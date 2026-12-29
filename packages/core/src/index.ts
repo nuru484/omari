@@ -423,6 +423,7 @@ export {
   type AdjustmentReason,
   averageAfterReceipt,
   costPerBaseUnit,
+  deliveryTotal,
   isLow,
   MOVEMENT_TYPES,
   type MovementType,
@@ -586,6 +587,9 @@ export {
   zSmsRoute,
 } from "./messaging";
 export {
+  type ChargePaper,
+  invoicePaper,
+  receiptPaper,
   type InvoiceView,
   type PlanInput,
   type PlanOffer,

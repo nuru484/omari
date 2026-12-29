@@ -1,13 +1,16 @@
 "use client";
 
 import { PageBody } from "@/components/page-skeletons";
-import type {
-  InvoiceView,
-  MembershipView,
-  SubscriptionView,
+import {
+  invoicePaper,
+  type InvoiceView,
+  type MembershipView,
+  receiptPaper,
+  type SubscriptionView,
 } from "@omari/core";
 
-import { ListState, when } from "@/components/business/shared";
+import { FileText } from "lucide-react";
+import { ListState } from "@/components/business/shared";
 import { money } from "@/components/catalogue/shared";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -28,6 +31,36 @@ const upTo = (n: null | number, one: string, many: string) =>
   n === null
     ? `Any number of ${many}`
     : `Up to ${count(n)} ${n === 1 ? one : many}`;
+
+/** The month an invoice is for, or when it was raised where that was not kept. */
+const monthOf = ({ covers, createdAt }: InvoiceView) =>
+  covers
+    ? `, ${day(covers.from)} to ${day(covers.to)}`
+    : `, raised ${day(createdAt)}`;
+
+/** Opens an invoice or a receipt as a PDF, in a tab of its own. */
+function Paper({
+  children,
+  href,
+  of,
+}: {
+  children: string;
+  href: string;
+  of: string;
+}) {
+  return (
+    <ButtonLink
+      variant="outline"
+      href={href}
+      prefetch={false}
+      target="_blank"
+      aria-label={`${children} ${of}, PDF`}
+    >
+      <FileText aria-hidden />
+      {children}
+    </ButtonLink>
+  );
+}
 
 const STATE: Record<
   InvoiceView["state"],
@@ -152,12 +185,18 @@ export function PlanAndBilling({ me }: { me: MembershipView }) {
                     {money(open.amount)} to pay
                   </p>
                   <p className="type-help [overflow-wrap:anywhere]">
-                    Invoice {open.number}, one month of {open.plan}
+                    Invoice {open.number}, {open.plan}
+                    {monthOf(open)}
                   </p>
                 </div>
-                <ButtonLink href={open.payPath} prefetch={false}>
-                  Pay {money(open.amount)}
-                </ButtonLink>
+                <div className="flex flex-wrap gap-2">
+                  <Paper href={invoicePaper(open.payPath)} of={open.number}>
+                    Invoice
+                  </Paper>
+                  <ButtonLink href={open.payPath} prefetch={false}>
+                    Pay {money(open.amount)}
+                  </ButtonLink>
+                </div>
               </div>
             ) : null}
           </div>
@@ -188,7 +227,7 @@ export function PlanAndBilling({ me }: { me: MembershipView }) {
           </section>
 
           <section className="panel grid gap-4">
-            <h2 className="type-section-title">Invoices</h2>
+            <h2 className="type-section-title">Invoices and receipts</h2>
             {view.invoices.length === 0 ? (
               <p className="type-help">
                 No invoice yet. The first comes a week before the trial ends.
@@ -209,12 +248,31 @@ export function PlanAndBilling({ me }: { me: MembershipView }) {
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                         <p className="type-help min-w-0 [overflow-wrap:anywhere]">
-                          {invoice.plan}, raised {when(invoice.createdAt)}
+                          {invoice.plan}
+                          {monthOf(invoice)}
                           {invoice.paidAt
-                            ? `, paid ${when(invoice.paidAt)}`
-                            : ""}
+                            ? `. Paid ${day(invoice.paidAt)}`
+                            : invoice.state === "OPEN" && invoice.covers
+                              ? `. Due ${day(invoice.covers.from)}`
+                              : ""}
                         </p>
                         <Badge variant={tone}>{word}</Badge>
+                      </div>
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <Paper
+                          href={invoicePaper(invoice.payPath)}
+                          of={invoice.number}
+                        >
+                          Invoice
+                        </Paper>
+                        {invoice.state === "PAID" ? (
+                          <Paper
+                            href={receiptPaper(invoice.payPath)}
+                            of={invoice.number}
+                          >
+                            Receipt
+                          </Paper>
+                        ) : null}
                       </div>
                     </li>
                   );

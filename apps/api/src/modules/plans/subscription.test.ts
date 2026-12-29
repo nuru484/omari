@@ -1,4 +1,5 @@
 import {
+  type ChargePaper,
   type DigitalSaleRecordWire,
   newId,
   type PayView,
@@ -109,6 +110,11 @@ const digital = (shop: DemoShop): DigitalSaleRecordWire => ({
 const pay = (shop: DemoShop, payToken: string) =>
   payOnPage(app, shop.businessId, payToken);
 
+/** What an invoice and its receipt print, for whoever holds the link. */
+const paperOf = async (payToken = "") =>
+  (await request(app).get(`/v1/pay/${payToken}/paper`).expect(200))
+    .body as ChargePaper;
+
 describe("a month", () => {
   it("is the same day next month, or that month's last day", () => {
     expect(monthAfter(new Date("2026-01-31T10:00:00Z")).toISOString()).toBe(
@@ -172,7 +178,37 @@ describe("a subscription", () => {
     expect(page).toMatchObject({ amount: "10000", business: "Omari" });
     expect(page.items[0]?.name).toMatch(/ plan, one month$/);
 
+    // Its paper says the month it is for, and is no receipt yet.
+    const month = {
+      from: trialEnd.toISOString(),
+      to: monthAfter(trialEnd).toISOString(),
+    };
+    const { name } = await opsDb.business.findUniqueOrThrow({
+      where: { id: shop.businessId },
+    });
+    expect(await paperOf(invoice?.payToken)).toMatchObject({
+      amount: "10000",
+      business: { name },
+      covers: month,
+      number: invoice?.number,
+      paidAt: null,
+      paidBy: null,
+      state: "OPEN",
+    });
+    expect(page.receiptPath).toBeNull();
+
     await pay(shop, invoice?.payToken ?? "");
+    // Paid, it is a receipt: how it was paid, the payer's number masked.
+    const receipt = await paperOf(invoice?.payToken);
+    expect(receipt).toMatchObject({ covers: month, state: "PAID" });
+    expect(receipt.paidAt).not.toBeNull();
+    expect(receipt.paidBy?.from).toMatch(/^\d{3} \*\*\* \d{4}$/);
+    const paidPage = await request(app)
+      .get(`/v1/pay/${invoice?.payToken ?? ""}`)
+      .expect(200);
+    expect((paidPage.body as PayView).receiptPath).toBe(
+      `/pay/${invoice?.payToken ?? ""}/pdf?of=receipt`,
+    );
     const paid = await subscriptionOf(shop);
     expect(paid.status).toBe("ACTIVE");
     expect(paid.paidThrough?.toISOString()).toBe(
@@ -197,6 +233,8 @@ describe("a subscription", () => {
     expect((await subscriptionOf(shop)).status).toBe("SUSPENDED");
     // A sale made in grace cannot start its payment now.
     const { payToken } = made.body as { payToken: string };
+    // A shop's own sale is no invoice of Omari's.
+    await request(app).get(`/v1/pay/${payToken}/paper`).expect(404);
     const started = await request(app)
       .post(`/v1/pay/${payToken}/attempts`)
       .send({ msisdn: "0241239867", network: "MTN" });

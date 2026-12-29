@@ -130,7 +130,7 @@ const MAKERS: Record<string, Maker> = {
       business: {
         body: texts
           ? `${count} texts are ready to use.`
-          : "Thank you. Your next month is paid.",
+          : "Thank you. Your next month is paid, and your receipt is ready.",
         link: texts ? "texts" : "plan",
         permission: texts ? "sms_credits.buy" : "subscription.manage",
         title: `${cedis(charge.amount)} received`,
@@ -327,7 +327,7 @@ const MAKERS: Record<string, Maker> = {
     if (!charge) return {};
     return {
       business: {
-        body: `${cedis(charge.amount)} for your next month on Omari.`,
+        body: `${cedis(charge.amount)} for your next month on Omari. The invoice is ready to open.`,
         link: "plan",
         permission: "subscription.manage",
         title: "Your plan is ready to pay",

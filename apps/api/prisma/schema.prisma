@@ -2864,6 +2864,9 @@ model PlatformCharge {
   createdAt  DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
   expiresAt  DateTime             @map("expires_at") @db.Timestamptz(6)
   paidAt     DateTime?            @map("paid_at") @db.Timestamptz(6)
+  /// For a month of a plan: the month. An open one is due the day it starts.
+  coversFrom DateTime?            @map("covers_from") @db.Timestamptz(6)
+  coversTo   DateTime?            @map("covers_to") @db.Timestamptz(6)
 
   attempts PaymentAttempt[]
   plan     Plan?            @relation(fields: [planId], references: [id], onDelete: Restrict)
