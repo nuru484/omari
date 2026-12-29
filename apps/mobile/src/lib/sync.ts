@@ -108,6 +108,7 @@ export async function wipeStore(db: Db): Promise<void> {
       "categories",
       "customers",
       "staff",
+      "answers",
     ])
       await db.exec(`DELETE FROM ${table}`);
     await db.exec("DELETE FROM meta WHERE key <> 'sale_counter'");

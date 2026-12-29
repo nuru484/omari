@@ -112,4 +112,31 @@ describe("the phone's API client", () => {
       code: "OFFLINE",
     });
   });
+
+  it("asks a read with no answer once more, and never a change", async () => {
+    const lost = (init: RequestInit) =>
+      new Promise<Response>((_, fail) => {
+        init.signal?.addEventListener("abort", () => {
+          fail(new Error("aborted"));
+        });
+      });
+    let asked = 0;
+    const { api, fetch } = apiWith((_url, init) =>
+      ++asked === 1 ? lost(init) : Promise.resolve(json(200, { ok: true })),
+    );
+    expect(await api.request("GET", "/x")).toEqual({ ok: true });
+    expect(fetch).toHaveBeenCalledTimes(2);
+
+    const dead = apiWith((_url, init) => lost(init));
+    await expect(dead.api.request("POST", "/x", {})).rejects.toMatchObject({
+      code: "OFFLINE",
+    });
+    expect(dead.fetch).toHaveBeenCalledTimes(1);
+    // With no network at all the answer is at once, and is taken.
+    const none = apiWith(() => Promise.reject(new Error("no network")));
+    await expect(none.api.request("GET", "/x")).rejects.toMatchObject({
+      code: "OFFLINE",
+    });
+    expect(none.fetch).toHaveBeenCalledTimes(1);
+  });
 });

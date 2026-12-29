@@ -31,6 +31,13 @@ export interface Api {
   ): Promise<unknown>;
 }
 
+/**
+ * A read that has had no answer after this share of its time is asked once
+ * more: on a weak network the first is usually lost, not slow. Only a read,
+ * which changes nothing by being asked twice.
+ */
+const FIRST_TRY = 0.4;
+
 const OFFLINE = "No internet. Cash and credit sales still work.";
 
 export function createApi(options: {
@@ -47,37 +54,43 @@ export function createApi(options: {
     async request(method, path, body, token = options.token) {
       if (!base) throw new ApiError(0, "OFFLINE", OFFLINE);
       const file = typeof Blob !== "undefined" && body instanceof Blob;
-      const controller = new AbortController();
-      const timer = setTimeout(() => {
-        controller.abort();
-      }, options.timeoutMs ?? 20_000);
-      let response: Response;
-      let text: string;
-      try {
-        response = await send(`${base}/v1${path}`, {
-          method,
-          signal: controller.signal,
-          headers: {
-            "X-App-Version": options.appVersion,
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      const whole = options.timeoutMs ?? 20_000;
+      const ask = async (ms: number) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => {
+          controller.abort();
+        }, ms);
+        try {
+          const response = await send(`${base}/v1${path}`, {
+            method,
+            signal: controller.signal,
+            headers: {
+              "X-App-Version": options.appVersion,
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+              ...(body === undefined
+                ? {}
+                : {
+                    "Content-Type": file
+                      ? body.type || "application/octet-stream"
+                      : "application/json",
+                  }),
+            },
             ...(body === undefined
               ? {}
-              : {
-                  "Content-Type": file
-                    ? body.type || "application/octet-stream"
-                    : "application/json",
-                }),
-          },
-          ...(body === undefined
-            ? {}
-            : { body: file ? body : JSON.stringify(body) }),
-        });
-        text = await response.text();
-      } catch {
-        throw new ApiError(0, "OFFLINE", OFFLINE);
-      } finally {
-        clearTimeout(timer);
-      }
+              : { body: file ? body : JSON.stringify(body) }),
+          });
+          return { response, text: await response.text() };
+        } catch {
+          return { late: controller.signal.aborted };
+        } finally {
+          clearTimeout(timer);
+        }
+      };
+      let answer = await ask(method === "GET" ? whole * FIRST_TRY : whole);
+      if (method === "GET" && "late" in answer && answer.late)
+        answer = await ask(whole * (1 - FIRST_TRY));
+      if ("late" in answer) throw new ApiError(0, "OFFLINE", OFFLINE);
+      const { response, text } = answer;
       const parsed = parse(text);
       if (response.ok) return parsed;
       const { code, requestId } = (parsed ?? {}) as {

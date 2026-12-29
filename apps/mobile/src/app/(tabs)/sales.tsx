@@ -7,6 +7,7 @@ import { byDay, type ListedSale, merged } from "../../lib/sale-list";
 import { manage, sync, useLocal } from "../../lib/runtime";
 import { listSales } from "../../lib/sales";
 import {
+  Body,
   Button,
   Empty,
   Group,
@@ -53,11 +54,13 @@ export default function Sales() {
   );
 
   const fresh = data?.when === when ? data : null;
-  if (phone === null || (fresh === null && !problem))
-    return <Loading label="Opening your sales" />;
-  const mine = phone.filter(
-    (sale) => when === "all" || sale.occurredAt.startsWith(today),
-  );
+  const reading = fresh === null && !problem;
+  const mine = (phone ?? [])
+    .filter((sale) => when === "all" || sale.occurredAt.startsWith(today))
+    // Until the shop's list comes, only as many as a page of it: a long
+    // list is slow to draw, and is about to be drawn again.
+    .slice(0, reading ? 50 : undefined);
+  if (phone === null) return <Loading label="Opening your sales" />;
   // Past the first page, only what the pages reached is shown from the phone.
   const list = merged(
     fresh
@@ -105,7 +108,14 @@ export default function Sales() {
           { label: "Every day", value: "all" },
         ]}
       />
-      {when === "today" && list.length > 0 ? (
+      {fresh || (reading && list.length === 0) ? null : (
+        <Body muted>
+          {reading
+            ? "Made on this phone. Getting the rest."
+            : "Only what was made on this phone. Pull down to try again."}
+        </Body>
+      )}
+      {when === "today" && list.length > 0 && !reading ? (
         <View style={s.sum}>
           <Text style={s.count}>
             {`${String(count)} ${count === 1 ? "sale" : "sales"}`}
@@ -115,7 +125,9 @@ export default function Sales() {
           </Text>
         </View>
       ) : null}
-      {list.length === 0 ? (
+      {reading && list.length === 0 ? (
+        <Loading label="Opening your sales" />
+      ) : list.length === 0 ? (
         <Empty text={when === "today" ? "No sales today." : "No sales yet."} />
       ) : (
         byDay(list, new Date()).map(({ day, sales }) => (

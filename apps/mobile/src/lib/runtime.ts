@@ -7,6 +7,7 @@ import type {
 } from "@omari/core";
 import { usualAccess } from "@omari/core";
 import NetInfo from "@react-native-community/netinfo";
+import { requireOptionalNativeModule } from "expo";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
 import * as Crypto from "expo-crypto";
@@ -22,7 +23,7 @@ import { getMeta, setMeta } from "./db/schema";
 import { createCatalogue } from "./catalogue";
 import { type SaleDraft, updateDraft } from "./counter";
 import { createStock, STOCK_TOOLS } from "./stock";
-import { forgetAnswers } from "./kept";
+import { forgetAnswers, openAnswers } from "./kept";
 import { createInvoices } from "./invoices";
 import { createManage } from "./manage";
 import { createOnboarding, placeFor } from "./onboarding";
@@ -348,6 +349,16 @@ export function setApplication(application: OnboardingView): void {
   if (before !== application.business.status) void refreshMemberships();
 }
 
+/** The JavaScript running: an update may read answers in another shape. */
+const BUNDLE =
+  requireOptionalNativeModule<{ updateId?: null | string }>("ExpoUpdates")
+    ?.updateId ?? APP_VERSION;
+/** Brings back the pages this person last read. Never fails its caller. */
+const recallAnswers = (personId: string): Promise<void> =>
+  openDb()
+    .then((db) => openAnswers(db, `${personId}|${BUNDLE}`))
+    .catch(() => undefined);
+
 let servedPerson: null | string = null;
 /** Signing in reads the person's businesses; signing out forgets them. */
 function personChanged(person: null | PersonView): void {
@@ -361,7 +372,10 @@ function personChanged(person: null | PersonView): void {
     memberships: null,
     membershipsUnknown: false,
   });
-  if (person) void refreshMemberships();
+  if (person) {
+    void recallAnswers(person.id);
+    void refreshMemberships();
+  }
 }
 
 /** Opens the local store, then starts a first sync without waiting for it. */
@@ -370,6 +384,7 @@ export async function boot(): Promise<void> {
   const db = await openDb();
   const person = session.person();
   if (person) {
+    await recallAnswers(person.id);
     // What the phone last heard first, so opening the app never waits on the network.
     const remembered = await rememberedMemberships(person.id);
     if (remembered && state.memberships === null)

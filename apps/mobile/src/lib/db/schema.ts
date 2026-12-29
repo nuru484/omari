@@ -107,6 +107,16 @@ export const MIGRATIONS: string[] = [
   `
   ALTER TABLE staff ADD COLUMN permissions TEXT;
   `,
+  // What the server last answered for each page, so a page opens at once
+  // after the app was closed. It is read afresh every time: none of it is
+  // a record of anything.
+  `
+  CREATE TABLE answers (
+    key TEXT PRIMARY KEY, owner TEXT NOT NULL, value TEXT NOT NULL,
+    at INTEGER NOT NULL
+  );
+  CREATE INDEX sales_occurred ON sales(occurred_at);
+  `,
 ];
 
 export async function migrate(

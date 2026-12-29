@@ -11,12 +11,22 @@ import { manage, useMemberships, usePerson } from "../lib/runtime";
 import { Agree, Choice } from "./apply";
 import { CodeStep } from "./auth";
 import { Banner, Body, Field } from "./kit";
+import { toast } from "./toast";
 
 /** The business the signed-in member is working in, and their place in it. */
 export function useBusiness() {
   const memberships = useMemberships();
   const { businessId } = placeFor(memberships ?? []);
   return memberships?.find((m) => m.businessId === businessId) ?? null;
+}
+
+const SAY_AGAIN_MS = 60_000;
+let saidAt = 0;
+/** Said once a minute at most, not on every page opened with no internet. */
+function sayNotFresh() {
+  if (Date.now() - saidAt < SAY_AGAIN_MS) return;
+  saidAt = Date.now();
+  toast("Omari did not answer. This is what was last read.", "info");
 }
 
 /**
@@ -65,7 +75,12 @@ export function useRemote<T>(
           setProblem(undefined);
         },
         (error: unknown) => {
-          if (turn === asked.current) setProblem(failureText(error));
+          if (turn !== asked.current) return;
+          // With no network, what this page last showed stands.
+          if (failureCode(error) === "OFFLINE" && known() !== null) {
+            setProblem(undefined);
+            sayNotFresh();
+          } else setProblem(failureText(error));
         },
       );
     },
